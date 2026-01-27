@@ -45,7 +45,15 @@
   "pnpm": {
     "overrides": {
       "parse5": "^7.2.1"
-    }
+    },
+    "onlyBuiltDependencies": [
+      "@prisma/engines",
+      "bufferutil",
+      "core-js-pure",
+      "esbuild",
+      "prisma",
+      "sharp"
+    ]
   },
   "type": "module"
 }

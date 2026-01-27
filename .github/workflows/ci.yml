@@ -76,7 +76,7 @@ jobs:
       # 构建 - 并行构建所有应用，利用 Turbo 缓存
       # ===========================================
       - name: Build
-        run: pnpm turbo build --summarize
+        run: pnpm turbo build:ci --summarize
         env:
           NODE_ENV: production
           BUILD_STANDALONE: 'true'
@@ -100,7 +100,7 @@ jobs:
           cat "$SUMMARY" | jq '.tasks[] | {taskId, cache: .cache.status}'
 
           # 检查 admin 构建状态
-          ADMIN_STATUS=$(jq -r '.tasks[] | select(.taskId | contains("admin#build")) | .cache.status' "$SUMMARY" 2>/dev/null || echo "MISS")
+          ADMIN_STATUS=$(jq -r '.tasks[] | select(.taskId | contains("admin#build:ci")) | .cache.status' "$SUMMARY" 2>/dev/null || echo "MISS")
           if [ "$ADMIN_STATUS" = "HIT" ]; then
             echo "✅ Admin build cache HIT - 跳过镜像发版"
             echo "admin_needs_publish=false" >> $GITHUB_OUTPUT
@@ -110,7 +110,7 @@ jobs:
           fi
 
           # 检查 www 构建状态
-          WWW_STATUS=$(jq -r '.tasks[] | select(.taskId | contains("www#build")) | .cache.status' "$SUMMARY" 2>/dev/null || echo "MISS")
+          WWW_STATUS=$(jq -r '.tasks[] | select(.taskId | contains("www#build:ci")) | .cache.status' "$SUMMARY" 2>/dev/null || echo "MISS")
           if [ "$WWW_STATUS" = "HIT" ]; then
             echo "✅ WWW build cache HIT - 跳过镜像发版"
             echo "www_needs_publish=false" >> $GITHUB_OUTPUT

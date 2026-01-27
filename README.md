@@ -88,3 +88,110 @@ pnpm test
 | `pnpm bump-deps` | 更新依赖版本 |
 | `pnpm bump-ui` | 更新 shadcn/ui 组件 |
 | `pnpm clean` | 清理 node_modules |
+
+## 首次初始化
+
+首次克隆项目后，需要执行以下步骤：
+
+### 1. 安装依赖
+
+```bash
+pnpm install
+```
+
+安装完成后会提示一些构建脚本被忽略，这是正常的，因为项目已在 `package.json` 中配置了 `onlyBuiltDependencies`：
+
+```json
+{
+  "pnpm": {
+    "onlyBuiltDependencies": [
+      "@prisma/engines",
+      "bufferutil",
+      "core-js-pure",
+      "esbuild",
+      "prisma",
+      "sharp"
+    ]
+  }
+}
+```
+
+### 2. 启动本地数据库
+
+项目使用 Docker 运行 PostgreSQL：
+
+```bash
+docker-compose up -d
+```
+
+数据库连接信息：
+- 主机：`localhost`
+- 端口：`5432`
+- 用户名：`postgres`
+- 密码：`123456`
+- 数据库名：`cyclops`
+
+### 3. 配置环境变量
+
+复制示例环境变量文件：
+
+```bash
+cp apps/admin/.env.local.xx apps/admin/.env.local
+cp apps/www/.env.local.xx apps/www/.env.local
+```
+
+> **注意**：`.env.local` 被 `.gitignore` 忽略，不会提交到仓库。
+
+### 4. 生成 Prisma 客户端
+
+构建前必须先生成 Prisma 客户端代码：
+
+```bash
+pnpm -C packages/database prisma generate
+```
+
+或者直接运行完整构建（会自动生成）：
+
+```bash
+pnpm build
+```
+
+## 开发与构建命令
+
+### 命令说明
+
+| 命令 | 说明 | 需要 `.env.local` |
+|------|------|-------------------|
+| `pnpm dev` | 启动开发服务器（热更新） | ✅ 需要 |
+| `pnpm build` | 生产构建（完整模式） | ✅ 需要 |
+| `pnpm build:ci` | 生产构建（仅编译模式，CI 专用） | ❌ 不需要 |
+
+### 使用场景
+
+**`pnpm dev`** — 日常开发（最常用）
+- 启动开发服务器，支持热更新
+- 需要配置 `.env.local` 环境变量
+- 访问 http://localhost:3000 (admin) 或 http://localhost:3001 (www)
+
+**`pnpm build`** — 本地生产构建
+- 执行完整的 `next build`，包括静态页面生成
+- 需要完整的环境变量配置
+- 用于本地测试生产构建
+
+**`pnpm build:ci`** — CI/CD 专用构建
+- 使用 `--experimental-build-mode compile` 仅编译代码
+- 不需要环境变量，适合 CI 环境
+- 生成 standalone 产物用于 Docker 镜像打包
+
+### 为什么 CI 使用 `build:ci`？
+
+项目采用 Next.js standalone 部署模式：
+
+```
+CI 构建 (build:ci)  →  Docker 镜像  →  K8s Pod 运行时注入环境变量
+```
+
+- **CI 环境**没有 `.env.local`，所以使用 `compile` 模式跳过静态页面生成
+- **K8s 运行时**通过 ConfigMap/Secrets 注入环境变量，页面动态渲染（SSR）
+- 这是 Next.js 推荐的 CI/CD 最佳实践
+
