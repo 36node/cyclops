@@ -1,0 +1,13 @@
+services:
+  postgres:
+    image: postgres
+    shm_size: 128mb
+    ports:
+      - 5432:5432
+    environment:
+      POSTGRES_DB: cyclops
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: 123456
+
+    command: >
+      postgres -c max_connections=1000
