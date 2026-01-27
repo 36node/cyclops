@@ -6,6 +6,7 @@
   "scripts": {
     "analyze": "prisma generate",
     "build": "prisma generate",
+    "build:ci": "prisma generate",
     "clean": "git clean -xdf .cache .turbo dist node_modules",
     "migrate:dev": "prisma migrate dev",
     "migrate:deploy": "prisma migrate deploy",
@@ -20,6 +21,7 @@
     "@prisma/client": "7.1.0",
     "@prisma/client-runtime-utils": "^7.1.0",
     "@t3-oss/env-nextjs": "^0.13.8",
+    "dotenv": "^17.2.3",
     "pg": "^8.13.1",
     "server-only": "^0.0.1",
     "undici": "^7.16.0",
