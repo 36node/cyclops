@@ -1,0 +1,250 @@
+name: CI
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    types: [opened, reopened, edited, synchronize]
+    branches:
+      - main
+      - 'milestone/*'
+      - 'release/*'
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+  # =====================================================
+  # Turbo 远程缓存配置
+  # TURBO_API, TURBO_TOKEN, TURBO_TEAM 已在 self-hosted runner 中预设
+  # 参考: cluster/playbooks/sites/arc/deploy-haivivi.yaml
+  # =====================================================
+
+jobs:
+  # ===========================================
+  # Test + Build (合并在一个 job，避免反复拉取代码和安装依赖)
+  # ===========================================
+  test-and-build:
+    runs-on: arc-runners-haivivi
+    timeout-minutes: 60
+
+    outputs:
+      admin_needs_publish: ${{ steps.check-builds.outputs.admin_needs_publish }}
+      www_needs_publish: ${{ steps.check-builds.outputs.www_needs_publish }}
+      admin_image_tag: ${{ steps.meta-admin.outputs.version }}
+      www_image_tag: ${{ steps.meta-www.outputs.version }}
+
+    steps:
+      - name: Extract env from pr body
+        id: pr-env
+        uses: 36node/action-pr-env@v1.0.0
+        with:
+          text: '${{ github.event.pull_request.body }}'
+
+      - name: Checkout
+        uses: actions/checkout@v6
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0
+
+      - name: Setup pnpm with Verdaccio for self-hosted runner
+        run: |
+          pnpm config set registry http://verdaccio.verdaccio.svc.cluster.local:4873/
+          pnpm config get registry
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      # ===========================================
+      # 代码质量检查
+      # ===========================================
+      - name: Code check
+        run: pnpm check
+
+      # ===========================================
+      # 测试 - 利用 Turbo 缓存，自动判断哪些需要测试
+      # ===========================================
+      - name: Test
+        run: pnpm turbo test
+        env:
+          NODE_ENV: test
+
+      # ===========================================
+      # 构建 - 并行构建所有应用，利用 Turbo 缓存
+      # ===========================================
+      - name: Build
+        run: pnpm turbo build --summarize
+        env:
+          NODE_ENV: production
+          BUILD_STANDALONE: 'true'
+
+      # ===========================================
+      # 检查构建状态，判断哪些应用需要发版
+      # ===========================================
+      - name: Check build status
+        id: check-builds
+        run: |
+          SUMMARY=$(ls -t .turbo/runs/*.json 2>/dev/null | head -1)
+
+          if [ -z "$SUMMARY" ] || [ ! -f "$SUMMARY" ]; then
+            echo "⚠️ 未找到 Turbo summary 文件，默认需要发版"
+            echo "admin_needs_publish=true" >> $GITHUB_OUTPUT
+            echo "www_needs_publish=true" >> $GITHUB_OUTPUT
+            exit 0
+          fi
+
+          echo "📄 Turbo summary: $SUMMARY"
+          cat "$SUMMARY" | jq '.tasks[] | {taskId, cache: .cache.status}'
+
+          # 检查 admin 构建状态
+          ADMIN_STATUS=$(jq -r '.tasks[] | select(.taskId | contains("admin#build")) | .cache.status' "$SUMMARY" 2>/dev/null || echo "MISS")
+          if [ "$ADMIN_STATUS" = "HIT" ]; then
+            echo "✅ Admin build cache HIT - 跳过镜像发版"
+            echo "admin_needs_publish=false" >> $GITHUB_OUTPUT
+          else
+            echo "🔨 Admin build cache MISS - 需要发版镜像"
+            echo "admin_needs_publish=true" >> $GITHUB_OUTPUT
+          fi
+
+          # 检查 www 构建状态
+          WWW_STATUS=$(jq -r '.tasks[] | select(.taskId | contains("www#build")) | .cache.status' "$SUMMARY" 2>/dev/null || echo "MISS")
+          if [ "$WWW_STATUS" = "HIT" ]; then
+            echo "✅ WWW build cache HIT - 跳过镜像发版"
+            echo "www_needs_publish=false" >> $GITHUB_OUTPUT
+          else
+            echo "🔨 WWW build cache MISS - 需要发版镜像"
+            echo "www_needs_publish=true" >> $GITHUB_OUTPUT
+          fi
+
+      # ===========================================
+      # Docker 构建准备
+      # ===========================================
+      - name: Set up Docker Buildx
+        if: ${{ steps.check-builds.outputs.admin_needs_publish == 'true' || steps.check-builds.outputs.www_needs_publish == 'true' }}
+        uses: docker/setup-buildx-action@v3
+        with:
+          driver: docker-container
+          install: false
+
+      - name: Login to Harbor
+        if: ${{ steps.check-builds.outputs.admin_needs_publish == 'true' || steps.check-builds.outputs.www_needs_publish == 'true' }}
+        uses: docker/login-action@v3
+        with:
+          registry: ${{ secrets.HARBOR_DOMAIN }}
+          username: ${{ secrets.HARBOR_USERNAME }}
+          password: ${{ secrets.HARBOR_PASSWORD }}
+
+      # ===========================================
+      # 构建并推送 admin Docker 镜像
+      # ===========================================
+      - name: Docker meta for admin
+        if: ${{ steps.check-builds.outputs.admin_needs_publish == 'true' }}
+        id: meta-admin
+        uses: docker/metadata-action@v5
+        with:
+          images: ${{ secrets.HARBOR_DOMAIN }}/${{ secrets.HARBOR_PROJECT }}/admin
+          tags: |
+            type=ref,event=branch
+            type=ref,event=pr
+            type=semver,pattern={{version}}
+            type=sha
+
+      - name: Build and push admin image
+        if: ${{ steps.check-builds.outputs.admin_needs_publish == 'true' }}
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: ./apps/admin/Dockerfile
+          push: true
+          tags: ${{ steps.meta-admin.outputs.tags }}
+          labels: ${{ steps.meta-admin.outputs.labels }}
+
+      # ===========================================
+      # 构建并推送 www Docker 镜像
+      # ===========================================
+      - name: Docker meta for www
+        if: ${{ steps.check-builds.outputs.www_needs_publish == 'true' }}
+        id: meta-www
+        uses: docker/metadata-action@v5
+        with:
+          images: ${{ secrets.HARBOR_DOMAIN }}/${{ secrets.HARBOR_PROJECT }}/www
+          tags: |
+            type=ref,event=branch
+            type=ref,event=pr
+            type=semver,pattern={{version}}
+            type=sha
+
+      - name: Build and push www image
+        if: ${{ steps.check-builds.outputs.www_needs_publish == 'true' }}
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: ./apps/www/Dockerfile
+          push: true
+          tags: ${{ steps.meta-www.outputs.tags }}
+          labels: ${{ steps.meta-www.outputs.labels }}
+
+      # ===========================================
+      # 构建结果摘要
+      # ===========================================
+      - name: Build summary
+        if: always()
+        run: |
+          echo "## 📦 构建结果" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "| 应用 | 状态 |" >> $GITHUB_STEP_SUMMARY
+          echo "|------|------|" >> $GITHUB_STEP_SUMMARY
+          if [ "${{ steps.check-builds.outputs.admin_needs_publish }}" = "true" ]; then
+            echo "| Admin | ✅ 已发版 |" >> $GITHUB_STEP_SUMMARY
+          else
+            echo "| Admin | ⏭️ 跳过 (缓存命中) |" >> $GITHUB_STEP_SUMMARY
+          fi
+          if [ "${{ steps.check-builds.outputs.www_needs_publish }}" = "true" ]; then
+            echo "| WWW | ✅ 已发版 |" >> $GITHUB_STEP_SUMMARY
+          else
+            echo "| WWW | ⏭️ 跳过 (缓存命中) |" >> $GITHUB_STEP_SUMMARY
+          fi
+
+  # ===========================================
+  # PR 通知
+  # ===========================================
+  notify:
+    needs: [test-and-build]
+    if: ${{ github.event_name == 'pull_request' && always() }}
+    runs-on: arc-runners-haivivi
+    steps:
+      - name: Build comment message
+        id: build-message
+        run: |
+          MESSAGE="${{ needs.test-and-build.result == 'success' && '✅ CI 通过!' || '❌ CI 失败!' }}"
+
+          ADMIN_PUBLISHED="${{ needs.test-and-build.outputs.admin_needs_publish }}"
+          WWW_PUBLISHED="${{ needs.test-and-build.outputs.www_needs_publish }}"
+
+          if [ "$ADMIN_PUBLISHED" = "true" ] || [ "$WWW_PUBLISHED" = "true" ]; then
+            MESSAGE="$MESSAGE
+
+          **📦 镜像发版:**"
+            if [ "$ADMIN_PUBLISHED" = "true" ]; then
+              MESSAGE="$MESSAGE
+          - Admin: \`${{ needs.test-and-build.outputs.admin_image_tag }}\`"
+            fi
+            if [ "$WWW_PUBLISHED" = "true" ]; then
+              MESSAGE="$MESSAGE
+          - WWW: \`${{ needs.test-and-build.outputs.www_image_tag }}\`"
+            fi
+          fi
+
+          # 使用 heredoc 写入多行消息
+          echo "message<<EOF" >> $GITHUB_OUTPUT
+          echo "$MESSAGE" >> $GITHUB_OUTPUT
+          echo "EOF" >> $GITHUB_OUTPUT
+
+      - name: Comment PR
+        uses: thollander/actions-comment-pull-request@v3
+        with:
+          message: ${{ steps.build-message.outputs.message }}
+          reactions: ${{ needs.test-and-build.result == 'success' && 'rocket' || 'confused' }}

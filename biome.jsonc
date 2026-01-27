@@ -1,0 +1,46 @@
+{
+  "$schema": "./node_modules/@biomejs/biome/configuration_schema.json",
+  "extends": ["ultracite/core", "ultracite/react", "ultracite/next"],
+  "assist": {
+    "actions": {
+      "source": {
+        "organizeImports": {
+          "level": "on",
+          "options": {
+            "groups": [
+              ":NODE:",
+              ":BLANK_LINE:",
+              ":PACKAGE:",
+              ":BLANK_LINE:",
+              ":ALIAS:",
+              ":PATH:"
+            ]
+          }
+        }
+      }
+    }
+  },
+  "javascript": {
+    "globals": ["Liveblocks"]
+  },
+  "files": {
+    "includes": [
+      "**/*",
+      "!packages/design/components/ui",
+      "!packages/design/lib",
+      "!packages/design/hooks",
+      "!packages/collaboration/config.ts",
+      "!packages/cms/basehub-types.d.ts"
+    ]
+  },
+  "linter": {
+    "rules": {
+      "nursery": {
+        "noLeakedRender": "off"
+      },
+      "performance": {
+        "noBarrelFile": "off"
+      }
+    }
+  }
+}

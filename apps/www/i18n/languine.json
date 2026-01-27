@@ -1,0 +1,11 @@
+{
+  "locale": {
+    "source": "zh",
+    "targets": ["en", "es", "de", "fr", "pt"]
+  },
+  "files": {
+    "json": {
+      "include": ["dictionaries/[locale].json"]
+    }
+  }
+}
