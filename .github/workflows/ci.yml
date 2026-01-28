@@ -15,6 +15,12 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
+env:
+  CLUSTER_DIR: ~/Workspace/36node-cluster
+  PLAYBOOK: playbooks/sites/haivivi/deploy.yaml
+  HARBOR_DOMAIN: harbor.36node.com
+  HARBOR_PROJECT: haivivi
+
   # =====================================================
   # Turbo 远程缓存配置
   # TURBO_API, TURBO_TOKEN, TURBO_TEAM 已在 self-hosted runner 中预设
@@ -30,8 +36,6 @@ jobs:
     timeout-minutes: 60
 
     outputs:
-      admin_needs_publish: ${{ steps.check-builds.outputs.admin_needs_publish }}
-      www_needs_publish: ${{ steps.check-builds.outputs.www_needs_publish }}
       admin_image_tag: ${{ steps.meta-admin.outputs.version }}
       www_image_tag: ${{ steps.meta-www.outputs.version }}
 
@@ -47,11 +51,6 @@ jobs:
         with:
           ref: ${{ github.event.pull_request.head.sha }}
           fetch-depth: 0
-
-      - name: Setup pnpm with Verdaccio for self-hosted runner
-        run: |
-          pnpm config set registry http://verdaccio.verdaccio.svc.cluster.local:4873/
-          pnpm config get registry
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
@@ -82,110 +81,54 @@ jobs:
           BUILD_STANDALONE: 'true'
 
       # ===========================================
-      # 检查构建状态，判断哪些应用需要发版
-      # ===========================================
-      - name: Check build status
-        id: check-builds
-        run: |
-          SUMMARY=$(ls -t .turbo/runs/*.json 2>/dev/null | head -1)
-
-          if [ -z "$SUMMARY" ] || [ ! -f "$SUMMARY" ]; then
-            echo "⚠️ 未找到 Turbo summary 文件，默认需要发版"
-            echo "admin_needs_publish=true" >> $GITHUB_OUTPUT
-            echo "www_needs_publish=true" >> $GITHUB_OUTPUT
-            exit 0
-          fi
-
-          echo "📄 Turbo summary: $SUMMARY"
-          cat "$SUMMARY" | jq '.tasks[] | {taskId, cache: .cache.status}'
-
-          # 检查 admin 构建状态
-          ADMIN_STATUS=$(jq -r '.tasks[] | select(.taskId | contains("admin#build:ci")) | .cache.status' "$SUMMARY" 2>/dev/null || echo "MISS")
-          if [ "$ADMIN_STATUS" = "HIT" ]; then
-            echo "✅ Admin build cache HIT - 跳过镜像发版"
-            echo "admin_needs_publish=false" >> $GITHUB_OUTPUT
-          else
-            echo "🔨 Admin build cache MISS - 需要发版镜像"
-            echo "admin_needs_publish=true" >> $GITHUB_OUTPUT
-          fi
-
-          # 检查 www 构建状态
-          WWW_STATUS=$(jq -r '.tasks[] | select(.taskId | contains("www#build:ci")) | .cache.status' "$SUMMARY" 2>/dev/null || echo "MISS")
-          if [ "$WWW_STATUS" = "HIT" ]; then
-            echo "✅ WWW build cache HIT - 跳过镜像发版"
-            echo "www_needs_publish=false" >> $GITHUB_OUTPUT
-          else
-            echo "🔨 WWW build cache MISS - 需要发版镜像"
-            echo "www_needs_publish=true" >> $GITHUB_OUTPUT
-          fi
-
-      # ===========================================
       # Docker 构建准备
       # ===========================================
       - name: Set up Docker Buildx
-        if: ${{ steps.check-builds.outputs.admin_needs_publish == 'true' || steps.check-builds.outputs.www_needs_publish == 'true' }}
         uses: docker/setup-buildx-action@v3
         with:
           driver: docker-container
-          install: false
 
       - name: Login to Harbor
-        if: ${{ steps.check-builds.outputs.admin_needs_publish == 'true' || steps.check-builds.outputs.www_needs_publish == 'true' }}
         uses: docker/login-action@v3
         with:
-          registry: ${{ secrets.HARBOR_DOMAIN }}
+          registry: ${{ env.HARBOR_DOMAIN }}
           username: ${{ secrets.HARBOR_USERNAME }}
           password: ${{ secrets.HARBOR_PASSWORD }}
 
       # ===========================================
-      # 构建并推送 admin Docker 镜像
+      # 构建并推送 Docker 镜像（并行）
       # ===========================================
       - name: Docker meta for admin
-        if: ${{ steps.check-builds.outputs.admin_needs_publish == 'true' }}
         id: meta-admin
         uses: docker/metadata-action@v5
         with:
-          images: ${{ secrets.HARBOR_DOMAIN }}/${{ secrets.HARBOR_PROJECT }}/admin
+          images: ${{ env.HARBOR_DOMAIN }}/${{ env.HARBOR_PROJECT }}/admin
           tags: |
             type=ref,event=branch
             type=ref,event=pr
             type=semver,pattern={{version}}
             type=sha
 
-      - name: Build and push admin image
-        if: ${{ steps.check-builds.outputs.admin_needs_publish == 'true' }}
-        uses: docker/build-push-action@v6
-        with:
-          context: .
-          file: ./apps/admin/Dockerfile
-          push: true
-          tags: ${{ steps.meta-admin.outputs.tags }}
-          labels: ${{ steps.meta-admin.outputs.labels }}
-
-      # ===========================================
-      # 构建并推送 www Docker 镜像
-      # ===========================================
       - name: Docker meta for www
-        if: ${{ steps.check-builds.outputs.www_needs_publish == 'true' }}
         id: meta-www
         uses: docker/metadata-action@v5
         with:
-          images: ${{ secrets.HARBOR_DOMAIN }}/${{ secrets.HARBOR_PROJECT }}/www
+          images: ${{ env.HARBOR_DOMAIN }}/${{ env.HARBOR_PROJECT }}/www
           tags: |
             type=ref,event=branch
             type=ref,event=pr
             type=semver,pattern={{version}}
             type=sha
 
-      - name: Build and push www image
-        if: ${{ steps.check-builds.outputs.www_needs_publish == 'true' }}
-        uses: docker/build-push-action@v6
+      - name: Build and push images (parallel)
+        uses: docker/bake-action@v6
         with:
-          context: .
-          file: ./apps/www/Dockerfile
+          source: .
+          files: docker-bake.hcl
           push: true
-          tags: ${{ steps.meta-www.outputs.tags }}
-          labels: ${{ steps.meta-www.outputs.labels }}
+        env:
+          ADMIN_TAGS: ${{ steps.meta-admin.outputs.tags }}
+          WWW_TAGS: ${{ steps.meta-www.outputs.tags }}
 
       # ===========================================
       # 构建结果摘要
@@ -195,56 +138,187 @@ jobs:
         run: |
           echo "## 📦 构建结果" >> $GITHUB_STEP_SUMMARY
           echo "" >> $GITHUB_STEP_SUMMARY
-          echo "| 应用 | 状态 |" >> $GITHUB_STEP_SUMMARY
-          echo "|------|------|" >> $GITHUB_STEP_SUMMARY
-          if [ "${{ steps.check-builds.outputs.admin_needs_publish }}" = "true" ]; then
-            echo "| Admin | ✅ 已发版 |" >> $GITHUB_STEP_SUMMARY
-          else
-            echo "| Admin | ⏭️ 跳过 (缓存命中) |" >> $GITHUB_STEP_SUMMARY
-          fi
-          if [ "${{ steps.check-builds.outputs.www_needs_publish }}" = "true" ]; then
-            echo "| WWW | ✅ 已发版 |" >> $GITHUB_STEP_SUMMARY
-          else
-            echo "| WWW | ⏭️ 跳过 (缓存命中) |" >> $GITHUB_STEP_SUMMARY
-          fi
+          echo "| 应用 | 镜像地址 |" >> $GITHUB_STEP_SUMMARY
+          echo "|------|----------|" >> $GITHUB_STEP_SUMMARY
+          echo "| Admin | \`${{ env.HARBOR_DOMAIN }}/${{ env.HARBOR_PROJECT }}/admin:${{ steps.meta-admin.outputs.version }}\` |" >> $GITHUB_STEP_SUMMARY
+          echo "| WWW | \`${{ env.HARBOR_DOMAIN }}/${{ env.HARBOR_PROJECT }}/www:${{ steps.meta-www.outputs.version }}\` |" >> $GITHUB_STEP_SUMMARY
 
   # ===========================================
-  # PR 通知
+  # 部署到 stage
+  # ===========================================
+  deploy:
+    needs: [test-and-build]
+    if: ${{ (github.event_name == 'pull_request' || github.event_name == 'push') && needs.test-and-build.result == 'success' }}
+    runs-on: arc-runners-haivivi
+    timeout-minutes: 30
+
+    outputs:
+      deploy_outcome: ${{ steps.deploy.outputs.outcome }}
+      deploy_name: ${{ steps.deploy-name.outputs.deploy_name }}
+      admin_url: ${{ steps.deploy-urls.outputs.admin_url }}
+      www_url: ${{ steps.deploy-urls.outputs.www_url }}
+
+    steps:
+      - name: Prepare SSH key
+        run: |
+          mkdir -p ~/.ssh
+          echo "${{ secrets.DEPLOY_KEY }}" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+
+      - name: Resolve deploy name
+        id: deploy-name
+        run: |
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            DEPLOY_NAME="pr-${{ github.event.pull_request.number }}"
+          else
+            BRANCH_NAME="${{ github.ref_name }}"
+            if [ "$BRANCH_NAME" = "main" ]; then
+              DEPLOY_NAME="uat"
+            else
+              DEPLOY_NAME="$(echo "$BRANCH_NAME" | tr '/' '-')"
+            fi
+          fi
+
+          echo "deploy_name=$DEPLOY_NAME" >> $GITHUB_OUTPUT
+
+      - name: Deploy stage
+        id: deploy
+        run: |
+          ssh -i ~/.ssh/deploy_key \
+            -o StrictHostKeyChecking=no \
+            -p ${{ secrets.DEPLOY_PORT }} \
+            ${{ secrets.DEPLOY_USERNAME }}@${{ secrets.DEPLOY_HOST }} << 'ENDSSH'
+            cd ${{ env.CLUSTER_DIR }}
+            source .envrc
+            git pull
+            EXPORT_COMMANDS=$(echo '${{ toJson(env) }}' | jq -r 'to_entries | .[] | "export \(.key)=\(.value)"')
+            eval "$EXPORT_COMMANDS"
+            tag=$(echo sha-${{ github.sha }} | cut -c1-11)
+            ansible-playbook ${{ env.PLAYBOOK }} -e "haivivi_admin_tag=${tag} haivivi_www_tag=${tag} deploy=${{ steps.deploy-name.outputs.deploy_name }}"
+          ENDSSH
+
+          if [ $? -eq 0 ]; then
+            echo "outcome=success" >> $GITHUB_OUTPUT
+          else
+            echo "outcome=failure" >> $GITHUB_OUTPUT
+            exit 1
+          fi
+
+          rm -f ~/.ssh/deploy_key
+
+      # 构建部署地址
+      - name: Build deploy URLs
+        id: deploy-urls
+        if: ${{ github.event_name == 'pull_request' }}
+        run: |
+          DEPLOY_NAME="${{ steps.deploy-name.outputs.deploy_name }}"
+          echo "admin_url=http://admin.haivivi-next-${DEPLOY_NAME}.36node.com" >> $GITHUB_OUTPUT
+          echo "www_url=http://www.haivivi-next-${DEPLOY_NAME}.36node.com" >> $GITHUB_OUTPUT
+
+  # ===========================================
+  # 通知 (PR comment + 飞书)
   # ===========================================
   notify:
-    needs: [test-and-build]
-    if: ${{ github.event_name == 'pull_request' && always() }}
-    runs-on: arc-runners-haivivi
+    needs: [deploy]
+    if: ${{ github.event_name == 'pull_request' && needs.deploy.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
     steps:
-      - name: Build comment message
-        id: build-message
+      - name: Checkout (for local actions)
+        uses: actions/checkout@v4
+
+      # 获取 PR comments 中的 feishu message_id（判断是否首次部署）
+      - name: Get Feishu message ID from PR comments
+        id: pr-comments
+        uses: ./.github/actions/pr-comment-data
+        with:
+          pattern: '<!-- feishu_message_id: ([\w-]+) -->'
+
+      # ===========================================
+      # 首次部署：创建飞书话题 + 发 PR comment
+      # ===========================================
+
+      # 构建 PR 链接消息内容
+      - name: Build PR link content
+        if: ${{ steps.pr-comments.outputs.found == 'false' }}
+        id: pr-content
+        env:
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          PR_TITLE: ${{ github.event.pull_request.title }}
+          PR_URL: ${{ github.event.pull_request.html_url }}
         run: |
-          MESSAGE="${{ needs.test-and-build.result == 'success' && '✅ CI 通过!' || '❌ CI 失败!' }}"
+          POST_CONTENT=$(jq -cn \
+            --arg pr_number "$PR_NUMBER" \
+            --arg pr_title "$PR_TITLE" \
+            --arg pr_url "$PR_URL" \
+            '{"zh_cn":{"content":[[{"tag":"a","text":"\($pr_title) #\($pr_number)","href":$pr_url}]]}}')
+          echo "content=$POST_CONTENT" >> $GITHUB_OUTPUT
 
-          ADMIN_PUBLISHED="${{ needs.test-and-build.outputs.admin_needs_publish }}"
-          WWW_PUBLISHED="${{ needs.test-and-build.outputs.www_needs_publish }}"
+      # 首次部署：创建飞书话题
+      - name: Create Feishu thread (first deploy)
+        if: ${{ steps.pr-comments.outputs.found == 'false' }}
+        id: create-thread
+        uses: ./.github/actions/feishu-send
+        with:
+          app_id: ${{ secrets.FEISHU_APP_ID }}
+          app_secret: ${{ secrets.FEISHU_APP_SECRET }}
+          chat_id: ${{ secrets.FEISHU_CHAT_ID }}
+          msg_type: post
+          content: ${{ steps.pr-content.outputs.content }}
 
-          if [ "$ADMIN_PUBLISHED" = "true" ] || [ "$WWW_PUBLISHED" = "true" ]; then
-            MESSAGE="$MESSAGE
+      # 首次部署：回复 PR body
+      - name: Reply Feishu thread with PR body (first deploy)
+        if: ${{ steps.pr-comments.outputs.found == 'false' }}
+        uses: ./.github/actions/feishu-reply
+        with:
+          app_id: ${{ secrets.FEISHU_APP_ID }}
+          app_secret: ${{ secrets.FEISHU_APP_SECRET }}
+          message_id: ${{ steps.create-thread.outputs.message_id }}
+          content: ${{ github.event.pull_request.body || '(无描述)' }}
 
-          **📦 镜像发版:**"
-            if [ "$ADMIN_PUBLISHED" = "true" ]; then
-              MESSAGE="$MESSAGE
-          - Admin: \`${{ needs.test-and-build.outputs.admin_image_tag }}\`"
-            fi
-            if [ "$WWW_PUBLISHED" = "true" ]; then
-              MESSAGE="$MESSAGE
-          - WWW: \`${{ needs.test-and-build.outputs.www_image_tag }}\`"
-            fi
-          fi
+      # 首次部署：回复部署地址
+      - name: Reply Feishu thread with deploy URLs (first deploy)
+        if: ${{ steps.pr-comments.outputs.found == 'false' }}
+        uses: ./.github/actions/feishu-reply
+        with:
+          app_id: ${{ secrets.FEISHU_APP_ID }}
+          app_secret: ${{ secrets.FEISHU_APP_SECRET }}
+          message_id: ${{ steps.create-thread.outputs.message_id }}
+          content: |
+            ✅ 部署成功 (${{ needs.deploy.outputs.deploy_name }})
 
-          # 使用 heredoc 写入多行消息
-          echo "message<<EOF" >> $GITHUB_OUTPUT
-          echo "$MESSAGE" >> $GITHUB_OUTPUT
-          echo "EOF" >> $GITHUB_OUTPUT
+            📍 访问地址:
+            - Admin: ${{ needs.deploy.outputs.admin_url }}
+            - WWW: ${{ needs.deploy.outputs.www_url }}
 
-      - name: Comment PR
+      # 首次部署：发 PR comment（保存 message_id + 部署地址）
+      - name: Comment PR with deploy URLs (first deploy)
+        if: ${{ steps.pr-comments.outputs.found == 'false' }}
         uses: thollander/actions-comment-pull-request@v3
         with:
-          message: ${{ steps.build-message.outputs.message }}
-          reactions: ${{ needs.test-and-build.result == 'success' && 'rocket' || 'confused' }}
+          message: |
+            <!-- feishu_message_id: ${{ steps.create-thread.outputs.message_id }} -->
+            ## 🚀 部署成功
+
+            | 应用 | 地址 |
+            |------|------|
+            | Admin | ${{ needs.deploy.outputs.admin_url }} |
+            | WWW | ${{ needs.deploy.outputs.www_url }} |
+
+            📢 已在飞书群创建话题，后续更新将在该话题中通知。
+          comment-tag: deploy-urls
+          reactions: rocket
+
+      # ===========================================
+      # 后续部署：飞书回复重新部署通知
+      # ===========================================
+      - name: Reply Feishu thread with redeploy notice
+        if: ${{ steps.pr-comments.outputs.found == 'true' }}
+        uses: ./.github/actions/feishu-reply
+        with:
+          app_id: ${{ secrets.FEISHU_APP_ID }}
+          app_secret: ${{ secrets.FEISHU_APP_SECRET }}
+          message_id: ${{ steps.pr-comments.outputs.value }}
+          content: |
+            🔄 应用已重新部署 (${{ needs.deploy.outputs.deploy_name }})

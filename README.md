@@ -32,8 +32,34 @@
 
 ### 环境要求
 
-- Node.js 18+
+- Node.js 22+
 - [pnpm](https://pnpm.io) 10.x
+- [Docker](https://www.docker.com/)（用于本地数据库）
+
+### 启动本地数据库等服务
+
+项目使用 Docker Compose 管理依赖的服务，包括 PostgreSQL 数据库等。
+
+```bash
+# 启动数据库
+docker compose up -d
+
+# 查看数据库状态
+docker compose ps
+
+# 停止数据库
+docker compose down
+```
+
+Postgresql 数据库连接信息：
+
+| 参数 | 值 |
+|------|------|
+| Host | localhost |
+| Port | 5432 |
+| Database | haivivi |
+| User | postgres |
+| Password | 123456 |
 
 ### 安装依赖
 

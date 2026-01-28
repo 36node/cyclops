@@ -1,0 +1,25 @@
+# 用于验证 PR 是否包括 issue 链接
+
+name: Issue link verify
+
+on:
+  pull_request:
+    types: [edited, synchronize, opened, reopened]
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  pr-verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify Linked Ticket
+        uses: 36node/verify-linked-ticket-action@v1.1.0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          BASE_URL: ${{ secrets.ADVENTURER_BASE_URL }}
+          API_KEY: ${{ secrets.ADVENTURER_API_KEY }}
+        with:
+          message: '请添加 ticket 链接！'

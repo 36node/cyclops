@@ -9,6 +9,23 @@ export type I18nMiddlewareOptions = {
 };
 
 /**
+ * 检查是否为有效的 locale 字符串
+ * 排除 * 和空字符串等无效值
+ */
+function isValidLocale(locale: string): boolean {
+  if (!locale || locale === "*") {
+    return false;
+  }
+
+  try {
+    Intl.getCanonicalLocales(locale);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/**
  * 创建国际化中间件
  */
 export function createInternationalizationMiddleware(
@@ -22,17 +39,30 @@ export function createInternationalizationMiddleware(
     defaultLocale,
     urlMappingStrategy: "rewriteDefault",
     resolveLocaleFromRequest: (request: NextRequest) => {
-      const headers = Object.fromEntries(request.headers.entries());
-      const negotiator = new Negotiator({ headers });
-      const acceptedLanguages = negotiator.languages();
+      try {
+        const headers = Object.fromEntries(request.headers.entries());
+        const negotiator = new Negotiator({ headers });
+        const acceptedLanguages = negotiator.languages();
 
-      const matchedLocale = matchLocale(
-        acceptedLanguages,
-        localeArray,
-        defaultLocale
-      );
+        // 过滤掉无效的 locale 值（如 * 或空字符串）
+        const validLanguages = acceptedLanguages.filter(isValidLocale);
 
-      return matchedLocale;
+        // 如果没有有效的语言，使用默认语言
+        if (validLanguages.length === 0) {
+          return defaultLocale;
+        }
+
+        const matchedLocale = matchLocale(
+          validLanguages,
+          localeArray,
+          defaultLocale
+        );
+
+        return matchedLocale;
+      } catch {
+        // 发生任何错误时，返回默认语言
+        return defaultLocale;
+      }
     },
   });
 

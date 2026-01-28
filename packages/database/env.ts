@@ -8,7 +8,7 @@ export const env = () =>
         .url()
         .optional()
         .default(
-          "postgresql://placeholder:placeholder@localhost:5432/placeholder"
+          "postgresql://postgres:123456@localhost:5432/haivivi?schema=public"
         ),
     },
     runtimeEnv: {

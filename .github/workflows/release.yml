@@ -1,0 +1,144 @@
+name: Release
+
+on:
+  push:
+    branches:
+      - main
+
+permissions:
+  contents: write
+  pull-requests: write
+
+env:
+  HARBOR_DOMAIN: harbor.36node.com
+  HARBOR_PROJECT: haivivi
+
+jobs:
+  release-please:
+    runs-on: ubuntu-latest
+    outputs:
+      releases_created: ${{ steps.release.outputs.releases_created }}
+      admin_released: ${{ steps.release.outputs['apps/admin--release_created'] }}
+      admin_tag: ${{ steps.release.outputs['apps/admin--tag_name'] }}
+      www_released: ${{ steps.release.outputs['apps/www--release_created'] }}
+      www_tag: ${{ steps.release.outputs['apps/www--tag_name'] }}
+    steps:
+      - uses: googleapis/release-please-action@v4
+        id: release
+        with:
+          config-file: release-please-config.json
+          manifest-file: .release-please-manifest.json
+
+      - name: Debug outputs
+        run: |
+          echo "releases_created: ${{ steps.release.outputs.releases_created }}"
+          echo "admin released: ${{ steps.release.outputs['apps/admin--release_created'] }}"
+          echo "admin tag: ${{ steps.release.outputs['apps/admin--tag_name'] }}"
+          echo "www released: ${{ steps.release.outputs['apps/www--release_created'] }}"
+          echo "www tag: ${{ steps.release.outputs['apps/www--tag_name'] }}"
+
+  # ===========================================
+  # 发布 Admin Docker 镜像
+  # ===========================================
+  docker-admin:
+    needs: release-please
+    if: ${{ needs.release-please.outputs.admin_released == 'true' }}
+    runs-on: arc-runners-haivivi
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        run: |
+          pnpm config set registry http://verdaccio.verdaccio.svc.cluster.local:4873/
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build
+        run: pnpm turbo build:ci --filter=admin
+        env:
+          NODE_ENV: production
+          BUILD_STANDALONE: 'true'
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Login to Harbor
+        uses: docker/login-action@v3
+        with:
+          registry: ${{ env.HARBOR_DOMAIN }}
+          username: ${{ secrets.HARBOR_USERNAME }}
+          password: ${{ secrets.HARBOR_PASSWORD }}
+
+      - name: Extract version from tag
+        id: version
+        run: |
+          # admin-v1.0.0 -> 1.0.0
+          VERSION=$(echo "${{ needs.release-please.outputs.admin_tag }}" | sed 's/admin-v//')
+          echo "version=$VERSION" >> $GITHUB_OUTPUT
+
+      - name: Build and push admin image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: ./apps/admin/Dockerfile
+          push: true
+          tags: |
+            ${{ env.HARBOR_DOMAIN }}/${{ env.HARBOR_PROJECT }}/admin:${{ steps.version.outputs.version }}
+            ${{ env.HARBOR_DOMAIN }}/${{ env.HARBOR_PROJECT }}/admin:latest
+
+  # ===========================================
+  # 发布 WWW Docker 镜像
+  # ===========================================
+  docker-www:
+    needs: release-please
+    if: ${{ needs.release-please.outputs.www_released == 'true' }}
+    runs-on: arc-runners-haivivi
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        run: |
+          pnpm config set registry http://verdaccio.verdaccio.svc.cluster.local:4873/
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build
+        run: pnpm turbo build:ci --filter=www
+        env:
+          NODE_ENV: production
+          BUILD_STANDALONE: 'true'
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Login to Harbor
+        uses: docker/login-action@v3
+        with:
+          registry: ${{ env.HARBOR_DOMAIN }}
+          username: ${{ secrets.HARBOR_USERNAME }}
+          password: ${{ secrets.HARBOR_PASSWORD }}
+
+      - name: Extract version from tag
+        id: version
+        run: |
+          # www-v1.0.0 -> 1.0.0
+          VERSION=$(echo "${{ needs.release-please.outputs.www_tag }}" | sed 's/www-v//')
+          echo "version=$VERSION" >> $GITHUB_OUTPUT
+
+      - name: Build and push www image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: ./apps/www/Dockerfile
+          push: true
+          tags: |
+            ${{ env.HARBOR_DOMAIN }}/${{ env.HARBOR_PROJECT }}/www:${{ steps.version.outputs.version }}
+            ${{ env.HARBOR_DOMAIN }}/${{ env.HARBOR_PROJECT }}/www:latest
