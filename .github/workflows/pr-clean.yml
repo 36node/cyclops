@@ -1,0 +1,62 @@
+name: Clean PR deployments
+
+on:
+  pull_request:
+    types: [closed]
+
+env:
+  DEPLOY: pr-${{ github.event.pull_request.number }}
+  CLUSTER_DIR: ~/Workspace/36node-cluster
+  PR_CLEAN_PLAYBOOK: playbooks/sites/haivivi/uninstall.yaml
+
+jobs:
+  clean:
+    runs-on: arc-runners-haivivi
+    timeout-minutes: 30
+
+    steps:
+      - name: Checkout (for local actions)
+        uses: actions/checkout@v4
+
+      - name: Prepare SSH key
+        run: |
+          mkdir -p ~/.ssh
+          echo "${{ secrets.DEPLOY_KEY }}" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+
+      - name: Clean PR deployments
+        id: clean
+        run: |
+          ssh -i ~/.ssh/deploy_key \
+            -o StrictHostKeyChecking=no \
+            -p ${{ secrets.DEPLOY_PORT }} \
+            ${{ secrets.DEPLOY_USERNAME }}@${{ secrets.DEPLOY_HOST }} << 'ENDSSH'
+            cd ${{ env.CLUSTER_DIR }}
+            source .envrc
+            ansible-playbook ${{ env.PR_CLEAN_PLAYBOOK }} -e "deploy=${{ env.DEPLOY }}"
+          ENDSSH
+
+          if [ $? -eq 0 ]; then
+            echo "outcome=success" >> $GITHUB_OUTPUT
+          else
+            echo "outcome=failure" >> $GITHUB_OUTPUT
+            exit 1
+          fi
+
+          rm -f ~/.ssh/deploy_key
+
+      # 在飞书话题中通知清理结果
+      - name: Get Feishu message ID from PR comments
+        id: pr-comments
+        uses: ./.github/actions/pr-comment-data
+        with:
+          pattern: '<!-- feishu_message_id: ([\w-]+) -->'
+
+      - name: Notify Feishu thread
+        if: ${{ steps.pr-comments.outputs.found == 'true' }}
+        uses: ./.github/actions/feishu-reply
+        with:
+          app_id: ${{ secrets.FEISHU_APP_ID }}
+          app_secret: ${{ secrets.FEISHU_APP_SECRET }}
+          message_id: ${{ steps.pr-comments.outputs.value }}
+          content: ${{ steps.clean.outputs.outcome == 'success' && '🗑️ PR 已关闭，部署环境已清理' || '❌ 部署环境清理失败' }}

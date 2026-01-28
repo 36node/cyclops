@@ -7,7 +7,7 @@ export const env = createEnv({
     DEFAULT_LOCALE: z.string().default("zh"),
   },
   client: {
-    NEXT_PUBLIC_WWW_URL: z.url(),
+    NEXT_PUBLIC_WWW_URL: z.url().default("http://localhost:3000"),
   },
   runtimeEnv: {
     SITE_NAME: process.env.SITE_NAME,

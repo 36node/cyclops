@@ -1,9 +1,10 @@
 {
-  "name": "www",
+  "name": "@haivivi/www",
+  "version": "0.1.0",
   "private": true,
   "scripts": {
     "dev": "next dev -p 3001",
-    "build": "next build",
+    "build": "NODE_ENV=production next build",
     "build:ci": "next build --experimental-build-mode compile",
     "start": "next start",
     "analyze": "ANALYZE=true npm run build",
