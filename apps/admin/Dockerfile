@@ -1,5 +1,3 @@
-# syntax=docker/dockerfile:1
-
 # ===========================================
 # Admin Application Dockerfile
 # 用于 Next.js standalone 模式的生产镜像

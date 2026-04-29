@@ -1,7 +1,7 @@
-# Haivivi Next
+# Cyclops
 
 ## PROJECT DESCRIPTION
-- 这个项目是 Haivivi 公司的平台端，为主线产品提供管理中台、官网和 Api。
+- 这个项目是运维管理平台，为prometheus，alertmanager，harbor，ansible等基础设施，提供易于操作的一站式的管理界面。
 
 ## AI AGENT ROLE
 - [AI AGENT ROLE - What is the role of the AI agent? What is the goal of the AI agent? Example ↴]

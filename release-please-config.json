@@ -6,8 +6,8 @@
       "component": "admin",
       "changelog-path": "CHANGELOG.md"
     },
-    "apps/www": {
-      "component": "www",
+    "apps/runner": {
+      "component": "runner",
       "changelog-path": "CHANGELOG.md"
     }
   },

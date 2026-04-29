@@ -2,6 +2,9 @@ import withBundleAnalyzer from "@next/bundle-analyzer";
 import type { NextConfig } from "next";
 
 let nextConfig: NextConfig = {
+  // Prisma WASM 运行时无法被 Turbopack 解析，需标记为外部包
+  serverExternalPackages: ["@prisma/client"],
+
   images: {
     formats: ["image/avif", "image/webp"],
   },

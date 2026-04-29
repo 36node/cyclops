@@ -1,2 +1,4 @@
-@import "tailwindcss";
-@import "@repo/design/styles/globals.css";
+@import "@repo/ui/styles/globals.css";
+
+/* 扫描 admin 应用的源文件，确保任意值类（如 w-[70px]）能被编译 */
+@source "../**/*.{ts,tsx}";

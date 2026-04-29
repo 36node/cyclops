@@ -1,0 +1,38 @@
+[
+  {
+    "type": "sys",
+    "username": "admin",
+    "phone": "13800000001",
+    "name": "管理员",
+    "ns": "sys",
+    "roles": ["ADMIN"],
+    "labels": ["sys", "admin"]
+  },
+  {
+    "type": "sys",
+    "username": "operator",
+    "phone": "13800000002",
+    "name": "运营-张三",
+    "ns": "sys",
+    "roles": ["PRODUCT_OPERATOR"],
+    "labels": ["sys", "operator"]
+  },
+  {
+    "type": "sys",
+    "username": "cs01",
+    "phone": "13800000003",
+    "name": "客服-李四",
+    "ns": "sys",
+    "roles": ["CUSTOMER_SERVICE"],
+    "labels": ["sys", "cs"]
+  },
+  {
+    "type": "sys",
+    "username": "cs02",
+    "phone": "13800000004",
+    "name": "客服-王五",
+    "ns": "sys",
+    "roles": ["CUSTOMER_SERVICE"],
+    "labels": ["sys", "cs"]
+  }
+]
