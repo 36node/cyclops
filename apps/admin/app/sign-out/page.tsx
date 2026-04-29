@@ -1,6 +1,6 @@
 "use client";
 
-import { Button } from "@repo/design/components/ui/button";
+import { Button } from "@repo/ui";
 import { useEffect } from "react";
 
 const SignOutPage = () => {

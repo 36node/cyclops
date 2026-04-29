@@ -1,0 +1,35 @@
+{
+  "name": "@repo/services",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "main": "./index.ts",
+  "types": "./index.ts",
+  "exports": {
+    ".": "./index.ts",
+    "./cyclops": "./cyclops/index.ts",
+    "./cyclops/*": "./cyclops/*.ts"
+  },
+  "scripts": {
+    "clean": "git clean -xdf .cache .turbo node_modules",
+    "typecheck": "tsc -p tsconfig.json --noEmit"
+  },
+  "dependencies": {
+    "@36node/auth-sdk": "^2.25.0",
+    "@bull-board/api": "^7.0.0",
+    "@bull-board/hono": "^7.0.0",
+    "@hono/node-server": "^2.0.0",
+    "@repo/db": "workspace:*",
+    "@repo/lib": "workspace:*",
+    "@repo/mq": "workspace:*",
+    "@t3-oss/env-nextjs": "^0.13.8",
+    "bullmq": "^5.76.3",
+    "hono": "^4.12.15",
+    "nanoid": "^5.1.6",
+    "zod": "^4.3.6"
+  },
+  "devDependencies": {
+    "@repo/typescript-config": "workspace:*",
+    "typescript": "^5.9.3"
+  }
+}

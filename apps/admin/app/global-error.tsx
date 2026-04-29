@@ -1,7 +1,7 @@
 "use client";
 
-import { Button } from "@repo/design/components/ui/button";
-import { fonts } from "@repo/design/lib/fonts";
+import { Button } from "@repo/ui";
+import { fonts } from "@repo/ui/lib/fonts";
 import type NextError from "next/error";
 
 type GlobalErrorProperties = {

@@ -1,24 +1,24 @@
-## Description
+## 描述
 
-Please provide a brief description of the changes introduced in this pull request.
+请简要描述本次 PR 引入的变更。
 
-## Related Issues
+## 关联 Issue
 
 Closes #<issue_number>
 
-## Checklist
+## 自查清单
 
-- [ ] My code follows the code style of this project.
-- [ ] I have performed a self-review of my code.
-- [ ] I have commented my code, particularly in hard-to-understand areas.
-- [ ] I have updated the documentation, if necessary.
-- [ ] I have added tests that prove my fix is effective or my feature works.
-- [ ] New and existing tests pass locally with my changes.
+- [ ] 代码风格符合项目规范
+- [ ] 已完成代码自审
+- [ ] 已在难以理解的地方添加注释
+- [ ] 已更新相关文档（如有必要）
+- [ ] 已添加测试以验证修复或功能有效
+- [ ] 本地运行新增及现有测试均通过
 
-## Screenshots (if applicable)
+## 截图（如适用）
 
-<!-- Add screenshots to help explain your changes, especially if this is a UI-related PR. -->
+<!-- 如果是 UI 相关的变更，请添加截图以便说明。 -->
 
-## Additional Notes
+## 补充说明
 
-<!-- Add any additional information or context about the pull request here. -->
+<!-- 在此添加任何额外的信息或上下文。 -->

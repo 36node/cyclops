@@ -263,9 +263,10 @@ $RECYCLE.BIN/
 # AI Rules
 .cursorrules
 .github/copilot-instructions.md
+.cursor/
 
 # Database
-packages/database/generated
+packages/db/generated
 
 # react.email
 .react-email
@@ -282,3 +283,9 @@ packages/database/generated
 *.secret
 .secret
 .secrets
+
+# pnpm store
+.pnpm-store
+
+# Local docs
+docs/

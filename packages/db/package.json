@@ -1,0 +1,35 @@
+{
+  "name": "@repo/db",
+  "version": "0.0.0",
+  "type": "module",
+  "main": "./index.ts",
+  "types": "./index.ts",
+  "exports": {
+    ".": "./index.ts"
+  },
+  "scripts": {
+    "analyze": "prisma generate",
+    "postinstall": "prisma generate",
+    "build": "prisma generate",
+    "build:ci": "prisma generate",
+    "clean": "git clean -xdf .cache .turbo dist node_modules",
+    "migrate:push": "prisma db push",
+    "migrate:push:force": "prisma db push --force-reset",
+    "migrate:deploy": "prisma db push",
+    "prisma": "prisma",
+    "studio": "prisma studio",
+    "typecheck": "tsc -p tsconfig.json --noEmit"
+  },
+  "dependencies": {
+    "@prisma/client": "6.19.0",
+    "dotenv": "^16.4.0",
+    "zod": "^4.3.6"
+  },
+  "devDependencies": {
+    "@repo/typescript-config": "workspace:*",
+    "@types/node": "24.10.1",
+    "prisma": "6.19.0",
+    "tsx": "^4.19.0",
+    "typescript": "^5.9.3"
+  }
+}

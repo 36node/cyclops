@@ -7,6 +7,7 @@
     "build": {
       "dependsOn": ["^build", "test"],
       "outputs": [
+        "dist/**",
         ".next/**",
         "!.next/cache/**",
         "**/generated/**",
@@ -17,6 +18,7 @@
     "build:ci": {
       "dependsOn": ["^build:ci"],
       "outputs": [
+        "dist/**",
         ".next/**",
         "!.next/cache/**",
         "**/generated/**",
@@ -26,6 +28,15 @@
     },
     "test": {
       "dependsOn": ["^test"]
+    },
+    "test:e2e": {
+      "cache": false
+    },
+    "test:report": {
+      "cache": false
+    },
+    "typecheck": {
+      "dependsOn": ["^typecheck"]
     },
     "analyze": {
       "dependsOn": ["^analyze"]

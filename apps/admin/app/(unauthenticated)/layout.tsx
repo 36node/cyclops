@@ -1,4 +1,4 @@
-import { ModeToggle } from "@repo/design/components/mode-toggle";
+import { ModeToggle } from "@repo/ui";
 import { CommandIcon } from "lucide-react";
 import type { ReactNode } from "react";
 

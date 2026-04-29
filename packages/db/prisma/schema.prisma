@@ -1,0 +1,51 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client"
+  output   = "../generated"
+}
+
+datasource db {
+  provider = "mongodb"
+  url      = env("DATABASE_URL")
+}
+
+// ============================================
+// 异步任务执行
+// ============================================
+
+enum TaskType {
+  CONTAINER_IMAGE_PUSH    @map("container-image-push")
+  ANSIBLE_PLAYBOOK_APPLY  @map("ansible-playbook-apply")
+}
+
+enum TaskStatus {
+  PENDING    @map("pending")
+  RUNNING    @map("running")
+  SUCCEEDED  @map("succeeded")
+  ERROR      @map("error")
+}
+
+/// 任务历史与状态
+model Task {
+  id         String     @id @default(cuid()) @map("_id")
+  jobId      String
+  type       TaskType
+  parameters Json
+  status     TaskStatus @default(PENDING)
+  startedAt  DateTime?
+  finishedAt DateTime?
+  createdAt  DateTime   @default(now())
+  updatedAt  DateTime   @updatedAt
+  log        TaskLog?
+}
+
+/// 任务审计日志
+model TaskLog {
+  taskId    String   @id @map("_id")
+  logs      Json
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  task      Task     @relation(fields: [taskId], references: [id])
+}

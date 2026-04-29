@@ -1,32 +1,6 @@
-# Haivivi Next
+# Cyclops
 
-基于 [next-forge](https://github.com/haydenbleasel/next-forge) 构建的 Monorepo 项目。
-
-## 项目结构
-
-```
-.
-├── apps/
-│   ├── admin/          # 管理后台应用
-│   └── www/            # 营销网站（支持国际化）
-├── packages/
-│   ├── database/       # 数据库（Prisma ORM）
-│   ├── design/         # UI 组件库（shadcn/ui + Storybook）
-│   ├── i18n/           # 国际化工具
-│   ├── next-config/    # Next.js 共享配置
-│   ├── seo/            # SEO 元数据与 JSON-LD
-│   └── typescript-config/  # TypeScript 共享配置
-└── turbo/
-    └── generators/     # Turborepo 代码生成器
-```
-
-## 技术栈
-
-- **框架**: Next.js 15 (App Router)
-- **包管理**: pnpm + Turborepo
-- **UI**: Tailwind CSS + shadcn/ui
-- **数据库**: Prisma
-- **国际化**: 支持中文、英文、德语、法语、西班牙语、葡萄牙语
+基于 [next-forge](https://github.com/haydenbleasel/next-forge) 构建的 pnpm + Turborepo Monorepo 项目。
 
 ## 快速开始
 
@@ -34,90 +8,7 @@
 
 - Node.js 22+
 - [pnpm](https://pnpm.io) 10.x
-- [Docker](https://www.docker.com/)（用于本地数据库）
-
-### 启动本地数据库等服务
-
-项目使用 Docker Compose 管理依赖的服务，包括 PostgreSQL 数据库等。
-
-```bash
-# 启动数据库
-docker compose up -d
-
-# 查看数据库状态
-docker compose ps
-
-# 停止数据库
-docker compose down
-```
-
-Postgresql 数据库连接信息：
-
-| 参数 | 值 |
-|------|------|
-| Host | localhost |
-| Port | 5432 |
-| Database | haivivi |
-| User | postgres |
-| Password | 123456 |
-
-### 安装依赖
-
-```bash
-pnpm install
-```
-
-### 开发
-
-```bash
-# 启动所有应用
-pnpm dev
-
-# 启动数据库管理界面
-pnpm db:studio
-
-# 启动 Storybook
-pnpm storybook
-```
-
-### 构建
-
-```bash
-pnpm build
-```
-
-### 代码检查
-
-```bash
-# 检查代码规范
-pnpm check
-
-# 自动修复
-pnpm fix
-
-# 运行测试
-pnpm test
-```
-
-## 常用命令
-
-| 命令 | 说明 |
-|------|------|
-| `pnpm dev` | 启动开发服务器 |
-| `pnpm build` | 构建所有应用 |
-| `pnpm check` | 代码规范检查 |
-| `pnpm fix` | 自动修复代码规范 |
-| `pnpm test` | 运行测试 |
-| `pnpm db:studio` | 启动 Prisma Studio |
-| `pnpm storybook` | 启动 Storybook |
-| `pnpm translate` | 翻译国际化文件 |
-| `pnpm bump-deps` | 更新依赖版本 |
-| `pnpm bump-ui` | 更新 shadcn/ui 组件 |
-| `pnpm clean` | 清理 node_modules |
-
-## 首次初始化
-
-首次克隆项目后，需要执行以下步骤：
+- [Docker](https://www.docker.com/)（用于本地 MongoDB 和 Redis）
 
 ### 1. 安装依赖
 
@@ -125,99 +16,203 @@ pnpm test
 pnpm install
 ```
 
-安装完成后会提示一些构建脚本被忽略，这是正常的，因为项目已在 `package.json` 中配置了 `onlyBuiltDependencies`：
-
-```json
-{
-  "pnpm": {
-    "onlyBuiltDependencies": [
-      "@prisma/engines",
-      "bufferutil",
-      "core-js-pure",
-      "esbuild",
-      "prisma",
-      "sharp"
-    ]
-  }
-}
-```
-
-### 2. 启动本地数据库
-
-项目使用 Docker 运行 PostgreSQL：
+### 2. 启动本地基础服务
 
 ```bash
-docker-compose up -d
+docker compose up -d
 ```
 
-数据库连接信息：
-- 主机：`localhost`
-- 端口：`5432`
-- 用户名：`postgres`
-- 密码：`123456`
-- 数据库名：`cyclops`
+本地服务连接信息：
 
-### 3. 配置环境变量
+| 服务 | 地址 | 默认用途 |
+| --- | --- | --- |
+| MongoDB | `mongodb://localhost:27017/cyclops-local?directConnection=true` | 数据库 |
+| Redis | `redis://localhost:6379` | BullMQ 队列 |
 
-复制示例环境变量文件：
+### 3. 初始化数据库
 
 ```bash
-cp apps/admin/.env.local.xx apps/admin/.env.local
-cp apps/www/.env.local.xx apps/www/.env.local
+pnpm db:migrate
 ```
 
-> **注意**：`.env.local` 被 `.gitignore` 忽略，不会提交到仓库。
+该命令会通过 `prisma db push` 同步 `packages/db/prisma/schema.prisma`，并生成 Prisma Client。
 
-### 4. 生成 Prisma 客户端
-
-构建前必须先生成 Prisma 客户端代码：
+### 4. 启动开发服务
 
 ```bash
-pnpm -C packages/database prisma generate
+pnpm dev
 ```
 
-或者直接运行完整构建（会自动生成）：
+该命令通过 Turborepo 启动带有 `dev` 脚本的工作区：
+
+| 应用 | 地址/说明 |
+| --- | --- |
+| Admin 管理后台 | http://localhost:3000 |
+| Runner 任务执行器 | BullMQ worker |
+
+也可以单独启动某个应用或辅助服务：
+
+```bash
+pnpm --filter admin dev
+pnpm --filter runner dev
+pnpm mq:board
+pnpm db:studio
+```
+
+- Prisma Studio 默认地址为 http://localhost:5555
+- Bull Board 默认地址为 http://localhost:5566
+
+## 项目结构
+
+```text
+.
+├── apps/
+│   ├── admin/              # 管理后台应用（Next.js App Router，端口 3000）
+│   └── runner/             # 异步任务执行器（BullMQ worker）
+├── packages/
+│   ├── db/                 # Prisma schema、Prisma Client 和数据库入口
+│   ├── lib/                # 通用工具函数
+│   ├── mq/                 # BullMQ 队列封装和 Bull Board
+│   ├── next-config/        # Next.js 共享配置
+│   ├── services/           # 业务服务层、认证封装和 Cyclops 服务出口
+│   ├── typescript-config/  # TypeScript 共享配置
+│   └── ui/                 # UI 组件库（shadcn/ui + Storybook）
+├── docker-compose.yaml     # 本地 MongoDB + Redis
+├── pnpm-workspace.yaml     # pnpm workspace 配置
+└── turbo.json              # Turborepo task pipeline
+```
+
+## 架构概览
+
+```text
+┌─────────────────┐       ┌─────────────────┐
+│   apps/admin    │       │   apps/runner   │
+│   Next.js 16    │       │   MQ worker     │
+└────────┬────────┘       └────────┬────────┘
+         │                         │
+         ▼                         ▼
+┌───────────────────────────────────────────┐
+│             packages/services             │
+│  auth/*、cyclops/db、cyclops/mq 等业务出口 │
+└───────────────┬─────────────────┬─────────┘
+                │                 │
+                ▼                 ▼
+        ┌──────────────┐   ┌──────────────┐
+        │ packages/db  │   │ packages/mq  │
+        │ Prisma       │   │ BullMQ       │
+        └──────┬───────┘   └──────┬───────┘
+               ▼                  ▼
+        ┌──────────────┐   ┌──────────────┐
+        │   MongoDB    │   │    Redis     │
+        └──────────────┘   └──────────────┘
+```
+
+**关键设计原则：**
+
+- 上层应用通过 `@repo/services` 复用认证、数据库和队列能力
+- `@repo/db` 和 `@repo/mq` 作为底层基础设施包，不直接暴露给前端页面使用
+- Runner 通过 `@repo/services/cyclops` 创建 worker，消费 Redis 中的 BullMQ 任务
+- 当前没有独立的内部 API 服务，服务层在工作区内直接复用
+
+## 技术栈
+
+- **框架**: Next.js 16 (App Router)、React 19
+- **包管理与构建**: pnpm 10、Turborepo、tsup
+- **UI**: Tailwind CSS 4、shadcn/ui、Radix UI、Storybook
+- **数据库**: MongoDB 8、Prisma 6
+- **任务队列**: Redis 7、BullMQ、Bull Board
+- **质量工具**: TypeScript、Ultracite、Vitest、Playwright
+
+## 数据库与队列
+
+### 数据库开发
+
+编辑 `packages/db/prisma/schema.prisma` 后同步 schema：
+
+```bash
+pnpm db:migrate
+```
+
+常用数据库命令：
+
+| 命令 | 说明 |
+| --- | --- |
+| `pnpm db:push` | 直接执行 `prisma db push` |
+| `pnpm db:push:force` | 强制重置数据库并同步 Prisma schema |
+| `pnpm db:migrate` | 同步 Prisma schema（当前等同于 `db push`） |
+| `pnpm db:studio` | 启动 Prisma Studio |
+
+默认数据库地址来自 `DATABASE_URL`，未设置时使用 `mongodb://localhost:27017/cyclops-local?directConnection=true`。
+
+### 队列开发
+
+`packages/mq` 封装 BullMQ 队列能力，默认使用：
+
+- `REDIS_URL=redis://localhost:6379`
+- `BULL_QUEUE_NAME=cyclops`
+- `PORT=5566`（Bull Board）
+
+启动 Bull Board：
+
+```bash
+pnpm mq:board
+```
+
+## 常用命令
+
+| 命令 | 说明 |
+| --- | --- |
+| `pnpm dev` | 启动所有带 `dev` 脚本的工作区 |
+| `pnpm build` | 构建所有应用和包 |
+| `pnpm build:ci` | CI 构建入口 |
+| `pnpm check` | 代码规范检查 |
+| `pnpm fix` | 自动修复代码规范问题 |
+| `pnpm typecheck` | 运行 TypeScript 类型检查 |
+| `pnpm test` | 运行单元测试 |
+| `pnpm test:e2e` | 运行 Admin E2E 测试 |
+| `pnpm test:report` | 查看 Playwright 测试报告 |
+| `pnpm storybook` | 启动 UI Storybook |
+| `pnpm analyze` | 运行分析任务 |
+| `pnpm boundaries` | 运行工作区边界检查 |
+
+## 环境变量
+
+| 变量 | 默认值 | 说明 |
+| --- | --- | --- |
+| `DATABASE_URL` | `mongodb://localhost:27017/cyclops-local?directConnection=true` | Prisma 数据库连接 |
+| `REDIS_URL` | `redis://localhost:6379` | BullMQ Redis 连接 |
+| `BULL_QUEUE_NAME` | `cyclops` | BullMQ 队列名称 |
+| `BULL_BOARD_BASE_PATH` | 空字符串 | Bull Board 挂载路径 |
+| `BULL_BOARD_READ_ONLY_MODE` | `false` | Bull Board 是否只读 |
+| `STARTGATE_ENDPOINT` | `https://auth.cyclops-uat.36node.com` | Stargate 认证服务端点 |
+| `STARTGATE_API_KEY` | `abcdefg` | Stargate API Key |
+| `STARGATE_JWT_SECRET` | `abcdefg` | Stargate JWT 签名密钥 |
+
+生产环境请通过部署平台注入真实值。
+
+## 构建与部署
+
+本地构建：
 
 ```bash
 pnpm build
 ```
 
-## 开发与构建命令
+CI/CD 构建：
 
-### 命令说明
-
-| 命令 | 说明 | 需要 `.env.local` |
-|------|------|-------------------|
-| `pnpm dev` | 启动开发服务器（热更新） | ✅ 需要 |
-| `pnpm build` | 生产构建（完整模式） | ✅ 需要 |
-| `pnpm build:ci` | 生产构建（仅编译模式，CI 专用） | ❌ 不需要 |
-
-### 使用场景
-
-**`pnpm dev`** — 日常开发（最常用）
-- 启动开发服务器，支持热更新
-- 需要配置 `.env.local` 环境变量
-- 访问 http://localhost:3000 (admin) 或 http://localhost:3001 (www)
-
-**`pnpm build`** — 本地生产构建
-- 执行完整的 `next build`，包括静态页面生成
-- 需要完整的环境变量配置
-- 用于本地测试生产构建
-
-**`pnpm build:ci`** — CI/CD 专用构建
-- 使用 `--experimental-build-mode compile` 仅编译代码
-- 不需要环境变量，适合 CI 环境
-- 生成 standalone 产物用于 Docker 镜像打包
-
-### 为什么 CI 使用 `build:ci`？
-
-项目采用 Next.js standalone 部署模式：
-
-```
-CI 构建 (build:ci)  →  Docker 镜像  →  K8s Pod 运行时注入环境变量
+```bash
+pnpm build:ci
 ```
 
-- **CI 环境**没有 `.env.local`，所以使用 `compile` 模式跳过静态页面生成
-- **K8s 运行时**通过 ConfigMap/Secrets 注入环境变量，页面动态渲染（SSR）
-- 这是 Next.js 推荐的 CI/CD 最佳实践
+项目采用各工作区自己的 Dockerfile 构建镜像：
 
+- `apps/admin/Dockerfile` 构建 Next.js 管理后台
+- `apps/runner/Dockerfile` 构建 Node.js worker
+- `packages/db/Dockerfile` 可用于运行 Prisma Studio
+- `packages/mq/Dockerfile` 可用于运行 Bull Board
+
+CI 构建使用 `build:ci`，其中 Admin 使用 Next.js `compile` 模式，Runner 使用 `tsup` 打包。
+
+## License
+
+Private

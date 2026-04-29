@@ -63,7 +63,7 @@ const setupEnvironmentVariables = async () => {
     { source: join("apps", "app"), target: ".env.local" },
     { source: join("apps", "web"), target: ".env.local" },
     { source: join("packages", "cms"), target: ".env.local" },
-    { source: join("packages", "database"), target: ".env" },
+    { source: join("packages", "db"), target: ".env" },
     { source: join("packages", "internationalization"), target: ".env.local" },
   ];
 
@@ -80,7 +80,7 @@ const setupOrm = async (packageManager: string) => {
     "run",
     "build",
     filterCommand,
-    "@repo/database",
+    "@repo/db",
   ].join(" ");
 
   await exec(command, execSyncOpts);

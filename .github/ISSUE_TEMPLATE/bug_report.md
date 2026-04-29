@@ -1,31 +1,27 @@
 ---
-name: Bug report
-about: Create a report to help us improve
+name: Bug 报告
+about: 提交 Bug 以帮助我们改进
 title: ''
 labels: bug
 assignees: ''
 
 ---
 
-**Describe the bug**
-A clear and concise description of what the bug is.
+**描述 Bug**
+清晰简洁地描述该 Bug 是什么。
 
-**next-forge version**
-I am using version ...
+**复现步骤**
+1. 进入 '...'
+2. 点击 '...'
+3. 滚动到 '...'
+4. 出现错误
 
-**To Reproduce**
-Steps to reproduce the behavior:
-1. Go to '...'
-2. Click on '....'
-3. Scroll down to '....'
-4. See error
+**期望行为**
+清晰简洁地描述你期望发生的行为。
 
-**Expected behavior**
-A clear and concise description of what you expected to happen.
+**截图**
+如适用，请添加截图以帮助说明问题。
 
-**Screenshots**
-If applicable, add screenshots to help explain your problem.
-
-**Desktop (please complete the following information):**
- - OS: [e.g. MacOS]
- - Browser [e.g. chrome v130, safari]
+**环境信息：**
+ - 操作系统：[例如 MacOS]
+ - 浏览器：[例如 Chrome v130、Safari]
