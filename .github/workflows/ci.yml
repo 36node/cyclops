@@ -1,0 +1,217 @@
+name: CI
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    types: [opened, reopened, synchronize]
+    branches:
+      - main
+      - 'milestone/*'
+      - 'release/*'
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  HARBOR_DOMAIN: harbor.36node.com
+  HARBOR_PROJECT: cyclops
+
+  # =====================================================
+  # Turbo 远程缓存配置
+  # TURBO_API, TURBO_TOKEN, TURBO_TEAM 已在 self-hosted runner 中预设
+  # 参考: cluster/playbooks/sites/arc/deploy-haivivi.yaml
+  # =====================================================
+
+jobs:
+  # ===========================================
+  # Job 1: 构建 + 测试
+  # ===========================================
+  test:
+    runs-on: arc-runners-haivivi
+    timeout-minutes: 30
+
+    services:
+      mongodb:
+        image: mongo:8
+        ports:
+          - 27017:27017
+        options: >-
+          --health-cmd "mongosh --eval 'db.runCommand({ ping: 1 })'"
+          --health-interval 2s
+          --health-timeout 3s
+          --health-retries 10
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 2s
+          --health-timeout 3s
+          --health-retries 10
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          fetch-depth: 0
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Push database schema
+        run: pnpm db:migrate
+        env:
+          DATABASE_URL: mongodb://localhost:27017/cyclops-test?directConnection=true
+
+      # ===========================================
+      # 代码质量检查
+      # ===========================================
+      - name: Code check
+        run: npm run check
+
+      # ===========================================
+      # 类型检查
+      # ===========================================
+      - name: Typecheck
+        run: npm run typecheck
+
+      # ===========================================
+      # 构建 - 期望命中 docker 的 Turbo 远程缓存
+      # ===========================================
+      # - name: Build
+      #   run: pnpm turbo build:ci --summarize
+      #   env:
+      #     NODE_ENV: production
+      #     BUILD_STANDALONE: 'true'
+
+      # ===========================================
+      # 单元测试
+      # ===========================================
+      - name: Test
+        run: pnpm turbo test
+        env:
+          NODE_ENV: test
+
+  # ===========================================
+  # Job 2: 构建 + Docker 镜像推送（与 Job 1 并行）
+  # ===========================================
+  docker:
+    if: github.actor != 'dependabot[bot]'
+    runs-on: arc-runners-haivivi
+    timeout-minutes: 30
+
+    outputs:
+      admin_image_tag: ${{ steps.meta-admin.outputs.version }}
+      runner_image_tag: ${{ steps.meta-runner.outputs.version }}
+      db_image_tag: ${{ steps.meta-db.outputs.version }}
+      mq_image_tag: ${{ steps.meta-mq.outputs.version }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          fetch-depth: 0
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      # ===========================================
+      # 构建 - 利用 Turbo 远程缓存
+      # ===========================================
+      - name: Build
+        run: pnpm turbo build:ci --summarize
+        env:
+          NODE_ENV: production
+          BUILD_STANDALONE: 'true'
+
+      # ===========================================
+      # Docker 构建并推送
+      # ===========================================
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+        with:
+          driver: docker-container
+
+      - name: Login to Harbor
+        uses: docker/login-action@v3
+        with:
+          registry: ${{ env.HARBOR_DOMAIN }}
+          username: ${{ secrets.HARBOR_USERNAME }}
+          password: ${{ secrets.HARBOR_PASSWORD }}
+
+      - name: Docker meta for admin
+        id: meta-admin
+        uses: docker/metadata-action@v5
+        with:
+          images: ${{ env.HARBOR_DOMAIN }}/${{ env.HARBOR_PROJECT }}/admin
+          tags: |
+            type=ref,event=branch
+            type=ref,event=pr
+            type=semver,pattern={{version}}
+            type=sha
+
+      - name: Docker meta for runner
+        id: meta-runner
+        uses: docker/metadata-action@v5
+        with:
+          images: ${{ env.HARBOR_DOMAIN }}/${{ env.HARBOR_PROJECT }}/runner
+          tags: |
+            type=ref,event=branch
+            type=ref,event=pr
+            type=semver,pattern={{version}}
+            type=sha
+
+      - name: Docker meta for db
+        id: meta-db
+        uses: docker/metadata-action@v5
+        with:
+          images: ${{ env.HARBOR_DOMAIN }}/${{ env.HARBOR_PROJECT }}/db
+          tags: |
+            type=ref,event=branch
+            type=ref,event=pr
+            type=semver,pattern={{version}}
+            type=sha
+
+      - name: Docker meta for mq
+        id: meta-mq
+        uses: docker/metadata-action@v5
+        with:
+          images: ${{ env.HARBOR_DOMAIN }}/${{ env.HARBOR_PROJECT }}/mq
+          tags: |
+            type=ref,event=branch
+            type=ref,event=pr
+            type=semver,pattern={{version}}
+            type=sha
+
+      - name: Build and push images (parallel)
+        uses: docker/bake-action@v6
+        with:
+          source: .
+          files: docker-bake.hcl
+          push: true
+        env:
+          ADMIN_TAGS: ${{ steps.meta-admin.outputs.tags }}
+          RUNNER_TAGS: ${{ steps.meta-runner.outputs.tags }}
+          DB_TAGS: ${{ steps.meta-db.outputs.tags }}
+          MQ_TAGS: ${{ steps.meta-mq.outputs.tags }}
+
+      # ===========================================
+      # 构建结果摘要
+      # ===========================================
+      - name: Build summary
+        if: always()
+        run: |
+          echo "## 📦 构建结果" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "| 应用 | 镜像地址 |" >> $GITHUB_STEP_SUMMARY
+          echo "|------|----------|" >> $GITHUB_STEP_SUMMARY
+          echo "| Admin | \`${{ env.HARBOR_DOMAIN }}/${{ env.HARBOR_PROJECT }}/admin:${{ steps.meta-admin.outputs.version }}\` |" >> $GITHUB_STEP_SUMMARY
+          echo "| Runner | \`${{ env.HARBOR_DOMAIN }}/${{ env.HARBOR_PROJECT }}/runner:${{ steps.meta-runner.outputs.version }}\` |" >> $GITHUB_STEP_SUMMARY
+          echo "| DB | \`${{ env.HARBOR_DOMAIN }}/${{ env.HARBOR_PROJECT }}/db:${{ steps.meta-db.outputs.version }}\` |" >> $GITHUB_STEP_SUMMARY
+          echo "| MQ | \`${{ env.HARBOR_DOMAIN }}/${{ env.HARBOR_PROJECT }}/mq:${{ steps.meta-mq.outputs.version }}\` |" >> $GITHUB_STEP_SUMMARY
