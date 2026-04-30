@@ -14,8 +14,6 @@
     "check": "ultracite check",
     "fix": "ultracite fix",
     "test": "turbo test",
-    "test:e2e": "turbo test:e2e",
-    "test:report": "turbo test:report",
     "typecheck": "turbo typecheck",
     "analyze": "turbo analyze",
     "translate": "turbo translate",
@@ -29,14 +27,12 @@
     "db:studio": "pnpm --filter @repo/db studio",
     "mq:board": "pnpm --filter @repo/mq board",
     "storybook": "pnpm -C packages/ui storybook",
-    "postinstall": "playwright install chromium",
     "prepare": "husky"
   },
   "devDependencies": {
     "@auto-it/first-time-contributor": "^11.3.6",
     "@biomejs/biome": "2.3.8",
     "@larksuiteoapi/node-sdk": "^1.62.1",
-    "@playwright/test": "^1.59.1",
     "@repo/typescript-config": "workspace:*",
     "@turbo/gen": "^2.9.6",
     "@types/node": "^24.12.2",

@@ -121,7 +121,7 @@ pnpm db:studio
 - **UI**: Tailwind CSS 4、shadcn/ui、Radix UI、Storybook
 - **数据库**: MongoDB 8、Prisma 6
 - **任务队列**: Redis 7、BullMQ、Bull Board
-- **质量工具**: TypeScript、Ultracite、Vitest、Playwright
+- **质量工具**: TypeScript、Ultracite、Vitest
 
 ## 数据库与队列
 
@@ -169,8 +169,6 @@ pnpm mq:board
 | `pnpm fix` | 自动修复代码规范问题 |
 | `pnpm typecheck` | 运行 TypeScript 类型检查 |
 | `pnpm test` | 运行单元测试 |
-| `pnpm test:e2e` | 运行 Admin E2E 测试 |
-| `pnpm test:report` | 查看 Playwright 测试报告 |
 | `pnpm storybook` | 启动 UI Storybook |
 | `pnpm analyze` | 运行分析任务 |
 | `pnpm boundaries` | 运行工作区边界检查 |
