@@ -183,21 +183,9 @@ importers:
 
   packages/mq:
     dependencies:
-      '@bull-board/api':
-        specifier: ^7.0.0
-        version: 7.0.0(@bull-board/ui@7.0.0)
-      '@bull-board/hono':
-        specifier: ^7.0.0
-        version: 7.0.0(hono@4.12.15)
-      '@hono/node-server':
-        specifier: ^2.0.0
-        version: 2.0.0(hono@4.12.15)
       bullmq:
         specifier: ^5.76.3
         version: 5.76.3
-      hono:
-        specifier: ^4.12.15
-        version: 4.12.15
       ioredis:
         specifier: ^5.10.1
         version: 5.10.1

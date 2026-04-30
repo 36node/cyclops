@@ -10,13 +10,9 @@ variable "DB_TAGS" {
   default = ""
 }
 
-variable "MQ_TAGS" {
-  default = ""
-}
-
 # 默认构建所有目标
 group "default" {
-  targets = ["admin", "runner", "db", "mq"]
+  targets = ["admin", "runner", "db"]
 }
 
 target "admin" {
@@ -35,10 +31,4 @@ target "db" {
   context    = "."
   dockerfile = "packages/db/Dockerfile"
   tags       = DB_TAGS != "" ? split("\n", trimspace(DB_TAGS)) : []
-}
-
-target "mq" {
-  context    = "."
-  dockerfile = "packages/mq/Dockerfile"
-  tags       = MQ_TAGS != "" ? split("\n", trimspace(MQ_TAGS)) : []
 }

@@ -13,6 +13,16 @@ services:
     volumes:
       - cyclops_redis_data:/data
 
+  bull-board:
+    image: docker.io/venatum/bull-board:3.3
+    ports:
+      - 5566:3000
+    environment:
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+    depends_on:
+      - redis
+
 volumes:
   cyclops_mongodb_data:
   cyclops_redis_data:

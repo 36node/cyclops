@@ -6,20 +6,14 @@
   "main": "./index.ts",
   "types": "./index.ts",
   "exports": {
-    ".": "./index.ts",
-    "./board": "./board.ts"
+    ".": "./index.ts"
   },
   "scripts": {
-    "board": "tsx board.ts",
     "clean": "git clean -xdf .cache .turbo dist node_modules",
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
   "dependencies": {
-    "@bull-board/api": "^7.0.0",
-    "@bull-board/hono": "^7.0.0",
-    "@hono/node-server": "^2.0.0",
     "bullmq": "^5.76.3",
-    "hono": "^4.12.15",
     "ioredis": "^5.10.1"
   },
   "devDependencies": {
