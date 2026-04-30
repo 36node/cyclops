@@ -15,6 +15,7 @@ RUN addgroup --system --gid 1001 nodejs && \
 # Requires turbo build to run before docker build so apps/runner/dist exists.
 COPY apps/runner/package.json ./package.json
 COPY apps/runner/dist ./dist
+COPY packages/db/generated ./dist
 
 RUN chown -R runner:nodejs /app
 

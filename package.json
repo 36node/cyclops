@@ -25,7 +25,6 @@
     "db:push:force": "pnpm --filter @repo/db migrate:push:force",
     "db:migrate": "pnpm --filter @repo/db migrate:deploy",
     "db:studio": "pnpm --filter @repo/db studio",
-    "mq:board": "pnpm --filter @repo/mq board",
     "storybook": "pnpm -C packages/ui storybook",
     "prepare": "husky"
   },

@@ -109,7 +109,6 @@ jobs:
       admin_image_tag: ${{ steps.meta-admin.outputs.version }}
       runner_image_tag: ${{ steps.meta-runner.outputs.version }}
       db_image_tag: ${{ steps.meta-db.outputs.version }}
-      mq_image_tag: ${{ steps.meta-mq.outputs.version }}
 
     steps:
       - name: Checkout
@@ -178,17 +177,6 @@ jobs:
             type=semver,pattern={{version}}
             type=sha
 
-      - name: Docker meta for mq
-        id: meta-mq
-        uses: docker/metadata-action@v5
-        with:
-          images: ${{ env.HARBOR_DOMAIN }}/${{ env.HARBOR_PROJECT }}/mq
-          tags: |
-            type=ref,event=branch
-            type=ref,event=pr
-            type=semver,pattern={{version}}
-            type=sha
-
       - name: Build and push images (parallel)
         uses: docker/bake-action@v6
         with:
@@ -199,7 +187,6 @@ jobs:
           ADMIN_TAGS: ${{ steps.meta-admin.outputs.tags }}
           RUNNER_TAGS: ${{ steps.meta-runner.outputs.tags }}
           DB_TAGS: ${{ steps.meta-db.outputs.tags }}
-          MQ_TAGS: ${{ steps.meta-mq.outputs.tags }}
 
       # ===========================================
       # 构建结果摘要
@@ -214,4 +201,3 @@ jobs:
           echo "| Admin | \`${{ env.HARBOR_DOMAIN }}/${{ env.HARBOR_PROJECT }}/admin:${{ steps.meta-admin.outputs.version }}\` |" >> $GITHUB_STEP_SUMMARY
           echo "| Runner | \`${{ env.HARBOR_DOMAIN }}/${{ env.HARBOR_PROJECT }}/runner:${{ steps.meta-runner.outputs.version }}\` |" >> $GITHUB_STEP_SUMMARY
           echo "| DB | \`${{ env.HARBOR_DOMAIN }}/${{ env.HARBOR_PROJECT }}/db:${{ steps.meta-db.outputs.version }}\` |" >> $GITHUB_STEP_SUMMARY
-          echo "| MQ | \`${{ env.HARBOR_DOMAIN }}/${{ env.HARBOR_PROJECT }}/mq:${{ steps.meta-mq.outputs.version }}\` |" >> $GITHUB_STEP_SUMMARY

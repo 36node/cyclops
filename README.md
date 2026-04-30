@@ -55,7 +55,7 @@ pnpm dev
 ```bash
 pnpm --filter admin dev
 pnpm --filter runner dev
-pnpm mq:board
+docker compose up bull-board
 pnpm db:studio
 ```
 
@@ -72,12 +72,12 @@ pnpm db:studio
 ├── packages/
 │   ├── db/                 # Prisma schema、Prisma Client 和数据库入口
 │   ├── lib/                # 通用工具函数
-│   ├── mq/                 # BullMQ 队列封装和 Bull Board
+│   ├── mq/                 # BullMQ 队列封装
 │   ├── next-config/        # Next.js 共享配置
 │   ├── services/           # 业务服务层、认证封装和 Cyclops 服务出口
 │   ├── typescript-config/  # TypeScript 共享配置
 │   └── ui/                 # UI 组件库（shadcn/ui + Storybook）
-├── docker-compose.yaml     # 本地 MongoDB + Redis
+├── docker-compose.yaml     # 本地 MongoDB + Redis + Bull Board
 ├── pnpm-workspace.yaml     # pnpm workspace 配置
 └── turbo.json              # Turborepo task pipeline
 ```
@@ -150,12 +150,11 @@ pnpm db:migrate
 
 - `REDIS_URL=redis://localhost:6379`
 - `BULL_QUEUE_NAME=cyclops`
-- `PORT=5566`（Bull Board）
 
 启动 Bull Board：
 
 ```bash
-pnpm mq:board
+docker compose up bull-board
 ```
 
 ## 常用命令
@@ -180,8 +179,6 @@ pnpm mq:board
 | `DATABASE_URL` | `mongodb://localhost:27017/cyclops-local?directConnection=true` | Prisma 数据库连接 |
 | `REDIS_URL` | `redis://localhost:6379` | BullMQ Redis 连接 |
 | `BULL_QUEUE_NAME` | `cyclops` | BullMQ 队列名称 |
-| `BULL_BOARD_BASE_PATH` | 空字符串 | Bull Board 挂载路径 |
-| `BULL_BOARD_READ_ONLY_MODE` | `false` | Bull Board 是否只读 |
 | `STARTGATE_ENDPOINT` | `https://auth.cyclops-uat.36node.com` | Stargate 认证服务端点 |
 | `STARTGATE_API_KEY` | `abcdefg` | Stargate API Key |
 | `STARGATE_JWT_SECRET` | `abcdefg` | Stargate JWT 签名密钥 |
@@ -207,7 +204,6 @@ pnpm build:ci
 - `apps/admin/Dockerfile` 构建 Next.js 管理后台
 - `apps/runner/Dockerfile` 构建 Node.js worker
 - `packages/db/Dockerfile` 可用于运行 Prisma Studio
-- `packages/mq/Dockerfile` 可用于运行 Bull Board
 
 CI 构建使用 `build:ci`，其中 Admin 使用 Next.js `compile` 模式，Runner 使用 `tsup` 打包。
 
