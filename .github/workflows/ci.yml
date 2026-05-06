@@ -217,6 +217,7 @@ jobs:
       deploy_outcome: ${{ steps.deploy.outputs.outcome }}
       deploy_name: ${{ steps.deploy-name.outputs.deploy_name }}
       admin_url: ${{ steps.deploy-urls.outputs.admin_url }}
+      db_url: ${{ steps.deploy-urls.outputs.db_url }}
 
     steps:
       - name: Checkout
@@ -283,6 +284,7 @@ jobs:
         run: |
           DEPLOY_NAME="${{ steps.deploy-name.outputs.deploy_name }}"
           echo "admin_url=https://admin.cyclops-${DEPLOY_NAME}.36node.com" >> $GITHUB_OUTPUT
+          echo "db_url=https://db.cyclops-${DEPLOY_NAME}.36node.com" >> $GITHUB_OUTPUT
 
   # ===========================================
   # 通知 (飞书 + PR comment)
@@ -308,7 +310,8 @@ jobs:
           deploy_result: ${{ needs.deploy.result }}
           deploy_urls: >-
             [
-              {"name": "Admin", "url": "${{ needs.deploy.outputs.admin_url }}"}
+              {"name": "Admin", "url": "${{ needs.deploy.outputs.admin_url }}"},
+              {"name": "DB", "url": "${{ needs.deploy.outputs.db_url }}"}
             ]
           run_url: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
 
