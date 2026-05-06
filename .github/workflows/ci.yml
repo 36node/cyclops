@@ -16,6 +16,8 @@ concurrency:
   cancel-in-progress: true
 
 env:
+  CLUSTER_DIR: ~/Workspace/36node-cluster
+  PLAYBOOK: playbooks/sites/cyclops/deploy.yaml
   HARBOR_DOMAIN: harbor.36node.com
   HARBOR_PROJECT: cyclops
 
@@ -201,3 +203,146 @@ jobs:
           echo "| Admin | \`${{ env.HARBOR_DOMAIN }}/${{ env.HARBOR_PROJECT }}/admin:${{ steps.meta-admin.outputs.version }}\` |" >> $GITHUB_STEP_SUMMARY
           echo "| Runner | \`${{ env.HARBOR_DOMAIN }}/${{ env.HARBOR_PROJECT }}/runner:${{ steps.meta-runner.outputs.version }}\` |" >> $GITHUB_STEP_SUMMARY
           echo "| DB | \`${{ env.HARBOR_DOMAIN }}/${{ env.HARBOR_PROJECT }}/db:${{ steps.meta-db.outputs.version }}\` |" >> $GITHUB_STEP_SUMMARY
+
+  # ===========================================
+  # 部署到 stage（需要两个 Job 都成功）
+  # ===========================================
+  deploy:
+    needs: [test, docker]
+    if: ${{ github.actor != 'dependabot[bot]' && (github.event_name == 'pull_request' || github.event_name == 'push') && needs.test.result == 'success' && needs.docker.result == 'success' }}
+    runs-on: arc-runners-haivivi
+    timeout-minutes: 30
+
+    outputs:
+      deploy_outcome: ${{ steps.deploy.outputs.outcome }}
+      deploy_name: ${{ steps.deploy-name.outputs.deploy_name }}
+      admin_url: ${{ steps.deploy-urls.outputs.admin_url }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          fetch-depth: 0
+
+      - name: Prepare SSH key
+        run: |
+          mkdir -p ~/.ssh
+          echo "${{ secrets.DEPLOY_KEY }}" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+
+      - name: Resolve deploy name
+        id: deploy-name
+        run: |
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            DEPLOY_NAME="pr-${{ github.event.pull_request.number }}"
+          else
+            BRANCH_NAME="${{ github.ref_name }}"
+            if [ "$BRANCH_NAME" = "main" ]; then
+              DEPLOY_NAME="uat"
+            else
+              DEPLOY_NAME="$(echo "$BRANCH_NAME" | tr '/' '-')"
+            fi
+          fi
+
+          echo "deploy_name=$DEPLOY_NAME" >> $GITHUB_OUTPUT
+
+      - name: Deploy stage
+        id: deploy
+        run: |
+          set -uo pipefail
+          trap 'rm -f ~/.ssh/deploy_key' EXIT
+
+          ssh -i ~/.ssh/deploy_key \
+            -o StrictHostKeyChecking=no \
+            -p ${{ secrets.DEPLOY_PORT }} \
+            ${{ secrets.DEPLOY_USERNAME }}@${{ secrets.DEPLOY_HOST }} bash -s << 'ENDSSH'
+            set -euo pipefail
+
+            cd ${{ env.CLUSTER_DIR }}
+            source .envrc
+            git pull
+            EXPORT_COMMANDS=$(echo '${{ toJson(env) }}' | jq -r 'to_entries | .[] | "export \(.key)=\(.value)"')
+            eval "$EXPORT_COMMANDS"
+            tag=$(echo sha-${{ github.sha }} | cut -c1-11)
+
+            ansible-playbook ${{ env.PLAYBOOK }} \
+              -e "cyclops_admin_tag=${tag} cyclops_runner_tag=${tag} cyclops_db_tag=${tag} deploy=${{ steps.deploy-name.outputs.deploy_name }}"
+          ENDSSH
+
+          ssh_exit=$?
+          if [ "$ssh_exit" -eq 0 ]; then
+            echo "outcome=success" >> $GITHUB_OUTPUT
+          else
+            echo "outcome=failure" >> $GITHUB_OUTPUT
+            exit "$ssh_exit"
+          fi
+
+      - name: Build deploy URLs
+        id: deploy-urls
+        run: |
+          DEPLOY_NAME="${{ steps.deploy-name.outputs.deploy_name }}"
+          echo "admin_url=https://admin.cyclops-${DEPLOY_NAME}.36node.com" >> $GITHUB_OUTPUT
+
+  # ===========================================
+  # 通知 (飞书 + PR comment)
+  # ===========================================
+  notify:
+    needs: [test, docker, deploy]
+    if: ${{ always() && github.actor != 'dependabot[bot]' && needs.test.result != 'cancelled' && needs.deploy.result != 'cancelled' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    steps:
+      - name: Checkout (for local actions)
+        uses: actions/checkout@v6
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          fetch-depth: 0
+
+      - name: Build notification content
+        id: notify
+        uses: ./.github/actions/ci-notify-content
+        with:
+          build_result: ${{ (needs.test.result == 'success' && needs.docker.result == 'success') && 'success' || 'failure' }}
+          deploy_result: ${{ needs.deploy.result }}
+          deploy_urls: >-
+            [
+              {"name": "Admin", "url": "${{ needs.deploy.outputs.admin_url }}"}
+            ]
+          run_url: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+
+      - name: Send UAT notification
+        if: ${{ github.event_name == 'push' }}
+        uses: ./.github/actions/feishu-send
+        with:
+          app_id: ${{ secrets.FEISHU_APP_ID }}
+          app_secret: ${{ secrets.FEISHU_APP_SECRET }}
+          chat_id: ${{ secrets.FEISHU_CHAT_ID }}
+          msg_type: text
+          content: ${{ steps.notify.outputs.content }}
+
+      - name: Get Feishu message ID from PR comments
+        if: ${{ github.event_name == 'pull_request' }}
+        id: pr-comments
+        uses: ./.github/actions/pr-comment-data
+        with:
+          pattern: '<!-- feishu_message_id: ([\w-]+) -->'
+
+      - name: Reply Feishu thread
+        if: ${{ github.event_name == 'pull_request' && steps.pr-comments.outputs.found == 'true' }}
+        uses: ./.github/actions/feishu-reply
+        with:
+          app_id: ${{ secrets.FEISHU_APP_ID }}
+          app_secret: ${{ secrets.FEISHU_APP_SECRET }}
+          message_id: ${{ steps.pr-comments.outputs.value }}
+          content: ${{ steps.notify.outputs.content }}
+
+      - name: Comment PR
+        if: ${{ github.event_name == 'pull_request' }}
+        uses: thollander/actions-comment-pull-request@v3
+        with:
+          message: |
+            <!-- feishu_message_id: ${{ steps.pr-comments.outputs.value }} -->
+            ${{ steps.notify.outputs.content }}
+          comment-tag: deploy-urls
