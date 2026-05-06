@@ -283,8 +283,8 @@ jobs:
         id: deploy-urls
         run: |
           DEPLOY_NAME="${{ steps.deploy-name.outputs.deploy_name }}"
-          echo "admin_url=https://admin.cyclops-${DEPLOY_NAME}.36node.com" >> $GITHUB_OUTPUT
-          echo "db_url=https://db.cyclops-${DEPLOY_NAME}.36node.com" >> $GITHUB_OUTPUT
+          echo "admin_url=http://admin.cyclops-${DEPLOY_NAME}.36node.com" >> $GITHUB_OUTPUT
+          echo "db_url=http://db.cyclops-${DEPLOY_NAME}.36node.com" >> $GITHUB_OUTPUT
 
   # ===========================================
   # 通知 (飞书 + PR comment)
