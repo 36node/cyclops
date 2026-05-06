@@ -292,7 +292,7 @@ jobs:
   notify:
     needs: [test, docker, deploy]
     if: ${{ always() && github.actor != 'dependabot[bot]' && needs.test.result != 'cancelled' && needs.deploy.result != 'cancelled' }}
-    runs-on: ubuntu-latest
+    runs-on: arc-runners-haivivi
     timeout-minutes: 5
 
     steps:
