@@ -1,6 +1,7 @@
 "use client";
 
-import { MoonIcon, SunIcon } from "@radix-ui/react-icons";
+import { SunIcon } from "@radix-ui/react-icons";
+import { MoonStarIcon } from "lucide-react";
 import { useTheme } from "next-themes";
 
 import { Button } from "./shadcn/button";
@@ -24,12 +25,12 @@ export const ModeToggle = () => {
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
         <Button
-          className="shrink-0 text-foreground"
+          className="size-7 shrink-0 text-foreground focus-visible:border-none focus-visible:ring-0"
           size="icon"
           variant="ghost"
         >
           <SunIcon className="dark:-rotate-90 h-[1.2rem] w-[1.2rem] rotate-0 scale-100 transition-all dark:scale-0" />
-          <MoonIcon className="absolute h-[1.2rem] w-[1.2rem] rotate-90 scale-0 transition-all dark:rotate-0 dark:scale-100" />
+          <MoonStarIcon className="absolute h-[1.2rem] w-[1.2rem] rotate-90 scale-0 transition-all dark:rotate-0 dark:scale-100" />
           <span className="sr-only">切换主题</span>
         </Button>
       </DropdownMenuTrigger>

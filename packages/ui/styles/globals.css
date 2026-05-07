@@ -34,8 +34,8 @@
   --chart-5: rgb(244, 164, 98);
   --sidebar: rgb(250, 250, 250);
   --sidebar-foreground: rgb(9, 9, 11);
-  --sidebar-primary: rgb(43, 127, 255);
-  --sidebar-primary-foreground: rgb(239, 246, 255);
+  --sidebar-primary: rgb(23, 23, 23);
+  --sidebar-primary-foreground: rgb(250, 250, 250);
   --sidebar-accent: rgb(244, 244, 245);
   --sidebar-accent-foreground: rgb(24, 24, 27);
   --sidebar-border: rgb(228, 228, 231);
@@ -80,8 +80,8 @@
   --chart-5: rgb(46, 184, 138);
   --sidebar: rgb(24, 24, 27);
   --sidebar-foreground: rgb(250, 250, 250);
-  --sidebar-primary: rgb(21, 93, 252);
-  --sidebar-primary-foreground: rgb(239, 246, 255);
+  --sidebar-primary: rgb(229, 229, 229);
+  --sidebar-primary-foreground: rgb(23, 23, 23);
   --sidebar-accent: rgb(39, 39, 42);
   --sidebar-accent-foreground: rgb(250, 250, 250);
   --sidebar-border: rgb(255 255 255 / 10.2%);

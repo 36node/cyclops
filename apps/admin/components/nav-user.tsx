@@ -16,7 +16,7 @@ import {
   SidebarMenuItem,
   useSidebar,
 } from "@repo/ui";
-import { ChevronsUpDownIcon, UserIcon } from "lucide-react";
+import { EllipsisVertical, UserIcon } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect } from "react";
 
@@ -74,7 +74,7 @@ export function NavUser({ user }: NavUserProps) {
                       {user.email}
                     </span>
                   </div>
-                  <ChevronsUpDownIcon className="ml-auto size-4" />
+                  <EllipsisVertical className="ml-auto size-4" />
                 </>
               )}
             </SidebarMenuButton>

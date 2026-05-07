@@ -7,7 +7,7 @@ import {
   SidebarMenuItem,
   useSidebar,
 } from "@repo/ui";
-import { LayoutDashboardIcon } from "lucide-react";
+import { GalleryVerticalEnd } from "lucide-react";
 
 export function SidebarLogo() {
   const { open } = useSidebar();
@@ -19,8 +19,8 @@ export function SidebarLogo() {
           className="cursor-default hover:bg-transparent data-[state=open]:bg-sidebar-accent data-[state=open]:text-sidebar-accent-foreground"
           size="lg"
         >
-          <div className="flex size-8 shrink-0 items-center justify-center rounded-md bg-primary text-primary-foreground">
-            <LayoutDashboardIcon className="size-4" />
+          <div className="flex size-8 shrink-0 items-center justify-center rounded-md bg-sidebar-primary text-primary-foreground">
+            <GalleryVerticalEnd className="size-4 text-sidebar-primary-foreground" />
           </div>
           <div
             className={cn(

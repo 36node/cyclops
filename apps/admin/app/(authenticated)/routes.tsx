@@ -1,11 +1,11 @@
-import { BotIcon, ChartLineIcon, DockIcon } from "lucide-react";
+import { BookOpenIcon, BotIcon, CctvIcon } from "lucide-react";
 
 import type { RouteItem } from "@/types/route";
 
 export const routes: RouteItem[] = [
   {
     title: "监控",
-    icon: <ChartLineIcon />,
+    icon: <CctvIcon />,
     children: [
       { title: "概览", href: "/monitoring/glance" },
       { title: "告警", href: "/monitoring/alerts" },
@@ -15,10 +15,8 @@ export const routes: RouteItem[] = [
   },
   {
     title: "资源",
-    icon: <DockIcon />,
-    children: [
-      { title: "容器镜像仓库", href: "/resources/container-registry" },
-    ],
+    icon: <BookOpenIcon />,
+    children: [{ title: "仓库", href: "/resources/container-registry" }],
   },
   {
     title: "应用",
