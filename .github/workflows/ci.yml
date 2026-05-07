@@ -226,6 +226,12 @@ jobs:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
           fetch-depth: 0
 
+      - name: Extract env from pr body
+        id: pr-env
+        uses: ./.github/actions/pr-env
+        with:
+          text: '${{ github.event.pull_request.body }}'
+
       - name: Prepare SSH key
         run: |
           mkdir -p ~/.ssh
@@ -259,6 +265,7 @@ jobs:
             -p ${{ secrets.DEPLOY_PORT }} \
             ${{ secrets.DEPLOY_USERNAME }}@${{ secrets.DEPLOY_HOST }} bash -s << 'ENDSSH'
             set -euo pipefail
+            trap 'rm -f /tmp/pr-app-env.json' EXIT
 
             cd ${{ env.CLUSTER_DIR }}
             source .envrc
@@ -267,8 +274,13 @@ jobs:
             eval "$EXPORT_COMMANDS"
             tag=$(echo sha-${{ github.sha }} | cut -c1-11)
 
+            cat > /tmp/pr-app-env.json << 'APPENV'
+          ${{ steps.pr-env.outputs.app_env_vars || '{}' }}
+          APPENV
+
             ansible-playbook ${{ env.PLAYBOOK }} \
-              -e "cyclops_admin_tag=${tag} cyclops_runner_tag=${tag} cyclops_db_tag=${tag} deploy=${{ steps.deploy-name.outputs.deploy_name }}"
+              -e "cyclops_admin_tag=${tag} cyclops_runner_tag=${tag} cyclops_db_tag=${tag} deploy=${{ steps.deploy-name.outputs.deploy_name }}" \
+              -e "@/tmp/pr-app-env.json"
           ENDSSH
 
           ssh_exit=$?
