@@ -7,6 +7,7 @@ import {
   BreadcrumbPage,
   BreadcrumbSeparator,
   ModeToggle,
+  Separator,
   SidebarTrigger,
 } from "@repo/ui";
 import { usePathname } from "next/navigation";
@@ -19,17 +20,11 @@ export function Header() {
 
   return (
     <header className="flex h-12 shrink-0 items-center justify-between border-b px-4 transition-[height] ease-linear group-has-data-[collapsible=icon]/sidebar-wrapper:h-12 md:h-16">
-      <div className="flex items-center gap-2">
+      <div className="flex items-center gap-4">
         <SidebarTrigger className="-ml-1" />
-        <div
-          style={{
-            width: "1px",
-            height: "16px",
-            backgroundColor: "#E4E4E7",
-            flexShrink: 0,
-            marginLeft: "2px",
-            marginRight: "8px",
-          }}
+        <Separator
+          className="w-px data-[orientation=vertical]:h-5"
+          orientation="vertical"
         />
         <Breadcrumb>
           <BreadcrumbList>
