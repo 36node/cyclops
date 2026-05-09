@@ -11,7 +11,7 @@ const globalForPrisma = global as unknown as { prisma: PrismaClient };
 
 const databaseUrl =
   process.env.DATABASE_URL ||
-  "mongodb://localhost:27017/cyclops-local?directConnection=true";
+  "mongodb://localhost:27017/cyclops-local?authSource=admin";
 
 export const db =
   globalForPrisma.prisma ||

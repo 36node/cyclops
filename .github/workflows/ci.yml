@@ -34,17 +34,11 @@ jobs:
   test:
     runs-on: arc-runners-haivivi
     timeout-minutes: 30
+    env:
+      MONGO_CONTAINER: cyclops-ci-mongodb-${{ github.run_id }}-${{ github.run_attempt }}
+      MONGO_CONTAINER_LABEL: com.haivivi.cyclops.ci=mongodb
 
     services:
-      mongodb:
-        image: mongo:8
-        ports:
-          - 27017:27017
-        options: >-
-          --health-cmd "mongosh --eval 'db.runCommand({ ping: 1 })'"
-          --health-interval 2s
-          --health-timeout 3s
-          --health-retries 10
       redis:
         image: redis:7-alpine
         ports:
@@ -62,13 +56,31 @@ jobs:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
           fetch-depth: 0
 
+      - name: Start MongoDB replica set
+        run: |
+          stale_containers="$(docker ps -aq --filter "label=$MONGO_CONTAINER_LABEL")"
+          if [ -n "$stale_containers" ]; then
+            docker rm -f $stale_containers || true
+          fi
+
+          docker rm -f "$MONGO_CONTAINER" || true
+          docker run -d \
+            --name "$MONGO_CONTAINER" \
+            --label "$MONGO_CONTAINER_LABEL" \
+            --label "com.haivivi.cyclops.github-run-id=${{ github.run_id }}" \
+            --label "com.haivivi.cyclops.github-run-attempt=${{ github.run_attempt }}" \
+            -p 27017:27017 \
+            mongo:8 mongod --replSet rs0 --bind_ip_all
+
+          scripts/setup-mongodb-replicaset.sh docker "$MONGO_CONTAINER"
+
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
       - name: Push database schema
         run: pnpm db:migrate
         env:
-          DATABASE_URL: mongodb://localhost:27017/cyclops-test?directConnection=true
+          DATABASE_URL: mongodb://localhost:27017/cyclops-test?replicaSet=rs0
 
       # ===========================================
       # 代码质量检查
@@ -98,6 +110,12 @@ jobs:
         run: pnpm turbo test
         env:
           NODE_ENV: test
+
+      - name: Stop MongoDB replica set
+        if: always()
+        run: |
+          docker rm -f "$MONGO_CONTAINER" || true
+          docker container prune -f --filter "label=$MONGO_CONTAINER_LABEL" || true
 
   # ===========================================
   # Job 2: 构建 + Docker 镜像推送（与 Job 1 并行）

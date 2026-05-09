@@ -25,14 +25,18 @@ RSA 密钥时生成 `.secrets/password-rsa/` 下的 PEM 文件。
 ### 2. 启动本地基础服务
 
 ```bash
-docker compose up -d
+scripts/dev-services.sh up
 ```
+
+该脚本会启动 MongoDB、Redis 和 Bull Board，等待 MongoDB/Redis 就绪，并在
+MongoDB 中初始化本地单节点副本集 `rs0`。Prisma 的 MongoDB connector 依赖
+MongoDB transaction，因此本地 MongoDB 需要以 replica set 模式运行。
 
 本地服务连接信息：
 
 | 服务 | 地址 | 默认用途 |
 | --- | --- | --- |
-| MongoDB | `mongodb://localhost:27017/cyclops-local?directConnection=true` | 数据库 |
+| MongoDB | `mongodb://localhost:27017/cyclops-local?authSource=admin` | 数据库 |
 | Redis | `redis://localhost:6379` | BullMQ 队列 |
 
 ### 3. 初始化数据库
@@ -61,7 +65,6 @@ pnpm dev
 ```bash
 pnpm --filter admin dev
 pnpm --filter runner dev
-docker compose up bull-board
 pnpm db:studio
 ```
 
@@ -148,7 +151,15 @@ pnpm db:migrate
 | `pnpm db:migrate` | 同步 Prisma schema（当前等同于 `db push`） |
 | `pnpm db:studio` | 启动 Prisma Studio |
 
-默认数据库地址来自 `DATABASE_URL`，未设置时使用 `mongodb://localhost:27017/cyclops-local?directConnection=true`。
+默认数据库地址来自 `DATABASE_URL`，未设置时使用 `mongodb://localhost:27017/cyclops-local?authSource=admin`。
+
+本地基础服务通过 `scripts/dev-services.sh` 管理：
+
+| 命令 | 说明 |
+| --- | --- |
+| `scripts/dev-services.sh up` | 启动 MongoDB、Redis 和 Bull Board，并初始化 MongoDB 单节点副本集 |
+| `scripts/dev-services.sh down` | 停止本地基础服务 |
+| `scripts/dev-services.sh reset` | 停止服务、删除 Docker volumes，并重新启动初始化 |
 
 ### 队列开发
 
@@ -156,12 +167,6 @@ pnpm db:migrate
 
 - `REDIS_URL=redis://localhost:6379`
 - `BULL_QUEUE_NAME=cyclops`
-
-启动 Bull Board：
-
-```bash
-docker compose up bull-board
-```
 
 ## 常用命令
 
@@ -182,7 +187,7 @@ docker compose up bull-board
 
 | 变量 | 默认值 | 说明 |
 | --- | --- | --- |
-| `DATABASE_URL` | `mongodb://localhost:27017/cyclops-local?directConnection=true` | Prisma 数据库连接 |
+| `DATABASE_URL` | `mongodb://localhost:27017/cyclops-local?authSource=admin` | Prisma 数据库连接 |
 | `REDIS_URL` | `redis://localhost:6379` | BullMQ Redis 连接 |
 | `BULL_QUEUE_NAME` | `cyclops` | BullMQ 队列名称 |
 | `STARGATE_ENDPOINT` | `https://auth.cyclops-uat.36node.com` | Stargate 认证服务端点 |
