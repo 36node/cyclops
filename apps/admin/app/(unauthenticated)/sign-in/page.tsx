@@ -1,62 +1,32 @@
-"use client";
+import type { Metadata } from "next";
 
-import { Button, Input, Label } from "@repo/ui";
-import { type FormEvent, useState } from "react";
+import { env } from "@/env";
+import { LoginForm } from "./login-form";
 
-const SignInPage = () => {
-  const [isSubmitting, setSubmitting] = useState(false);
+type SearchParams = Promise<{ from?: string }>;
 
-  const onSubmit = async (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    setSubmitting(true);
+export const metadata: Metadata = {
+  title: "运维管理系统 - 登录",
+  description: "运维管理系统登录页面",
+};
 
-    const formData = new FormData(event.currentTarget);
-    await fetch("/api/auth/login", {
-      method: "POST",
-      body: formData,
-    });
-
-    window.location.href = "/";
-  };
+export default async function LoginPage({
+  searchParams,
+}: {
+  searchParams: SearchParams;
+}) {
+  const { from } = await searchParams;
+  const publicKey = env.PASSWORD_RSA_PUBLIC_KEY;
 
   return (
     <>
       <div className="flex flex-col space-y-2 text-center">
-        <h1 className="font-semibold text-2xl tracking-tight">
-          登录 Cyclops 管理系统
+        <h1 className="font-semibold text-2xl text-foreground tracking-tight">
+          运维管理系统
         </h1>
-        <p className="text-muted-foreground text-sm">
-          开发模式：直接点击登录按钮即可
-        </p>
+        <p className="text-muted-foreground text-sm">请使用账号密码登录</p>
       </div>
-      <form className="grid gap-4" onSubmit={onSubmit}>
-        <div className="grid gap-2">
-          <Label htmlFor="username">用户名</Label>
-          <Input
-            autoComplete="username"
-            defaultValue="admin"
-            id="username"
-            name="username"
-            placeholder="admin"
-          />
-        </div>
-        <div className="grid gap-2">
-          <Label htmlFor="password">密码</Label>
-          <Input
-            autoComplete="current-password"
-            defaultValue="admin"
-            id="password"
-            name="password"
-            placeholder="任意密码"
-            type="password"
-          />
-        </div>
-        <Button disabled={isSubmitting} type="submit">
-          {isSubmitting ? "登录中..." : "登录"}
-        </Button>
-      </form>
+      <LoginForm from={from} publicKey={publicKey} />
     </>
   );
-};
-
-export default SignInPage;
+}

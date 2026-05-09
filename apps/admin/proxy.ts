@@ -1,24 +1,45 @@
-import { NextResponse } from "next/server";
+import { type NextRequest, NextResponse } from "next/server";
 
-export function proxy() {
-  // const { pathname } = request.nextUrl;
-  // const isPublic =
-  //   pathname.startsWith("/sign-in") ||
-  //   pathname.startsWith("/api/auth/") ||
-  //   pathname.startsWith("/_next/") ||
-  //   pathname === "/favicon.ico";
+import { loadSession } from "./stargate";
 
-  // if (isPublic) {
-  //   return NextResponse.next();
-  // }
+const publicPages = ["/sign-in"];
 
-  // const session = request.cookies.get(SESSION_COOKIE_NAME)?.value;
+export async function proxy(request: NextRequest) {
+  const { pathname } = request.nextUrl;
 
-  // if (!session) {
-  //   return NextResponse.redirect(new URL("/sign-in", request.url));
-  // }
+  const isPublicPage = publicPages.some((path) => pathname.startsWith(path));
+  if (isPublicPage) {
+    return NextResponse.next();
+  }
 
-  return NextResponse.next();
+  const response = NextResponse.next();
+  const isApiRoute = pathname.startsWith("/api");
+
+  try {
+    const session = await loadSession(response);
+
+    if (!session) {
+      if (isApiRoute) {
+        return NextResponse.json({ error: "未授权" }, { status: 401 });
+      }
+
+      const loginUrl = new URL("/sign-in", request.url);
+      loginUrl.searchParams.set("from", pathname);
+      return NextResponse.redirect(loginUrl);
+    }
+
+    return response;
+  } catch (error) {
+    console.error("[Proxy] 会话验证失败:", error);
+
+    if (isApiRoute) {
+      return NextResponse.json({ error: "授权验证失败" }, { status: 401 });
+    }
+
+    const loginUrl = new URL("/sign-in", request.url);
+    loginUrl.searchParams.set("from", pathname);
+    return NextResponse.redirect(loginUrl);
+  }
 }
 
 export const config = {

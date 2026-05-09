@@ -26,6 +26,8 @@
     "db:migrate": "pnpm --filter @repo/db migrate:deploy",
     "db:studio": "pnpm --filter @repo/db studio",
     "storybook": "pnpm -C packages/ui storybook",
+    "password-rsa:generate": "bash scripts/generate-password-rsa-keys.sh",
+    "postinstall": "scripts/setup-env.sh && scripts/generate-password-rsa-keys.sh",
     "prepare": "husky"
   },
   "devDependencies": {
