@@ -1,5 +1,6 @@
 "use client";
 
+import type { User } from "@repo/services/auth";
 import {
   Avatar,
   AvatarFallback,
@@ -17,24 +18,20 @@ import {
   useSidebar,
 } from "@repo/ui";
 import { EllipsisVertical, UserIcon } from "lucide-react";
-import { useRouter } from "next/navigation";
 import { useCallback, useEffect } from "react";
 
+import { logoutAction } from "@/app/action";
+
 type NavUserProps = {
-  user: {
-    name: string;
-    email: string;
-    avatar?: string;
-  };
+  user: User;
 };
 
 export function NavUser({ user }: NavUserProps) {
   const { open } = useSidebar();
-  const router = useRouter();
 
-  const handleSignOut = useCallback(() => {
-    router.push("/sign-out");
-  }, [router]);
+  const handleSignOut = useCallback(async () => {
+    await logoutAction();
+  }, []);
 
   // 监听 Control + Command + L 快捷键
   useEffect(() => {
@@ -61,17 +58,17 @@ export function NavUser({ user }: NavUserProps) {
               size="lg"
             >
               <Avatar className="size-8 rounded-lg">
-                <AvatarImage alt={user.name} src={user.avatar} />
-                <AvatarFallback className="rounded-lg bg-primary text-primary-foreground">
+                <AvatarImage alt={user.username} src={user.avatar} />
+                <AvatarFallback className="rounded-lg bg-sidebar-primary text-sidebar-primary-foreground">
                   <UserIcon className="size-4" />
                 </AvatarFallback>
               </Avatar>
               {open && (
                 <>
                   <div className="grid flex-1 text-left text-sm leading-tight">
-                    <span className="truncate font-semibold">{user.name}</span>
+                    <span className="truncate font-semibold">运维人员</span>
                     <span className="truncate text-muted-foreground text-xs">
-                      {user.email}
+                      {user.username}
                     </span>
                   </div>
                   <EllipsisVertical className="ml-auto size-4" />
@@ -90,7 +87,7 @@ export function NavUser({ user }: NavUserProps) {
               我的账户
             </DropdownMenuLabel>
             <DropdownMenuSeparator />
-            <DropdownMenuItem>修改密码</DropdownMenuItem>
+            {/* <DropdownMenuItem>修改密码</DropdownMenuItem> */}
             <DropdownMenuItem onClick={handleSignOut}>
               登出
               <DropdownMenuShortcut>⌃⌘L</DropdownMenuShortcut>

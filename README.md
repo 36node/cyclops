@@ -16,6 +16,12 @@
 pnpm install
 ```
 
+安装完成后会自动执行 `scripts/setup-env.sh`：如果根目录没有 `.env`，
+会从 `.env.example` 复制一份；随后把根目录 `.env` 软链到各个 workspace
+应用目录，方便 Next.js 和其他 app 从自己的工作目录读取同一份环境变量。
+随后会执行 `scripts/generate-password-rsa-keys.sh`，在本地缺少登录密码
+RSA 密钥时生成 `.secrets/password-rsa/` 下的 PEM 文件。
+
 ### 2. 启动本地基础服务
 
 ```bash
@@ -179,11 +185,61 @@ docker compose up bull-board
 | `DATABASE_URL` | `mongodb://localhost:27017/cyclops-local?directConnection=true` | Prisma 数据库连接 |
 | `REDIS_URL` | `redis://localhost:6379` | BullMQ Redis 连接 |
 | `BULL_QUEUE_NAME` | `cyclops` | BullMQ 队列名称 |
-| `STARTGATE_ENDPOINT` | `https://auth.cyclops-uat.36node.com` | Stargate 认证服务端点 |
-| `STARTGATE_API_KEY` | `abcdefg` | Stargate API Key |
+| `STARGATE_ENDPOINT` | `https://auth.cyclops-uat.36node.com` | Stargate 认证服务端点 |
+| `STARGATE_API_KEY` | `abcdefg` | Stargate API Key |
 | `STARGATE_JWT_SECRET` | `abcdefg` | Stargate JWT 签名密钥 |
+| `PASSWORD_RSA_PRIVATE_KEY_PATH` | - | 登录密码传输私钥文件路径；配置后优先于 `PASSWORD_RSA_PRIVATE_KEY` |
+| `PASSWORD_RSA_PUBLIC_KEY_PATH` | - | 登录密码传输公钥文件路径；配置后优先于 `PASSWORD_RSA_PUBLIC_KEY` |
+| `PASSWORD_RSA_PRIVATE_KEY` | 开发内置密钥 | 登录密码传输私钥；未配置 path 时使用 |
+| `PASSWORD_RSA_PUBLIC_KEY` | 开发内置密钥 | 登录密码传输公钥；未配置 path 时使用 |
 
 生产环境请通过部署平台注入真实值。
+
+### 登录密码 RSA 密钥
+
+Admin 登录页会在浏览器侧使用 `PASSWORD_RSA_PUBLIC_KEY` 加密密码，服务端使用
+`PASSWORD_RSA_PRIVATE_KEY` 解密。生产环境请生成独立密钥，不要使用开发默认值：
+
+```bash
+pnpm password-rsa:generate
+```
+
+脚本默认生成到根目录 `.secrets/password-rsa/`，只负责生成 PEM 文件，不会
+修改或输出任何 `.env` 配置。密钥已存在时会直接跳过，不会覆盖已有密钥。
+根目录 `.env.example` 已预置本地推荐路径：
+
+```env
+PASSWORD_RSA_PRIVATE_KEY_PATH=../../.secrets/password-rsa/password_rsa_private_key.pem
+PASSWORD_RSA_PUBLIC_KEY_PATH=../../.secrets/password-rsa/password_rsa_public_key.pem
+```
+
+根目录 `.env` 会通过 `scripts/setup-env.sh` 软链到 `apps/*/.env` 和需要的
+`packages/*/.env`。因此 Admin、Runner 等 workspace app 启动时，会从自己的
+工作目录读取同一份环境变量；上面的 `../../.secrets/...` 路径是从这些
+workspace 目录回到仓库根目录。
+
+也可以指定输出目录：
+
+```bash
+bash scripts/generate-password-rsa-keys.sh ./tmp/password-rsa
+```
+
+如果指定了其他输出目录，需要同步调整根目录 `.env` 里的
+`PASSWORD_RSA_PRIVATE_KEY_PATH` 和 `PASSWORD_RSA_PUBLIC_KEY_PATH`。
+
+本地开发通过 `postinstall` 自动创建默认 PEM 文件。Docker 和 k8s 等部署环境
+不会随镜像携带本地 `.secrets/`，建议在运行时挂载 PEM 文件或直接注入
+`PASSWORD_RSA_PRIVATE_KEY` / `PASSWORD_RSA_PUBLIC_KEY`，避免使用开发内置密钥。
+
+k8s 部署时建议把生成的 PEM 文件放入 Secret 并挂载为文件，然后配置：
+
+```env
+PASSWORD_RSA_PRIVATE_KEY_PATH=/etc/secrets/password_rsa_private_key.pem
+PASSWORD_RSA_PUBLIC_KEY_PATH=/etc/secrets/password_rsa_public_key.pem
+```
+
+如果没有配置 path，会 fallback 到 `PASSWORD_RSA_PRIVATE_KEY` /
+`PASSWORD_RSA_PUBLIC_KEY`；这两个变量也没配置时，会使用代码里的开发密钥。
 
 ## 构建与部署
 

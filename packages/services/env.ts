@@ -3,13 +3,15 @@ import z from "zod";
 
 export const env = createEnv({
   server: {
-    STARTGATE_ENDPOINT: z.url().default("https://auth.cyclops-uat.36node.com"),
-    STARTGATE_API_KEY: z.string().default("abcdefg"),
+    STARGATE_ENDPOINT: z.url().default("https://auth.cyclops-uat.36node.com"),
+    STARGATE_API_KEY: z.string().default("abcdefg"),
+    STARGATE_JWT_PUBLIC_KEY: z.string().optional(),
     STARGATE_JWT_SECRET: z.string().default("abcdefg"),
   },
   runtimeEnv: {
-    STARTGATE_ENDPOINT: process.env.STARTGATE_ENDPOINT,
-    STARTGATE_API_KEY: process.env.STARTGATE_API_KEY,
+    STARGATE_ENDPOINT: process.env.STARGATE_ENDPOINT,
+    STARGATE_API_KEY: process.env.STARGATE_API_KEY,
+    STARGATE_JWT_PUBLIC_KEY: process.env.STARGATE_JWT_PUBLIC_KEY,
     STARGATE_JWT_SECRET: process.env.STARGATE_JWT_SECRET,
   },
 });

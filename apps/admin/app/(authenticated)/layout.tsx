@@ -1,9 +1,12 @@
+import { getUserSafe } from "@repo/services/auth";
 import { SidebarInset, SidebarProvider } from "@repo/ui";
+import { redirect } from "next/navigation";
 import type { ReactNode } from "react";
 import { Suspense } from "react";
 
 import { Header } from "@/components/header";
 import { AppSidebar } from "@/components/sidebar";
+import { loadSession } from "@/stargate";
 import { routes } from "./routes";
 
 type AppLayoutProperties = {
@@ -12,14 +15,19 @@ type AppLayoutProperties = {
 };
 
 const AppLayout = async ({ children, detail }: AppLayoutProperties) => {
-  // const session = await getAdminSession();
-  // if (!session) {
-  //   redirect("/sign-in");
-  // }
+  const session = await loadSession();
+  if (!session) {
+    redirect("/sign-in");
+  }
+  const userId = session.subject;
+  const user = await getUserSafe(userId);
+  if (!user) {
+    redirect("/sign-in");
+  }
 
   return (
     <SidebarProvider>
-      <AppSidebar routes={routes} />
+      <AppSidebar routes={routes} user={user} />
       <SidebarInset className="h-svh min-w-0 overflow-hidden">
         <Header />
         <div className="relative flex-1 overflow-hidden">

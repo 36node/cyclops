@@ -1,5 +1,6 @@
 "use client";
 
+import type { User } from "@repo/services/auth";
 import {
   Collapsible,
   CollapsibleContent,
@@ -25,13 +26,6 @@ import { usePathname, useRouter } from "next/navigation";
 import type { RouteItem } from "@/types/route";
 import { NavUser } from "./nav-user";
 import { SidebarLogo } from "./sidebar-logo";
-
-// 模拟用户数据，后续可从 session 获取
-const mockUser = {
-  name: "产品经理",
-  email: "pm@cyclops.com",
-  avatar: "",
-};
 
 function SidebarMenuContent({ items }: { items: RouteItem[] }) {
   const pathname = usePathname();
@@ -139,9 +133,10 @@ function SidebarMenuContent({ items }: { items: RouteItem[] }) {
 
 type AppSidebarProps = {
   routes: RouteItem[];
+  user: User;
 };
 
-export function AppSidebar({ routes }: AppSidebarProps) {
+export function AppSidebar({ routes, user }: AppSidebarProps) {
   return (
     <Sidebar collapsible="icon">
       <SidebarHeader>
@@ -155,7 +150,7 @@ export function AppSidebar({ routes }: AppSidebarProps) {
         </SidebarGroup>
       </SidebarContent>
       <SidebarFooter>
-        <NavUser user={mockUser} />
+        <NavUser user={user} />
       </SidebarFooter>
     </Sidebar>
   );

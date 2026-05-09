@@ -8,8 +8,8 @@
 
 | 变量名                | 必需 | 默认值                                     | 说明                  |
 | --------------------- | ---- | ------------------------------------------ | --------------------- |
-| `STARTGATE_ENDPOINT`  | 否   | `https://auth.cyclops-uat.36node.com` | Stargate 服务端点     |
-| `STARTGATE_API_KEY`   | 否   | `abcdefg`                                  | Stargate API Key      |
+| `STARGATE_ENDPOINT`  | 否   | `https://auth.cyclops-uat.36node.com` | Stargate 服务端点     |
+| `STARGATE_API_KEY`   | 否   | `abcdefg`                                  | Stargate API Key      |
 | `STARGATE_JWT_SECRET` | 否   | `abcdefg`                                  | Stargate JWT 签名密钥 |
 
 > 所有变量均提供了开发用默认值，生产环境请务必通过 `.env` 或部署平台注入真实值。

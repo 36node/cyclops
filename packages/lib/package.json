@@ -7,6 +7,10 @@
     "test": "vitest run",
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
+  "exports": {
+    "./action": "./action/index.ts",
+    "./error": "./error/index.ts"
+  },
   "devDependencies": {
     "@repo/typescript-config": "workspace:*",
     "@types/node": "24.10.1",
