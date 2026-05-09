@@ -286,6 +286,3 @@ packages/db/generated
 
 # pnpm store
 .pnpm-store
-
-# Local docs
-docs/

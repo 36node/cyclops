@@ -1,0 +1,27 @@
+{
+  "name": "@repo/next-table",
+  "version": "0.0.0",
+  "private": true,
+  "scripts": {
+    "clean": "git clean -xdf .cache .turbo node_modules",
+    "typecheck": "tsc -p tsconfig.json --noEmit"
+  },
+  "dependencies": {
+    "@repo/lib": "workspace:*",
+    "@repo/ui": "workspace:*",
+    "@tanstack/react-table": "^8.21.3",
+    "lucide-react": "^0.556.0",
+    "next-themes": "^0.4.6",
+    "react": "19.2.3",
+    "sonner": "^2.0.7",
+    "streamsaver": "^2.0.6",
+    "zod": "^4.3.6"
+  },
+  "devDependencies": {
+    "@repo/typescript-config": "workspace:*",
+    "@types/react": "^19.2.9",
+    "@types/streamsaver": "^2.0.5",
+    "next": "16.2.3",
+    "typescript": "^5.9.3"
+  }
+}

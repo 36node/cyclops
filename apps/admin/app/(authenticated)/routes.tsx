@@ -16,7 +16,12 @@ export const routes: RouteItem[] = [
   {
     title: "资源",
     icon: <BookOpenIcon />,
-    children: [{ title: "仓库", href: "/resources/container-registry" }],
+    children: [
+      {
+        title: "仓库",
+        href: "/resources/container-project",
+      },
+    ],
   },
   {
     title: "应用",
@@ -24,6 +29,12 @@ export const routes: RouteItem[] = [
     href: "/applications/placeholder",
     detailPrefixes: ["/applications/"],
   },
+];
+
+type BreadcrumbResult = { parent?: string; current: string };
+
+const detailBreadcrumbs: [string, BreadcrumbResult][] = [
+  ["/container-project", { parent: "资源", current: "仓库" }],
 ];
 
 /**
@@ -42,20 +53,14 @@ function matchesRoute(pathname: string, route: RouteItem): boolean {
   return false;
 }
 
-/**
- * 根据路径查找面包屑（纯展示，与侧边栏菜单结构一致）
- * 最多两级：主菜单 > 子菜单
- */
-export function findBreadcrumb(pathname: string): {
-  parent?: string;
-  current: string;
-} {
+function breadcrumbFromSidebarRoutes(
+  pathname: string
+): BreadcrumbResult | null {
   for (const route of routes) {
-    // 顶级菜单匹配
     if (matchesRoute(pathname, route)) {
       return { current: route.title };
     }
-    // 子菜单匹配
+
     if (route.children) {
       for (const child of route.children) {
         if (matchesRoute(pathname, child)) {
@@ -64,6 +69,27 @@ export function findBreadcrumb(pathname: string): {
       }
     }
   }
+  return null;
+}
 
-  return { current: "首页" };
+function breadcrumbFromDetailPrefixes(
+  pathname: string
+): BreadcrumbResult | null {
+  for (const [prefix, breadcrumb] of detailBreadcrumbs) {
+    if (pathname.startsWith(prefix)) {
+      return breadcrumb;
+    }
+  }
+  return null;
+}
+
+/**
+ * 根据路径查找面包屑（纯展示，与侧边栏菜单结构一致）
+ * 最多两级：主菜单 > 子菜单
+ */
+export function findBreadcrumb(pathname: string): BreadcrumbResult {
+  return (
+    breadcrumbFromSidebarRoutes(pathname) ??
+    breadcrumbFromDetailPrefixes(pathname) ?? { current: "首页" }
+  );
 }
