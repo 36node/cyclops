@@ -97,6 +97,9 @@ export * from "./components/truncatable";
 export * from "./hooks/use-control";
 export * from "./hooks/use-mobile";
 export * from "./hooks/use-overflow-title";
+export * from "./hooks/use-refresh";
+export * from "./hooks/use-search";
+export * from "./hooks/use-update-effect";
 
 // ============================================
 // Lib 统一导出
