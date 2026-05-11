@@ -19,9 +19,6 @@
   },
   "dependencies": {
     "@36node/auth-sdk": "^2.25.0",
-    "@bull-board/api": "^7.0.0",
-    "@bull-board/hono": "^7.0.0",
-    "@hono/node-server": "^2.0.0",
     "@repo/db": "workspace:*",
     "@repo/lib": "workspace:*",
     "@repo/mq": "workspace:*",
