@@ -1,0 +1,6 @@
+- name: Switch kube context
+  hosts: localhost
+  roles:
+    - role: kubectx
+      vars:
+        context: "{{ cluster_name }}"

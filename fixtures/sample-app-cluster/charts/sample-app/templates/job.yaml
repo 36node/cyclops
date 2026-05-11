@@ -1,0 +1,43 @@
+{{- if .Values.job.enabled }}
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: {{ include "sample_app.fullname" . }}-job-{{ now | date "20060102150405" }}
+  labels:
+    {{- include "sample_app.componentLabels" . | nindent 4 }}
+    app.kubernetes.io/component: job
+spec:
+  backoffLimit: {{ .Values.job.backoffLimit }}
+  activeDeadlineSeconds: {{ .Values.job.activeDeadlineSeconds }}
+  ttlSecondsAfterFinished: {{ .Values.job.ttlSecondsAfterFinished }}
+  template:
+    metadata:
+      labels:
+        {{- include "sample_app.selectorLabels" . | nindent 8 }}
+        app.kubernetes.io/component: job
+    spec:
+      restartPolicy: Never
+      {{- with .Values.job.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.job.affinity }}
+      affinity:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.job.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      containers:
+        - name: busybox
+          image: {{ include "sample_app.image" . }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          command:
+            - sh
+            - -c
+          args:
+            - i=0; while [ "$i" -lt 12 ]; do date -u +"%Y-%m-%dT%H:%M:%SZ"; i=$((i + 1)); sleep 5; done
+          resources:
+            {{- toYaml .Values.job.resources | nindent 12 }}
+{{- end }}
