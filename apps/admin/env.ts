@@ -30,13 +30,22 @@ function readSecretFile(path: string | undefined, name: string) {
 
 export const env = createEnv({
   server: {
+    NODE_MONITORING_REFRESH_MS: z.coerce
+      .number()
+      .int()
+      .positive()
+      .default(30_000),
     PASSWORD_RSA_PRIVATE_KEY_PATH: z.string().optional(),
     PASSWORD_RSA_PUBLIC_KEY_PATH: z.string().optional(),
     PASSWORD_RSA_PRIVATE_KEY: z.string().default(DEV_PASSWORD_RSA_PRIVATE_KEY),
     PASSWORD_RSA_PUBLIC_KEY: z.string().default(DEV_PASSWORD_RSA_PUBLIC_KEY),
+    PROMETHEUS_ENDPOINT: z.url().default("http://192.0.2.111:9090"),
+    PROMETHEUS_TIMEOUT_MS: z.coerce.number().int().positive().default(5000),
+    TEST_HARNESS_ENABLED: z.coerce.boolean().default(false),
   },
   client: {},
   runtimeEnv: {
+    NODE_MONITORING_REFRESH_MS: process.env.NODE_MONITORING_REFRESH_MS,
     PASSWORD_RSA_PRIVATE_KEY_PATH: process.env.PASSWORD_RSA_PRIVATE_KEY_PATH,
     PASSWORD_RSA_PUBLIC_KEY_PATH: process.env.PASSWORD_RSA_PUBLIC_KEY_PATH,
     PASSWORD_RSA_PRIVATE_KEY:
@@ -49,5 +58,8 @@ export const env = createEnv({
         process.env.PASSWORD_RSA_PUBLIC_KEY_PATH,
         "PASSWORD_RSA_PUBLIC_KEY"
       ) ?? normalizeSecret(process.env.PASSWORD_RSA_PUBLIC_KEY),
+    PROMETHEUS_ENDPOINT: process.env.PROMETHEUS_ENDPOINT,
+    PROMETHEUS_TIMEOUT_MS: process.env.PROMETHEUS_TIMEOUT_MS,
+    TEST_HARNESS_ENABLED: process.env.TEST_HARNESS_ENABLED,
   },
 });
