@@ -390,9 +390,6 @@ importers:
       bullmq:
         specifier: ^5.76.3
         version: 5.76.3
-      hono:
-        specifier: ^4.12.16
-        version: 4.12.16
       ioredis:
         specifier: ^5.10.1
         version: 5.10.1
@@ -5655,10 +5652,6 @@ packages:
 
   hono@4.11.4:
     resolution: {integrity: sha512-U7tt8JsyrxSRKspfhtLET79pU8K+tInj5QZXs1jSugO1Vq5dFj3kmZsRldo29mTBfcjDRVRXrEZ6LS63Cog9ZA==}
-    engines: {node: '>=16.9.0'}
-
-  hono@4.12.16:
-    resolution: {integrity: sha512-jN0ZewiNAWSe5khM3EyCmBb250+b40wWbwNILNfEvq84VREWwOIkuUsFONk/3i3nqkz7Oe1PcpM2mwQEK2L9Kg==}
     engines: {node: '>=16.9.0'}
 
   html-encoding-sniffer@4.0.0:
@@ -13620,8 +13613,6 @@ snapshots:
       minimalistic-crypto-utils: 1.0.1
 
   hono@4.11.4: {}
-
-  hono@4.12.16: {}
 
   html-encoding-sniffer@4.0.0:
     dependencies:
