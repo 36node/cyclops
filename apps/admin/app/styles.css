@@ -2,3 +2,5 @@
 
 /* 扫描 admin 应用的源文件，确保任意值类（如 w-[70px]）能被编译 */
 @source "../**/*.{ts,tsx}";
+/* 扫描 next-table 源码，让其内部按 meta.align 动态拼接的 utility（justify-end / text-right 等）能被编译 */
+@source "../../../packages/next-table/**/*.{ts,tsx}";

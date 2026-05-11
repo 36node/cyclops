@@ -8,7 +8,10 @@
   "exports": {
     ".": "./index.ts",
     "./cyclops": "./cyclops/index.ts",
-    "./cyclops/*": "./cyclops/*.ts"
+    "./cyclops/*": "./cyclops/*.ts",
+    "./kubernetes": "./kubernetes/index.ts",
+    "./prometheus": "./prometheus/index.ts",
+    "./redis": "./redis/index.ts"
   },
   "scripts": {
     "clean": "git clean -xdf .cache .turbo node_modules",
@@ -25,6 +28,7 @@
     "@t3-oss/env-nextjs": "^0.13.8",
     "bullmq": "^5.76.3",
     "hono": "^4.12.16",
+    "ioredis": "^5.10.1",
     "nanoid": "^5.1.6",
     "zod": "^4.3.6"
   },
