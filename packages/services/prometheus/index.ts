@@ -1,3 +1,4 @@
+export * from "./alert-rules";
 export * from "./client";
 export * from "./node-cpu";
 export * from "./node-info";

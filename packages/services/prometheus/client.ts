@@ -8,7 +8,10 @@ type PrometheusResponse = {
   errorType?: string;
 };
 
-function buildPrometheusUrl(pathname: string, params: Record<string, string>) {
+function buildPrometheusUrl(
+  pathname: string,
+  params: Record<string, string> = {}
+) {
   const url = new URL(pathname, env.PROMETHEUS_ENDPOINT);
   for (const [key, value] of Object.entries(params)) {
     url.searchParams.set(key, value);
@@ -16,10 +19,10 @@ function buildPrometheusUrl(pathname: string, params: Record<string, string>) {
   return url;
 }
 
-async function fetchPrometheus(
+export async function promFetch<T>(
   pathname: string,
-  params: Record<string, string>
-): Promise<PrometheusQueryResult> {
+  params?: Record<string, string>
+): Promise<T> {
   const controller = new AbortController();
   const timeout = setTimeout(
     () => controller.abort(),
@@ -38,23 +41,31 @@ async function fetchPrometheus(
       );
     }
 
-    const body = (await response.json()) as PrometheusResponse;
-    if (body.status !== "success" || !body.data) {
-      throw new Error(
-        `Prometheus query failed: ${body.errorType ?? "unknown"} ${
-          body.error ?? ""
-        }`.trim()
-      );
-    }
-
-    return body.data;
+    return response.json() as Promise<T>;
   } finally {
     clearTimeout(timeout);
   }
 }
 
+async function fetchPrometheusQuery(
+  pathname: string,
+  params: Record<string, string>
+): Promise<PrometheusQueryResult> {
+  const body = await promFetch<PrometheusResponse>(pathname, params);
+
+  if (body.status !== "success" || !body.data) {
+    throw new Error(
+      `Prometheus query failed: ${body.errorType ?? "unknown"} ${
+        body.error ?? ""
+      }`.trim()
+    );
+  }
+
+  return body.data;
+}
+
 export function promQuery(query: string, time?: Date) {
-  return fetchPrometheus("/api/v1/query", {
+  return fetchPrometheusQuery("/api/v1/query", {
     query,
     ...(time ? { time: `${time.getTime() / 1000}` } : {}),
   });
@@ -71,7 +82,7 @@ export function promQueryRange({
   start: Date;
   step: string;
 }) {
-  return fetchPrometheus("/api/v1/query_range", {
+  return fetchPrometheusQuery("/api/v1/query_range", {
     end: `${end.getTime() / 1000}`,
     query,
     start: `${start.getTime() / 1000}`,

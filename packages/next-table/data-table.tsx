@@ -396,7 +396,7 @@ export function DataTable<TData, TValue = unknown>({
   }, [defaultExpandAll, table]);
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-3">
       {DataTableToolbar && <DataTableToolbar table={table} />}
       <div
         className={cn(
