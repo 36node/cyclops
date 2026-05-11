@@ -1,10 +1,21 @@
-import { PlaceholderPage } from "../../components/placeholder-page";
+import { listAlertRules } from "@repo/services/prometheus";
+import type { Metadata } from "next";
 
-export default function MonitoringAlertsPage() {
+import { PageHeader } from "@/components/page-header";
+import { AlertsDataTable } from "./components/data-table";
+
+export const metadata: Metadata = {
+  title: "运维管理系统 - 报警",
+  description: "运维管理系统报警页面",
+};
+
+export default async function MonitoringAlertsPage() {
+  const alerts = await listAlertRules();
+
   return (
-    <PlaceholderPage
-      description="告警页面占位，后续展示告警规则、告警事件和处理状态。"
-      title="监控告警"
-    />
+    <>
+      <PageHeader title="报警信息" />
+      <AlertsDataTable data={alerts} />
+    </>
   );
 }

@@ -8,7 +8,7 @@ import {
 } from "@repo/ui/components/shadcn/tooltip";
 import { cn } from "@repo/ui/lib/utils";
 import type { Table } from "@tanstack/react-table";
-import { RotateCwIcon } from "lucide-react";
+import { RefreshCwIcon } from "lucide-react";
 import { useCallback } from "react";
 
 type DataTableRefreshButtonProps<TData = unknown> = {
@@ -51,7 +51,7 @@ export function DataTableRefreshButton<TData = unknown>({
           size="icon"
           variant="ghost"
         >
-          <RotateCwIcon
+          <RefreshCwIcon
             className={cn(
               "size-4 text-foreground/80 hover:text-foreground",
               pending && "animate-spin"
