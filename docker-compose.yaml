@@ -1,11 +1,15 @@
 services:
-  mongodb:
-    image: mongo:8
-    command: ["mongod", "--replSet", "rs0", "--bind_ip_all"]
+  postgres:
+    image: postgres
+    shm_size: 128mb
     ports:
-      - 27017:27017
-    volumes:
-      - cyclops_mongodb_data:/data/db
+      - 5432:5432
+    environment:
+      POSTGRES_DB: cyclops
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: 123456
+    command: >
+      postgres -c max_connections=1000
 
   redis:
     image: redis:7-alpine
@@ -25,5 +29,4 @@ services:
       - redis
 
 volumes:
-  cyclops_mongodb_data:
   cyclops_redis_data:

@@ -21,8 +21,8 @@
     "bump-deps": "npx npm-check-updates --deep -u -x recharts && pnpm install",
     "bump-ui": "npx shadcn@latest add --all --overwrite -c packages/ui",
     "clean": "git clean -xdf node_modules",
-    "db:push": "pnpm --filter @repo/db migrate:push",
-    "db:push:force": "pnpm --filter @repo/db migrate:push:force",
+    "db:push": "pnpm --filter @repo/db push",
+    "db:push:force": "pnpm --filter @repo/db push:force",
     "db:migrate": "pnpm --filter @repo/db migrate:deploy",
     "db:studio": "pnpm --filter @repo/db studio",
     "storybook": "pnpm -C packages/ui storybook",
@@ -46,7 +46,7 @@
     "vitest": "^4.1.5"
   },
   "engines": {
-    "node": ">=22"
+    "node": ">=22.12"
   },
   "packageManager": "pnpm@10.28.1",
   "dependencies": {
