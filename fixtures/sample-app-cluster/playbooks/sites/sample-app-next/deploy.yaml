@@ -1,0 +1,24 @@
+---
+- import_playbook: ../../utils/k8s-context.yaml
+
+- name: Deploy sample-app-next
+  hosts: localhost
+  gather_facts: false
+
+  environment:
+    K8S_AUTH_CONTEXT: "{{ cluster_name }}"
+
+  vars_files:
+    - vars.yaml
+
+  tasks:
+    - name: Deploy sample-app-next
+      kubernetes.core.helm:
+        state: present
+        name: sample-app-next
+        namespace: "{{ sample_app_next_target_namespace }}"
+        create_namespace: true
+        chart_ref: "{{ playbook_dir }}/../../../charts/sample-app"
+        wait: yes
+        wait_timeout: 5m
+        values: "{{ sample_app_next_values }}"

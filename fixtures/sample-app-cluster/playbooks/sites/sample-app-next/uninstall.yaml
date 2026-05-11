@@ -1,0 +1,25 @@
+---
+- import_playbook: ../../utils/k8s-context.yaml
+
+- name: Uninstall sample-app-next
+  hosts: localhost
+  gather_facts: false
+
+  environment:
+    K8S_AUTH_CONTEXT: "{{ cluster_name }}"
+
+  vars_files:
+    - vars.yaml
+
+  tasks:
+    - name: Remove sample-app-next
+      kubernetes.core.helm:
+        state: absent
+        name: sample-app-next
+        namespace: "{{ sample_app_next_target_namespace }}"
+
+    - name: Delete sample-app-next namespace
+      kubernetes.core.k8s:
+        state: absent
+        kind: Namespace
+        name: "{{ sample_app_next_target_namespace }}"

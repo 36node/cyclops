@@ -1,0 +1,36 @@
+# ===========================================
+# sample-app-next 部署变量
+#
+# 部署时可通过 -e 传入覆盖，例如:
+#   ansible-playbook deploy.yaml -e "deploy=uat sample_app_next_cronjob_schedule='*/10 * * * *'"
+# ===========================================
+
+# -------------------------------------------
+# 全局配置
+# -------------------------------------------
+sample_app_next_target_namespace: "{{ sample_app_next_namespace | default('sample-app-next-' ~ deploy) }}"
+sample_app_next_cronjob_schedule: "{{ cronjob_schedule | default('*/30 * * * *') }}"
+
+# -------------------------------------------
+# sample-app Helm chart values（kubernetes.core.helm values）
+# -------------------------------------------
+sample_app_next_values:
+  image:
+    repository: "{{ sample_app_next_busybox_repository | default('busybox') }}"
+    tag: "{{ sample_app_next_busybox_tag | default('1.36') }}"
+    pullPolicy: "{{ image_pull_policy | default('IfNotPresent') }}"
+
+  deployment:
+    enabled: "{{ sample_app_next_deployment_enabled | default(true) | bool }}"
+    replicaCount: "{{ sample_app_next_deployment_replicas | default(1) | int }}"
+
+  statefulset:
+    enabled: "{{ sample_app_next_statefulset_enabled | default(true) | bool }}"
+    replicaCount: "{{ sample_app_next_statefulset_replicas | default(1) | int }}"
+
+  job:
+    enabled: "{{ sample_app_next_job_enabled | default(true) | bool }}"
+
+  cronjob:
+    enabled: "{{ sample_app_next_cronjob_enabled | default(true) | bool }}"
+    schedule: "{{ sample_app_next_cronjob_schedule }}"
