@@ -1,23 +1,17 @@
 # ===========================================
 # Database Toolkit Dockerfile
-# 提供 prisma db push 和 prisma studio
+# 仅用于执行 prisma migrate deploy（如 CI/K8s Job）
+# 基于 packages/prisma-tools 基础镜像，构建需在仓库根目录执行，且已执行过 pnpm install
 # ===========================================
 
-FROM node:22-alpine AS runner
+FROM harbor.36node.com/36node/prisma-tools:latest AS runner
 
 WORKDIR /app
-
-# 安装依赖（放在 COPY 前以利用 Docker 层缓存）
-RUN npm install prisma@6.19.0 @prisma/client@6.19.0 dotenv tsx --no-save
 
 # 复制 db 包源文件
 COPY packages/db/prisma ./prisma
 COPY packages/db/prisma.config.ts ./prisma.config.ts
 COPY packages/db/package.json ./package.json
-COPY packages/db/index.ts ./index.ts
-
-# 生成 Prisma Client
-RUN npx prisma generate
 
 EXPOSE 5555
 

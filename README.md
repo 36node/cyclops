@@ -6,9 +6,9 @@
 
 ### 环境要求
 
-- Node.js 22+
+- Node.js 22.12+
 - [pnpm](https://pnpm.io) 10.x
-- [Docker](https://www.docker.com/)（用于本地 MongoDB 和 Redis）
+- [Docker](https://www.docker.com/)（用于本地 Postgres 和 Redis）
 
 ### 1. 安装依赖
 
@@ -28,15 +28,13 @@ RSA 密钥时生成 `.secrets/password-rsa/` 下的 PEM 文件。
 scripts/dev-services.sh up
 ```
 
-该脚本会启动 MongoDB、Redis 和 Bull Board，等待 MongoDB/Redis 就绪，并在
-MongoDB 中初始化本地单节点副本集 `rs0`。Prisma 的 MongoDB connector 依赖
-MongoDB transaction，因此本地 MongoDB 需要以 replica set 模式运行。
+该脚本会启动 Postgres、Redis 和 Bull Board，并等待 Postgres/Redis 就绪。
 
 本地服务连接信息：
 
 | 服务 | 地址 | 默认用途 |
 | --- | --- | --- |
-| MongoDB | `mongodb://localhost:27017/cyclops-local?authSource=admin` | 数据库 |
+| Postgres | `postgresql://postgres:123456@localhost:5432/cyclops-local?schema=public` | 数据库 |
 | Redis | `redis://localhost:6379` | BullMQ 队列 |
 
 ### 3. 初始化数据库
@@ -86,7 +84,7 @@ pnpm db:studio
 │   ├── services/           # 业务服务层、认证封装和 Cyclops 服务出口
 │   ├── typescript-config/  # TypeScript 共享配置
 │   └── ui/                 # UI 组件库（shadcn/ui + Storybook）
-├── docker-compose.yaml     # 本地 MongoDB + Redis + Bull Board
+├── docker-compose.yaml     # 本地 Postgres + Redis + Bull Board
 ├── pnpm-workspace.yaml     # pnpm workspace 配置
 └── turbo.json              # Turborepo task pipeline
 ```
@@ -112,7 +110,7 @@ pnpm db:studio
         └──────┬───────┘   └──────┬───────┘
                ▼                  ▼
         ┌──────────────┐   ┌──────────────┐
-        │   MongoDB    │   │    Redis     │
+        │  Postgres    │   │    Redis     │
         └──────────────┘   └──────────────┘
 ```
 
@@ -128,7 +126,7 @@ pnpm db:studio
 - **框架**: Next.js 16 (App Router)、React 19
 - **包管理与构建**: pnpm 10、Turborepo、tsup
 - **UI**: Tailwind CSS 4、shadcn/ui、Radix UI、Storybook
-- **数据库**: MongoDB 8、Prisma 6
+- **数据库**: Postgres、Prisma 7
 - **任务队列**: Redis 7、BullMQ、Bull Board
 - **质量工具**: TypeScript、Ultracite、Vitest
 
@@ -151,13 +149,13 @@ pnpm db:migrate
 | `pnpm db:migrate` | 同步 Prisma schema（当前等同于 `db push`） |
 | `pnpm db:studio` | 启动 Prisma Studio |
 
-默认数据库地址来自 `DATABASE_URL`，未设置时使用 `mongodb://localhost:27017/cyclops-local?authSource=admin`。
+默认数据库地址来自 `DATABASE_URL`，未设置时使用 `postgresql://postgres:123456@localhost:5432/cyclops-local?schema=public`。
 
 本地基础服务通过 `scripts/dev-services.sh` 管理：
 
 | 命令 | 说明 |
 | --- | --- |
-| `scripts/dev-services.sh up` | 启动 MongoDB、Redis 和 Bull Board，并初始化 MongoDB 单节点副本集 |
+| `scripts/dev-services.sh up` | 启动 Postgres、Redis 和 Bull Board |
 | `scripts/dev-services.sh down` | 停止本地基础服务 |
 | `scripts/dev-services.sh reset` | 停止服务、删除 Docker volumes，并重新启动初始化 |
 
@@ -187,7 +185,7 @@ pnpm db:migrate
 
 | 变量 | 默认值 | 说明 |
 | --- | --- | --- |
-| `DATABASE_URL` | `mongodb://localhost:27017/cyclops-local?authSource=admin` | Prisma 数据库连接 |
+| `DATABASE_URL` | `postgresql://postgres:123456@localhost:5432/cyclops-local?schema=public` | Prisma 数据库连接 |
 | `REDIS_URL` | `redis://localhost:6379` | BullMQ Redis 连接 |
 | `BULL_QUEUE_NAME` | `cyclops` | BullMQ 队列名称 |
 | `STARGATE_ENDPOINT` | `https://auth.cyclops-uat.36node.com` | Stargate 认证服务端点 |

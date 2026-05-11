@@ -12,8 +12,7 @@ type DataTableFacetedFilterProps<TData, TValue> = {
   multiple?: boolean;
   options: {
     label: string;
-    // biome-ignore lint/suspicious/noExplicitAny: <explanation>
-    value: any;
+    value: unknown;
     icon?: React.ComponentType<{ className?: string }>;
   }[];
   className?: string;

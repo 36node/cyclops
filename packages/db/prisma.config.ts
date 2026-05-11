@@ -2,15 +2,14 @@ import "dotenv/config";
 
 import { defineConfig } from "prisma/config";
 
-process.env.DATABASE_URL ??=
-  "mongodb://localhost:27017/cyclops-local?authSource=admin";
-
 export default defineConfig({
   schema: "prisma/schema.prisma",
   migrations: {
     path: "prisma/migrations",
   },
   datasource: {
-    url: process.env.DATABASE_URL,
+    url:
+      process.env.DATABASE_URL ||
+      "postgresql://postgres:123456@localhost:5432/cyclops-local?schema=public",
   },
 });

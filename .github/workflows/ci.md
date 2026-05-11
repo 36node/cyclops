@@ -38,7 +38,7 @@
 │  │          ↓                                              ││
 │  │ Docker Buildx Bake (并行构建 admin + www + db 镜像)     ││
 │  └─────────────────────────────────────────────────────────┘│
-│  [services: MongoDB 8 + Redis 7]                              │
+│  [services: Postgres 16 + Redis 7]                            │
 └─────────────────────────────────────────────────────────────┘
                               ↓
 ┌─────────────────────────────────────────────────────────────┐
@@ -75,7 +75,7 @@
 
 测试、构建、发版镜像，合并在一个 Job 中避免重复拉取代码和安装依赖。
 
-**MongoDB Service**：Job 中启动 MongoDB 8 容器，供数据库迁移和测试使用。
+**Postgres Service**：Job 中启动 Postgres 16 容器，供数据库迁移和测试使用。
 
 **Docker 并行构建**：使用 Docker Buildx Bake 同时构建 admin、www 和 db 镜像，配置文件为 `docker-bake.hcl`。
 
@@ -153,7 +153,7 @@ git commit -m "feat: xxx"  # 自动触发 pnpm check
 
 ### 1. Test 和 Build 放在同一个 Job
 
-避免重复拉取代码和安装依赖，节省时间。数据库迁移和测试利用 MongoDB service container 提供数据库环境。
+避免重复拉取代码和安装依赖，节省时间。数据库迁移和测试利用 Postgres service container 提供数据库环境。
 
 ### 2. 使用 Turbo 自动判断构建范围
 

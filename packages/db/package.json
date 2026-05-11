@@ -13,6 +13,8 @@
     "build": "prisma generate",
     "build:ci": "prisma generate",
     "clean": "git clean -xdf .cache .turbo dist node_modules",
+    "push": "prisma db push",
+    "push:force": "prisma db push --force-reset && prisma generate",
     "migrate:push": "prisma db push",
     "migrate:push:force": "prisma db push --force-reset",
     "migrate:deploy": "prisma db push",
@@ -21,14 +23,17 @@
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
   "dependencies": {
-    "@prisma/client": "6.19.0",
+    "@prisma/adapter-pg": "7.3.0",
+    "@prisma/client": "7.3.0",
     "dotenv": "^16.4.0",
+    "pg": "^8.19.0",
     "zod": "^4.3.6"
   },
   "devDependencies": {
     "@repo/typescript-config": "workspace:*",
     "@types/node": "24.10.1",
-    "prisma": "6.19.0",
+    "@types/pg": "^8.18.0",
+    "prisma": "7.3.0",
     "tsx": "^4.19.0",
     "typescript": "^5.9.3"
   }

@@ -50,11 +50,30 @@ wait_for_redis() {
   done
 }
 
-start_services() {
-  print_info "Starting MongoDB and Redis..."
-  compose up -d mongodb redis
+wait_for_postgres() {
+  print_info "Waiting for Postgres to accept connections..."
 
-  "$SCRIPT_DIR/setup-mongodb-replicaset.sh" compose mongodb
+  for i in $(seq 1 "${POSTGRES_READY_RETRIES:-60}"); do
+    if compose exec -T postgres pg_isready -U postgres -d cyclops &> /dev/null; then
+      print_info "Postgres is ready."
+      return 0
+    fi
+
+    if [ "$i" -eq "${POSTGRES_READY_RETRIES:-60}" ]; then
+      print_error "Postgres did not become ready in time."
+      compose logs postgres || true
+      return 1
+    fi
+
+    sleep 1
+  done
+}
+
+start_services() {
+  print_info "Starting Postgres and Redis..."
+  compose up -d postgres redis
+
+  wait_for_postgres
   wait_for_redis
 
   print_info "Starting Bull Board..."
