@@ -24,7 +24,6 @@
     "@repo/mq": "workspace:*",
     "@t3-oss/env-nextjs": "^0.13.8",
     "bullmq": "^5.76.3",
-    "hono": "^4.12.16",
     "ioredis": "^5.10.1",
     "nanoid": "^5.1.6",
     "zod": "^4.3.6"
