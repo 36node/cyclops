@@ -136,7 +136,7 @@ export async function setTestHarnessNodes(input: TestHarnessNodeInput[]) {
   return getTestHarnessNodes();
 }
 
-export async function applyTestHarness(realNodes: Node[]): Promise<Node[]> {
+export async function applyNodeTestHarness(realNodes: Node[]): Promise<Node[]> {
   if (!env.TEST_HARNESS_ENABLED) {
     return realNodes;
   }

@@ -1,10 +1,83 @@
-import { PlaceholderPage } from "../../components/placeholder-page";
+import {
+  listStorageCapacitySeries,
+  listStorageNodes,
+  type NodeMetricsRange,
+} from "@repo/services/cyclops";
 
-export default function MonitoringStoragesPage() {
+import { env } from "@/env";
+import {
+  AutoRefresh,
+  StorageMetricsCard,
+  StoragesTable,
+} from "@/features/monitoring/storages";
+
+export const dynamic = "force-dynamic";
+export const revalidate = 0;
+
+type MonitoringStoragesPageProps = {
+  searchParams?: Promise<{
+    range?: string | string[];
+  }>;
+};
+
+const validRanges = new Set<NodeMetricsRange>(["24h", "7d", "30d"]);
+
+function normalizeRange(
+  value: string | string[] | undefined
+): NodeMetricsRange {
+  const range = Array.isArray(value) ? value[0] : value;
+  return validRanges.has(range as NodeMetricsRange)
+    ? (range as NodeMetricsRange)
+    : "24h";
+}
+
+function errorMessage(result: PromiseSettledResult<unknown>) {
+  if (result.status === "fulfilled") {
+    return;
+  }
+  return result.reason instanceof Error
+    ? result.reason.message
+    : "数据加载失败";
+}
+
+export default async function MonitoringStoragesPage({
+  searchParams,
+}: MonitoringStoragesPageProps) {
+  const params = await searchParams;
+  const range = normalizeRange(params?.range);
+  const [nodesResult, seriesResult] = await Promise.allSettled([
+    listStorageNodes(),
+    listStorageCapacitySeries(range),
+  ]);
+
+  const nodes = nodesResult.status === "fulfilled" ? nodesResult.value : [];
+  const series = seriesResult.status === "fulfilled" ? seriesResult.value : [];
+
   return (
-    <PlaceholderPage
-      description="存储页面占位，后续展示存储容量、卷状态和使用趋势。"
-      title="监控存储"
-    />
+    <div className="space-y-6">
+      <AutoRefresh intervalMs={env.STORAGE_MONITORING_REFRESH_MS} />
+
+      <StorageMetricsCard
+        error={errorMessage(seriesResult)}
+        range={range}
+        rangeParam="range"
+        series={series}
+        title="存储容量使用率趋势"
+      />
+
+      <section className="space-y-4">
+        <h2 className="font-semibold text-foreground text-xl tracking-tight">
+          存储节点
+        </h2>
+
+        {nodesResult.status === "rejected" && (
+          <div className="rounded-md border border-destructive/30 bg-destructive/5 px-4 py-3 text-destructive text-sm">
+            存储节点列表加载失败：{errorMessage(nodesResult)}
+          </div>
+        )}
+
+        <StoragesTable nodes={nodes} />
+      </section>
+    </div>
   );
 }

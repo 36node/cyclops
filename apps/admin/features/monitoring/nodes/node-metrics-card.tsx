@@ -141,7 +141,7 @@ function buildChartConfig(series: NodeMetricSeries[]) {
       `node_${index}`,
       {
         color: getChartColor(index),
-        label: item.node,
+        label: item.label,
       },
     ])
   ) satisfies ChartConfig;
@@ -276,7 +276,7 @@ export function NodeMetricsCard({
                   activeDot={{ r: 3 }}
                   dataKey={key}
                   dot={false}
-                  key={item.node}
+                  key={item.label}
                   stroke={`var(--color-${key})`}
                   strokeWidth={1.5}
                   type="monotone"
@@ -287,13 +287,13 @@ export function NodeMetricsCard({
         </ChartContainer>
         <div className="flex flex-wrap items-center justify-center gap-x-6 gap-y-1.5">
           {series.map((item, index) => (
-            <div className="flex items-center gap-1" key={item.node}>
+            <div className="flex items-center gap-1" key={item.label}>
               <span
                 aria-hidden
                 className="size-2 shrink-0 rounded-[2px]"
                 style={{ backgroundColor: getChartColor(index) }}
               />
-              <span className="text-foreground text-xs">{item.node}</span>
+              <span className="text-foreground text-xs">{item.label}</span>
             </div>
           ))}
         </div>

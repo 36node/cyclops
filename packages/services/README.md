@@ -25,5 +25,7 @@
 | `auth/`   | 认证与权限服务（基于 `@36node/auth-sdk`） |
 | `prometheus/` | PromQL client 与 node-exporter 趋势指标 |
 | `kubernetes/` | K8s 资源访问层（节点列表） |
+| `ceph/` | rook-ceph 指标访问层（存储节点与容量趋势） |
 | `redis/` | 共享 ioredis 客户端（test harness 等 KV 操作） |
 | `cyclops/node/` | Cyclops 节点监控业务层 |
+| `cyclops/storage/` | Cyclops 存储监控业务层 |

@@ -188,6 +188,8 @@ pnpm db:migrate
 | `DATABASE_URL` | `postgresql://postgres:123456@localhost:5432/cyclops-local?schema=public` | Prisma 数据库连接 |
 | `REDIS_URL` | `redis://localhost:6379` | BullMQ Redis 连接 |
 | `BULL_QUEUE_NAME` | `cyclops` | BullMQ 队列名称 |
+| `NODE_MONITORING_REFRESH_MS` | `30000` | 节点监控页面自动刷新间隔（毫秒） |
+| `STORAGE_MONITORING_REFRESH_MS` | `30000` | 存储监控页面自动刷新间隔（毫秒） |
 | `STARGATE_ENDPOINT` | `https://auth.cyclops-uat.36node.com` | Stargate 认证服务端点 |
 | `STARGATE_API_KEY` | `abcdefg` | Stargate API Key |
 | `STARGATE_JWT_SECRET` | `abcdefg` | Stargate JWT 签名密钥 |
