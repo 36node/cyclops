@@ -4,19 +4,19 @@ kind: StatefulSet
 metadata:
   name: {{ include "sample_app.fullname" . }}-statefulset
   labels:
-    {{- include "sample_app.componentLabels" . | nindent 4 }}
+    {{- include "sample_app.workloadComponentLabels" (dict "root" . "component" "statefulset") | nindent 4 }}
     app.kubernetes.io/component: statefulset
 spec:
   serviceName: {{ printf "%s-statefulset" (include "sample_app.fullname" .) | quote }}
   replicas: {{ .Values.statefulset.replicaCount }}
   selector:
     matchLabels:
-      {{- include "sample_app.selectorLabels" . | nindent 6 }}
+      {{- include "sample_app.workloadSelectorLabels" (dict "root" . "component" "statefulset") | nindent 6 }}
       app.kubernetes.io/component: statefulset
   template:
     metadata:
       labels:
-        {{- include "sample_app.selectorLabels" . | nindent 8 }}
+        {{- include "sample_app.workloadSelectorLabels" (dict "root" . "component" "statefulset") | nindent 8 }}
         app.kubernetes.io/component: statefulset
     spec:
       {{- with .Values.statefulset.nodeSelector }}

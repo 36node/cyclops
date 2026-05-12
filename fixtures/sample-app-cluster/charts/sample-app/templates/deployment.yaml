@@ -4,18 +4,18 @@ kind: Deployment
 metadata:
   name: {{ include "sample_app.fullname" . }}-deployment
   labels:
-    {{- include "sample_app.componentLabels" . | nindent 4 }}
+    {{- include "sample_app.workloadComponentLabels" (dict "root" . "component" "deployment") | nindent 4 }}
     app.kubernetes.io/component: deployment
 spec:
   replicas: {{ .Values.deployment.replicaCount }}
   selector:
     matchLabels:
-      {{- include "sample_app.selectorLabels" . | nindent 6 }}
+      {{- include "sample_app.workloadSelectorLabels" (dict "root" . "component" "deployment") | nindent 6 }}
       app.kubernetes.io/component: deployment
   template:
     metadata:
       labels:
-        {{- include "sample_app.selectorLabels" . | nindent 8 }}
+        {{- include "sample_app.workloadSelectorLabels" (dict "root" . "component" "deployment") | nindent 8 }}
         app.kubernetes.io/component: deployment
     spec:
       {{- with .Values.deployment.nodeSelector }}
