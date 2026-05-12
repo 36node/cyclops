@@ -4,7 +4,7 @@ kind: CronJob
 metadata:
   name: {{ include "sample_app.fullname" . }}-cronjob
   labels:
-    {{- include "sample_app.componentLabels" . | nindent 4 }}
+    {{- include "sample_app.workloadComponentLabels" (dict "root" . "component" "cronjob") | nindent 4 }}
     app.kubernetes.io/component: cronjob
 spec:
   schedule: {{ .Values.cronjob.schedule | quote }}
@@ -18,7 +18,7 @@ spec:
       template:
         metadata:
           labels:
-            {{- include "sample_app.selectorLabels" . | nindent 12 }}
+            {{- include "sample_app.workloadSelectorLabels" (dict "root" . "component" "cronjob") | nindent 12 }}
             app.kubernetes.io/component: cronjob
         spec:
           restartPolicy: Never

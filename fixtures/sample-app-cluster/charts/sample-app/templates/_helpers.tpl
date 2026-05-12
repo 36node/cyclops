@@ -41,10 +41,25 @@ app.kubernetes.io/name: {{ include "sample_app.name" . }}
 app.kubernetes.io/instance: {{ .Release.Name }}
 {{- end }}
 
+{{- define "sample_app.workloadName" -}}
+{{- printf "%s-%s" (include "sample_app.name" .root) .component | trunc 63 | trimSuffix "-" }}
+{{- end }}
+
+{{- define "sample_app.workloadSelectorLabels" -}}
+app.kubernetes.io/name: {{ include "sample_app.workloadName" . }}
+app.kubernetes.io/instance: {{ .root.Release.Name }}
+{{- end }}
+
 {{- define "sample_app.componentLabels" -}}
 {{ include "sample_app.labels" . }}
 app.kubernetes.io/name: {{ include "sample_app.name" . }}
 app.kubernetes.io/instance: {{ .Release.Name }}
+{{- end }}
+
+{{- define "sample_app.workloadComponentLabels" -}}
+{{ include "sample_app.labels" .root }}
+app.kubernetes.io/name: {{ include "sample_app.workloadName" . }}
+app.kubernetes.io/instance: {{ .root.Release.Name }}
 {{- end }}
 
 {{- define "sample_app.image" -}}

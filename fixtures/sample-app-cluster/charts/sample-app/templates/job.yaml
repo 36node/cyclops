@@ -4,7 +4,7 @@ kind: Job
 metadata:
   name: {{ include "sample_app.fullname" . }}-job-{{ now | date "20060102150405" }}
   labels:
-    {{- include "sample_app.componentLabels" . | nindent 4 }}
+    {{- include "sample_app.workloadComponentLabels" (dict "root" . "component" "job") | nindent 4 }}
     app.kubernetes.io/component: job
 spec:
   backoffLimit: {{ .Values.job.backoffLimit }}
@@ -13,7 +13,7 @@ spec:
   template:
     metadata:
       labels:
-        {{- include "sample_app.selectorLabels" . | nindent 8 }}
+        {{- include "sample_app.workloadSelectorLabels" (dict "root" . "component" "job") | nindent 8 }}
         app.kubernetes.io/component: job
     spec:
       restartPolicy: Never
