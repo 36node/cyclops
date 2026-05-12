@@ -1,0 +1,43 @@
+{
+  "inventory": "z-aliyun-stage",
+  "applications": [
+    {
+      "site": "sample-app",
+      "name": "Sample App",
+      "namespace": "sample-app-uat",
+      "services": [
+        {
+          "type": "Deployment",
+          "name": "sample-app-deployment"
+        },
+        {
+          "type": "StatefulSet",
+          "name": "sample-app-statefulset"
+        },
+        {
+          "type": "CronJob",
+          "name": "sample-app-cronjob"
+        }
+      ]
+    },
+    {
+      "site": "sample-app-next",
+      "name": "Sample App Next",
+      "namespace": "sample-app-next-uat",
+      "services": [
+        {
+          "type": "Deployment",
+          "name": "sample-app-deployment"
+        },
+        {
+          "type": "StatefulSet",
+          "name": "sample-app-statefulset"
+        },
+        {
+          "type": "CronJob",
+          "name": "sample-app-cronjob"
+        }
+      ]
+    }
+  ]
+}

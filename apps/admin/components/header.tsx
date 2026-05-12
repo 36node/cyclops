@@ -12,11 +12,16 @@ import {
 } from "@repo/ui";
 import { usePathname } from "next/navigation";
 
-import { findBreadcrumb } from "@/app/(authenticated)/routes";
+import { findBreadcrumb } from "@/app/(authenticated)/breadcrumb";
+import type { RouteItem } from "@/types/route";
 
-export function Header() {
+type HeaderProps = {
+  routes: RouteItem[];
+};
+
+export function Header({ routes }: HeaderProps) {
   const pathname = usePathname();
-  const breadcrumb = findBreadcrumb(pathname);
+  const breadcrumb = findBreadcrumb(pathname, routes);
 
   return (
     <header className="flex h-12 shrink-0 items-center justify-between border-b px-4 transition-[height] ease-linear group-has-data-[collapsible=icon]/sidebar-wrapper:h-12 md:h-16">

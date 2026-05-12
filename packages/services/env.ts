@@ -13,6 +13,7 @@ export const env = createEnv({
     HARBOR_BASE_URL: z.url().default("https://harbor.36node.com/api/v2.0"),
     HARBOR_USERNAME: z.string().default("robot$cyclops-test-deployer"),
     HARBOR_PASSWORD: z.string().optional(),
+    CYCLOPS_CONFIG_PATH: z.string().default("data/config.json"),
     TEST_HARNESS_ENABLED: z.coerce.boolean().default(false),
   },
   runtimeEnv: {
@@ -26,6 +27,7 @@ export const env = createEnv({
     HARBOR_BASE_URL: process.env.HARBOR_BASE_URL,
     HARBOR_USERNAME: process.env.HARBOR_USERNAME,
     HARBOR_PASSWORD: process.env.HARBOR_PASSWORD,
+    CYCLOPS_CONFIG_PATH: process.env.CYCLOPS_CONFIG_PATH,
     TEST_HARNESS_ENABLED: process.env.TEST_HARNESS_ENABLED,
   },
 });
