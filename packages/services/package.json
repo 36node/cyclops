@@ -7,6 +7,7 @@
   "types": "./index.ts",
   "exports": {
     ".": "./index.ts",
+    "./ceph": "./ceph/index.ts",
     "./cyclops": "./cyclops/index.ts",
     "./cyclops/*": "./cyclops/*.ts",
     "./kubernetes": "./kubernetes/index.ts",

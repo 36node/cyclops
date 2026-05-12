@@ -34,7 +34,7 @@ export type NodeMetricPoint = {
 };
 
 export type NodeMetricSeries = {
-  node: string;
+  label: string;
   points: NodeMetricPoint[];
 };
 

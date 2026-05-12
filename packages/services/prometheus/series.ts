@@ -22,12 +22,12 @@ export function matrixToNodeSeries(
 
   return data.result
     .map((result: PrometheusMatrixResult) => ({
-      node: getNodeNameFromInstance(result.metric.instance, nodeNameByIp),
+      label: getNodeNameFromInstance(result.metric.instance, nodeNameByIp),
       points: result.values.map(([timestamp, value]) => ({
         t: timestamp * 1000,
         v: clampUsage(Number(value)),
       })),
     }))
-    .filter((series) => series.node && series.points.length > 0)
-    .sort((left, right) => left.node.localeCompare(right.node));
+    .filter((series) => series.label && series.points.length > 0)
+    .sort((left, right) => left.label.localeCompare(right.label));
 }

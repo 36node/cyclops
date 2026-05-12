@@ -41,6 +41,11 @@ export const env = createEnv({
     PASSWORD_RSA_PUBLIC_KEY: z.string().default(DEV_PASSWORD_RSA_PUBLIC_KEY),
     PROMETHEUS_ENDPOINT: z.url().default("http://192.168.198.111:9090"),
     PROMETHEUS_TIMEOUT_MS: z.coerce.number().int().positive().default(5000),
+    STORAGE_MONITORING_REFRESH_MS: z.coerce
+      .number()
+      .int()
+      .positive()
+      .default(30_000),
     TEST_HARNESS_ENABLED: z.coerce.boolean().default(false),
   },
   client: {},
@@ -60,6 +65,7 @@ export const env = createEnv({
       ) ?? normalizeSecret(process.env.PASSWORD_RSA_PUBLIC_KEY),
     PROMETHEUS_ENDPOINT: process.env.PROMETHEUS_ENDPOINT,
     PROMETHEUS_TIMEOUT_MS: process.env.PROMETHEUS_TIMEOUT_MS,
+    STORAGE_MONITORING_REFRESH_MS: process.env.STORAGE_MONITORING_REFRESH_MS,
     TEST_HARNESS_ENABLED: process.env.TEST_HARNESS_ENABLED,
   },
 });
