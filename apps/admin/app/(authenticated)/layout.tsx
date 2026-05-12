@@ -7,7 +7,7 @@ import { Suspense } from "react";
 import { Header } from "@/components/header";
 import { AppSidebar } from "@/components/sidebar";
 import { loadSession } from "@/stargate";
-import { routes } from "./routes";
+import { getRoutes } from "./routes";
 
 type AppLayoutProperties = {
   readonly children: ReactNode;
@@ -24,12 +24,13 @@ const AppLayout = async ({ children, detail }: AppLayoutProperties) => {
   if (!user) {
     redirect("/sign-in");
   }
+  const routes = await getRoutes();
 
   return (
     <SidebarProvider>
       <AppSidebar routes={routes} user={user} />
       <SidebarInset className="h-svh min-w-0 overflow-hidden">
-        <Header />
+        <Header routes={routes} />
         <div className="relative flex-1 overflow-hidden">
           <main className="scrollbar-custom h-full overflow-y-auto p-6">
             <Suspense>{children}</Suspense>

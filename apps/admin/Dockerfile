@@ -21,6 +21,7 @@ RUN addgroup --system --gid 1001 nodejs && \
 # 注意：需要在 CI 中先执行 pnpm build，生成 standalone 输出
 COPY apps/admin/.next/standalone ./
 COPY apps/admin/.next/static ./apps/admin/.next/static
+COPY apps/admin/data ./apps/admin/data
 
 # 设置正确的权限
 RUN chown -R nextjs:nodejs /app

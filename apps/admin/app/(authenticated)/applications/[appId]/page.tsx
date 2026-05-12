@@ -9,11 +9,11 @@ type ApplicationPageProps = {
 export default async function ApplicationPage({
   params,
 }: ApplicationPageProps) {
-  const { appId } = await params;
+  const { appId: site } = await params;
 
   return (
     <PlaceholderPage
-      description={`应用 ${appId} 页面占位，后续展示应用详情、部署状态和运行配置。`}
+      description={`应用 ${site} 页面占位，后续展示应用详情、部署状态和运行配置。`}
       title="应用详情"
     />
   );
