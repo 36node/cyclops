@@ -1,0 +1,44 @@
+{{- if .Values.crashingDeployment.enabled }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "sample_app.fullname" . }}-crashing-deployment
+  labels:
+    {{- include "sample_app.workloadComponentLabels" (dict "root" . "component" "crashing-deployment") | nindent 4 }}
+    app.kubernetes.io/component: crashing-deployment
+spec:
+  replicas: {{ .Values.crashingDeployment.replicaCount }}
+  selector:
+    matchLabels:
+      {{- include "sample_app.workloadSelectorLabels" (dict "root" . "component" "crashing-deployment") | nindent 6 }}
+      app.kubernetes.io/component: crashing-deployment
+  template:
+    metadata:
+      labels:
+        {{- include "sample_app.workloadSelectorLabels" (dict "root" . "component" "crashing-deployment") | nindent 8 }}
+        app.kubernetes.io/component: crashing-deployment
+    spec:
+      {{- with .Values.crashingDeployment.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.crashingDeployment.affinity }}
+      affinity:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.crashingDeployment.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      containers:
+        - name: busybox
+          image: {{ include "sample_app.image" . }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          command:
+            - sh
+            - -c
+          args:
+            - date -u +"%Y-%m-%dT%H:%M:%SZ"; echo "intentional pod crash after 60 seconds"; sleep 60; exit 1
+          resources:
+            {{- toYaml .Values.crashingDeployment.resources | nindent 12 }}
+{{- end }}

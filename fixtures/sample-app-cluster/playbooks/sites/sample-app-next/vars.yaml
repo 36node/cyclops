@@ -10,6 +10,7 @@
 # -------------------------------------------
 sample_app_next_target_namespace: "{{ sample_app_next_namespace | default('sample-app-next-' ~ deploy) }}"
 sample_app_next_cronjob_schedule: "{{ cronjob_schedule | default('*/30 * * * *') }}"
+sample_app_next_failing_cronjob_schedule: "{{ failing_cronjob_schedule | default('*/30 * * * *') }}"
 
 # -------------------------------------------
 # sample-app Helm chart values（kubernetes.core.helm values）
@@ -34,3 +35,12 @@ sample_app_next_values:
   cronjob:
     enabled: "{{ sample_app_next_cronjob_enabled | default(true) | bool }}"
     schedule: "{{ sample_app_next_cronjob_schedule }}"
+
+  failingCronJob:
+    enabled: "{{ sample_app_next_failing_cronjob_enabled | default(true) | bool }}"
+    schedule: "{{ sample_app_next_failing_cronjob_schedule }}"
+    backoffLimit: "{{ sample_app_next_failing_cronjob_backoff_limit | default(3) | int }}"
+
+  crashingDeployment:
+    enabled: "{{ sample_app_next_crashing_deployment_enabled | default(true) | bool }}"
+    replicaCount: "{{ sample_app_next_crashing_deployment_replicas | default(1) | int }}"
