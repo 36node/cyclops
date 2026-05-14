@@ -45,6 +45,7 @@
   --bgInCard: rgb(255, 255, 255);
   --tab-selected: rgb(255, 255, 255);
   --success: rgb(22, 163, 74);
+  --warning: rgb(234, 179, 8);
   --level3: rgb(231, 0, 11);
   --level2: rgb(249, 115, 22);
   --level1: rgb(250, 204, 21);
@@ -91,6 +92,7 @@
   --bgInCard: rgb(33, 33, 33);
   --tab-selected: rgb(47, 47, 47);
   --success: rgb(22, 163, 74);
+  --warning: rgb(234, 179, 8);
   --level3: rgb(255, 100, 103);
   --level2: rgb(255, 143, 66);
   --level1: rgb(250, 204, 21);
@@ -136,6 +138,7 @@
   --color-card-foreground: var(--card-foreground);
   --color-card: var(--card);
   --color-success: var(--success);
+  --color-warning: var(--warning);
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);

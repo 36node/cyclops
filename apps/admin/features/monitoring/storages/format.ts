@@ -9,7 +9,8 @@ export function formatBytes(bytes: number) {
     units.length - 1
   );
   const value = bytes / 1024 ** exponent;
-  return `${value.toFixed(value >= 10 || exponent === 0 ? 0 : 1)} ${units[exponent]}`;
+  // 原始 B 不带小数;其他单位统一保留 1 位小数,与 ceph df / Grafana 默认显示一致
+  return `${value.toFixed(exponent === 0 ? 0 : 1)} ${units[exponent]}`;
 }
 
 export function formatPercent(value: number) {
