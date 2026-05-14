@@ -10,6 +10,7 @@ export type PageHeaderProps = {
   extra?: React.ReactNode;
   className?: string;
   back?: boolean;
+  backClassName?: string;
 };
 
 export function PageHeader({
@@ -18,6 +19,7 @@ export function PageHeader({
   extra,
   className,
   back,
+  backClassName,
 }: PageHeaderProps) {
   const router = useRouter();
 
@@ -38,7 +40,7 @@ export function PageHeader({
         {extra}
         {back && (
           <Link
-            className="cursor-pointer text-primary text-sm hover:underline"
+            className={cn("cursor-pointer text-primary text-sm", backClassName)}
             href="#"
             onClick={(e) => {
               e.preventDefault();
