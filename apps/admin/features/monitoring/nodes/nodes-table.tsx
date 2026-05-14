@@ -80,9 +80,18 @@ function NodesTableToolbar({
   );
 }
 
-export function NodesTable({ nodes }: { nodes: MonitoringNode[] }) {
+export function NodesTable({
+  defaultStatus,
+  nodes,
+}: {
+  defaultStatus?: NodeStatus[];
+  nodes: MonitoringNode[];
+}) {
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
+  const defaultColumnFilters = defaultStatus?.length
+    ? [{ id: "status", value: defaultStatus }]
+    : undefined;
   const columns = useMemo<ColumnDef<WithChildren<MonitoringNode>>[]>(
     () => [
       {
@@ -146,6 +155,7 @@ export function NodesTable({ nodes }: { nodes: MonitoringNode[] }) {
     <DataTable
       columns={columns}
       data={nodes}
+      defaultColumnFilters={defaultColumnFilters}
       defaultPagination={{ pageIndex: 0, pageSize: 10 }}
       emptyDesc="暂无节点数据"
       pending={isPending}

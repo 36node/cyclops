@@ -71,6 +71,17 @@ export function promQuery(query: string, time?: Date) {
   });
 }
 
+export async function promScalar(query: string): Promise<number | null> {
+  const data = await promQuery(query);
+  if (data.resultType !== "vector") {
+    return null;
+  }
+
+  const value = data.result[0]?.value[1];
+  const numberValue = value === undefined ? Number.NaN : Number(value);
+  return Number.isFinite(numberValue) ? numberValue : null;
+}
+
 export function promQueryRange({
   end,
   query,

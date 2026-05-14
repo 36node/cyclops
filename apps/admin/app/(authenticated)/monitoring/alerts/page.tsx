@@ -1,3 +1,4 @@
+import type { AlertRuleStatus } from "@repo/services/prometheus";
 import { listAlertRules } from "@repo/services/prometheus";
 import type { Metadata } from "next";
 
@@ -9,13 +10,43 @@ export const metadata: Metadata = {
   description: "运维管理系统报警页面",
 };
 
-export default async function MonitoringAlertsPage() {
+type MonitoringAlertsPageProps = {
+  searchParams?: Promise<{
+    status?: string | string[];
+  }>;
+};
+
+const validStatuses = new Set<AlertRuleStatus>([
+  "ALERTING",
+  "PENDING",
+  "NORMAL",
+]);
+
+function normalizeStatus(value: string | string[] | undefined) {
+  const values = Array.isArray(value) ? value : [];
+  if (typeof value === "string") {
+    values.push(value);
+  }
+  return values.filter((status): status is AlertRuleStatus =>
+    validStatuses.has(status as AlertRuleStatus)
+  );
+}
+
+export default async function MonitoringAlertsPage({
+  searchParams,
+}: MonitoringAlertsPageProps) {
+  const params = await searchParams;
   const alerts = await listAlertRules();
+  const defaultStatus = normalizeStatus(params?.status);
 
   return (
     <>
       <PageHeader title="报警信息" />
-      <AlertsDataTable data={alerts} />
+      <AlertsDataTable
+        data={alerts}
+        defaultStatus={defaultStatus}
+        key={defaultStatus.join(",") || "all"}
+      />
     </>
   );
 }

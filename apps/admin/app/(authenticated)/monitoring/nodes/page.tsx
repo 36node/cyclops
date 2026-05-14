@@ -2,6 +2,7 @@ import {
   listNodeMetrics,
   listNodes,
   type NodeMetricsRange,
+  type NodeStatus,
 } from "@repo/services/cyclops";
 
 import { env } from "@/env";
@@ -19,10 +20,12 @@ type MonitoringNodesPageProps = {
   searchParams?: Promise<{
     cpuRange?: string | string[];
     memRange?: string | string[];
+    status?: string | string[];
   }>;
 };
 
 const validRanges = new Set<NodeMetricsRange>(["24h", "7d", "30d"]);
+const validStatuses = new Set<NodeStatus>(["RUNNING", "NOT_READY", "UNKNOWN"]);
 
 function normalizeRange(
   value: string | string[] | undefined
@@ -42,6 +45,16 @@ function errorMessage(result: PromiseSettledResult<unknown>) {
     : "数据加载失败";
 }
 
+function normalizeStatus(value: string | string[] | undefined) {
+  const values = Array.isArray(value) ? value : [];
+  if (typeof value === "string") {
+    values.push(value);
+  }
+  return values.filter((status): status is NodeStatus =>
+    validStatuses.has(status as NodeStatus)
+  );
+}
+
 function serializeNode(node: Awaited<ReturnType<typeof listNodes>>[number]) {
   return {
     ...node,
@@ -55,6 +68,7 @@ export default async function MonitoringNodesPage({
   const params = await searchParams;
   const cpuRange = normalizeRange(params?.cpuRange);
   const memRange = normalizeRange(params?.memRange);
+  const defaultStatus = normalizeStatus(params?.status);
   const [nodesResult, cpuResult, memoryResult] = await Promise.allSettled([
     listNodes(),
     listNodeMetrics("cpu", cpuRange),
@@ -101,7 +115,11 @@ export default async function MonitoringNodesPage({
           </div>
         )}
 
-        <NodesTable nodes={nodes} />
+        <NodesTable
+          defaultStatus={defaultStatus}
+          key={defaultStatus.join(",") || "all"}
+          nodes={nodes}
+        />
       </section>
     </div>
   );
