@@ -185,16 +185,104 @@ jobs:
             type=semver,pattern={{version}}
             type=sha
 
-      - name: Build and push images (parallel)
+      - name: Compute image fingerprints
+        id: image-fingerprints
+        run: bash scripts/docker-image-fingerprint.sh >> "$GITHUB_OUTPUT"
+
+      - name: Retag image cache hits
+        id: image-plan
+        run: |
+          set -euo pipefail
+
+          write_output() {
+            local name="$1"
+            local value="$2"
+
+            echo "${name}=${value}" >> "$GITHUB_OUTPUT"
+          }
+
+          write_multiline_output() {
+            local name="$1"
+            local value="$2"
+
+            {
+              echo "${name}<<EOF"
+              printf '%s\n' "$value"
+              echo "EOF"
+            } >> "$GITHUB_OUTPUT"
+          }
+
+          retag_image() {
+            local source_tag="$1"
+            local target_tags="$2"
+            local args=()
+            local tag
+
+            while IFS= read -r tag; do
+              [ -n "$tag" ] || continue
+              args+=("-t" "$tag")
+            done <<< "$target_tags"
+
+            if [ "${#args[@]}" -gt 0 ]; then
+              docker buildx imagetools create "${args[@]}" "$source_tag"
+            fi
+          }
+
+          bake_targets=()
+
+          plan_image() {
+            local target="$1"
+            local sha="$2"
+            local meta_tags="$3"
+            local image="${HARBOR_DOMAIN}/${HARBOR_PROJECT}/${target}"
+            local fingerprint_tag="${image}:input-${sha}"
+            local all_tags="${meta_tags}"$'\n'"${fingerprint_tag}"
+
+            write_output "${target}_fingerprint_tag" "$fingerprint_tag"
+            write_multiline_output "${target}_tags" "$all_tags"
+
+            if docker buildx imagetools inspect "$fingerprint_tag" >/dev/null 2>&1; then
+              echo "Reusing ${fingerprint_tag}"
+              retag_image "$fingerprint_tag" "$meta_tags"
+              write_output "${target}_status" "retagged"
+            else
+              echo "Building ${target}; missing ${fingerprint_tag}"
+              bake_targets+=("$target")
+              write_output "${target}_status" "built"
+            fi
+          }
+
+          plan_image "admin" "$ADMIN_SHA" "$ADMIN_META_TAGS"
+          plan_image "runner" "$RUNNER_SHA" "$RUNNER_META_TAGS"
+          plan_image "db" "$DB_SHA" "$DB_META_TAGS"
+
+          if [ "${#bake_targets[@]}" -gt 0 ]; then
+            joined_targets="$(IFS=,; echo "${bake_targets[*]}")"
+          else
+            joined_targets=""
+          fi
+
+          write_output "bake_targets" "$joined_targets"
+        env:
+          ADMIN_SHA: ${{ steps.image-fingerprints.outputs.admin_sha }}
+          RUNNER_SHA: ${{ steps.image-fingerprints.outputs.runner_sha }}
+          DB_SHA: ${{ steps.image-fingerprints.outputs.db_sha }}
+          ADMIN_META_TAGS: ${{ steps.meta-admin.outputs.tags }}
+          RUNNER_META_TAGS: ${{ steps.meta-runner.outputs.tags }}
+          DB_META_TAGS: ${{ steps.meta-db.outputs.tags }}
+
+      - name: Build and push image cache misses
+        if: steps.image-plan.outputs.bake_targets != ''
         uses: docker/bake-action@v6
         with:
           source: .
           files: docker-bake.hcl
           push: true
+          targets: ${{ steps.image-plan.outputs.bake_targets }}
         env:
-          ADMIN_TAGS: ${{ steps.meta-admin.outputs.tags }}
-          RUNNER_TAGS: ${{ steps.meta-runner.outputs.tags }}
-          DB_TAGS: ${{ steps.meta-db.outputs.tags }}
+          ADMIN_TAGS: ${{ steps.image-plan.outputs.admin_tags }}
+          RUNNER_TAGS: ${{ steps.image-plan.outputs.runner_tags }}
+          DB_TAGS: ${{ steps.image-plan.outputs.db_tags }}
 
       # ===========================================
       # 构建结果摘要
@@ -204,11 +292,11 @@ jobs:
         run: |
           echo "## 📦 构建结果" >> $GITHUB_STEP_SUMMARY
           echo "" >> $GITHUB_STEP_SUMMARY
-          echo "| 应用 | 镜像地址 |" >> $GITHUB_STEP_SUMMARY
-          echo "|------|----------|" >> $GITHUB_STEP_SUMMARY
-          echo "| Admin | \`${{ env.HARBOR_DOMAIN }}/${{ env.HARBOR_PROJECT }}/admin:${{ steps.meta-admin.outputs.version }}\` |" >> $GITHUB_STEP_SUMMARY
-          echo "| Runner | \`${{ env.HARBOR_DOMAIN }}/${{ env.HARBOR_PROJECT }}/runner:${{ steps.meta-runner.outputs.version }}\` |" >> $GITHUB_STEP_SUMMARY
-          echo "| DB | \`${{ env.HARBOR_DOMAIN }}/${{ env.HARBOR_PROJECT }}/db:${{ steps.meta-db.outputs.version }}\` |" >> $GITHUB_STEP_SUMMARY
+          echo "| 应用 | 状态 | 镜像地址 | 指纹标签 |" >> $GITHUB_STEP_SUMMARY
+          echo "|------|------|----------|----------|" >> $GITHUB_STEP_SUMMARY
+          echo "| Admin | \`${{ steps.image-plan.outputs.admin_status || 'not-planned' }}\` | \`${{ env.HARBOR_DOMAIN }}/${{ env.HARBOR_PROJECT }}/admin:${{ steps.meta-admin.outputs.version }}\` | \`${{ steps.image-plan.outputs.admin_fingerprint_tag || 'unavailable' }}\` |" >> $GITHUB_STEP_SUMMARY
+          echo "| Runner | \`${{ steps.image-plan.outputs.runner_status || 'not-planned' }}\` | \`${{ env.HARBOR_DOMAIN }}/${{ env.HARBOR_PROJECT }}/runner:${{ steps.meta-runner.outputs.version }}\` | \`${{ steps.image-plan.outputs.runner_fingerprint_tag || 'unavailable' }}\` |" >> $GITHUB_STEP_SUMMARY
+          echo "| DB | \`${{ steps.image-plan.outputs.db_status || 'not-planned' }}\` | \`${{ env.HARBOR_DOMAIN }}/${{ env.HARBOR_PROJECT }}/db:${{ steps.meta-db.outputs.version }}\` | \`${{ steps.image-plan.outputs.db_fingerprint_tag || 'unavailable' }}\` |" >> $GITHUB_STEP_SUMMARY
 
   # ===========================================
   # 部署到 stage（需要两个 Job 都成功）
