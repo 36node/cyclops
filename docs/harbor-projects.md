@@ -12,7 +12,7 @@ Harbor 仓库列表页，支持按名称和类型筛选，前端负责分页与�
 
 ```
 GET https://harbor.36node.com/api/v2.0/projects?page_size=100&with_detail=false&page=1
-Authorization: Basic Y2hlbmNoZW46bGt2al5kZktzOGQhYWY9
+Authorization: Basic xxxxxxxxxxxxxxxxxxxx
 ```
 
 **注意：** Harbor API `page_size` 最大为 100。目前只取100条即可。

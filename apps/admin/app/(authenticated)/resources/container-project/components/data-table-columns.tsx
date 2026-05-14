@@ -12,11 +12,11 @@ export const columns = [
   columnHelper.accessor("name", {
     header: "名称",
     cell: ({ row }) => {
-      const { projectId, name } = row.original;
+      const { name } = row.original;
       return (
         <DetailLink
           className="text-blue-500"
-          href={`/container-project/${projectId}`}
+          href={`/container-project/${name}`}
         >
           {name}
         </DetailLink>

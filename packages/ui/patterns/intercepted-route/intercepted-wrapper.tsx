@@ -43,13 +43,13 @@ export function InterceptedWrapper({
     <InterceptedProvider value={{ closeDetail }}>
       {/* 内容区域覆盖层 - 绝对定位，只覆盖内容区域 */}
       <div
-        className="absolute inset-0 flex items-center justify-center bg-background"
+        className="scrollbar-custom absolute inset-0 flex items-center justify-center overflow-auto bg-background"
         style={{ zIndex }}
       >
         {/* 内容区域 */}
-        <div className="relative flex h-full w-full flex-col overflow-hidden">
+        <div className="relative flex h-full w-full flex-col p-6">
           {/* 页面内容 */}
-          <div className="flex-1 overflow-auto">{children}</div>
+          <div className="flex-1">{children}</div>
         </div>
       </div>
     </InterceptedProvider>
