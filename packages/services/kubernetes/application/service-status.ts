@@ -1,0 +1,394 @@
+import type {
+  V1Container,
+  V1CronJob,
+  V1Deployment,
+  V1Job,
+  V1ObjectMeta,
+  V1OwnerReference,
+  V1Pod,
+  V1StatefulSet,
+} from "@kubernetes/client-node";
+
+import {
+  getKubernetesApplicationClients,
+  isKubernetesNotFoundError,
+} from "./client";
+import type {
+  KubernetesApplicationPod,
+  KubernetesApplicationPodStatus,
+  KubernetesApplicationService,
+  KubernetesApplicationServiceRef,
+} from "./types";
+
+const VERSION_KEYS = ["app.kubernetes.io/version", "version"] as const;
+
+function metadataDate(metadata: V1ObjectMeta | undefined) {
+  return metadata?.creationTimestamp ?? null;
+}
+
+function firstContainerImage(containers: V1Container[] | undefined) {
+  return containers?.[0]?.image ?? null;
+}
+
+function imageTag(image: string | null) {
+  if (!image) {
+    return null;
+  }
+
+  const lastSegment = image.split("/").at(-1);
+  const tag = lastSegment?.includes(":") ? lastSegment.split(":").at(-1) : null;
+  return tag && tag !== "latest" ? tag : (tag ?? null);
+}
+
+function metadataVersion(
+  metadata: V1ObjectMeta | undefined,
+  image: string | null
+) {
+  for (const key of VERSION_KEYS) {
+    const value = metadata?.labels?.[key] ?? metadata?.annotations?.[key];
+    if (value) {
+      return value;
+    }
+  }
+
+  return imageTag(image);
+}
+
+function labelSelector(matchLabels: Record<string, string> | undefined) {
+  const entries = Object.entries(matchLabels ?? {});
+  if (entries.length === 0) {
+    return;
+  }
+  return entries
+    .map(([key, value]) => `${key}=${value}`)
+    .sort()
+    .join(",");
+}
+
+function podReady(pod: V1Pod) {
+  return Boolean(
+    pod.status?.conditions?.some(
+      (condition) => condition.type === "Ready" && condition.status === "True"
+    )
+  );
+}
+
+function podWaitingReason(pod: V1Pod) {
+  return pod.status?.containerStatuses?.find(
+    (status) => status.state?.waiting?.reason
+  )?.state?.waiting?.reason;
+}
+
+function podTerminatedReason(pod: V1Pod) {
+  return pod.status?.containerStatuses?.find(
+    (status) => status.state?.terminated?.reason
+  )?.state?.terminated?.reason;
+}
+
+function podDeleting(pod: V1Pod) {
+  return Boolean(pod.metadata?.deletionTimestamp);
+}
+
+function podStatus(pod: V1Pod): KubernetesApplicationPodStatus {
+  if (podDeleting(pod)) {
+    return "Terminating";
+  }
+
+  const waitingReason = podWaitingReason(pod);
+  if (waitingReason === "CrashLoopBackOff") {
+    return "CrashLoopBackOff";
+  }
+  if (waitingReason === "Error") {
+    return "Error";
+  }
+  if (waitingReason) {
+    return "Warning";
+  }
+
+  const terminatedReason = podTerminatedReason(pod);
+  if (terminatedReason === "Completed") {
+    return "Completed";
+  }
+  if (terminatedReason === "Error") {
+    return "Error";
+  }
+
+  if (pod.status?.phase === "Succeeded") {
+    return "Completed";
+  }
+  if (pod.status?.phase === "Failed") {
+    return "Error";
+  }
+  if (podReady(pod)) {
+    return "Running";
+  }
+
+  return "Warning";
+}
+
+function toKubernetesApplicationPod(
+  pod: V1Pod
+): KubernetesApplicationPod | null {
+  const name = pod.metadata?.name;
+  if (!name) {
+    return null;
+  }
+  return {
+    name,
+    ready: podReady(pod),
+    status: podStatus(pod),
+  };
+}
+
+function isKubernetesApplicationPod(
+  pod: KubernetesApplicationPod | null
+): pod is KubernetesApplicationPod {
+  return pod !== null;
+}
+
+async function listPodsBySelector(
+  namespace: string,
+  selector: string | undefined
+) {
+  if (!selector) {
+    return [];
+  }
+
+  const { core } = getKubernetesApplicationClients();
+  const pods = await core.listNamespacedPod({
+    labelSelector: selector,
+    namespace,
+  });
+
+  return pods.items
+    .map(toKubernetesApplicationPod)
+    .filter(isKubernetesApplicationPod);
+}
+
+function ownerReferences(metadata: V1ObjectMeta | undefined) {
+  return metadata?.ownerReferences ?? [];
+}
+
+function isOwnedBy(
+  metadata: V1ObjectMeta | undefined,
+  owner: { kind: string; name: string; uid?: string }
+) {
+  return ownerReferences(metadata).some((reference: V1OwnerReference) => {
+    if (reference.kind !== owner.kind || reference.name !== owner.name) {
+      return false;
+    }
+    return owner.uid ? reference.uid === owner.uid : true;
+  });
+}
+
+function jobTimestamp(job: V1Job) {
+  return (
+    job.status?.startTime?.getTime() ??
+    job.metadata?.creationTimestamp?.getTime() ??
+    0
+  );
+}
+
+async function listCronJobPods(namespace: string, cronJob: V1CronJob) {
+  const cronJobName = cronJob.metadata?.name;
+  if (!cronJobName) {
+    return [];
+  }
+
+  const { batch, core } = getKubernetesApplicationClients();
+  const jobs = await batch.listNamespacedJob({ namespace });
+  const cronJobJobs = jobs.items
+    .filter((job) =>
+      isOwnedBy(job.metadata, {
+        kind: "CronJob",
+        name: cronJobName,
+        uid: cronJob.metadata?.uid,
+      })
+    )
+    .sort((left, right) => jobTimestamp(right) - jobTimestamp(left));
+
+  if (cronJobJobs.length === 0) {
+    return [];
+  }
+
+  const pods = await core.listNamespacedPod({
+    namespace,
+  });
+  const jobNames = new Set(
+    cronJobJobs
+      .map((job) => job.metadata?.name)
+      .filter((name): name is string => Boolean(name))
+  );
+  const jobUids = new Set(
+    cronJobJobs
+      .map((job) => job.metadata?.uid)
+      .filter((uid): uid is string => Boolean(uid))
+  );
+
+  return pods.items
+    .filter((pod) =>
+      ownerReferences(pod.metadata).some(
+        (reference) =>
+          reference.kind === "Job" &&
+          Boolean(reference.name) &&
+          jobNames.has(reference.name) &&
+          (!reference.uid || jobUids.has(reference.uid))
+      )
+    )
+    .map(toKubernetesApplicationPod)
+    .filter(isKubernetesApplicationPod);
+}
+
+function deploymentToService(
+  deployment: V1Deployment,
+  pods: KubernetesApplicationPod[]
+): KubernetesApplicationService {
+  const image = firstContainerImage(deployment.spec?.template.spec?.containers);
+
+  return {
+    createdAt: metadataDate(deployment.metadata),
+    image,
+    name: deployment.metadata?.name ?? "",
+    pods,
+    rawStatus: {
+      availableReplicas: deployment.status?.availableReplicas,
+      readyReplicas: deployment.status?.readyReplicas,
+      replicas: deployment.spec?.replicas,
+    },
+    type: "Deployment",
+    version: metadataVersion(deployment.metadata, image),
+  };
+}
+
+function statefulSetToService(
+  statefulSet: V1StatefulSet,
+  pods: KubernetesApplicationPod[]
+): KubernetesApplicationService {
+  const image = firstContainerImage(
+    statefulSet.spec?.template.spec?.containers
+  );
+
+  return {
+    createdAt: metadataDate(statefulSet.metadata),
+    image,
+    name: statefulSet.metadata?.name ?? "",
+    pods,
+    rawStatus: {
+      readyReplicas: statefulSet.status?.readyReplicas,
+      replicas: statefulSet.spec?.replicas,
+    },
+    type: "StatefulSet",
+    version: metadataVersion(statefulSet.metadata, image),
+  };
+}
+
+function cronJobToService(
+  cronJob: V1CronJob,
+  pods: KubernetesApplicationPod[]
+): KubernetesApplicationService {
+  const image = firstContainerImage(
+    cronJob.spec?.jobTemplate.spec?.template.spec?.containers
+  );
+
+  return {
+    createdAt: metadataDate(cronJob.metadata),
+    image,
+    name: cronJob.metadata?.name ?? "",
+    pods,
+    rawStatus: {
+      active: cronJob.status?.active?.length,
+      suspended: cronJob.spec?.suspend,
+    },
+    type: "CronJob",
+    version: metadataVersion(cronJob.metadata, image),
+  };
+}
+
+async function readDeployment(
+  namespace: string,
+  name: string
+): Promise<KubernetesApplicationService | null> {
+  const { apps } = getKubernetesApplicationClients();
+  try {
+    const deployment = await apps.readNamespacedDeployment({ name, namespace });
+    const pods = await listPodsBySelector(
+      namespace,
+      labelSelector(deployment.spec?.selector?.matchLabels)
+    );
+    return deploymentToService(deployment, pods);
+  } catch (error) {
+    if (isKubernetesNotFoundError(error)) {
+      return null;
+    }
+    throw error;
+  }
+}
+
+async function readStatefulSet(
+  namespace: string,
+  name: string
+): Promise<KubernetesApplicationService | null> {
+  const { apps } = getKubernetesApplicationClients();
+  try {
+    const statefulSet = await apps.readNamespacedStatefulSet({
+      name,
+      namespace,
+    });
+    const pods = await listPodsBySelector(
+      namespace,
+      labelSelector(statefulSet.spec?.selector?.matchLabels)
+    );
+    return statefulSetToService(statefulSet, pods);
+  } catch (error) {
+    if (isKubernetesNotFoundError(error)) {
+      return null;
+    }
+    throw error;
+  }
+}
+
+async function readCronJob(
+  namespace: string,
+  name: string
+): Promise<KubernetesApplicationService | null> {
+  const { batch } = getKubernetesApplicationClients();
+  try {
+    const cronJob = await batch.readNamespacedCronJob({ name, namespace });
+    const pods = await listCronJobPods(namespace, cronJob);
+    return cronJobToService(cronJob, pods);
+  } catch (error) {
+    if (isKubernetesNotFoundError(error)) {
+      return null;
+    }
+    throw error;
+  }
+}
+
+export async function namespaceExists(namespace: string) {
+  const { core } = getKubernetesApplicationClients();
+  try {
+    await core.readNamespace({ name: namespace });
+    return true;
+  } catch (error) {
+    if (isKubernetesNotFoundError(error)) {
+      return false;
+    }
+    throw error;
+  }
+}
+
+export function getApplicationServiceStatus({
+  namespace,
+  service,
+}: {
+  namespace: string;
+  service: KubernetesApplicationServiceRef;
+}): Promise<KubernetesApplicationService | null> {
+  if (service.type === "Deployment") {
+    return readDeployment(namespace, service.name);
+  }
+  if (service.type === "StatefulSet") {
+    return readStatefulSet(namespace, service.name);
+  }
+  return readCronJob(namespace, service.name);
+}

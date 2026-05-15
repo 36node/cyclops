@@ -1,4 +1,11 @@
-import { PlaceholderPage } from "../../components/placeholder-page";
+import { notFound } from "next/navigation";
+
+import { getApplicationDetail } from "@/features/application";
+import { ApplicationEmptyState } from "./components/application-empty-state";
+import { ApplicationServiceList } from "./components/application-service-list";
+
+export const dynamic = "force-dynamic";
+export const revalidate = 0;
 
 type ApplicationPageProps = {
   readonly params: Promise<{
@@ -10,11 +17,15 @@ export default async function ApplicationPage({
   params,
 }: ApplicationPageProps) {
   const { appId: site } = await params;
+  const application = await getApplicationDetail(site);
 
-  return (
-    <PlaceholderPage
-      description={`应用 ${site} 页面占位，后续展示应用详情、部署状态和运行配置。`}
-      title="应用详情"
-    />
-  );
+  if (!application) {
+    notFound();
+  }
+
+  if (!application.isDeployed) {
+    return <ApplicationEmptyState application={application} />;
+  }
+
+  return <ApplicationServiceList application={application} />;
 }
