@@ -16,6 +16,8 @@ export const DesignSystemProvider = ({
   </ThemeProvider>
 );
 
+export { toast } from "sonner";
+
 // ============================================
 // 自定义组件统一导出
 // ============================================

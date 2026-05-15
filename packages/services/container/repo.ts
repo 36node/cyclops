@@ -2,8 +2,14 @@ import { isEmpty } from "@repo/lib/lang";
 
 import { normalizePagination } from "../pagination";
 import { listArtifacts } from "./artifact";
-import type { HarborRepo, ListRepoQuery, Paged, Repo } from "./types";
-import { harborFetchPaged } from "./utils";
+import type {
+  HarborArtifact,
+  HarborRepo,
+  ListRepoQuery,
+  Paged,
+  Repo,
+} from "./types";
+import { harborDelete, harborFetchPaged } from "./utils";
 
 function toRepo(projectName: string, raw: HarborRepo): Repo {
   return {
@@ -53,4 +59,50 @@ export async function listRepos(
     data: repos,
     total,
   };
+}
+
+export async function deleteRepo(
+  projectName: string,
+  repoName: string
+): Promise<void> {
+  const encodedRepoName = encodeURIComponent(repoName);
+  await harborDelete(
+    `/projects/${projectName}/repositories/${encodedRepoName}`
+  );
+}
+
+/**
+ * 判断仓库下是否还存在任意 tag。
+ * 只需要 boolean，分页扫描到第一个 tag 即可停止。
+ */
+export async function hasAnyTag(
+  projectName: string,
+  repoName: string
+): Promise<boolean> {
+  const encodedRepoName = encodeURIComponent(repoName);
+  const pageSize = 100;
+  let page = 1;
+  let read = 0;
+
+  while (true) {
+    const { data, total } = await harborFetchPaged<HarborArtifact>(
+      `/projects/${projectName}/repositories/${encodedRepoName}/artifacts?with_tag=true&page_size=${pageSize}&page=${page}`
+    );
+
+    if (data.some((artifact) => artifact.tags?.some((tag) => tag.name))) {
+      return true;
+    }
+
+    if (data.length === 0) {
+      return false;
+    }
+
+    read += data.length;
+
+    if ((total > 0 && read >= total) || data.length < pageSize) {
+      return false;
+    }
+
+    page += 1;
+  }
 }
