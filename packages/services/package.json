@@ -20,6 +20,7 @@
   },
   "dependencies": {
     "@36node/auth-sdk": "^2.25.0",
+    "@kubernetes/client-node": "^1.4.0",
     "@repo/db": "workspace:*",
     "@repo/lib": "workspace:*",
     "@repo/mq": "workspace:*",

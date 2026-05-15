@@ -36,6 +36,10 @@ const staticRoutes: RouteItem[] = [
 export async function getRoutes(): Promise<RouteItem[]> {
   const applications = await listApplications();
 
+  if (!applications.length) {
+    return staticRoutes.filter((route) => route.title !== "应用");
+  }
+
   return staticRoutes.map((route) => {
     if (route.title !== "应用") {
       return route;

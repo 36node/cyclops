@@ -17,6 +17,18 @@
         {
           "type": "CronJob",
           "name": "sample-app-cronjob"
+        },
+        {
+          "type": "Deployment",
+          "name": "sample-app-crashing-deployment"
+        },
+        {
+          "type": "CronJob",
+          "name": "sample-app-failing-cronjob"
+        },
+        {
+          "type": "Deployment",
+          "name": "sample-app-not-deployed"
         }
       ]
     },
