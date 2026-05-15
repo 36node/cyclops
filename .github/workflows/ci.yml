@@ -20,6 +20,8 @@ env:
   PLAYBOOK: playbooks/sites/cyclops/deploy.yaml
   HARBOR_DOMAIN: harbor.36node.com
   HARBOR_PROJECT: cyclops
+  IMAGE_REBUILD_TTL_DAYS: '7'
+  IMAGE_REBUILD_BRANCHES: 'main,milestone/*,release/*'
 
   # =====================================================
   # Turbo 远程缓存配置
@@ -114,9 +116,9 @@ jobs:
     timeout-minutes: 30
 
     outputs:
-      admin_image_tag: ${{ steps.meta-admin.outputs.version }}
-      runner_image_tag: ${{ steps.meta-runner.outputs.version }}
-      db_image_tag: ${{ steps.meta-db.outputs.version }}
+      admin_image_tag: input-${{ steps.image-fingerprints.outputs.admin_sha }}
+      runner_image_tag: input-${{ steps.image-fingerprints.outputs.runner_sha }}
+      db_image_tag: input-${{ steps.image-fingerprints.outputs.db_sha }}
 
     steps:
       - name: Checkout
@@ -161,7 +163,6 @@ jobs:
             type=ref,event=branch
             type=ref,event=pr
             type=semver,pattern={{version}}
-            type=sha
 
       - name: Docker meta for runner
         id: meta-runner
@@ -172,7 +173,6 @@ jobs:
             type=ref,event=branch
             type=ref,event=pr
             type=semver,pattern={{version}}
-            type=sha
 
       - name: Docker meta for db
         id: meta-db
@@ -183,7 +183,6 @@ jobs:
             type=ref,event=branch
             type=ref,event=pr
             type=semver,pattern={{version}}
-            type=sha
 
       - name: Compute image fingerprints
         id: image-fingerprints
@@ -228,6 +227,60 @@ jobs:
             fi
           }
 
+          branch_matches_pattern() {
+            local branch="$1"
+            local pattern="$2"
+
+            [[ "$branch" == $pattern ]]
+          }
+
+          ttl_policy_applies() {
+            if [ "$GITHUB_EVENT_NAME" != "push" ]; then
+              return 1
+            fi
+
+            local pattern
+            while IFS= read -r pattern; do
+              [ -n "$pattern" ] || continue
+
+              if branch_matches_pattern "$GITHUB_REF_NAME" "$pattern"; then
+                return 0
+              fi
+            done < <(printf '%s\n' "$IMAGE_REBUILD_BRANCHES" | tr ',' '\n' | tr -s '[:space:]' '\n')
+
+            return 1
+          }
+
+          artifact_push_time() {
+            local target="$1"
+            local tag="$2"
+
+            curl --fail --silent --show-error \
+              --user "${HARBOR_USERNAME}:${HARBOR_PASSWORD}" \
+              "https://${HARBOR_DOMAIN}/api/v2.0/projects/${HARBOR_PROJECT}/repositories/${target}/artifacts/${tag}?with_tag=true" \
+              | node -e 'let data = ""; process.stdin.on("data", chunk => data += chunk); process.stdin.on("end", () => { const artifact = JSON.parse(data); process.stdout.write(artifact.push_time || ""); });'
+          }
+
+          fingerprint_image_is_expired() {
+            local target="$1"
+            local fingerprint_tag_name="$2"
+            local push_time
+            local age_ms
+            local ttl_ms
+
+            push_time="$(artifact_push_time "$target" "$fingerprint_tag_name")"
+
+            if [ -z "$push_time" ]; then
+              echo "No push_time found for ${target}:${fingerprint_tag_name}; treating it as expired"
+              return 0
+            fi
+
+            age_ms="$(node -e 'const pushed = Date.parse(process.argv[1]); if (Number.isNaN(pushed)) process.exit(2); console.log(Date.now() - pushed);' "$push_time")"
+            ttl_ms="$(node -e 'const days = Number(process.argv[1]); if (!Number.isFinite(days) || days < 0) process.exit(2); console.log(days * 24 * 60 * 60 * 1000);' "$IMAGE_REBUILD_TTL_DAYS")"
+
+            [ "$age_ms" -gt "$ttl_ms" ]
+          }
+
           bake_targets=()
 
           plan_image() {
@@ -235,13 +288,21 @@ jobs:
             local sha="$2"
             local meta_tags="$3"
             local image="${HARBOR_DOMAIN}/${HARBOR_PROJECT}/${target}"
-            local fingerprint_tag="${image}:input-${sha}"
+            local fingerprint_tag_name="input-${sha}"
+            local fingerprint_tag="${image}:${fingerprint_tag_name}"
             local all_tags="${meta_tags}"$'\n'"${fingerprint_tag}"
 
             write_output "${target}_fingerprint_tag" "$fingerprint_tag"
             write_multiline_output "${target}_tags" "$all_tags"
 
             if docker buildx imagetools inspect "$fingerprint_tag" >/dev/null 2>&1; then
+              if ttl_policy_applies && fingerprint_image_is_expired "$target" "$fingerprint_tag_name"; then
+                echo "Building ${target}; ${fingerprint_tag} is older than ${IMAGE_REBUILD_TTL_DAYS} day(s)"
+                bake_targets+=("$target")
+                write_output "${target}_status" "expired-rebuilt"
+                return
+              fi
+
               echo "Reusing ${fingerprint_tag}"
               retag_image "$fingerprint_tag" "$meta_tags"
               write_output "${target}_status" "retagged"
@@ -270,6 +331,8 @@ jobs:
           ADMIN_META_TAGS: ${{ steps.meta-admin.outputs.tags }}
           RUNNER_META_TAGS: ${{ steps.meta-runner.outputs.tags }}
           DB_META_TAGS: ${{ steps.meta-db.outputs.tags }}
+          HARBOR_USERNAME: ${{ secrets.HARBOR_USERNAME }}
+          HARBOR_PASSWORD: ${{ secrets.HARBOR_PASSWORD }}
 
       - name: Build and push image cache misses
         if: steps.image-plan.outputs.bake_targets != ''
@@ -366,14 +429,13 @@ jobs:
             git pull
             EXPORT_COMMANDS=$(echo '${{ toJson(env) }}' | jq -r 'to_entries | .[] | "export \(.key)=\(.value)"')
             eval "$EXPORT_COMMANDS"
-            tag=$(echo sha-${{ github.sha }} | cut -c1-11)
 
             cat > /tmp/pr-app-env.json << 'APPENV'
           ${{ steps.pr-env.outputs.app_env_vars || '{}' }}
           APPENV
 
             ansible-playbook ${{ env.PLAYBOOK }} \
-              -e "cyclops_admin_tag=${tag} cyclops_runner_tag=${tag} cyclops_db_tag=${tag} deploy=${{ steps.deploy-name.outputs.deploy_name }}" \
+              -e "cyclops_admin_tag=${{ needs.docker.outputs.admin_image_tag }} cyclops_runner_tag=${{ needs.docker.outputs.runner_image_tag }} cyclops_db_tag=${{ needs.docker.outputs.db_image_tag }} deploy=${{ steps.deploy-name.outputs.deploy_name }}" \
               -e "@/tmp/pr-app-env.json"
           ENDSSH
 
