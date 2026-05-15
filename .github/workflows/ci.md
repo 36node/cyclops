@@ -16,8 +16,8 @@
 
 ### 设计目标
 
-- **快速**：充分利用 Turbo 远程缓存，并通过镜像输入指纹跳过无变化的 Docker 构建
-- **智能**：根据镜像输入内容判断哪些镜像需要构建，未变化的镜像直接远程 retag
+- **快速**：充分利用 Turbo 远程缓存，并通过镜像输入指纹跳过无变化且未过期的 Docker 构建
+- **智能**：根据镜像输入内容和分支 TTL 策略判断哪些镜像需要构建，未变化的镜像直接远程 retag
 - **全面**：在 CI 中完成数据库迁移、代码检查、类型检查和单元测试，提前发现问题
 - **自动部署**：构建成功后自动部署到对应环境
 - **话题通知**：在飞书群创建话题，集中讨论 PR 相关信息
@@ -52,8 +52,8 @@
 │  │          ↓                                              ││
 │  │ Compute image fingerprints                              ││
 │  │          ↓                                              ││
-│  │ Harbor 有 input-<sha> → imagetools retag                ││
-│  │ Harbor 无 input-<sha> → bake 缺失目标并推送指纹标签      ││
+│  │ Harbor 有 input-<sha> 且未过期 → imagetools retag       ││
+│  │ Harbor 无 input-<sha> 或已过期 → bake 并推送指纹标签     ││
 │  └─────────────────────────────────────────────────────────┘│
 └─────────────────────────────────────────────────────────────┘
                               ↓
@@ -103,9 +103,11 @@
 
 **镜像输入指纹**：执行 `scripts/docker-image-fingerprint.sh`，分别计算 `admin`、`runner`、`db` 的输入 SHA。指纹包含 Dockerfile、Docker `COPY` 的运行时输入，以及 Dockerfile `FROM` 基础镜像的 registry manifest。
 
-**远程 retag**：如果 Harbor 中已存在 `input-<sha>` 标签，使用 `docker buildx imagetools create` 将该 manifest retag 到当前 commit/PR/branch/semver 标签，不重新构建。
+**远程 retag**：如果 Harbor 中已存在 `input-<sha>` 标签且 TTL 策略未要求重建，使用 `docker buildx imagetools create` 将该 manifest retag 到当前 commit/PR/branch/semver 标签，不重新构建。
 
 **选择性构建**：如果某个 `input-<sha>` 标签不存在，只对缺失目标执行 Docker Buildx Bake，并额外推送 `input-<sha>` 标签供后续复用。配置文件为 `docker-bake.hcl`。
+
+**TTL 强制重建**：对 `IMAGE_REBUILD_BRANCHES` 匹配的 `push` 分支，已存在的 `input-<sha>` 会读取 Harbor artifact 的 `push_time`；如果超过 `IMAGE_REBUILD_TTL_DAYS`，则重新 bake 并覆盖同名指纹标签。PR 不执行 TTL 检查，仍按原逻辑复用匹配的 `input-<sha>`。
 
 ---
 
@@ -198,16 +200,34 @@ Docker 镜像是否可复用由每个镜像的输入指纹决定，而不是直�
 - `admin` 指纹包含 `apps/admin/Dockerfile`、`.next/standalone`、`.next/static`、`apps/admin/data` 和基础镜像 manifest
 - `runner` 指纹包含 `apps/runner/Dockerfile`、`apps/runner/package.json`、`apps/runner/dist`、`packages/db/generated` 和基础镜像 manifest
 - `db` 指纹包含 `packages/db/Dockerfile`、`packages/db/prisma`、`packages/db/prisma.config.ts`、`packages/db/package.json` 和基础镜像 manifest
-- 命中 `input-<sha>` 时只 retag；未命中时只 bake 缺失目标，并推送新的 `input-<sha>` 标签
+- 命中 `input-<sha>` 且 TTL 未过期时只 retag；未命中时只 bake 缺失目标，并推送新的 `input-<sha>` 标签
+- `push` 分支匹配 `IMAGE_REBUILD_BRANCHES` 时会检查指纹标签年龄，超过 `IMAGE_REBUILD_TTL_DAYS` 的镜像强制重建；PR 不检查 TTL
 
-### 4. Docker Buildx Bake 统一构建配置
+### 4. 指纹镜像 TTL 配置
+
+TTL 策略通过 workflow 顶层环境变量配置，默认值如下：
+
+```yaml
+IMAGE_REBUILD_TTL_DAYS: '7'
+IMAGE_REBUILD_BRANCHES: 'main,milestone/*,release/*'
+```
+
+`IMAGE_REBUILD_BRANCHES` 支持逗号、空格或换行分隔的列表，并支持 shell wildcard，例如 `main,release/*`。该策略只作用于 `push` 事件；`pull_request` 事件始终复用匹配的 `input-<sha>`，不会因为 TTL 过期而重建。
+
+构建摘要中的状态含义：
+
+- `retagged`：命中可复用的 `input-<sha>`，只远程 retag。
+- `built`：未找到 `input-<sha>`，执行 Docker Buildx Bake。
+- `expired-rebuilt`：命中 `input-<sha>`，但匹配分支上的标签超过 TTL，执行 Docker Buildx Bake 并刷新指纹标签。
+
+### 5. Docker Buildx Bake 统一构建配置
 
 使用 `docker-bake.hcl` 配置文件构建 admin、runner 和 db 镜像：
 - 多个 cache miss 目标可由 Bake 统一调度
 - 统一配置管理
 - 新构建的镜像同时推送常规标签和 `input-<sha>` 指纹标签
 
-### 5. 飞书话题与 CI 通知分离
+### 6. 飞书话题与 CI 通知分离
 
 飞书话题创建独立为 `pr-feishu-thread.yml`，仅在 PR opened 时执行一次：
 - 避免 CI 每次运行都判断是否首次
@@ -217,7 +237,7 @@ CI 的 notify job 只负责回复话题和更新 PR comment，消息格式统一
 - 成功时展示部署地址，失败时展示 Actions 详情链接
 - 飞书回复和 PR comment 内容一致
 
-### 6. 通知独立为单独 Job
+### 7. 通知独立为单独 Job
 
 notify job 独立于构建和部署逻辑：
 - 构建、部署完成后统一汇总状态
@@ -270,15 +290,17 @@ TURBO_TEAM: haivivi
 
 ## 镜像产物
 
-- `harbor.36node.com/cyclops/admin:sha-xxx`
-- `harbor.36node.com/cyclops/runner:sha-xxx`
-- `harbor.36node.com/cyclops/db:sha-xxx`
-
-每个镜像还会维护一个输入指纹标签：
+每个镜像都会推送输入指纹标签，用于部署和缓存复用：
 
 - `harbor.36node.com/cyclops/admin:input-<sha>`
 - `harbor.36node.com/cyclops/runner:input-<sha>`
 - `harbor.36node.com/cyclops/db:input-<sha>`
+
+同时也会推送 Git ref/版本标签，方便人工查看和定位：
+
+- PR: `harbor.36node.com/cyclops/admin:pr-<number>`、`runner:pr-<number>`、`db:pr-<number>`
+- 分支: `harbor.36node.com/cyclops/admin:main`、`runner:main`、`db:main`
+- 版本: `harbor.36node.com/cyclops/admin:<version>`、`runner:<version>`、`db:<version>`
 
 ---
 
