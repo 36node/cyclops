@@ -143,8 +143,24 @@ db_sha="$(
     "packages/db/package.json"
 )"
 
+cluster_sha="$(
+  fingerprint \
+    "fixtures/sample-app-cluster/Dockerfile" \
+    "fixtures/sample-app-cluster/.dockerignore" \
+    "fixtures/sample-app-cluster/ansible.cfg" \
+    "fixtures/sample-app-cluster/charts" \
+    "fixtures/sample-app-cluster/entrypoint.sh" \
+    "fixtures/sample-app-cluster/inventories/z-aliyun-stage/group_vars/all/main.yaml" \
+    "fixtures/sample-app-cluster/inventories/z-aliyun-stage/hosts" \
+    "fixtures/sample-app-cluster/playbooks" \
+    "fixtures/sample-app-cluster/python-requirements.txt" \
+    "fixtures/sample-app-cluster/requirements.yaml" \
+    "fixtures/sample-app-cluster/roles"
+)"
+
 cat <<EOF
 admin_sha=$admin_sha
 runner_sha=$runner_sha
 db_sha=$db_sha
+cluster_sha=$cluster_sha
 EOF
