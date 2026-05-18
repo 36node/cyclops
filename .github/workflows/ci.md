@@ -101,7 +101,7 @@
 
 **Turbo 构建产物**：先执行 `pnpm turbo build:ci --summarize`，利用远程缓存恢复或生成 `admin`、`runner` 和 `db` 所需产物。
 
-**镜像输入指纹**：执行 `scripts/docker-image-fingerprint.sh`，分别计算 `admin`、`runner`、`db` 的输入 SHA。指纹包含 Dockerfile、Docker `COPY` 的运行时输入，以及 Dockerfile `FROM` 基础镜像的 registry manifest。
+**镜像输入指纹**：执行 `scripts/docker-image-fingerprint.sh`，分别计算 `admin`、`runner`、`db`、`cluster` 的输入 SHA。指纹包含 Dockerfile、Docker `COPY` 的运行时输入，以及 Dockerfile `FROM` 基础镜像的 registry manifest。
 
 **远程 retag**：如果 Harbor 中已存在 `input-<sha>` 标签且 TTL 策略未要求重建，使用 `docker buildx imagetools create` 将该 manifest retag 到当前 commit/PR/branch/semver 标签，不重新构建。
 
@@ -200,6 +200,7 @@ Docker 镜像是否可复用由每个镜像的输入指纹决定，而不是直�
 - `admin` 指纹包含 `apps/admin/Dockerfile`、`.next/standalone`、`.next/static`、`apps/admin/data` 和基础镜像 manifest
 - `runner` 指纹包含 `apps/runner/Dockerfile`、`apps/runner/package.json`、`apps/runner/dist`、`packages/db/generated` 和基础镜像 manifest
 - `db` 指纹包含 `packages/db/Dockerfile`、`packages/db/prisma`、`packages/db/prisma.config.ts`、`packages/db/package.json` 和基础镜像 manifest
+- `cluster` 指纹包含 `fixtures/sample-app-cluster` 下的 runtime image Dockerfile、Ansible 配置、playbooks、roles、inventories、charts 和 Python/collection 依赖声明
 - 命中 `input-<sha>` 且 TTL 未过期时只 retag；未命中时只 bake 缺失目标，并推送新的 `input-<sha>` 标签
 - `push` 分支匹配 `IMAGE_REBUILD_BRANCHES` 时会检查指纹标签年龄，超过 `IMAGE_REBUILD_TTL_DAYS` 的镜像强制重建；PR 不检查 TTL
 
@@ -222,7 +223,7 @@ IMAGE_REBUILD_BRANCHES: 'main,milestone/*,release/*'
 
 ### 5. Docker Buildx Bake 统一构建配置
 
-使用 `docker-bake.hcl` 配置文件构建 admin、runner 和 db 镜像：
+使用 `docker-bake.hcl` 配置文件构建 admin、runner、db 和 cluster 镜像：
 - 多个 cache miss 目标可由 Bake 统一调度
 - 统一配置管理
 - 新构建的镜像同时推送常规标签和 `input-<sha>` 指纹标签

@@ -10,9 +10,17 @@ variable "DB_TAGS" {
   default = ""
 }
 
+variable "CLUSTER_TAGS" {
+  default = ""
+}
+
+variable "CLUSTER_PLATFORMS" {
+  default = "linux/amd64"
+}
+
 # 默认构建所有目标
 group "default" {
-  targets = ["admin", "runner", "db"]
+  targets = ["admin", "runner", "db", "cluster"]
 }
 
 target "admin" {
@@ -31,4 +39,11 @@ target "db" {
   context    = "."
   dockerfile = "packages/db/Dockerfile"
   tags       = DB_TAGS != "" ? split("\n", trimspace(DB_TAGS)) : []
+}
+
+target "cluster" {
+  context    = "fixtures/sample-app-cluster"
+  dockerfile = "Dockerfile"
+  platforms  = split(",", CLUSTER_PLATFORMS)
+  tags       = CLUSTER_TAGS != "" ? split("\n", trimspace(CLUSTER_TAGS)) : []
 }
