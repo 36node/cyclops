@@ -21,11 +21,16 @@ RUN apk add --no-cache \
 
 ENV PATH="/opt/ansible/bin:${PATH}"
 
-COPY python-requirements.txt /tmp/python-requirements.txt
+COPY python-requirements.txt requirements.yaml /tmp/
 RUN python3 -m venv /opt/ansible \
   && pip install --no-cache-dir \
     "ansible-core==${ANSIBLE_CORE_VERSION}" \
-  && pip install --no-cache-dir -r /tmp/python-requirements.txt
+  && pip install --no-cache-dir -r /tmp/python-requirements.txt \
+  && for attempt in 1 2 3 4 5; do \
+      ansible-galaxy install -r /tmp/requirements.yaml && break; \
+      if [ "$attempt" -eq 5 ]; then exit 1; fi; \
+      sleep 5; \
+    done
 
 RUN curl --fail --show-error --location --retry 5 --retry-delay 2 --retry-all-errors \
     "https://dl.k8s.io/release/${KUBECTL_VERSION}/bin/linux/${TARGETARCH}/kubectl" \
@@ -41,11 +46,6 @@ RUN curl --fail --show-error --location --retry 5 --retry-delay 2 --retry-all-er
   && rm -rf /tmp/helm.tar.gz "/tmp/linux-${TARGETARCH}"
 
 COPY . .
-RUN for attempt in 1 2 3 4 5; do \
-      ansible-galaxy install -r requirements.yaml && break; \
-      if [ "$attempt" -eq 5 ]; then exit 1; fi; \
-      sleep 5; \
-    done
 
 COPY entrypoint.sh /entrypoint.sh
 RUN chmod +x /entrypoint.sh
