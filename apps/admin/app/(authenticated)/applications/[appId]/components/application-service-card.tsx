@@ -1,4 +1,4 @@
-import { Card, CardContent, CardHeader, cn } from "@repo/ui";
+import { Card, CardContent, CardHeader, cn, DetailLink } from "@repo/ui";
 import { EllipsisIcon } from "lucide-react";
 
 import type { ApplicationService } from "@/features/application";
@@ -7,8 +7,10 @@ import { ApplicationStatusBadge } from "./application-status-badge";
 import { emptyText, formatApplicationDate } from "./format";
 
 export function ApplicationServiceCard({
+  appId,
   service,
 }: {
+  appId: string;
   service: ApplicationService;
 }) {
   return (
@@ -50,6 +52,12 @@ export function ApplicationServiceCard({
                 {instance.name}：{instance.status}
               </span>
               <ApplicationInstanceStatusIcon status={instance.status} />
+              <DetailLink
+                className="shrink-0 text-foreground"
+                href={`/applications/${appId}/services/${service.name}/instances/${instance.name}`}
+              >
+                详情
+              </DetailLink>
             </div>
           ))}
         </CardContent>

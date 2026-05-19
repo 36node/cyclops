@@ -71,7 +71,7 @@ next-env.d.ts
 
 ### Node ###
 # Logs
-logs
+/logs
 *.log
 lerna-debug.log*
 
