@@ -1,0 +1,228 @@
+import { getApplicationServiceStatus, readPodDescribe } from "../../kubernetes";
+import {
+  type HostnameLocation,
+  type LogEntry,
+  type LogQueryMode,
+  listDetectedLabels,
+  listLabels,
+  queryRange,
+} from "../../loki";
+import { getApplicationConfig } from "./config";
+
+const HOSTNAME_PROBE_TTL_MS = 5 * 60 * 1000;
+const HOSTNAME_PROBE_FAILURE_TTL_MS = 30 * 1000;
+const DEFAULT_LOG_LIMIT = 1000;
+const DEFAULT_LOG_WINDOW_MS = 24 * 60 * 60 * 1000;
+
+const NS_PER_MS = 1_000_000n;
+
+let hostnameProbeCache: {
+  result: HostnameLocation;
+  expiresAt: number;
+} | null = null;
+
+function nowNs(): string {
+  return (BigInt(Date.now()) * NS_PER_MS).toString();
+}
+
+function nsBefore(ms: number): string {
+  return (BigInt(Date.now() - ms) * NS_PER_MS).toString();
+}
+
+function cacheHostname(
+  result: HostnameLocation,
+  ttlMs = HOSTNAME_PROBE_TTL_MS
+): HostnameLocation {
+  hostnameProbeCache = {
+    expiresAt: Date.now() + ttlMs,
+    result,
+  };
+  return result;
+}
+
+async function detectHostnameLabel(
+  namespace: string
+): Promise<HostnameLocation> {
+  if (hostnameProbeCache && Date.now() < hostnameProbeCache.expiresAt) {
+    return hostnameProbeCache.result;
+  }
+
+  try {
+    const streamLabels = await listLabels();
+    if (streamLabels.includes("hostname")) {
+      return cacheHostname("stream-label");
+    }
+  } catch {
+    return cacheHostname("missing", HOSTNAME_PROBE_FAILURE_TTL_MS);
+  }
+
+  try {
+    const detected = await listDetectedLabels({
+      endNs: nowNs(),
+      query: `{namespace=${JSON.stringify(namespace)}}`,
+      startNs: nsBefore(5 * 60 * 1000),
+    });
+    if (detected.some((entry) => entry.label === "hostname")) {
+      return cacheHostname("metadata");
+    }
+  } catch {
+    // Older Loki deployments may not support detected_labels.
+  }
+
+  return cacheHostname("missing");
+}
+
+function modeFromLocation(location: HostnameLocation): LogQueryMode {
+  if (location === "stream-label") {
+    return "pod-stream";
+  }
+  if (location === "metadata") {
+    return "pod-metadata";
+  }
+  return "service";
+}
+
+function buildLogQuery(input: {
+  location: HostnameLocation;
+  namespace: string;
+  podName: string;
+  serviceName: string;
+}): string {
+  const { location, namespace, podName, serviceName } = input;
+  if (location === "stream-label") {
+    return `{namespace=${JSON.stringify(namespace)}, hostname=${JSON.stringify(
+      podName
+    )}}`;
+  }
+  if (location === "metadata") {
+    return `{namespace=${JSON.stringify(namespace)}} | hostname=${JSON.stringify(
+      podName
+    )}`;
+  }
+  return `{namespace=${JSON.stringify(namespace)}, service_name=${JSON.stringify(
+    serviceName
+  )}}`;
+}
+
+export type ApplicationInstanceRef = {
+  appId: string;
+  serviceName: string;
+  instanceName: string;
+};
+
+export type ResolvedApplicationInstance = {
+  namespace: string;
+  podName: string;
+  serviceName: string;
+};
+
+export class ApplicationInstanceNotFoundError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "ApplicationInstanceNotFoundError";
+  }
+}
+
+function isApplicationInstanceNotFoundError(
+  error: unknown
+): error is ApplicationInstanceNotFoundError {
+  return error instanceof ApplicationInstanceNotFoundError;
+}
+
+export async function resolveApplicationInstance(
+  input: ApplicationInstanceRef
+): Promise<ResolvedApplicationInstance> {
+  const config = await getApplicationConfig(input.appId);
+  if (!config) {
+    throw new ApplicationInstanceNotFoundError(
+      `Application not found: ${input.appId}`
+    );
+  }
+  const serviceConfig = config.services.find(
+    (item) => item.name === input.serviceName
+  );
+  if (!serviceConfig) {
+    throw new ApplicationInstanceNotFoundError(
+      `Service not found: ${input.serviceName}`
+    );
+  }
+  const serviceStatus = await getApplicationServiceStatus({
+    namespace: config.namespace,
+    service: serviceConfig,
+  });
+  const pod = serviceStatus?.pods.find((p) => p.name === input.instanceName);
+  if (!pod) {
+    throw new ApplicationInstanceNotFoundError(
+      `Instance not found: ${input.instanceName}`
+    );
+  }
+  return {
+    namespace: config.namespace,
+    podName: input.instanceName,
+    serviceName: input.serviceName,
+  };
+}
+
+export type ApplicationInstanceDescribe = {
+  text: string;
+};
+
+export async function getApplicationInstanceDescribe(
+  input: ApplicationInstanceRef
+): Promise<ApplicationInstanceDescribe | null> {
+  try {
+    const { namespace, podName } = await resolveApplicationInstance(input);
+    const result = await readPodDescribe({ namespace, podName });
+    if (!result) {
+      return null;
+    }
+    return { text: result.text };
+  } catch (error) {
+    if (isApplicationInstanceNotFoundError(error)) {
+      return null;
+    }
+    throw error;
+  }
+}
+
+export type GetApplicationInstanceLogsInput = ApplicationInstanceRef & {
+  startNs?: string;
+  endNs?: string;
+  limit?: number;
+};
+
+export type ApplicationInstanceLogs = {
+  entries: LogEntry[];
+  mode: LogQueryMode;
+  lastNs: string | null;
+};
+
+export async function getApplicationInstanceLogs(
+  input: GetApplicationInstanceLogsInput
+): Promise<ApplicationInstanceLogs | null> {
+  try {
+    const { namespace, podName, serviceName } =
+      await resolveApplicationInstance(input);
+    const location = await detectHostnameLabel(namespace);
+    const query = buildLogQuery({ location, namespace, podName, serviceName });
+    const endNs = input.endNs ?? nowNs();
+    const startNs = input.startNs ?? nsBefore(DEFAULT_LOG_WINDOW_MS);
+    const entries = await queryRange({
+      direction: "backward",
+      endNs,
+      limit: input.limit ?? DEFAULT_LOG_LIMIT,
+      query,
+      startNs,
+    });
+    return {
+      entries,
+      lastNs: entries.at(-1)?.tsNs ?? null,
+      mode: modeFromLocation(location),
+    };
+  } catch (error) {
+    if (isApplicationInstanceNotFoundError(error)) {
+      return null;
+    }
+    throw error;
+  }
+}

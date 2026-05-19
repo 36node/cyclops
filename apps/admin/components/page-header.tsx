@@ -9,6 +9,7 @@ export type PageHeaderProps = {
   subTitle?: string | React.ReactNode;
   extra?: React.ReactNode;
   className?: string;
+  titleClassName?: string;
   back?: boolean;
   backClassName?: string;
 };
@@ -18,6 +19,7 @@ export function PageHeader({
   subTitle,
   extra,
   className,
+  titleClassName,
   back,
   backClassName,
 }: PageHeaderProps) {
@@ -31,7 +33,7 @@ export function PageHeader({
       )}
     >
       <div className="inline-flex items-baseline gap-2">
-        <h1 className="font-semibold text-xl">{title}</h1>
+        <h1 className={cn("font-semibold text-xl", titleClassName)}>{title}</h1>
         {subTitle && (
           <span className="text-muted-foreground text-sm">{subTitle}</span>
         )}

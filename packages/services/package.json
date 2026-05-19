@@ -11,6 +11,7 @@
     "./cyclops": "./cyclops/index.ts",
     "./cyclops/*": "./cyclops/*.ts",
     "./kubernetes": "./kubernetes/index.ts",
+    "./loki": "./loki/index.ts",
     "./prometheus": "./prometheus/index.ts",
     "./redis": "./redis/index.ts"
   },

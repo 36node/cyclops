@@ -9,12 +9,18 @@ type InterceptedWrapperProps = {
   pathPrefix: string;
   children: React.ReactNode;
   zIndex?: number;
+  /**
+   * 当 children 需要按可视区域撑满高度（而不是按内容居中）时设为 true。
+   * 用于 detail 页内嵌可滚/分页的内容区，例如实例详情。
+   */
+  stretch?: boolean;
 };
 
 export function InterceptedWrapper({
   pathPrefix,
   children,
   zIndex = 41,
+  stretch = false,
 }: InterceptedWrapperProps) {
   const pathname = usePathname();
   const router = useRouter();
@@ -37,6 +43,19 @@ export function InterceptedWrapper({
   // 使用 pathname 或 isOpen 任一条件来控制显示
   if (!(pathname.startsWith(pathPrefix) && isOpen)) {
     return null;
+  }
+
+  if (stretch) {
+    return (
+      <InterceptedProvider value={{ closeDetail }}>
+        <div
+          className="scrollbar-custom absolute inset-0 flex flex-col overflow-hidden bg-background p-6"
+          style={{ zIndex }}
+        >
+          {children}
+        </div>
+      </InterceptedProvider>
+    );
   }
 
   return (

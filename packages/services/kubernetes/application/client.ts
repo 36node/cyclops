@@ -1,3 +1,6 @@
+import { existsSync } from "node:fs";
+import path from "node:path";
+
 import {
   AppsV1Api,
   BatchV1Api,
@@ -16,18 +19,39 @@ let apiClients:
     }
   | undefined;
 
+function findMonorepoRoot(start: string): string {
+  let dir = start;
+  while (dir !== path.dirname(dir)) {
+    if (existsSync(path.join(dir, "pnpm-workspace.yaml"))) {
+      return dir;
+    }
+    dir = path.dirname(dir);
+  }
+  return start;
+}
+
+function resolveKubeconfigPath(configured: string): string {
+  if (path.isAbsolute(configured)) {
+    return configured;
+  }
+  const root = findMonorepoRoot(process.cwd());
+  return path.resolve(root, configured);
+}
+
 function createKubeConfig() {
   const config = new KubeConfig();
 
   if (env.KUBERNETES_KUBECONFIG_PATH) {
-    config.loadFromFile(env.KUBERNETES_KUBECONFIG_PATH);
+    config.loadFromFile(resolveKubeconfigPath(env.KUBERNETES_KUBECONFIG_PATH));
   } else if (
     process.env.KUBERNETES_SERVICE_HOST &&
     process.env.KUBERNETES_SERVICE_PORT
   ) {
     config.loadFromCluster();
   } else {
-    config.loadFromDefault();
+    throw new Error(
+      "Kubernetes config not available: set KUBERNETES_KUBECONFIG_PATH (relative to repo root or absolute) or run in-cluster with KUBERNETES_SERVICE_HOST/PORT."
+    );
   }
 
   if (env.KUBERNETES_CONTEXT) {

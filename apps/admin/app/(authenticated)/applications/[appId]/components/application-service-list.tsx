@@ -37,6 +37,7 @@ export function ApplicationServiceList({
       <div className="space-y-4">
         {application.services.map((service) => (
           <ApplicationServiceCard
+            appId={application.site}
             key={`${service.type}:${service.name}`}
             service={service}
           />
