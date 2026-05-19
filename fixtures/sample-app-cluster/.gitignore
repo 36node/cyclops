@@ -38,6 +38,9 @@ lerna-debug.log*
 .env*
 !.envrc.example
 
+# Local Ansible Vault password. Commit .vault_pass.example only.
+.vault_pass
+
 # amap
 local.mbtiles
 

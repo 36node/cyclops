@@ -10,10 +10,16 @@
 cd fixtures/sample-app-cluster
 ```
 
-安装 Ansible collections：
+如果使用宿主机上的 Ansible，先安装 collections。Docker runtime image 已经内置 collections，不需要在宿主机重复安装：
 
 ```shell
 ansible-galaxy install -r requirements.yaml
+```
+
+`ansible.cfg` 默认从本目录的 `.vault_pass` 读取 vault password。demo 环境可以从示例文件复制：
+
+```shell
+cp .vault_pass.example .vault_pass
 ```
 
 ### 受限 kubeconfig
@@ -46,8 +52,7 @@ bash sample-app-kubeconfig.sh
 
 ```shell
 KUBECONFIG=sample-app-deployer.kubeconfig \
-ansible-playbook -i inventories/z-aliyun-stage \
-  playbooks/sites/sample-app/deploy.yaml \
+ansible-playbook playbooks/sites/sample-app/deploy.yaml \
   -e "deploy=uat cronjob_schedule='*/10 * * * *'"
 ```
 
@@ -55,8 +60,7 @@ ansible-playbook -i inventories/z-aliyun-stage \
 
 ```shell
 KUBECONFIG=sample-app-deployer.kubeconfig \
-ansible-playbook -i inventories/z-aliyun-stage \
-  playbooks/sites/sample-app/uninstall.yaml \
+ansible-playbook playbooks/sites/sample-app/uninstall.yaml \
   -e "deploy=uat"
 ```
 
@@ -98,19 +102,21 @@ docker build --platform linux/arm64 \
   -t harbor.36node.com/cyclops/cluster:dev .
 ```
 
-也可以通过仓库根目录的 Bake target 构建：
+也可以通过仓库根目录的 Bake target 构建。若仍在 `fixtures/sample-app-cluster` 目录内，可用子 shell 回到仓库根目录：
 
 ```shell
-CLUSTER_TAGS=harbor.36node.com/cyclops/cluster:dev \
-docker buildx bake -f docker-bake.hcl cluster --load
+(cd ../.. && \
+  CLUSTER_TAGS=harbor.36node.com/cyclops/cluster:dev \
+  docker buildx bake -f docker-bake.hcl cluster --load)
 ```
 
 Bake 默认平台同样是 `linux/amd64`。本地 arm64 调试可覆盖平台：
 
 ```shell
-CLUSTER_TAGS=harbor.36node.com/cyclops/cluster:dev \
-CLUSTER_PLATFORMS=linux/arm64 \
-docker buildx bake -f docker-bake.hcl cluster --load
+(cd ../.. && \
+  CLUSTER_TAGS=harbor.36node.com/cyclops/cluster:dev \
+  CLUSTER_PLATFORMS=linux/arm64 \
+  docker buildx bake -f docker-bake.hcl cluster --load)
 ```
 
 ### 基础验证
@@ -119,20 +125,6 @@ docker buildx bake -f docker-bake.hcl cluster --load
 
 ```shell
 docker run --rm harbor.36node.com/cyclops/cluster:dev
-```
-
-查看 kubectl：
-
-```shell
-docker run --rm --entrypoint kubectl \
-  harbor.36node.com/cyclops/cluster:dev version --client=true
-```
-
-查看 Helm：
-
-```shell
-docker run --rm --entrypoint helm \
-  harbor.36node.com/cyclops/cluster:dev version --short
 ```
 
 查看 Ansible collections：
@@ -153,7 +145,6 @@ docker run --rm \
   -v "$PWD/sample-app-deployer.kubeconfig:/kubeconfig/source:ro" \
   -e KUBECONFIG_SOURCE=/kubeconfig/source \
   harbor.36node.com/cyclops/cluster:dev \
-  -i inventories/z-aliyun-stage \
   playbooks/sites/sample-app/deploy.yaml \
   -e "deploy=uat cronjob_schedule='*/10 * * * *'"
 ```
@@ -161,6 +152,8 @@ docker run --rm \
 验收 kubeconfig 推荐使用内联凭据或 flattened kubeconfig。若 kubeconfig 引用外部证书文件，或依赖云厂商 exec auth 插件，需要额外挂载对应文件或在镜像中安装对应 CLI。
 
 ## Ansible Vault
+
+`.vault_pass` 是本地文件，不应提交到 Git。`.vault_pass.example` 只包含假密码 `demo-vault-password-not-secret`，仅用于 demo 或测试夹具；不要把真实 vault password 写入该文件。
 
 镜像不内置 vault password。若 playbook 需要 Ansible Vault，可在运行时挂载 vault password file：
 
@@ -171,14 +164,13 @@ docker run --rm \
   -e KUBECONFIG_SOURCE=/kubeconfig/source \
   -e ANSIBLE_VAULT_PASSWORD_SOURCE=/run/secrets/ansible-vault-pass \
   harbor.36node.com/cyclops/cluster:dev \
-  -i inventories/z-aliyun-stage \
   playbooks/sites/sample-app/deploy.yaml \
   -e "deploy=uat"
 ```
 
 如果调用方已经设置好容器内可读的 `ANSIBLE_VAULT_PASSWORD_FILE`，entrypoint 会直接透传给 Ansible。
 
-未传入 vault password 时，entrypoint 会提供一个容器内临时占位文件，避免不需要解密 vault 的命令因为默认 `~/.ansible/.vault_pass` 不存在而失败。真正需要解密 vault 数据时必须挂载有效的 vault password。
+未传入 vault password 时，entrypoint 会提供一个容器内临时占位文件，避免不需要解密 vault 的命令因为 `ansible.cfg` 配置的 `./.vault_pass` 不存在而失败。真正需要解密 vault 数据时必须挂载有效的 vault password。
 
 本地 `secrets.yaml` 会被 `.dockerignore` 排除，不会打进 runtime image。当前 sample app 测试不依赖这些集群级 secret；如果未来某个 playbook 需要 vault-encrypted 变量，应通过运行时挂载或专门的构建流程注入，而不是把明文或本地 secret 打包进镜像。
 
@@ -193,7 +185,6 @@ docker run --rm \
   -v "$PWD/sample-app-deployer.kubeconfig:/kubeconfig/source:ro" \
   -e KUBECONFIG_SOURCE=/kubeconfig/source \
   harbor.36node.com/cyclops/cluster:dev \
-  -i inventories/z-aliyun-stage \
   playbooks/sites/sample-app-next/deploy.yaml
 ```
 
@@ -204,6 +195,5 @@ docker run --rm \
   -v "$PWD/sample-app-deployer.kubeconfig:/kubeconfig/source:ro" \
   -e KUBECONFIG_SOURCE=/kubeconfig/source \
   harbor.36node.com/cyclops/cluster:dev \
-  -i inventories/z-aliyun-stage \
   playbooks/sites/sample-app-next/uninstall.yaml
 ```
