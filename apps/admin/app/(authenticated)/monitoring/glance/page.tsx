@@ -17,9 +17,9 @@ import {
   type StorageClusterSummary,
 } from "@repo/services/cyclops";
 
+import { AutoRefresh } from "@/components/auto-refresh";
 import { env } from "@/env";
 import {
-  AutoRefresh,
   ClusterCpuCard,
   ClusterMemoryCard,
   StorageCapacityCard,

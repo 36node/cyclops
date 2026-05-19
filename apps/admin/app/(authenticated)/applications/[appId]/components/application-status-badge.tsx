@@ -19,6 +19,10 @@ const statusConfig = {
     className: "border-transparent bg-zinc-500 text-white",
     label: "已停止",
   },
+  DISABLED: {
+    className: "border-transparent bg-zinc-500 text-white",
+    label: "禁用中",
+  },
   ERROR: {
     className: "border-transparent bg-red-500 text-white",
     label: "异常",

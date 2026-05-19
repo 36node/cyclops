@@ -12,6 +12,7 @@
 - Kubernetes 访问使用 Node.js client，不使用 `kubectl` / kubernetes-cli。
 - 支持未部署态和已部署态展示。
 - 部署、配置、卸载、重新部署、实例详情按钮本期只展示，不实现动作。
+- 已部署服务卡片支持单服务运行态控制：Deployment / StatefulSet 停止、重启；CronJob 启用、禁用。
 
 验收点：
 
@@ -42,11 +43,13 @@ apps/admin
   - 读取配置文件中的应用、namespace、services。
   - 调 `services/kubernetes/application` 获取每个服务的实时状态。
   - 推导应用部署态、服务状态、实例状态。
+  - 校验单服务操作是否命中配置白名单，并调用 Kubernetes 控制入口。
   - 对 admin 输出稳定业务 DTO。
 
 - `services/kubernetes/application`
   - 使用 Kubernetes Node.js client。
   - 读取 Deployment / StatefulSet / CronJob 和 Pod。
+  - 修改 Deployment / StatefulSet / CronJob 以执行单服务控制。
   - 返回 Kubernetes 视角的原料数据，不处理页面文案。
 
 ```mermaid
@@ -169,6 +172,7 @@ type ApplicationServiceStatus =
   | "RUNNING"
   | "TERMINATING"
   | "STOPPED"
+  | "DISABLED"
   | "ERROR";
 type ApplicationServiceInstanceStatus =
   | "Warning"
@@ -194,6 +198,7 @@ type ApplicationServiceInstanceStatus =
 | `RUNNING` | 运行中 |
 | `TERMINATING` | 停止中 |
 | `STOPPED` | 已停止 |
+| `DISABLED` | 禁用中 |
 | `ERROR` | 异常 |
 
 未部署判断：
@@ -212,6 +217,7 @@ type ApplicationServiceInstanceStatus =
 | `RUNNING` | 所有实例都是 `Running`，或没有错误实例的运行态混合状态 |
 | `TERMINATING` | 所有实例都是 `Terminating` |
 | `STOPPED` | 没有实例，或实例都停止完毕 / `Completed` |
+| `DISABLED` | CronJob `spec.suspend=true` |
 | `ERROR` | 只要有一个实例状态是 `Error` 或 `CrashLoopBackOff` |
 
 实例状态：
@@ -237,7 +243,7 @@ type ApplicationServiceInstanceStatus =
 注意：
 
 - 应用层只有 `DEPLOYED` / `UNDEPLOYED` 两种状态。
-- `待部署`、`运行中`、`停止中`、`已停止`、`异常` 是服务层状态，不上升为应用层状态。
+- `待部署`、`运行中`、`停止中`、`已停止`、`禁用中`、`异常` 是服务层状态，不上升为应用层状态。
 - 是否展示未部署页看 `deployStatus` 或 `isDeployed`。
 
 ---
@@ -249,11 +255,13 @@ type ApplicationServiceInstanceStatus =
 ```text
 packages/services/kubernetes/application/
   client.ts
+  service-control.ts
   service-status.ts
   types.ts
   index.ts
 
 packages/services/cyclops/application/
+  action.ts
   config.ts
   detail.ts
   status.ts
@@ -268,6 +276,13 @@ getApplicationServiceStatus({
   namespace,
   service,
 }): Promise<KubernetesApplicationService | null>
+stopApplicationService({ namespace, service }): Promise<void>
+restartApplicationService({ namespace, service }): Promise<void>
+setCronJobApplicationServiceSuspended({
+  namespace,
+  service,
+  suspended,
+}): Promise<void>
 ```
 
 `null` 表示资源不存在。
@@ -277,6 +292,10 @@ getApplicationServiceStatus({
 ```ts
 listApplications(): Promise<ApplicationConfig[]>
 getApplicationDetail(site: string): Promise<ApplicationDetail | null>
+stopApplicationService(input: ApplicationServiceActionInput): Promise<void>
+restartApplicationService(input: ApplicationServiceActionInput): Promise<void>
+enableCronJobApplicationService(input: ApplicationServiceActionInput): Promise<void>
+disableCronJobApplicationService(input: ApplicationServiceActionInput): Promise<void>
 ```
 
 建议 `ApplicationDetail`：
@@ -340,6 +359,9 @@ client 与 API 实例应单例化，且只在 `services/kubernetes` 内部暴露
 | 部分服务存在、部分缺失 | 展示服务列表，缺失服务显示待部署 |
 | namespace 不存在 | 应用 `isDeployed=false`，展示未部署页 |
 | Kubernetes 鉴权 / 网络 / 证书错误 | 抛错，不吞掉真实问题 |
+| 服务控制时 `site` 不存在 | 抛错，由 admin server action 转成结构化错误 |
+| 服务控制时服务不在配置白名单内 | 抛错，由 admin server action 转成结构化错误 |
+| 对不支持的服务类型执行控制动作 | 抛错，由 admin server action 转成结构化错误 |
 
 实现时需要封装 `isKubernetesNotFoundError(error)`：
 
@@ -356,6 +378,7 @@ client 与 API 实例应单例化，且只在 `services/kubernetes` 内部暴露
 - 不要让 Kubernetes SDK 类型穿透到 admin 页面。
 - 不要把展示文案作为服务层状态值，避免复用 `services/container` 中类型和值混用的问题。
 - 本期不加缓存，保证手动部署后刷新即可看到最新状态。
+- 单服务停止、重启、CronJob 启用 / 禁用是运行态控制，不写回 Cyclops 应用配置。
 - 后续部署 / 卸载 / 重新部署适合走 `services/cyclops/mq` + runner 异步任务。
 - 后续可参考节点 / 存储监控增加 application test harness。
 
@@ -369,13 +392,21 @@ client 与 API 实例应单例化，且只在 `services/kubernetes` 内部暴露
 
 [] 代码：`services/kubernetes/application` 子模块，读取 Deployment / StatefulSet / CronJob 与 Pod。
 
+[] 代码：`services/kubernetes/application` 子模块，控制 Deployment / StatefulSet / CronJob。
+
 [] 代码：`services/cyclops/application` 扩展 `getApplicationDetail(site)`。
+
+[] 代码：`services/cyclops/application` 增加单服务控制业务入口。
 
 [] 代码：应用部署态、服务状态、实例状态推导函数。
 
 [] 代码：admin `applications/[appId]` 页面接入应用详情，展示未部署态或服务列表。
 
+[] 代码：admin `applications/[appId]` 服务卡片接入更多操作菜单。
+
 [] 文档：`services/cyclops/application/README.md`，说明配置、数据流、状态推导与边界。
+
+[] 文档：`docs/application-status/service-control.md`，说明单服务控制链路。
 
 [] 联调：未部署应用验证未部署页；手动部署后验证服务列表和实例状态。
 
@@ -389,6 +420,5 @@ client 与 API 实例应单例化，且只在 `services/kubernetes` 内部暴露
 - 配置应用页面。
 - 卸载 / 重新部署 action。
 - 实例详情页面。
-- 自动刷新。
 - application test harness。
 - Kubernetes events、日志、重启原因展示。

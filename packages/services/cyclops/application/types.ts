@@ -19,6 +19,7 @@ export type ApplicationServiceStatus =
   | "RUNNING"
   | "TERMINATING"
   | "STOPPED"
+  | "DISABLED"
   | "ERROR";
 
 export type ApplicationServiceInstanceStatus =

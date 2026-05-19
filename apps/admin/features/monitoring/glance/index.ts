@@ -1,4 +1,3 @@
-export * from "./auto-refresh";
 export * from "./cluster-cpu-card";
 export * from "./cluster-memory-card";
 export * from "./cluster-resource-card";

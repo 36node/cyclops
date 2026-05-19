@@ -17,6 +17,10 @@ function getApplicationServiceStatus(
     return "PENDING";
   }
 
+  if (service.type === "CronJob" && service.rawStatus.suspended) {
+    return "DISABLED";
+  }
+
   if (service.pods.length === 0) {
     return "STOPPED";
   }

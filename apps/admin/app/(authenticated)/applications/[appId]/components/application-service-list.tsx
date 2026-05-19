@@ -2,6 +2,7 @@ import { Button } from "@repo/ui";
 import { RocketIcon, SettingsIcon, UnplugIcon } from "lucide-react";
 
 import type { ApplicationDetail } from "@/features/application";
+import { ApplicationRefreshButton } from "./application-refresh-button";
 import { ApplicationServiceCard } from "./application-service-card";
 
 export function ApplicationServiceList({
@@ -32,6 +33,7 @@ export function ApplicationServiceList({
             <RocketIcon />
             重新部署
           </Button>
+          <ApplicationRefreshButton />
         </div>
       </div>
       <div className="space-y-4">
@@ -40,6 +42,7 @@ export function ApplicationServiceList({
             appId={application.site}
             key={`${service.type}:${service.name}`}
             service={service}
+            site={application.site}
           />
         ))}
       </div>

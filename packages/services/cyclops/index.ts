@@ -6,6 +6,7 @@ export type {
   ApplicationInstanceLogs,
   ApplicationInstanceRef,
   ApplicationService,
+  ApplicationServiceActionInput,
   ApplicationServiceConfig,
   ApplicationServiceInstance,
   ApplicationServiceInstanceStatus,
@@ -15,11 +16,15 @@ export type {
 } from "./application";
 export {
   ApplicationInstanceNotFoundError,
+  disableCronJobApplicationService,
+  enableCronJobApplicationService,
   getApplicationDetail,
   getApplicationInstanceDescribe,
   getApplicationInstanceLogs,
   listApplications,
   resolveApplicationInstance,
+  restartApplicationService,
+  stopApplicationService,
 } from "./application";
 export * from "./db";
 export * from "./glance";
