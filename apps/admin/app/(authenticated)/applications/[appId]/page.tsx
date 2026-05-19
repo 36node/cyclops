@@ -1,5 +1,7 @@
 import { notFound } from "next/navigation";
 
+import { AutoRefresh } from "@/components/auto-refresh";
+import { env } from "@/env";
 import { getApplicationDetail } from "@/features/application";
 import { ApplicationEmptyState } from "./components/application-empty-state";
 import { ApplicationServiceList } from "./components/application-service-list";
@@ -24,8 +26,18 @@ export default async function ApplicationPage({
   }
 
   if (!application.isDeployed) {
-    return <ApplicationEmptyState application={application} />;
+    return (
+      <>
+        <AutoRefresh intervalMs={env.APPLICATION_REFRESH_MS} />
+        <ApplicationEmptyState application={application} />
+      </>
+    );
   }
 
-  return <ApplicationServiceList application={application} />;
+  return (
+    <>
+      <AutoRefresh intervalMs={env.APPLICATION_REFRESH_MS} />
+      <ApplicationServiceList application={application} />
+    </>
+  );
 }

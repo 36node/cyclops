@@ -4,9 +4,9 @@ import {
   type NodeMetricsRange,
 } from "@repo/services/cyclops";
 
+import { AutoRefresh } from "@/components/auto-refresh";
 import { env } from "@/env";
 import {
-  AutoRefresh,
   StorageMetricsCard,
   StoragesTable,
 } from "@/features/monitoring/storages";

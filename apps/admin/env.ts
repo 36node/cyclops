@@ -30,6 +30,7 @@ function readSecretFile(path: string | undefined, name: string) {
 
 export const env = createEnv({
   server: {
+    APPLICATION_REFRESH_MS: z.coerce.number().int().positive().default(30_000),
     GLANCE_REFRESH_MS: z.coerce.number().int().positive().default(30_000),
     NODE_MONITORING_REFRESH_MS: z.coerce
       .number()
@@ -51,6 +52,7 @@ export const env = createEnv({
   },
   client: {},
   runtimeEnv: {
+    APPLICATION_REFRESH_MS: process.env.APPLICATION_REFRESH_MS,
     GLANCE_REFRESH_MS: process.env.GLANCE_REFRESH_MS,
     NODE_MONITORING_REFRESH_MS: process.env.NODE_MONITORING_REFRESH_MS,
     PASSWORD_RSA_PRIVATE_KEY_PATH: process.env.PASSWORD_RSA_PRIVATE_KEY_PATH,

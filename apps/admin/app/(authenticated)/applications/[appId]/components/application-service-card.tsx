@@ -1,17 +1,19 @@
 import { Card, CardContent, CardHeader, cn, DetailLink } from "@repo/ui";
-import { EllipsisIcon } from "lucide-react";
 
 import type { ApplicationService } from "@/features/application";
 import { ApplicationInstanceStatusIcon } from "./application-instance-status";
+import { ApplicationServiceMenu } from "./application-service-menu";
 import { ApplicationStatusBadge } from "./application-status-badge";
 import { emptyText, formatApplicationDate } from "./format";
 
 export function ApplicationServiceCard({
   appId,
   service,
+  site,
 }: {
   appId: string;
   service: ApplicationService;
+  site: string;
 }) {
   return (
     <Card className="gap-0 rounded-lg py-0 shadow-none">
@@ -27,7 +29,7 @@ export function ApplicationServiceCard({
             <ApplicationStatusBadge status={service.status} />
           </div>
           {service.isDeployed && (
-            <EllipsisIcon className="mt-2 size-4 text-muted-foreground" />
+            <ApplicationServiceMenu service={service} site={site} />
           )}
         </div>
         {service.isDeployed && (
