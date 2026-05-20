@@ -4,6 +4,14 @@
     {
       "site": "sample-app",
       "name": "Sample App",
+      "playbook": {
+        "image": "harbor.36node.com/cyclops/cluster",
+        "tag": "main",
+        "extraVars": {
+          "deploy": "uat",
+          "cronjob_schedule": "*/10 * * * *"
+        }
+      },
       "namespace": "sample-app-uat",
       "services": [
         {
@@ -35,6 +43,10 @@
     {
       "site": "sample-app-next",
       "name": "Sample App Next",
+      "playbook": {
+        "image": "harbor.36node.com/cyclops/cluster",
+        "tag": "main"
+      },
       "namespace": "sample-app-next-uat",
       "services": [
         {
