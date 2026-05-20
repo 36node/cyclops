@@ -1,5 +1,3 @@
-import { isEmpty } from "@repo/lib/lang";
-
 import { normalizePagination } from "../pagination";
 import { listArtifacts } from "./artifact";
 import type {
@@ -48,9 +46,7 @@ export async function listRepos(
         size: 10,
       });
       // 将artifaces中的非空tag提取出来作为repo的tags，供前端展示用
-      repo.tags = artifacts
-        .filter((a) => !isEmpty(a.tags))
-        .flatMap((a) => a.tags);
+      repo.tags = artifacts.filter((a) => a.tags.length).flatMap((a) => a.tags);
       return repo;
     })
   );

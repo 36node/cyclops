@@ -49,6 +49,8 @@ export const env = createEnv({
       .positive()
       .default(30_000),
     TEST_HARNESS_ENABLED: z.coerce.boolean().default(false),
+    SHARE_PATH: z.string().default("/var/lib/cyclops/shared"),
+    UPLOAD_SIZE_LIMIT: z.string().default("100mb"),
   },
   client: {},
   runtimeEnv: {
@@ -71,5 +73,7 @@ export const env = createEnv({
     PROMETHEUS_TIMEOUT_MS: process.env.PROMETHEUS_TIMEOUT_MS,
     STORAGE_MONITORING_REFRESH_MS: process.env.STORAGE_MONITORING_REFRESH_MS,
     TEST_HARNESS_ENABLED: process.env.TEST_HARNESS_ENABLED,
+    SHARE_PATH: process.env.SHARE_PATH,
+    UPLOAD_SIZE_LIMIT: process.env.UPLOAD_SIZE_LIMIT,
   },
 });
