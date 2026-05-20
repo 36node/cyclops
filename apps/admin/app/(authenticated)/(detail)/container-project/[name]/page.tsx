@@ -24,6 +24,8 @@ export default async function ContainerPage({
     ...filter,
   });
 
+  const maxSize = process.env.UPLOAD_SIZE_LIMIT;
+
   return (
     <div>
       <PageHeader
@@ -31,7 +33,12 @@ export default async function ContainerPage({
         backClassName="text-muted-foreground"
         title={`${name}的镜像`}
       />
-      <ContainerRepoTable data={repos} total={total} />
+      <ContainerRepoTable
+        data={repos}
+        maxSize={maxSize}
+        projectName={name}
+        total={total}
+      />
     </div>
   );
 }

@@ -9,6 +9,9 @@ WORKDIR /app
 
 ENV NODE_ENV=production
 
+# Install full Docker (daemon + CLI) for DinD
+RUN apk add --no-cache docker
+
 RUN addgroup --system --gid 1001 nodejs && \
     adduser --system --uid 1001 runner
 
@@ -17,8 +20,11 @@ COPY apps/runner/package.json ./package.json
 COPY apps/runner/dist ./dist
 COPY packages/db/generated ./dist
 
+COPY apps/runner/entrypoint.sh /entrypoint.sh
+RUN chmod +x /entrypoint.sh
+
+# dockerd requires root; container isolation is handled by --privileged at runtime
 RUN chown -R runner:nodejs /app
 
-USER runner
-
+ENTRYPOINT ["/entrypoint.sh"]
 CMD ["node", "dist/index.js"]

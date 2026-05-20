@@ -27,6 +27,7 @@ export * from "./components/editable-badge";
 export * from "./components/input";
 export * from "./components/mode-toggle";
 export * from "./components/nav-bar";
+export { Select as CustomSelect } from "./components/select";
 // ============================================
 // shadcn 组件统一导出
 // ============================================

@@ -1,5 +1,6 @@
 "use server";
 
+import { TaskType } from "@repo/db";
 import type { Query } from "@repo/services";
 import {
   deleteArtifact,
@@ -7,9 +8,14 @@ import {
   deleteTag,
   getArtifact,
   hasAnyTag,
+  listProjects,
   listTags,
   listUntaggedDigests,
 } from "@repo/services/container";
+import { createTask, getTask } from "@repo/services/task";
+
+import { createAction } from "@/lib/action";
+import type { PushImageInput } from "./schema";
 
 type DeleteTagItem = { digest: string; name: string };
 
@@ -172,3 +178,36 @@ export async function deleteTagsAction(
 
   return result;
 }
+
+export type ProjectOption = {
+  key: string;
+  label: string;
+  value: string;
+};
+
+export async function listProjectOptionsAction(): Promise<ProjectOption[]> {
+  const projects = await listProjects();
+
+  return projects.map((project) => ({
+    key: project.name,
+    label: project.name,
+    value: project.name,
+  }));
+}
+
+export const createPushImageTaskAction = createAction(
+  async (data: PushImageInput) => {
+    const payload = {
+      jobId: "", // 先置空
+      type: TaskType.CONTAINER_IMAGE_PUSH,
+      parameters: data,
+    };
+    const result = await createTask(payload);
+    return result;
+  }
+);
+
+export const getPushImageTaskAction = createAction(async (taskId: string) => {
+  const result = await getTask(taskId);
+  return result;
+});

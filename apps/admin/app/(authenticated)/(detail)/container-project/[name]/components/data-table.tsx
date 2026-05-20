@@ -1,9 +1,13 @@
 "use client";
 
-import { DataTable, useDataTableSearch } from "@repo/next-table";
+import {
+  DataTable,
+  type DataTableMoreButtonProps,
+  useDataTableSearch,
+} from "@repo/next-table";
 import type { Repo } from "@repo/services/container";
 import { useRouter } from "next/navigation";
-import { useTransition } from "react";
+import { useCallback, useTransition } from "react";
 
 import { columns } from "./data-table-columns";
 import { DataTableToolbar } from "./data-table-toolbar";
@@ -11,12 +15,30 @@ import { searchSchema } from "./schema";
 
 type ContainerRepoTableProps = {
   data: Repo[];
+  projectName: string;
   total: number;
+  maxSize?: string;
 };
 
-export function ContainerRepoTable({ data, total }: ContainerRepoTableProps) {
+export function ContainerRepoTable({
+  projectName,
+  data,
+  total,
+  maxSize,
+}: ContainerRepoTableProps) {
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
+
+  const toolbar = useCallback(
+    (props: DataTableMoreButtonProps<Repo>) => (
+      <DataTableToolbar
+        maxSize={maxSize}
+        projectName={projectName}
+        {...props}
+      />
+    ),
+    [projectName, maxSize]
+  );
 
   const tableSearch = useDataTableSearch({
     schema: searchSchema,
@@ -34,7 +56,7 @@ export function ContainerRepoTable({ data, total }: ContainerRepoTableProps) {
         });
       }}
       rowCount={total}
-      toolbarComponent={DataTableToolbar}
+      toolbarComponent={toolbar}
     />
   );
 }

@@ -11,6 +11,7 @@ export const env = createEnv({
     STARGATE_JWT_PUBLIC_KEY: z.string().optional(),
     STARGATE_JWT_SECRET: z.string().default("abcdefg"),
     HARBOR_BASE_URL: z.url().default("https://harbor.36node.com/api/v2.0"),
+    HARBOR_HOST: z.string().default("harbor.36node.com"),
     HARBOR_USERNAME: z.string().default("robot$example"),
     HARBOR_PASSWORD: z.string().optional(),
     KUBERNETES_CONTEXT: z.string().optional(),
@@ -20,6 +21,7 @@ export const env = createEnv({
     LOKI_BASIC_AUTH: z.string().optional(),
     CYCLOPS_CONFIG_PATH: z.string().default("data/config.json"),
     TEST_HARNESS_ENABLED: z.coerce.boolean().default(false),
+    SHARE_PATH: z.string().default("/var/lib/cyclops/shared"),
   },
   runtimeEnv: {
     PROMETHEUS_ENDPOINT: process.env.PROMETHEUS_ENDPOINT,
@@ -30,6 +32,7 @@ export const env = createEnv({
     STARGATE_JWT_PUBLIC_KEY: process.env.STARGATE_JWT_PUBLIC_KEY,
     STARGATE_JWT_SECRET: process.env.STARGATE_JWT_SECRET,
     HARBOR_BASE_URL: process.env.HARBOR_BASE_URL,
+    HARBOR_HOST: process.env.HARBOR_HOST,
     HARBOR_USERNAME: process.env.HARBOR_USERNAME,
     HARBOR_PASSWORD: process.env.HARBOR_PASSWORD,
     KUBERNETES_CONTEXT: process.env.KUBERNETES_CONTEXT,
@@ -39,5 +42,6 @@ export const env = createEnv({
     LOKI_BASIC_AUTH: process.env.LOKI_BASIC_AUTH,
     CYCLOPS_CONFIG_PATH: process.env.CYCLOPS_CONFIG_PATH,
     TEST_HARNESS_ENABLED: process.env.TEST_HARNESS_ENABLED,
+    SHARE_PATH: process.env.SHARE_PATH,
   },
 });

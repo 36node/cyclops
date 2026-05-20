@@ -1,9 +1,17 @@
 import withBundleAnalyzer from "@next/bundle-analyzer";
-import type { NextConfig } from "next";
+import type { NextConfig, SizeLimit } from "next";
 
 let nextConfig: NextConfig = {
   // Prisma WASM 运行时无法被 Turbopack 解析，需标记为外部包
   serverExternalPackages: ["@prisma/client"],
+
+  experimental: {
+    proxyClientMaxBodySize:
+      (process.env.UPLOAD_SIZE_LIMIT as SizeLimit) || "100mb",
+    serverActions: {
+      bodySizeLimit: (process.env.UPLOAD_SIZE_LIMIT as SizeLimit) || "100mb",
+    },
+  },
 
   images: {
     formats: ["image/avif", "image/webp"],
