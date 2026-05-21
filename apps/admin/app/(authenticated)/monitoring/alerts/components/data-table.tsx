@@ -26,7 +26,6 @@ export function AlertsDataTable({ data, defaultStatus }: AlertsDataTableProps) {
       columns={columns}
       data={data}
       defaultColumnFilters={defaultColumnFilters}
-      defaultSorting={[{ id: "occurredAt", desc: true }]}
       emptyDesc="暂无信息"
       pending={isPending}
       refresh={() => {

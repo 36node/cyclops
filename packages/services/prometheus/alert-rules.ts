@@ -60,10 +60,21 @@ function toAlertRule(
   };
 }
 
-function sortByOccurredAtDesc(left: AlertRule, right: AlertRule): number {
+const STATUS_PRIORITY: Record<AlertRuleStatus, number> = {
+  ALERTING: 0,
+  PENDING: 1,
+  NORMAL: 2,
+};
+
+function sortAlertRules(left: AlertRule, right: AlertRule): number {
+  const statusDiff =
+    STATUS_PRIORITY[left.status] - STATUS_PRIORITY[right.status];
+  if (statusDiff !== 0) {
+    return statusDiff;
+  }
+
   const leftTime = left.occurredAt ? new Date(left.occurredAt).getTime() : 0;
   const rightTime = right.occurredAt ? new Date(right.occurredAt).getTime() : 0;
-
   if (rightTime !== leftTime) {
     return rightTime - leftTime;
   }
@@ -88,5 +99,5 @@ export async function listAlertRules(): Promise<AlertRule[]> {
         .map((rule) => toAlertRule(rule, group))
     ) ?? [];
 
-  return rules.sort(sortByOccurredAtDesc);
+  return rules.sort(sortAlertRules);
 }
