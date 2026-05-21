@@ -1,6 +1,7 @@
 export type { LogEntry, LogQueryMode } from "../loki";
 export type {
   ApplicationDeployStatus,
+  ApplicationDeployTaskSummary,
   ApplicationDetail,
   ApplicationInstanceDescribe,
   ApplicationInstanceLogs,
@@ -11,17 +12,20 @@ export type {
   ApplicationServiceInstance,
   ApplicationServiceInstanceStatus,
   ApplicationServiceStatus,
+  DeployApplicationInput,
   GetApplicationInstanceLogsInput,
   ResolvedApplicationInstance,
 } from "./application";
 export {
   ApplicationInstanceNotFoundError,
+  deployApplication,
   disableCronJobApplicationService,
   enableCronJobApplicationService,
   getApplicationDetail,
   getApplicationInstanceDescribe,
   getApplicationInstanceLogs,
   listApplications,
+  redeployApplication,
   resolveApplicationInstance,
   restartApplicationService,
   stopApplicationService,

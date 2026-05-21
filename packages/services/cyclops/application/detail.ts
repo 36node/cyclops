@@ -3,7 +3,8 @@ import {
   namespaceExists,
 } from "../../kubernetes";
 import { getApplicationConfig } from "./config";
-import { getApplicationDeployStatus, toApplicationService } from "./status";
+import { getLatestApplicationDeployTask } from "./deploy";
+import { toApplicationService } from "./status";
 import type { ApplicationDetail } from "./types";
 
 export async function getApplicationDetail(
@@ -14,13 +15,19 @@ export async function getApplicationDetail(
     return null;
   }
 
+  const deployTask = await getLatestApplicationDeployTask(site);
   const namespaceReady = await namespaceExists(config.namespace);
+
+  // 部署态以 namespace 是否存在为准：namespace 存在即视为已部署，避免
+  // 卸载过程中 Service 已删除但 Pod 仍在 Terminating 时被误判为未部署
+  // 从而触发新的部署任务，导致 helm install 与正在收尾的资源冲突。
   if (!namespaceReady) {
     const services = config.services.map((service) =>
       toApplicationService(service, null)
     );
     return {
       deployStatus: "UNDEPLOYED",
+      deployTask,
       isDeployed: false,
       name: config.name,
       namespace: config.namespace,
@@ -40,11 +47,11 @@ export async function getApplicationDetail(
       )
     )
   );
-  const deployStatus = getApplicationDeployStatus(services);
 
   return {
-    deployStatus,
-    isDeployed: deployStatus === "DEPLOYED",
+    deployStatus: "DEPLOYED",
+    deployTask,
+    isDeployed: true,
     name: config.name,
     namespace: config.namespace,
     services,

@@ -11,9 +11,16 @@ const applicationServiceSchema = z.object({
   type: z.enum(["Deployment", "StatefulSet", "CronJob"]),
 });
 
+const playbookSchema = z.object({
+  extraVars: z.record(z.string(), z.string()).optional(),
+  image: z.string().min(1),
+  tag: z.string().min(1),
+});
+
 const applicationSchema = z.object({
   name: z.string().min(1),
   namespace: z.string().min(1),
+  playbook: playbookSchema,
   services: z.array(applicationServiceSchema),
   site: z.string().min(1),
 });

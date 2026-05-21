@@ -8,6 +8,7 @@ metadata:
     app.kubernetes.io/component: failing-cronjob
 spec:
   schedule: {{ .Values.failingCronJob.schedule | quote }}
+  suspend: false
   concurrencyPolicy: {{ .Values.failingCronJob.concurrencyPolicy }}
   successfulJobsHistoryLimit: {{ .Values.failingCronJob.successfulJobsHistoryLimit }}
   failedJobsHistoryLimit: {{ .Values.failingCronJob.failedJobsHistoryLimit }}

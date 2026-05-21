@@ -1,13 +1,21 @@
 import type { KubernetesApplicationServiceType } from "../../kubernetes";
+import type { TaskStatus } from "../db";
 
 export type ApplicationServiceConfig = {
   name: string;
   type: KubernetesApplicationServiceType;
 };
 
+export type ApplicationPlaybookConfig = {
+  extraVars?: Record<string, string>;
+  image: string;
+  tag: string;
+};
+
 export type ApplicationConfig = {
   name: string;
   namespace: string;
+  playbook: ApplicationPlaybookConfig;
   services: ApplicationServiceConfig[];
   site: string;
 };
@@ -46,8 +54,15 @@ export type ApplicationService = {
   version: string | null;
 };
 
+export type ApplicationDeployTaskSummary = {
+  id: string;
+  status: TaskStatus;
+  updatedAt: string;
+};
+
 export type ApplicationDetail = {
   deployStatus: ApplicationDeployStatus;
+  deployTask?: ApplicationDeployTaskSummary;
   isDeployed: boolean;
   name: string;
   namespace: string;

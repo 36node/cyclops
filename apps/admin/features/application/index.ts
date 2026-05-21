@@ -1,12 +1,14 @@
 import "server-only";
 
 import {
+  deployApplication as deployCyclopsApplication,
   disableCronJobApplicationService as disableCyclopsCronJobApplicationService,
   enableCronJobApplicationService as enableCyclopsCronJobApplicationService,
   getApplicationDetail as getCyclopsApplicationDetail,
   getApplicationInstanceDescribe as getCyclopsApplicationInstanceDescribe,
   getApplicationInstanceLogs as getCyclopsApplicationInstanceLogs,
   listApplications as listCyclopsApplications,
+  redeployApplication as redeployCyclopsApplication,
   restartApplicationService as restartCyclopsApplicationService,
   stopApplicationService as stopCyclopsApplicationService,
 } from "@repo/services/cyclops";
@@ -23,6 +25,19 @@ export const getApplicationInstanceDescribe =
   getCyclopsApplicationInstanceDescribe;
 
 export const getApplicationInstanceLogs = getCyclopsApplicationInstanceLogs;
+
+export function deployApplication(
+  ...args: Parameters<typeof deployCyclopsApplication>
+) {
+  return deployCyclopsApplication(...args);
+}
+
+export function redeployApplication(
+  ...args: Parameters<typeof redeployCyclopsApplication>
+) {
+  return redeployCyclopsApplication(...args);
+}
+
 export function stopApplicationService(
   ...args: Parameters<typeof stopCyclopsApplicationService>
 ) {
@@ -48,6 +63,7 @@ export function disableCronJobApplicationService(
 }
 
 export type {
+  ApplicationDeployTaskSummary,
   ApplicationDetail,
   ApplicationInstanceDescribe,
   ApplicationInstanceLogs,
@@ -56,6 +72,7 @@ export type {
   ApplicationServiceActionInput,
   ApplicationServiceInstanceStatus,
   ApplicationServiceStatus,
+  DeployApplicationInput,
   LogEntry,
   LogQueryMode,
 } from "@repo/services/cyclops";
