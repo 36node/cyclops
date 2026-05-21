@@ -238,52 +238,22 @@ export const getPushImageTaskAction = createAction(async (taskId: string) => {
 
 `apps/runner/Dockerfile`
 
-关键改动：
-
 ```dockerfile
-# 安装完整 Docker（含 daemon + CLI），用于 DinD
-RUN apk add --no-cache docker
+# 只安装 Docker CLI，daemon 由外部通过挂载 socket 提供
+RUN apk add --no-cache docker-cli
 
 RUN addgroup --system --gid 1001 nodejs && \
     adduser --system --uid 1001 runner
 
-# entrypoint.sh 在启动时先拉起 dockerd，再 exec 主进程
-COPY apps/runner/entrypoint.sh /entrypoint.sh
-RUN chmod +x /entrypoint.sh
+RUN chown -R runner:nodejs /app
 
-# dockerd 需要 root 权限；容器隔离由运行时的 --privileged 保证
-ENTRYPOINT ["/entrypoint.sh"]
-CMD ["node", "dist/index.js"]
+USER runner
+
+ENTRYPOINT ["node", "dist/index.js"]
 ```
 
-**`apps/runner/entrypoint.sh`**
-
-```sh
-#!/bin/sh
-set -e
-
-# 后台启动 dockerd，日志写入文件避免干扰应用日志
-dockerd > /var/log/dockerd.log 2>&1 &
-
-# 等待 daemon 就绪（最多 30 秒）
-i=0
-until docker info > /dev/null 2>&1; do
-  i=$((i + 1))
-  if [ "$i" -ge 30 ]; then
-    echo "Error: dockerd failed to start within 30 seconds" >&2
-    cat /var/log/dockerd.log >&2
-    exit 1
-  fi
-  sleep 1
-done
-
-echo "dockerd ready"
-
-# exec 使 node 成为 PID 1，正确接收容器信号
-exec "$@"
-```
-
-> **运行时要求**：必须以 `--privileged` 模式运行容器，否则 dockerd 无法在容器内启动内核命名空间。
+- 不再需要 `entrypoint.sh`，也不需要 `--privileged`
+- runner 用户需要在运行时获得 docker socket 所属组的权限（见部署注意事项）
 
 ### Worker 入口
 
@@ -324,24 +294,58 @@ exec "$@"
 ## 部署注意事项
 
 1. **共享卷**：Admin 和 Runner 容器必须挂载同一个卷到各自的 `SHARE_PATH`，确保上传的文件对 Runner 可见。
-2. **Privileged 模式**：Runner 容器必须以特权模式运行，以允许内部 dockerd 创建网络命名空间和 cgroup。
+2. **Docker Socket 挂载**：Runner 需要挂载宿主机的 `/var/run/docker.sock`，并确保 runner 用户具备访问权限。
+
+   **docker实例**
+
+   ```shell
+    docker run -d \
+      --name test \
+      --restart unless-stopped \
+      --add-host=host.docker.internal:host-gateway \
+      -e DATABASE_URL='postgresql://postgres:123456@host.docker.internal:5432/cyclops-local?schema=public' \
+      -e REDIS_URL='redis://host.docker.internal:6379' \
+      -e HARBOR_ENDPOINT='xxx' \
+      -e HARBOR_HOST='xxx' \
+      -e HARBOR_USERNAME='xxx' \
+      -e HARBOR_PASSWORD='xxx' \
+      -e SHARE_PATH='/var/lib/cyclops/shared'\
+      -e TZ='Asia/Shanghai' \
+      --group-add $(stat -c '%g' /var/run/docker.sock) \
+      -v /var/run/docker.sock:/var/run/docker.sock \
+      -v /root/test:/var/lib/cyclops/shared:rw \
+      runner:test
+   ```
+
+   **docker-compose 示例**
+
    ```yaml
-   # docker-compose 示例
    runner:
      image: cyclops-runner
-     privileged: true
      volumes:
+       - /var/run/docker.sock:/var/run/docker.sock
        - cyclops_share:/var/lib/cyclops/shared
+     group_add:
+       - "${DOCKER_GID}" # export DOCKER_GID=$(stat -c '%g' /var/run/docker.sock)
    ```
+
+   **Kubernetes 示例**
+
+   ```yaml
+   spec:
+     securityContext:
+       supplementalGroups: [999] # docker socket 的 gid
+     containers:
+       - name: runner
+         volumeMounts:
+           - name: docker-sock
+             mountPath: /var/run/docker.sock
+     volumes:
+       - name: docker-sock
+         hostPath:
+           path: /var/run/docker.sock
+           type: Socket
+   ```
+
 3. **Harbor 凭据**：在 Runner 的环境变量中配置 `HARBOR_HOST`、`HARBOR_USERNAME`、`HARBOR_PASSWORD`。
 4. **数据库迁移**：首次部署前需执行 `prisma migrate deploy` 以创建 `Task` 和 `TaskLog` 表。
-
-### Socket 挂载 vs DinD 对比
-
-|                | Socket 挂载                       | DinD（当前方案）             |
-| -------------- | --------------------------------- | ---------------------------- |
-| 原理           | 复用宿主机 dockerd                | 容器内启动独立 dockerd       |
-| 权限要求       | 需访问 `docker.sock`（等效 root） | 需 `--privileged`            |
-| 镜像缓存       | 与宿主机共享 layer 缓存           | 独立缓存，首次 pull 较慢     |
-| 隔离性         | 低（操作宿主机 Docker）           | 高（完全独立的 Docker 环境） |
-| 容器内遗留镜像 | 留在宿主机                        | 随容器销毁自动清理           |
