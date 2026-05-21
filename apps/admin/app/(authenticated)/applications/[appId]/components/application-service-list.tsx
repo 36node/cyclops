@@ -1,17 +1,22 @@
 import { Button } from "@repo/ui";
-import { RocketIcon, SettingsIcon, UnplugIcon } from "lucide-react";
+import { SettingsIcon, UnplugIcon } from "lucide-react";
 
 import type { ApplicationDetail } from "@/features/application";
+import { ApplicationDeployButton } from "./application-deploy-button";
+import { ApplicationDeployTaskNotifier } from "./application-deploy-task-notifier";
 import { ApplicationRefreshButton } from "./application-refresh-button";
 import { ApplicationServiceCard } from "./application-service-card";
 
 export function ApplicationServiceList({
   application,
+  isDeploying,
 }: {
   application: ApplicationDetail;
+  isDeploying: boolean;
 }) {
   return (
     <div className="space-y-6">
+      <ApplicationDeployTaskNotifier deployTask={application.deployTask} />
       <div className="flex items-center justify-between gap-4">
         <div className="flex items-center gap-2">
           <h1 className="font-semibold text-base leading-6">
@@ -23,16 +28,20 @@ export function ApplicationServiceList({
         <div className="flex items-center gap-2">
           <Button
             className="h-9 border-destructive text-destructive hover:text-destructive"
+            disabled={isDeploying}
             type="button"
             variant="outline"
           >
             <UnplugIcon />
             卸载应用
           </Button>
-          <Button className="h-9" type="button" variant="outline">
-            <RocketIcon />
-            重新部署
-          </Button>
+          <ApplicationDeployButton
+            applicationName={application.name}
+            className="h-9"
+            deployTask={application.deployTask}
+            mode="redeploy"
+            site={application.site}
+          />
           <ApplicationRefreshButton />
         </div>
       </div>
@@ -40,6 +49,7 @@ export function ApplicationServiceList({
         {application.services.map((service) => (
           <ApplicationServiceCard
             appId={application.site}
+            isDeploying={isDeploying}
             key={`${service.type}:${service.name}`}
             service={service}
             site={application.site}

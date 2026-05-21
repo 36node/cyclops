@@ -3,7 +3,6 @@ import type {
   KubernetesApplicationService,
 } from "../../kubernetes";
 import type {
-  ApplicationDeployStatus,
   ApplicationService,
   ApplicationServiceConfig,
   ApplicationServiceInstance,
@@ -71,12 +70,4 @@ export function toApplicationService(
     type: config.type,
     version: service?.version ?? null,
   };
-}
-
-export function getApplicationDeployStatus(
-  services: ApplicationService[]
-): ApplicationDeployStatus {
-  return services.some((service) => service.isDeployed)
-    ? "DEPLOYED"
-    : "UNDEPLOYED";
 }

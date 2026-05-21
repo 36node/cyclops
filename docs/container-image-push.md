@@ -52,17 +52,7 @@ type CreateTaskInput = Pick<Task, "jobId" | "type"> & {
 
 ## 后端 API
 
-### `POST /api/tasks`
-
-`apps/admin/app/api/tasks/route.ts`
-
-创建任务。请求体使用 Zod `discriminatedUnion` 按 `type` 字段校验：
-
-- `type: CONTAINER_IMAGE_PUSH`：`parameters` 须符合 `pushImageSchema`（`projectName`、`imageName`、`tag`、`fileName`）
-- `type: ANSIBLE_PLAYBOOK_APPLY`：`parameters` 为 `Record<string, string>`
-- `jobId` 可省略，默认 `""`；`status` 可选
-
-校验失败返回 `400 + { error: <treeified zod errors> }`；成功返回 `201 + Task`。
+> 任务的创建走 Server Action（如 `createPushImageTaskAction` / `deployApplication`），不再暴露 `POST /api/tasks` HTTP 接口；如需新增写入入口，请优先通过 Server Action 调用 `createTask`。
 
 ### `GET /api/tasks`
 

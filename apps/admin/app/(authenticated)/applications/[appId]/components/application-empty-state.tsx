@@ -3,6 +3,8 @@ import { SettingsIcon } from "lucide-react";
 import Image from "next/image";
 
 import type { ApplicationDetail } from "@/features/application";
+import { ApplicationDeployButton } from "./application-deploy-button";
+import { ApplicationDeployTaskNotifier } from "./application-deploy-task-notifier";
 import gearImg from "./gear.png";
 
 export function ApplicationEmptyState({
@@ -12,6 +14,7 @@ export function ApplicationEmptyState({
 }) {
   return (
     <div>
+      <ApplicationDeployTaskNotifier deployTask={application.deployTask} />
       <div className="flex h-9 items-center gap-2">
         <h1 className="font-semibold text-base leading-6">
           {application.name}
@@ -28,9 +31,13 @@ export function ApplicationEmptyState({
             请点击下方按钮部署应用
           </p>
           <div className="mt-6 flex w-full flex-col gap-4">
-            <Button className="h-9 w-full" type="button">
-              部署应用
-            </Button>
+            <ApplicationDeployButton
+              applicationName={application.name}
+              className="h-9 w-full"
+              deployTask={application.deployTask}
+              mode="deploy"
+              site={application.site}
+            />
             <Button className="h-9 w-full" type="button" variant="outline">
               配置应用
             </Button>

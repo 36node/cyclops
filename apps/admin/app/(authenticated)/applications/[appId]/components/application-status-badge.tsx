@@ -32,12 +32,19 @@ const statusConfig = {
   { className: string; label: string }
 >;
 
+const deployingConfig = {
+  className: "border-transparent bg-zinc-500 text-white",
+  label: "部署中",
+};
+
 export function ApplicationStatusBadge({
+  isDeploying,
   status,
 }: {
+  isDeploying?: boolean;
   status: ApplicationServiceStatus;
 }) {
-  const config = statusConfig[status];
+  const config = isDeploying ? deployingConfig : statusConfig[status];
 
   return (
     <Badge className={cn("rounded-md font-semibold", config.className)}>

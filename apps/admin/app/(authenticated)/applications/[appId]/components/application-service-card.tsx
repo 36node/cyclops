@@ -8,27 +8,31 @@ import { emptyText, formatApplicationDate } from "./format";
 
 export function ApplicationServiceCard({
   appId,
+  isDeploying,
   service,
   site,
 }: {
   appId: string;
+  isDeploying: boolean;
   service: ApplicationService;
   site: string;
 }) {
+  const showInstances = !isDeploying && service.instances.length > 0;
+
   return (
     <Card className="gap-0 rounded-lg py-0 shadow-none">
       <CardHeader
-        className={cn(
-          "flex flex-col gap-0 p-6",
-          service.instances.length > 0 && "border-b"
-        )}
+        className={cn("flex flex-col gap-0 p-6", showInstances && "border-b")}
       >
         <div className="flex w-full items-start justify-between gap-4">
           <div className="flex items-center gap-4">
             <h2 className="font-semibold text-2xl leading-8">{service.name}</h2>
-            <ApplicationStatusBadge status={service.status} />
+            <ApplicationStatusBadge
+              isDeploying={isDeploying}
+              status={service.status}
+            />
           </div>
-          {service.isDeployed && (
+          {!isDeploying && service.isDeployed && (
             <ApplicationServiceMenu service={service} site={site} />
           )}
         </div>
@@ -37,13 +41,15 @@ export function ApplicationServiceCard({
             <div className="flex min-w-0 items-center gap-3">
               <span className="truncate">镜像：{emptyText(service.image)}</span>
             </div>
-            <span className="shrink-0 text-muted-foreground tabular-nums">
-              {formatApplicationDate(service.createdAt)}
-            </span>
+            {!isDeploying && (
+              <span className="shrink-0 text-muted-foreground tabular-nums">
+                {formatApplicationDate(service.createdAt)}
+              </span>
+            )}
           </div>
         )}
       </CardHeader>
-      {service.instances.length > 0 && (
+      {showInstances && (
         <CardContent className="space-y-4 p-6">
           {service.instances.map((instance) => (
             <div

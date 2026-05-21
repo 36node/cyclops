@@ -4,8 +4,11 @@ import { revalidatePath } from "next/cache";
 
 import {
   type ApplicationServiceActionInput,
+  type DeployApplicationInput,
+  deployApplication,
   disableCronJobApplicationService,
   enableCronJobApplicationService,
+  redeployApplication,
   restartApplicationService,
   stopApplicationService,
 } from "@/features/application";
@@ -19,6 +22,22 @@ export const stopApplicationServiceAction = createAction(
   async (input: ApplicationServiceActionInput) => {
     await stopApplicationService(input);
     revalidatePath(applicationPath(input.site));
+  }
+);
+
+export const deployApplicationAction = createAction(
+  async (input: DeployApplicationInput) => {
+    const task = await deployApplication(input);
+    revalidatePath(applicationPath(input.site));
+    return task;
+  }
+);
+
+export const redeployApplicationAction = createAction(
+  async (input: DeployApplicationInput) => {
+    const task = await redeployApplication(input);
+    revalidatePath(applicationPath(input.site));
+    return task;
   }
 );
 

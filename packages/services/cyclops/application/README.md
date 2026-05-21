@@ -2,9 +2,9 @@
 
 ## 概述
 
-`services/cyclops/application` 负责读取 Cyclops 应用配置，聚合 Kubernetes 实时状态，输出给 admin 使用的稳定业务 DTO，并提供单个服务的运行态控制入口。
+`services/cyclops/application` 负责读取 Cyclops 应用配置，聚合 Kubernetes 实时状态，输出给 admin 使用的稳定业务 DTO，并提供应用部署任务创建和单个服务的运行态控制入口。
 
-该模块处理应用配置、部署态、服务状态、实例状态和单服务控制动作，不直接处理页面文案，也不实现应用级部署、配置、卸载、重新部署等动作。
+该模块处理应用配置、部署态、服务状态、实例状态、应用级部署/重新部署任务创建和单服务控制动作，不直接处理页面文案，也不直接执行 Kubernetes 应用部署；实际 playbook 执行由 runner 消费任务完成。
 
 ---
 
@@ -34,6 +34,14 @@ apps/admin/data/config.json
       "site": "sample-app",
       "name": "Sample App",
       "namespace": "sample-app-uat",
+      "playbook": {
+        "image": "harbor.36node.com/cyclops/cluster",
+        "tag": "main",
+        "extraVars": {
+          "deploy": "uat",
+          "cronjob_schedule": "*/10 * * * *"
+        }
+      },
       "services": [
         {
           "type": "Deployment",
@@ -72,6 +80,9 @@ setCronJobApplicationServiceSuspended({ namespace, service, suspended })
 | `site` | 配置 `applications[].site` | 应用路由和查询标识 |
 | `name` | 配置 `applications[].name` | 应用展示名称 |
 | `namespace` | 配置 `applications[].namespace` | Kubernetes namespace |
+| `playbook.image` | 配置 `applications[].playbook.image` | runner 要拉取的 Ansible playbook 镜像 |
+| `playbook.tag` | 配置 `applications[].playbook.tag` | playbook 镜像 tag |
+| `playbook.extraVars` | 配置 `applications[].playbook.extraVars` | 传给 ansible-playbook 的额外变量 |
 | `services` | 配置 `applications[].services` | 客户可管理服务白名单 |
 | `service.name` | Kubernetes 资源名，缺失时用配置名 | 服务展示名称 |
 | `service.type` | 配置 `services[].type` | 支持 `Deployment` / `StatefulSet` / `CronJob` |
@@ -86,10 +97,12 @@ setCronJobApplicationServiceSuspended({ namespace, service, suspended })
 
 ### 应用部署态
 
+以 namespace 是否存在为唯一判定依据，避免卸载过程中 Service 已删除但 Pod 还在 `Terminating` 时被误判为未部署，从而触发新的部署任务与正在收尾的资源冲突。
+
 | 状态 | 规则 |
 | --- | --- |
-| `DEPLOYED` | 任一配置服务在 Kubernetes 中存在 |
-| `UNDEPLOYED` | namespace 不存在，或全部配置服务都不存在 |
+| `DEPLOYED` | namespace 存在（无论 Service / Pod 是否齐全） |
+| `UNDEPLOYED` | namespace 不存在 |
 
 ### 服务状态
 
@@ -122,6 +135,8 @@ setCronJobApplicationServiceSuspended({ namespace, service, suspended })
 ```ts
 listApplications(): Promise<ApplicationConfig[]>
 getApplicationDetail(site: string): Promise<ApplicationDetail | null>
+deployApplication(input: DeployApplicationInput): Promise<Task>
+redeployApplication(input: DeployApplicationInput): Promise<Task>
 stopApplicationService(input: ApplicationServiceActionInput): Promise<void>
 restartApplicationService(input: ApplicationServiceActionInput): Promise<void>
 enableCronJobApplicationService(input: ApplicationServiceActionInput): Promise<void>
@@ -131,6 +146,10 @@ disableCronJobApplicationService(input: ApplicationServiceActionInput): Promise<
 `site` 不存在时，`getApplicationDetail(site)` 返回 `null`，由 admin 页面转成 `notFound()`。
 
 服务控制入口通过 `site + serviceName + serviceType` 查找配置中的服务白名单，只有配置内服务可以被操作。
+
+`deployApplication()` / `redeployApplication()` 只创建 `ANSIBLE_PLAYBOOK_APPLY` 任务，不直接执行 Ansible。任务参数包含 `site`、`inventory`、`playbookPath`、`image`、`tag` 和 `extraVarsJson`，由 runner 拉取 playbook 镜像后执行。
+
+`getApplicationDetail()` 会附带当前应用最近的部署任务摘要 `deployTask`：优先返回 `PENDING` / `RUNNING`，没有 active task 时仅返回最新 `ERROR`。该字段用于 admin 页面持续禁用部署按钮并触发一次性失败 toast，不改变 Kubernetes 部署态推导。
 
 ### 单服务控制动作
 
@@ -147,16 +166,24 @@ disableCronJobApplicationService(input: ApplicationServiceActionInput): Promise<
 
 | 场景 | 处理 |
 | --- | --- |
-| namespace 不存在 | 返回未部署应用详情 |
+| namespace 不存在 | 返回未部署应用详情（`isDeployed=false`） |
+| namespace 存在 | 应用 `isDeployed=true`，即使所有 Service 资源都不存在 |
 | 单个服务资源不存在 | 服务 `isDeployed=false`，状态为 `PENDING` |
-| 全部服务资源不存在 | 应用 `isDeployed=false` |
 | 服务控制时 `site` 不存在 | 抛错，由 admin server action 转成结构化错误 |
 | 服务控制时服务不在配置白名单内 | 抛错，由 admin server action 转成结构化错误 |
 | 对不支持的类型执行控制动作 | 抛错，由 admin server action 转成结构化错误 |
 | Kubernetes 鉴权 / 网络 / 证书错误 | 继续抛出，不吞掉真实错误 |
 
+### 应用级部署动作
+
+| 动作 | 行为 | 说明 |
+| --- | --- | --- |
+| 部署应用 | 创建 `ANSIBLE_PLAYBOOK_APPLY` 任务 | `action` 固定为 `deploy`，playbook 路径约定为 `playbooks/sites/${site}/deploy.yaml` |
+| 重新部署应用 | 创建同类型任务 | 依赖 playbook 可重入；业务层阻止同一 site 的 PENDING/RUNNING 部署任务重复提交 |
+
 ### 非本模块职责
 
 - 不直接调用页面组件。
 - 不返回页面展示文案。
-- 不实现应用级部署、配置、卸载、重新部署动作。
+- 不在服务层直接运行 ansible-playbook 或修改 Kubernetes 应用资源。
+- 不实现配置页面、卸载应用、部署历史 UI。
