@@ -8,16 +8,22 @@ import { emptyText, formatApplicationDate } from "./format";
 
 export function ApplicationServiceCard({
   appId,
-  isDeploying,
+  hasActivePlaybookTask,
+  isInitialDeploying,
+  isUninstalling,
   service,
   site,
 }: {
   appId: string;
-  isDeploying: boolean;
+  hasActivePlaybookTask: boolean;
+  isInitialDeploying: boolean;
+  isUninstalling: boolean;
   service: ApplicationService;
   site: string;
 }) {
-  const showInstances = !isDeploying && service.instances.length > 0;
+  const isPlaybookPlaceholder = isInitialDeploying || isUninstalling;
+  const showInstances = !isPlaybookPlaceholder && service.instances.length > 0;
+  const showServiceMeta = service.isDeployed && !isUninstalling;
 
   return (
     <Card className="gap-0 rounded-lg py-0 shadow-none">
@@ -28,20 +34,21 @@ export function ApplicationServiceCard({
           <div className="flex items-center gap-4">
             <h2 className="font-semibold text-2xl leading-8">{service.name}</h2>
             <ApplicationStatusBadge
-              isDeploying={isDeploying}
+              isInitialDeploying={isInitialDeploying}
+              isUninstalling={isUninstalling}
               status={service.status}
             />
           </div>
-          {!isDeploying && service.isDeployed && (
+          {!(hasActivePlaybookTask || isUninstalling) && service.isDeployed && (
             <ApplicationServiceMenu service={service} site={site} />
           )}
         </div>
-        {service.isDeployed && (
+        {showServiceMeta && (
           <div className="mt-1.5 flex w-full items-center justify-between gap-4 text-sm">
             <div className="flex min-w-0 items-center gap-3">
               <span className="truncate">镜像：{emptyText(service.image)}</span>
             </div>
-            {!isDeploying && (
+            {!isPlaybookPlaceholder && (
               <span className="shrink-0 text-muted-foreground tabular-nums">
                 {formatApplicationDate(service.createdAt)}
               </span>

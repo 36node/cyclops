@@ -22,6 +22,8 @@ import type {
 
 const VERSION_KEYS = ["app.kubernetes.io/version", "version"] as const;
 
+export type KubernetesNamespacePhase = "ACTIVE" | "TERMINATING" | "NOT_FOUND";
+
 function metadataDate(metadata: V1ObjectMeta | undefined) {
   return metadata?.creationTimestamp ?? null;
 }
@@ -364,17 +366,29 @@ async function readCronJob(
   }
 }
 
-export async function namespaceExists(namespace: string) {
+export async function getNamespacePhase(
+  namespace: string
+): Promise<KubernetesNamespacePhase> {
   const { core } = getKubernetesApplicationClients();
   try {
-    await core.readNamespace({ name: namespace });
-    return true;
+    const result = await core.readNamespace({ name: namespace });
+    if (
+      result.metadata?.deletionTimestamp ||
+      result.status?.phase === "Terminating"
+    ) {
+      return "TERMINATING";
+    }
+    return "ACTIVE";
   } catch (error) {
     if (isKubernetesNotFoundError(error)) {
-      return false;
+      return "NOT_FOUND";
     }
     throw error;
   }
+}
+
+export async function namespaceExists(namespace: string) {
+  return (await getNamespacePhase(namespace)) !== "NOT_FOUND";
 }
 
 export function getApplicationServiceStatus({

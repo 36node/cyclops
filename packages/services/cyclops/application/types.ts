@@ -20,7 +20,9 @@ export type ApplicationConfig = {
   site: string;
 };
 
-export type ApplicationDeployStatus = "DEPLOYED" | "UNDEPLOYED";
+export type ApplicationDeployStatus = "DEPLOYED" | "TERMINATING" | "UNDEPLOYED";
+
+export type ApplicationPlaybookAction = "deploy" | "uninstall";
 
 export type ApplicationServiceStatus =
   | "PENDING"
@@ -55,6 +57,7 @@ export type ApplicationService = {
 };
 
 export type ApplicationDeployTaskSummary = {
+  action: ApplicationPlaybookAction;
   id: string;
   status: TaskStatus;
   updatedAt: string;

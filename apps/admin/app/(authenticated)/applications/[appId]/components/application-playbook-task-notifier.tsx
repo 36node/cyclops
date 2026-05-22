@@ -8,7 +8,7 @@ import type { ApplicationDeployTaskSummary } from "@/features/application";
 const RECENT_ERROR_THRESHOLD_MS = 10 * 60 * 1000;
 const TOASTED_TASKS_KEY = "cyclops:application-deploy:error-toasted";
 
-type ApplicationDeployTaskNotifierProps = {
+type ApplicationPlaybookTaskNotifierProps = {
   deployTask?: ApplicationDeployTaskSummary;
 };
 
@@ -38,9 +38,9 @@ function isRecentError(task: ApplicationDeployTaskSummary) {
   );
 }
 
-export function ApplicationDeployTaskNotifier({
+export function ApplicationPlaybookTaskNotifier({
   deployTask,
-}: ApplicationDeployTaskNotifierProps) {
+}: ApplicationPlaybookTaskNotifierProps) {
   const activeTaskIdsRef = useRef(new Set<string>());
 
   useEffect(() => {
@@ -67,7 +67,8 @@ export function ApplicationDeployTaskNotifier({
       return;
     }
 
-    toast.error("部署失败，请查看任务日志");
+    const actionLabel = deployTask.action === "uninstall" ? "卸载" : "部署";
+    toast.error(`${actionLabel}失败，请查看任务日志`);
     toastedTaskIds.add(deployTask.id);
     writeToastedTaskIds(toastedTaskIds);
   }, [deployTask]);

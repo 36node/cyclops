@@ -37,14 +37,29 @@ const deployingConfig = {
   label: "部署中",
 };
 
+const uninstallingConfig = {
+  className: "border-transparent bg-orange-500 text-white",
+  label: "卸载中",
+};
+
 export function ApplicationStatusBadge({
-  isDeploying,
+  isInitialDeploying,
+  isUninstalling,
   status,
 }: {
-  isDeploying?: boolean;
+  isInitialDeploying?: boolean;
+  isUninstalling?: boolean;
   status: ApplicationServiceStatus;
 }) {
-  const config = isDeploying ? deployingConfig : statusConfig[status];
+  let config = statusConfig[status];
+
+  if (isInitialDeploying) {
+    config = deployingConfig;
+  }
+
+  if (isUninstalling) {
+    config = uninstallingConfig;
+  }
 
   return (
     <Badge className={cn("rounded-md font-semibold", config.className)}>

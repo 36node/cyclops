@@ -1,20 +1,36 @@
+import { namespaceExists } from "../../kubernetes";
 import { createTask } from "../../task";
 import { db, type Task, TaskStatus, TaskType } from "../db";
 import { getApplicationConfig, getCyclopsConfig } from "./config";
-import type { ApplicationDeployTaskSummary } from "./types";
+import type {
+  ApplicationDeployTaskSummary,
+  ApplicationPlaybookAction,
+} from "./types";
 
 export type DeployApplicationInput = {
   site: string;
 };
 
-type DeployTaskCandidate = Pick<Task, "id" | "status" | "updatedAt">;
+export type UninstallApplicationInput = {
+  site: string;
+};
+
+type DeployTaskCandidate = Pick<
+  Task,
+  "id" | "parameters" | "status" | "updatedAt"
+>;
 
 const ACTIVE_DEPLOY_STATUSES = [TaskStatus.PENDING, TaskStatus.RUNNING];
 
 function toDeployTaskSummary(
-  task: Pick<Task, "id" | "status" | "updatedAt">
+  task: Pick<Task, "id" | "parameters" | "status" | "updatedAt">
 ): ApplicationDeployTaskSummary {
+  const parameters = (task.parameters ?? {}) as Record<string, unknown>;
+  const action: ApplicationPlaybookAction =
+    parameters.action === "uninstall" ? "uninstall" : "deploy";
+
   return {
+    action,
     id: task.id,
     status: task.status,
     updatedAt: task.updatedAt.toISOString(),
@@ -29,6 +45,7 @@ function findApplicationDeployTask(
     orderBy: { createdAt: "desc" },
     select: {
       id: true,
+      parameters: true,
       status: true,
       updatedAt: true,
     },
@@ -59,19 +76,20 @@ export async function getLatestApplicationDeployTask(
   return;
 }
 
-async function assertNoActiveApplicationDeployTask(site: string) {
+async function assertNoActivePlaybookTask(site: string) {
   const activeTask = await findApplicationDeployTask(
     site,
     ACTIVE_DEPLOY_STATUSES
   );
   if (activeTask) {
-    throw new Error("应用正在部署中，请稍候");
+    throw new Error("应用正在部署或卸载中，请稍候");
   }
 }
 
-async function createApplicationDeployTask({
-  site,
-}: DeployApplicationInput): Promise<Task> {
+async function createApplicationPlaybookTask(
+  { site }: DeployApplicationInput,
+  action: ApplicationPlaybookAction
+): Promise<Task> {
   const [application, config] = await Promise.all([
     getApplicationConfig(site),
     getCyclopsConfig(),
@@ -81,16 +99,23 @@ async function createApplicationDeployTask({
     throw new Error("应用不存在");
   }
 
-  await assertNoActiveApplicationDeployTask(site);
+  await assertNoActivePlaybookTask(site);
+
+  if (action === "uninstall") {
+    const exists = await namespaceExists(application.namespace);
+    if (!exists) {
+      throw new Error("应用未部署，无需卸载");
+    }
+  }
 
   return createTask({
     jobId: "",
     parameters: {
-      action: "deploy",
+      action,
       extraVarsJson: JSON.stringify(application.playbook.extraVars ?? {}),
       image: application.playbook.image,
       inventory: config.inventory,
-      playbookPath: `playbooks/sites/${application.site}/deploy.yaml`,
+      playbookPath: `playbooks/sites/${application.site}/${action}.yaml`,
       site: application.site,
       tag: application.playbook.tag,
     },
@@ -101,11 +126,17 @@ async function createApplicationDeployTask({
 export function deployApplication(
   input: DeployApplicationInput
 ): Promise<Task> {
-  return createApplicationDeployTask(input);
+  return createApplicationPlaybookTask(input, "deploy");
 }
 
 export function redeployApplication(
   input: DeployApplicationInput
 ): Promise<Task> {
-  return createApplicationDeployTask(input);
+  return createApplicationPlaybookTask(input, "deploy");
+}
+
+export function uninstallApplication(
+  input: UninstallApplicationInput
+): Promise<Task> {
+  return createApplicationPlaybookTask(input, "uninstall");
 }

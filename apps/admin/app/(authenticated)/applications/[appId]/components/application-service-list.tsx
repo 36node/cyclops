@@ -1,22 +1,28 @@
-import { Button } from "@repo/ui";
-import { SettingsIcon, UnplugIcon } from "lucide-react";
+import { SettingsIcon } from "lucide-react";
 
 import type { ApplicationDetail } from "@/features/application";
 import { ApplicationDeployButton } from "./application-deploy-button";
-import { ApplicationDeployTaskNotifier } from "./application-deploy-task-notifier";
+import { ApplicationPlaybookTaskNotifier } from "./application-playbook-task-notifier";
 import { ApplicationRefreshButton } from "./application-refresh-button";
 import { ApplicationServiceCard } from "./application-service-card";
+import { ApplicationUninstallButton } from "./application-uninstall-button";
 
 export function ApplicationServiceList({
   application,
-  isDeploying,
+  hasActivePlaybookTask,
 }: {
   application: ApplicationDetail;
-  isDeploying: boolean;
+  hasActivePlaybookTask: boolean;
 }) {
+  const isInitialDeploying =
+    hasActivePlaybookTask && application.deployTask?.action === "deploy";
+  const isUninstalling =
+    (hasActivePlaybookTask && application.deployTask?.action === "uninstall") ||
+    application.deployStatus === "TERMINATING";
+
   return (
     <div className="space-y-6">
-      <ApplicationDeployTaskNotifier deployTask={application.deployTask} />
+      <ApplicationPlaybookTaskNotifier deployTask={application.deployTask} />
       <div className="flex items-center justify-between gap-4">
         <div className="flex items-center gap-2">
           <h1 className="font-semibold text-base leading-6">
@@ -26,19 +32,18 @@ export function ApplicationServiceList({
           <SettingsIcon className="size-4 text-muted-foreground" />
         </div>
         <div className="flex items-center gap-2">
-          <Button
+          <ApplicationUninstallButton
+            applicationName={application.name}
             className="h-9 border-destructive text-destructive hover:text-destructive"
-            disabled={isDeploying}
-            type="button"
-            variant="outline"
-          >
-            <UnplugIcon />
-            卸载应用
-          </Button>
+            deployTask={application.deployTask}
+            isUninstalling={isUninstalling}
+            site={application.site}
+          />
           <ApplicationDeployButton
             applicationName={application.name}
             className="h-9"
             deployTask={application.deployTask}
+            isDisabled={isUninstalling}
             mode="redeploy"
             site={application.site}
           />
@@ -49,7 +54,9 @@ export function ApplicationServiceList({
         {application.services.map((service) => (
           <ApplicationServiceCard
             appId={application.site}
-            isDeploying={isDeploying}
+            hasActivePlaybookTask={hasActivePlaybookTask}
+            isInitialDeploying={isInitialDeploying}
+            isUninstalling={isUninstalling}
             key={`${service.type}:${service.name}`}
             service={service}
             site={application.site}

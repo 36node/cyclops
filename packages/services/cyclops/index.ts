@@ -6,6 +6,7 @@ export type {
   ApplicationInstanceDescribe,
   ApplicationInstanceLogs,
   ApplicationInstanceRef,
+  ApplicationPlaybookAction,
   ApplicationService,
   ApplicationServiceActionInput,
   ApplicationServiceConfig,
@@ -15,6 +16,7 @@ export type {
   DeployApplicationInput,
   GetApplicationInstanceLogsInput,
   ResolvedApplicationInstance,
+  UninstallApplicationInput,
 } from "./application";
 export {
   ApplicationInstanceNotFoundError,
@@ -29,6 +31,7 @@ export {
   resolveApplicationInstance,
   restartApplicationService,
   stopApplicationService,
+  uninstallApplication,
 } from "./application";
 export * from "./db";
 export * from "./glance";

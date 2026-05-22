@@ -2,7 +2,7 @@
 
 ## 功能概述
 
-提供 Cyclops 应用级部署和重新部署能力：用户在应用详情页点击「部署应用」或「重新部署」后，Admin 创建 `ANSIBLE_PLAYBOOK_APPLY` 异步任务，Runner 消费 BullMQ 消息，拉取包含 Ansible playbook 的 cluster 镜像，并通过 Docker-in-Docker 执行指定站点的部署脚本。
+提供 Cyclops 应用级部署、重新部署和卸载能力：用户在应用详情页点击「部署应用」「重新部署」或「卸载应用」后，Admin 创建 `ANSIBLE_PLAYBOOK_APPLY` 异步任务，Runner 消费 BullMQ 消息，拉取包含 Ansible playbook 的 cluster 镜像，并通过 Docker-in-Docker 执行指定站点的 playbook。
 
 ---
 
@@ -12,6 +12,7 @@
 Admin (Next.js)                         Services                         Runner (BullMQ Worker)
 ──────────────────────────────────      ───────────────────────────      ─────────────────────────────────────
 应用详情页按钮                            deployApplication()              消费 ANSIBLE_PLAYBOOK_APPLY
+  部署 / 重新部署 / 卸载                   uninstallApplication()
   └─ Server Action                         ├─ 读取应用配置                     ├─ 校验 kubeconfig / vault 文件
        ├─ createTask()                     ├─ 防止同站点重复部署                ├─ docker login
        └─ revalidatePath()                 └─ 写入 Task + BullMQ job           ├─ docker pull cluster:<tag>
@@ -22,10 +23,11 @@ Admin (Next.js)                         Services                         Runner 
             PENDING / RUNNING / ERROR
 ```
 
-`Admin` 只负责创建任务和展示状态；`Runner` 才实际执行部署。部署脚本位于 cluster 镜像中，当前约定路径为：
+`Admin` 只负责创建任务和展示状态；`Runner` 才实际执行 playbook。脚本位于 cluster 镜像中，当前约定路径为：
 
 ```text
 playbooks/sites/<site>/deploy.yaml
+playbooks/sites/<site>/uninstall.yaml
 ```
 
 ---
@@ -40,17 +42,18 @@ playbooks/sites/<site>/deploy.yaml
 | --- | --- | --- |
 | `deployApplication` | `(input: { site: string }) => Promise<Task>` | 创建应用部署任务 |
 | `redeployApplication` | `(input: { site: string }) => Promise<Task>` | 创建应用重新部署任务，当前与部署共用同一执行路径 |
-| `getLatestApplicationDeployTask` | `(site: string) => Promise<ApplicationDeployTaskSummary \| undefined>` | 查询应用最近部署任务摘要 |
+| `uninstallApplication` | `(input: { site: string }) => Promise<Task>` | 创建应用卸载任务；创建前校验 namespace 存在 |
+| `getLatestApplicationDeployTask` | `(site: string) => Promise<ApplicationDeployTaskSummary \| undefined>` | 查询应用最近 playbook 任务摘要 |
 
-部署任务参数由应用配置生成：
+部署 / 卸载任务参数由应用配置生成：
 
 ```ts
 {
-  action: "deploy",
+  action: "deploy", // 或 "uninstall"
   extraVarsJson: JSON.stringify(application.playbook.extraVars ?? {}),
   image: application.playbook.image,
   inventory: config.inventory,
-  playbookPath: `playbooks/sites/${application.site}/deploy.yaml`,
+  playbookPath: `playbooks/sites/${application.site}/${action}.yaml`,
   site: application.site,
   tag: application.playbook.tag,
 }
@@ -64,13 +67,13 @@ TaskType.ANSIBLE_PLAYBOOK_APPLY
 
 ### 并发保护
 
-服务层会先查询同一 `site` 是否存在 `PENDING` 或 `RUNNING` 的部署任务。如果存在，则拒绝创建新任务并返回：
+服务层会先查询同一 `site` 是否存在 `PENDING` 或 `RUNNING` 的 playbook 任务。如果存在，则拒绝创建新任务并返回：
 
 ```text
-应用正在部署中，请稍候
+应用正在部署或卸载中，请稍候
 ```
 
-这样可以避免同一应用重复点击后产生并发 playbook 执行。
+这样可以避免同一应用重复点击后产生并发 playbook 执行。卸载任务还会额外校验 namespace 是否存在；不存在时返回「应用未部署，无需卸载」。
 
 ### 部署任务摘要
 
@@ -78,6 +81,7 @@ TaskType.ANSIBLE_PLAYBOOK_APPLY
 
 ```ts
 type ApplicationDeployTaskSummary = {
+  action: "deploy" | "uninstall";
   id: string;
   status: TaskStatus;
   updatedAt: string;
@@ -92,7 +96,7 @@ type ApplicationDeployTaskSummary = {
 | 不存在 active task，但最新任务是 `ERROR` | 返回最新 error task |
 | 最新任务成功或无任务 | 不返回 `deployTask` |
 
-该字段只用于页面禁用按钮和失败 toast，不参与 Kubernetes 部署态推导。
+该字段只用于页面禁用按钮、区分部署 / 卸载文案和失败 toast，不参与 Kubernetes 部署态推导。
 
 ---
 
@@ -154,6 +158,14 @@ export const redeployApplicationAction = createAction(
     return task;
   }
 );
+
+export const uninstallApplicationAction = createAction(
+  async (input: UninstallApplicationInput) => {
+    const task = await uninstallApplication(input);
+    revalidatePath(applicationPath(input.site));
+    return task;
+  }
+);
 ```
 
 创建任务成功后刷新当前应用详情页，让按钮和部署任务摘要立即反映最新状态。
@@ -180,20 +192,41 @@ isPending || deployTask.status === PENDING || deployTask.status === RUNNING
 重新部署任务已提交
 ```
 
+active task 期间按钮都会 disabled。只有与当前 active task 同类的按钮显示 loading 文案：部署 / 重新部署任务中，部署按钮显示「部署中...」、重新部署按钮显示「重新部署中...」；卸载任务中，卸载按钮显示「卸载中...」。其他按钮只禁用，不改文案。
+
 创建任务失败时显示后端错误，例如：
 
 ```text
-部署失败：应用正在部署中，请稍候
+部署失败：应用正在部署或卸载中，请稍候
 ```
+
+### 卸载按钮
+
+`apps/admin/app/(authenticated)/applications/[appId]/components/application-uninstall-button.tsx`
+
+已部署应用页展示「卸载应用」按钮。点击后弹出二次确认：
+
+```text
+确定要卸载 <应用名> 吗？这将删除 namespace 下所有 Kubernetes 资源，操作不可撤销。
+```
+
+确认后创建 `action="uninstall"` 的 `ANSIBLE_PLAYBOOK_APPLY` 任务，任务参数中的 `playbookPath` 为：
+
+```text
+playbooks/sites/<site>/uninstall.yaml
+```
+
+卸载期间「卸载应用」与「重新部署」均 disabled；「卸载应用」显示「卸载中...」，「重新部署」保持原文案。namespace 删除后，`getApplicationDetail()` 返回 `isDeployed=false`，页面通过 `AutoRefresh` 自动切到暂未部署状态页。
 
 ### 失败通知
 
-`apps/admin/app/(authenticated)/applications/[appId]/components/application-deploy-task-notifier.tsx`
+`apps/admin/app/(authenticated)/applications/[appId]/components/application-playbook-task-notifier.tsx`
 
-页面收到最近的 `ERROR` 部署任务时显示一次性 toast：
+页面收到最近的 `ERROR` playbook 任务时显示一次性 toast：
 
 ```text
 部署失败，请查看任务日志
+卸载失败，请查看任务日志
 ```
 
 去重策略：
@@ -235,7 +268,7 @@ Runner 执行流程：
 3. 如配置 vault password 文件，则校验其可读
 4. 登录 Harbor
 5. docker pull <playbook image>:<tag>
-6. docker create <playbook image>:<tag> -i inventories/<inventory> playbooks/sites/<site>/deploy.yaml --extra-vars <json>
+6. docker create <playbook image>:<tag> -i inventories/<inventory> playbooks/sites/<site>/<action>.yaml --extra-vars <json>
 7. docker cp kubeconfig / vault password 到 playbook 容器
 8. docker start -a <container>
 9. docker rm -f <container>
@@ -245,12 +278,12 @@ Runner 执行流程：
 
 | 参数 | 规则 |
 | --- | --- |
-| `action` | 必须是 `"deploy"` |
+| `action` | 必须是 `"deploy"` 或 `"uninstall"` |
 | `site` | 非空字符串 |
 | `image` | 非空字符串 |
 | `tag` | 非空字符串 |
 | `inventory` | 非空字符串 |
-| `playbookPath` | 必须匹配 `playbooks/sites/<site>/deploy.yaml` 结构 |
+| `playbookPath` | 必须匹配 `playbooks/sites/<site>/(deploy\|uninstall).yaml` 结构，并且文件名必须与 `action` 一致 |
 | `extraVarsJson` | JSON object，且所有 value 都是字符串 |
 
 ### Docker 调用
@@ -361,7 +394,7 @@ docker create \
   -e KUBECONFIG_SOURCE=/tmp/cyclops-kubeconfig-source \
   harbor.36node.com/cyclops/cluster:<tag> \
   -i inventories/<inventory> \
-  playbooks/sites/<site>/deploy.yaml \
+  playbooks/sites/<site>/<action>.yaml \
   --extra-vars '<extraVarsJson>'
 
 docker cp <RUNNER_KUBECONFIG_SOURCE> <container>:/tmp/cyclops-kubeconfig-source
@@ -398,7 +431,7 @@ Processing job <id> type=ANSIBLE_PLAYBOOK_APPLY
 Logging in to harbor.36node.com
 Docker login succeeded for harbor.36node.com
 Pulling harbor.36node.com/cyclops/cluster:<tag>
-Running ansible playbook playbooks/sites/<site>/deploy.yaml for <site>
+Running ansible playbook playbooks/sites/<site>/<action>.yaml for <site> (action=<action>)
 Error: <message>
 ```
 
@@ -486,7 +519,7 @@ kubectl -n <namespace> exec runner-0 -c runner -- \
      sh -lc 'test -r "${RUNNER_KUBECONFIG_SOURCE:-${KUBERNETES_KUBECONFIG_PATH:-/run/secrets/cyclops-kubeconfig/kubeconfig}}"'
    ```
 
-3. 应用详情页未部署应用显示「部署应用」，已部署应用显示「重新部署」。
+3. 应用详情页未部署应用显示「部署应用」，已部署应用显示「卸载应用」和「重新部署」。
 
 4. 点击部署后创建 `ANSIBLE_PLAYBOOK_APPLY` 任务，并在页面禁用按钮。
 
@@ -496,11 +529,14 @@ kubectl -n <namespace> exec runner-0 -c runner -- \
 
 7. 任务失败后状态为 `ERROR`，页面只 toast 一次「部署失败，请查看任务日志」。
 
+8. 点击「卸载应用」并确认后创建 `action="uninstall"` 的 `ANSIBLE_PLAYBOOK_APPLY` 任务，任务成功删除 namespace 后页面切到「暂未部署」。
+
+9. 卸载失败后状态为 `ERROR`，页面只 toast 一次「卸载失败，请查看任务日志」。
+
 ---
 
 ## 非目标
 
-- 不实现应用卸载。
 - 不实现部署历史页面。
 - 不在 Admin 里直接执行 Ansible。
 - 不在页面展示完整 BullMQ job log。
