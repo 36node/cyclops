@@ -46,4 +46,7 @@ target "cluster" {
   dockerfile = "Dockerfile"
   platforms  = split(",", CLUSTER_PLATFORMS)
   tags       = CLUSTER_TAGS != "" ? split("\n", trimspace(CLUSTER_TAGS)) : []
+
+  cache-from = ["type=registry,ref=harbor.36node.com/cyclops/cluster:cache"]
+  cache-to   = ["type=registry,ref=harbor.36node.com/cyclops/cluster:cache,mode=max"]
 }
