@@ -21,20 +21,26 @@ const CONTAINER_ANSIBLE_VAULT_PASSWORD_SOURCE =
   "/tmp/cyclops-ansible-vault-source";
 const WHITESPACE_PATTERN = /\s+/;
 
-const parametersSchema = z.object({
-  action: z.literal("deploy"),
-  extraVarsJson: z.string().default("{}"),
-  image: z.string().min(1),
-  inventory: z.string().min(1),
-  playbookPath: z
-    .string()
-    .regex(
-      /^playbooks\/sites\/[a-zA-Z0-9._-]+\/deploy\.yaml$/,
-      "playbookPath 必须匹配 playbooks/sites/<site>/deploy.yaml"
-    ),
-  site: z.string().min(1),
-  tag: z.string().min(1),
-});
+const parametersSchema = z
+  .object({
+    action: z.enum(["deploy", "uninstall"]),
+    extraVarsJson: z.string().default("{}"),
+    image: z.string().min(1),
+    inventory: z.string().min(1),
+    playbookPath: z
+      .string()
+      .regex(
+        /^playbooks\/sites\/[a-zA-Z0-9._-]+\/(deploy|uninstall)\.yaml$/,
+        "playbookPath 必须匹配 playbooks/sites/<site>/(deploy|uninstall).yaml"
+      ),
+    site: z.string().min(1),
+    tag: z.string().min(1),
+  })
+  .refine((data) => data.playbookPath.endsWith(`/${data.action}.yaml`), {
+    message:
+      "action 必须与 playbookPath 的 playbook 名称一致 (deploy ↔ deploy.yaml, uninstall ↔ uninstall.yaml)",
+    path: ["playbookPath"],
+  });
 
 function parseExtraVars(raw: string): Record<string, string> {
   const parsed = JSON.parse(raw) as unknown;
@@ -148,7 +154,9 @@ export async function handleAnsiblePlaybookApply(
     JSON.stringify(extraVars)
   );
 
-  logFn(`Running ansible playbook ${input.playbookPath} for ${input.site}`);
+  logFn(
+    `Running ansible playbook ${input.playbookPath} for ${input.site} (action=${input.action})`
+  );
 
   let containerId = "";
   try {

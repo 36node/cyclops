@@ -11,6 +11,8 @@ import {
   redeployApplication,
   restartApplicationService,
   stopApplicationService,
+  type UninstallApplicationInput,
+  uninstallApplication,
 } from "@/features/application";
 import { createAction } from "@/lib/action";
 
@@ -36,6 +38,14 @@ export const deployApplicationAction = createAction(
 export const redeployApplicationAction = createAction(
   async (input: DeployApplicationInput) => {
     const task = await redeployApplication(input);
+    revalidatePath(applicationPath(input.site));
+    return task;
+  }
+);
+
+export const uninstallApplicationAction = createAction(
+  async (input: UninstallApplicationInput) => {
+    const task = await uninstallApplication(input);
     revalidatePath(applicationPath(input.site));
     return task;
   }

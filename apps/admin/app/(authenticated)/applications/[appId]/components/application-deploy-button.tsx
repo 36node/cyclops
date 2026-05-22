@@ -19,35 +19,40 @@ import { useTransition } from "react";
 
 import type { ApplicationDeployTaskSummary } from "@/features/application";
 import { deployApplicationAction, redeployApplicationAction } from "../action";
+import {
+  getPlaybookLoadingLabel,
+  isActivePlaybookTask,
+  isPlaybookTaskForMode,
+} from "./format";
 
 type ApplicationDeployButtonProps = {
   applicationName: string;
   className?: string;
   deployTask?: ApplicationDeployTaskSummary;
+  isDisabled?: boolean;
   mode: "deploy" | "redeploy";
   site: string;
 };
 
 type DeployActionResult = Awaited<ReturnType<typeof deployApplicationAction>>;
 
-function isActiveDeployTask(task?: ApplicationDeployTaskSummary) {
-  return task?.status === "PENDING" || task?.status === "RUNNING";
-}
-
 export function ApplicationDeployButton({
   applicationName,
   className,
   deployTask,
+  isDisabled: isExternallyDisabled = false,
   mode,
   site,
 }: ApplicationDeployButtonProps) {
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
-  const isDeploying = isPending || isActiveDeployTask(deployTask);
+  const isDisabled =
+    isExternallyDisabled || isPending || isActivePlaybookTask(deployTask);
+  const showLoadingLabel = isPending || isPlaybookTaskForMode(mode, deployTask);
   const isRedeploy = mode === "redeploy";
 
   const idleLabel = isRedeploy ? "重新部署" : "部署应用";
-  const loadingLabel = isRedeploy ? "重新部署中..." : "部署中...";
+  const loadingLabel = getPlaybookLoadingLabel(mode);
   const successMessage = isRedeploy ? "重新部署任务已提交" : "部署任务已提交";
   const errorPrefix = isRedeploy ? "重新部署失败" : "部署失败";
 
@@ -73,13 +78,13 @@ export function ApplicationDeployButton({
   const button = (
     <Button
       className={className}
-      disabled={isDeploying}
+      disabled={isDisabled}
       onClick={isRedeploy ? undefined : submit}
       type="button"
       variant={isRedeploy ? "outline" : "default"}
     >
       {isRedeploy && <RocketIcon />}
-      {isDeploying ? loadingLabel : idleLabel}
+      {showLoadingLabel ? loadingLabel : idleLabel}
     </Button>
   );
 
@@ -99,9 +104,9 @@ export function ApplicationDeployButton({
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
-          <AlertDialogCancel disabled={isDeploying}>取消</AlertDialogCancel>
-          <AlertDialogAction disabled={isDeploying} onClick={submit}>
-            {isDeploying ? loadingLabel : "确认重新部署"}
+          <AlertDialogCancel disabled={isDisabled}>取消</AlertDialogCancel>
+          <AlertDialogAction disabled={isDisabled} onClick={submit}>
+            {showLoadingLabel ? loadingLabel : "确认重新部署"}
           </AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>

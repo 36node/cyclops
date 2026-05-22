@@ -18,7 +18,7 @@ type ApplicationPageProps = {
   }>;
 };
 
-function isActiveDeployTask(task?: ApplicationDeployTaskSummary) {
+function isActivePlaybookTask(task?: ApplicationDeployTaskSummary) {
   return task?.status === "PENDING" || task?.status === "RUNNING";
 }
 
@@ -32,12 +32,14 @@ export default async function ApplicationPage({
     notFound();
   }
 
-  const isDeploying = isActiveDeployTask(application.deployTask);
+  const hasActivePlaybookTask = isActivePlaybookTask(application.deployTask);
+  const isInitialDeploying =
+    hasActivePlaybookTask && application.deployTask?.action === "deploy";
 
   // 即使首次部署 namespace 尚未创建，只要 deploy 任务已进入 PENDING/RUNNING
   // 就直接进入服务列表页，使用"部署中"占位 UI；任务终态后下一次刷新会按真实
   // 部署态回到原状。
-  if (!(application.isDeployed || isDeploying)) {
+  if (!(application.isDeployed || isInitialDeploying)) {
     return (
       <>
         <AutoRefresh intervalMs={env.APPLICATION_REFRESH_MS} />
@@ -51,7 +53,7 @@ export default async function ApplicationPage({
       <AutoRefresh intervalMs={env.APPLICATION_REFRESH_MS} />
       <ApplicationServiceList
         application={application}
-        isDeploying={isDeploying}
+        hasActivePlaybookTask={hasActivePlaybookTask}
       />
     </>
   );

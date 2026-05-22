@@ -137,6 +137,7 @@ listApplications(): Promise<ApplicationConfig[]>
 getApplicationDetail(site: string): Promise<ApplicationDetail | null>
 deployApplication(input: DeployApplicationInput): Promise<Task>
 redeployApplication(input: DeployApplicationInput): Promise<Task>
+uninstallApplication(input: UninstallApplicationInput): Promise<Task>
 stopApplicationService(input: ApplicationServiceActionInput): Promise<void>
 restartApplicationService(input: ApplicationServiceActionInput): Promise<void>
 enableCronJobApplicationService(input: ApplicationServiceActionInput): Promise<void>
@@ -147,9 +148,9 @@ disableCronJobApplicationService(input: ApplicationServiceActionInput): Promise<
 
 服务控制入口通过 `site + serviceName + serviceType` 查找配置中的服务白名单，只有配置内服务可以被操作。
 
-`deployApplication()` / `redeployApplication()` 只创建 `ANSIBLE_PLAYBOOK_APPLY` 任务，不直接执行 Ansible。任务参数包含 `site`、`inventory`、`playbookPath`、`image`、`tag` 和 `extraVarsJson`，由 runner 拉取 playbook 镜像后执行。
+`deployApplication()` / `redeployApplication()` / `uninstallApplication()` 只创建 `ANSIBLE_PLAYBOOK_APPLY` 任务，不直接执行 Ansible。任务参数包含 `action`、`site`、`inventory`、`playbookPath`、`image`、`tag` 和 `extraVarsJson`，由 runner 拉取 playbook 镜像后执行。
 
-`getApplicationDetail()` 会附带当前应用最近的部署任务摘要 `deployTask`：优先返回 `PENDING` / `RUNNING`，没有 active task 时仅返回最新 `ERROR`。该字段用于 admin 页面持续禁用部署按钮并触发一次性失败 toast，不改变 Kubernetes 部署态推导。
+`getApplicationDetail()` 会附带当前应用最近的 playbook 任务摘要 `deployTask`：优先返回 `PENDING` / `RUNNING`，没有 active task 时仅返回最新 `ERROR`。该字段用于 admin 页面持续禁用部署 / 卸载按钮、区分任务 action 文案并触发一次性失败 toast，不改变 Kubernetes 部署态推导。
 
 ### 单服务控制动作
 
@@ -179,11 +180,12 @@ disableCronJobApplicationService(input: ApplicationServiceActionInput): Promise<
 | 动作 | 行为 | 说明 |
 | --- | --- | --- |
 | 部署应用 | 创建 `ANSIBLE_PLAYBOOK_APPLY` 任务 | `action` 固定为 `deploy`，playbook 路径约定为 `playbooks/sites/${site}/deploy.yaml` |
-| 重新部署应用 | 创建同类型任务 | 依赖 playbook 可重入；业务层阻止同一 site 的 PENDING/RUNNING 部署任务重复提交 |
+| 重新部署应用 | 创建同类型任务 | 依赖 playbook 可重入；业务层阻止同一 site 的 PENDING/RUNNING playbook 任务重复提交 |
+| 卸载应用 | 创建同类型任务 | `action` 固定为 `uninstall`，playbook 路径约定为 `playbooks/sites/${site}/uninstall.yaml`；创建前校验 namespace 存在 |
 
 ### 非本模块职责
 
 - 不直接调用页面组件。
 - 不返回页面展示文案。
 - 不在服务层直接运行 ansible-playbook 或修改 Kubernetes 应用资源。
-- 不实现配置页面、卸载应用、部署历史 UI。
+- 不实现配置页面、部署历史 UI。

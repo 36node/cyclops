@@ -11,6 +11,7 @@ import {
   redeployApplication as redeployCyclopsApplication,
   restartApplicationService as restartCyclopsApplicationService,
   stopApplicationService as stopCyclopsApplicationService,
+  uninstallApplication as uninstallCyclopsApplication,
 } from "@repo/services/cyclops";
 
 export function listApplications() {
@@ -36,6 +37,12 @@ export function redeployApplication(
   ...args: Parameters<typeof redeployCyclopsApplication>
 ) {
   return redeployCyclopsApplication(...args);
+}
+
+export function uninstallApplication(
+  ...args: Parameters<typeof uninstallCyclopsApplication>
+) {
+  return uninstallCyclopsApplication(...args);
 }
 
 export function stopApplicationService(
@@ -75,4 +82,5 @@ export type {
   DeployApplicationInput,
   LogEntry,
   LogQueryMode,
+  UninstallApplicationInput,
 } from "@repo/services/cyclops";

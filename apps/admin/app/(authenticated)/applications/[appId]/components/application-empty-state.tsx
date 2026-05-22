@@ -4,7 +4,7 @@ import Image from "next/image";
 
 import type { ApplicationDetail } from "@/features/application";
 import { ApplicationDeployButton } from "./application-deploy-button";
-import { ApplicationDeployTaskNotifier } from "./application-deploy-task-notifier";
+import { ApplicationPlaybookTaskNotifier } from "./application-playbook-task-notifier";
 import gearImg from "./gear.png";
 
 export function ApplicationEmptyState({
@@ -14,7 +14,7 @@ export function ApplicationEmptyState({
 }) {
   return (
     <div>
-      <ApplicationDeployTaskNotifier deployTask={application.deployTask} />
+      <ApplicationPlaybookTaskNotifier deployTask={application.deployTask} />
       <div className="flex h-9 items-center gap-2">
         <h1 className="font-semibold text-base leading-6">
           {application.name}
