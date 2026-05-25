@@ -11,7 +11,7 @@ const staticRoutes: RouteItem[] = [
     icon: <CctvIcon />,
     children: [
       { title: "概览", href: "/monitoring/glance" },
-      { title: "报警", href: "/monitoring/alerts" },
+      { title: "警报", href: "/monitoring/alerts" },
       { title: "节点", href: "/monitoring/nodes" },
       { title: "存储", href: "/monitoring/storages" },
     ],

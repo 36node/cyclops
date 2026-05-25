@@ -1,30 +1,26 @@
+import { createHash } from "node:crypto";
+
 import { promFetch } from "./client";
-import type {
-  AlertRule,
-  AlertRuleStatus,
-  PrometheusRule,
-  PrometheusRuleAlert,
-  PrometheusRuleGroup,
-  PrometheusRuleState,
-  PrometheusRulesResponse,
+import {
+  type Alert,
+  type AlertRule,
+  type AlertRuleStatus,
+  type PrometheusAlert,
+  type PrometheusAlertState,
+  type PrometheusRule,
+  type PrometheusRuleGroup,
+  type PrometheusRuleState,
+  type PrometheusRulesResponse,
+  StateMap,
 } from "./types";
 
 const PROMETHEUS_RULES_PATH = "/api/v1/rules";
 
-const alertRuleStateMap: Record<
-  PrometheusRuleState,
-  { status: AlertRuleStatus; statusLabel: string }
-> = {
-  firing: { status: "ALERTING", statusLabel: "告警中" },
-  pending: { status: "PENDING", statusLabel: "判定中" },
-  inactive: { status: "NORMAL", statusLabel: "正常" },
-} as const;
-
-function toStatus(state?: PrometheusRuleState) {
-  return state ? alertRuleStateMap[state] : alertRuleStateMap.inactive;
+function toStatus(state?: PrometheusRuleState | PrometheusAlertState) {
+  return state ? StateMap[state] : StateMap.inactive;
 }
 
-function getEarliestActiveAt(alerts?: PrometheusRuleAlert[]): string | null {
+function getEarliestActiveAt(alerts?: PrometheusAlert[]): string | null {
   if (!alerts?.length) {
     return null;
   }
@@ -66,7 +62,10 @@ const STATUS_PRIORITY: Record<AlertRuleStatus, number> = {
   NORMAL: 2,
 };
 
-function sortAlertRules(left: AlertRule, right: AlertRule): number {
+function sortRuleOrAlert(
+  left: AlertRule | Alert,
+  right: AlertRule | Alert
+): number {
   const statusDiff =
     STATUS_PRIORITY[left.status] - STATUS_PRIORITY[right.status];
   if (statusDiff !== 0) {
@@ -82,7 +81,7 @@ function sortAlertRules(left: AlertRule, right: AlertRule): number {
   return left.name.localeCompare(right.name);
 }
 
-export async function listAlertRules(): Promise<AlertRule[]> {
+async function fetchRules(): Promise<PrometheusRuleGroup[]> {
   const response = await promFetch<PrometheusRulesResponse>(
     PROMETHEUS_RULES_PATH
   );
@@ -91,13 +90,69 @@ export async function listAlertRules(): Promise<AlertRule[]> {
     throw new Error(response.error || "Prometheus rules query failed");
   }
 
+  return response.data?.groups ?? [];
+}
+
+export async function listAlertRules(): Promise<AlertRule[]> {
+  const data = await fetchRules();
+
   const rules =
-    response.data?.groups?.flatMap((group) =>
+    data?.flatMap((group) =>
       (group.rules ?? [])
-        .filter((rule) => rule.type === "alerting")
-        .filter((rule) => rule.labels?.severity !== "none")
+        .filter(
+          (rule) => rule.type === "alerting" && rule.labels?.severity !== "none"
+        )
         .map((rule) => toAlertRule(rule, group))
     ) ?? [];
 
-  return rules.sort(sortAlertRules);
+  return rules.sort(sortRuleOrAlert);
+}
+
+function labelsToId(labels: Record<string, string> | undefined): string {
+  const str = Object.entries(labels ?? {})
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([k, v]) => `${k}="${v}"`)
+    .join(",");
+  return createHash("md5").update(str).digest("hex");
+}
+
+function toAlert(alert: PrometheusAlert): Alert {
+  const { status, statusLabel } = toStatus(alert.state);
+
+  return {
+    id: labelsToId(alert.labels),
+    name: alert.labels?.alertname ?? "",
+    status,
+    statusLabel,
+    content: alert.annotations?.description,
+    occurredAt: alert.activeAt ?? null,
+  };
+}
+
+export async function listAlerts(
+  groupName: string,
+  ruleName: string
+): Promise<Alert[]> {
+  const data = await fetchRules();
+
+  const rules =
+    data
+      ?.filter((group) => group.name === groupName)
+      .flatMap((group) =>
+        (group.rules ?? []).filter(
+          (rule) =>
+            rule.name === ruleName &&
+            rule.type === "alerting" &&
+            rule.labels?.severity !== "none"
+        )
+      ) ?? [];
+
+  const alerts = rules.reduce<Alert[]>((acc, rule) => {
+    if (rule.alerts) {
+      acc.push(...rule.alerts.map(toAlert));
+    }
+    return acc;
+  }, []);
+
+  return alerts.sort(sortRuleOrAlert);
 }
