@@ -39,8 +39,10 @@ export type NodeMetricSeries = {
 };
 
 export type PrometheusRuleState = "firing" | "pending" | "inactive";
+export type PrometheusAlertState = PrometheusRuleState;
 
 export type AlertRuleStatus = "ALERTING" | "PENDING" | "NORMAL";
+export type AlertStatus = AlertRuleStatus;
 
 export type AlertRule = {
   id: string;
@@ -73,13 +75,30 @@ export type PrometheusRule = {
   query?: string;
   labels?: Record<string, string>;
   annotations?: Record<string, string>;
-  alerts?: PrometheusRuleAlert[];
+  alerts?: PrometheusAlert[];
 };
 
-export type PrometheusRuleAlert = {
+export type PrometheusAlert = {
   labels?: Record<string, string>;
   annotations?: Record<string, string>;
-  state?: string;
+  state?: PrometheusAlertState;
   activeAt?: string;
-  value?: string;
 };
+
+export type Alert = {
+  id: string;
+  name: string;
+  status: AlertStatus;
+  statusLabel: string;
+  content?: string;
+  occurredAt: string | null;
+};
+
+export const StateMap: Record<
+  PrometheusAlertState | PrometheusRuleState,
+  { status: AlertStatus | AlertRuleStatus; statusLabel: string }
+> = {
+  firing: { status: "ALERTING", statusLabel: "告警中" },
+  pending: { status: "PENDING", statusLabel: "判定中" },
+  inactive: { status: "NORMAL", statusLabel: "正常" },
+} as const;

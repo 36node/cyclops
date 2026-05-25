@@ -4,6 +4,7 @@ import {
   type NodeMetricsRange,
   type NodeStatus,
 } from "@repo/services/cyclops";
+import type { Metadata } from "next";
 
 import { AutoRefresh } from "@/components/auto-refresh";
 import { env } from "@/env";
@@ -12,6 +13,11 @@ import {
   NodeMetricsCard,
   NodesTable,
 } from "@/features/monitoring/nodes";
+
+export const metadata: Metadata = {
+  title: "运维管理系统 - 监控 - 节点",
+  description: "运维管理系统监控节点页面",
+};
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;

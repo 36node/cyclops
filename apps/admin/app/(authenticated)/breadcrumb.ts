@@ -2,9 +2,7 @@ import type { RouteItem } from "@/types/route";
 
 type BreadcrumbResult = { parent?: string; current: string };
 
-const detailBreadcrumbs: [string, BreadcrumbResult][] = [
-  ["/container-project", { parent: "资源", current: "镜像" }],
-];
+const detailBreadcrumbs: [string, BreadcrumbResult][] = [];
 
 function matchesRoute(pathname: string, route: RouteItem): boolean {
   if (

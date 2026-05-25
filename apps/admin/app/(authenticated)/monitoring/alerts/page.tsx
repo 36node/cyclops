@@ -6,8 +6,8 @@ import { PageHeader } from "@/components/page-header";
 import { AlertsDataTable } from "./components/data-table";
 
 export const metadata: Metadata = {
-  title: "运维管理系统 - 报警",
-  description: "运维管理系统报警页面",
+  title: "运维管理系统 - 监控 - 警报",
+  description: "运维管理系统监控警报页面",
 };
 
 type MonitoringAlertsPageProps = {
@@ -41,7 +41,7 @@ export default async function MonitoringAlertsPage({
 
   return (
     <>
-      <PageHeader title="报警信息" />
+      <PageHeader title="警报规则" />
       <AlertsDataTable
         data={alerts}
         defaultStatus={defaultStatus}

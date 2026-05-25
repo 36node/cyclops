@@ -16,7 +16,7 @@ export const columns = [
       return (
         <DetailLink
           className="text-blue-500"
-          href={`/container-project/${name}`}
+          href={`/resources/container-project/${name}`}
         >
           {name}
         </DetailLink>

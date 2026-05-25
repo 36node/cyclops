@@ -16,6 +16,7 @@ import {
   type StorageCapacitySummary,
   type StorageClusterSummary,
 } from "@repo/services/cyclops";
+import type { Metadata } from "next";
 
 import { AutoRefresh } from "@/components/auto-refresh";
 import { env } from "@/env";
@@ -26,6 +27,11 @@ import {
   StorageClusterCard,
   SummaryCard,
 } from "@/features/monitoring/glance";
+
+export const metadata: Metadata = {
+  title: "运维管理系统 - 监控 - 概览",
+  description: "运维管理系统监控概览页面",
+};
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
@@ -144,7 +150,7 @@ export default async function MonitoringGlancePage() {
               },
             ],
             status: getAlertOverallStatus(alertSummary),
-            title: "告警信息",
+            title: "警报信息",
           },
           {
             error: errorMessage(containerResult),

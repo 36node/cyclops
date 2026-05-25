@@ -3,6 +3,7 @@ import {
   listStorageNodes,
   type NodeMetricsRange,
 } from "@repo/services/cyclops";
+import type { Metadata } from "next";
 
 import { AutoRefresh } from "@/components/auto-refresh";
 import { env } from "@/env";
@@ -10,6 +11,11 @@ import {
   StorageMetricsCard,
   StoragesTable,
 } from "@/features/monitoring/storages";
+
+export const metadata: Metadata = {
+  title: "运维管理系统 - 监控 - 存储",
+  description: "运维管理系统监控存储页面",
+};
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;

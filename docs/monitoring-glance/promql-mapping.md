@@ -10,7 +10,7 @@ title: 监控概览 PromQL 映射
 
 | 类别 | 数据源 |
 | --- | --- |
-| 告警信息 | Prometheus rules API（`severity != "none"`） |
+| 警报信息 | Prometheus rules API（`severity != "none"`） |
 | 容器状态 | kube-state-metrics |
 | 节点状态 | kube-state-metrics（节点状态） + node-exporter（磁盘 / 启动时间） |
 | 存储集群状态 / 存储容量 | rook-ceph monitoring（mgr） |
@@ -18,7 +18,7 @@ title: 监控概览 PromQL 映射
 | 集群 CPU / 内存 · allocatable / requests / limits | kube-state-metrics |
 | 不使用 cadvisor | — |
 
-## 告警信息
+## 警报信息
 
 服务实现：`packages/services/cyclops/glance/alert-summary.ts` → `packages/services/prometheus/alert-rules.ts`。
 

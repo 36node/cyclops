@@ -3,7 +3,7 @@
 import { ymdhms } from "@repo/lib/lang";
 import { type ColumnDef, createColumnHelper } from "@repo/next-table";
 import type { AlertRule } from "@repo/services/prometheus";
-import { Truncatable } from "@repo/ui";
+import { DetailLink, Truncatable } from "@repo/ui";
 import { cn } from "@repo/ui/lib/utils";
 
 import { STATUS_COLORS } from "./constants";
@@ -21,7 +21,18 @@ function formatOccurredAt(value: string | null) {
 export const columns = [
   columnHelper.accessor("name", {
     header: "名称",
-    cell: ({ getValue }) => <Truncatable>{getValue()}</Truncatable>,
+    cell: ({ row }) => {
+      const { name, status, id } = row.original;
+      if (status === "NORMAL") {
+        return name;
+      }
+
+      return (
+        <DetailLink className="text-blue-500" href={`/monitoring/alerts/${id}`}>
+          <Truncatable>{name}</Truncatable>
+        </DetailLink>
+      );
+    },
     enableColumnFilter: true,
     enableHiding: true,
     meta: { width: 168 },
