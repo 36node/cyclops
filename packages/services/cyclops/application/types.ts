@@ -7,9 +7,21 @@ export type ApplicationServiceConfig = {
 };
 
 export type ApplicationPlaybookConfig = {
-  extraVars?: Record<string, string>;
+  extraVars?: Record<string, ApplicationExtraVarConfig>;
   image: string;
   tag: string;
+};
+
+export type ApplicationExtraVarInputConfig = {
+  type: string;
+  [key: string]: unknown;
+};
+
+export type ApplicationExtraVarConfig = {
+  default: string;
+  input?: ApplicationExtraVarInputConfig;
+  label?: string;
+  overridable: boolean;
 };
 
 export type ApplicationConfig = {
@@ -36,7 +48,6 @@ export type ApplicationServiceInstanceStatus =
   | "Warning"
   | "Running"
   | "Terminating"
-  | "CrashLoopBackOff"
   | "Error"
   | "Completed";
 
@@ -62,6 +73,23 @@ export type ApplicationDeployTaskSummary = {
   status: TaskStatus;
   updatedAt: string;
 };
+
+export type ApplicationVariableField = {
+  currentValue: string;
+  defaultValue: string;
+  input?: ApplicationExtraVarInputConfig;
+  key: string;
+  label: string;
+  overridable: boolean;
+};
+
+export type ApplicationVariablesDetail = {
+  applicationName: string;
+  site: string;
+  variables: ApplicationVariableField[];
+};
+
+export type ApplicationVariableOverrides = Record<string, string | undefined>;
 
 export type ApplicationDetail = {
   deployStatus: ApplicationDeployStatus;

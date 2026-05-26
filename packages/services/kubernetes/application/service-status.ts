@@ -21,6 +21,15 @@ import type {
 } from "./types";
 
 const VERSION_KEYS = ["app.kubernetes.io/version", "version"] as const;
+const ERROR_WAITING_REASONS = new Set([
+  "CrashLoopBackOff",
+  "ErrImagePull",
+  "ImagePullBackOff",
+  "InvalidImageName",
+  "CreateContainerConfigError",
+  "CreateContainerError",
+  "RunContainerError",
+]);
 
 export type KubernetesNamespacePhase = "ACTIVE" | "TERMINATING" | "NOT_FOUND";
 
@@ -97,10 +106,7 @@ function podStatus(pod: V1Pod): KubernetesApplicationPodStatus {
   }
 
   const waitingReason = podWaitingReason(pod);
-  if (waitingReason === "CrashLoopBackOff") {
-    return "CrashLoopBackOff";
-  }
-  if (waitingReason === "Error") {
+  if (waitingReason && ERROR_WAITING_REASONS.has(waitingReason)) {
     return "Error";
   }
   if (waitingReason) {
@@ -191,10 +197,64 @@ function jobTimestamp(job: V1Job) {
   );
 }
 
-async function listCronJobPods(namespace: string, cronJob: V1CronJob) {
+function jobConditionIsTrue(job: V1Job, type: "Complete" | "Failed") {
+  return job.status?.conditions?.some(
+    (condition) => condition.type === type && condition.status === "True"
+  );
+}
+
+type CronJobPodsResult = {
+  lastJobStatus?: KubernetesApplicationPodStatus;
+  pods: KubernetesApplicationPod[];
+};
+
+function jobToPodStatus(
+  job: V1Job
+): KubernetesApplicationPodStatus | undefined {
+  if (jobConditionIsTrue(job, "Failed") || (job.status?.failed ?? 0) > 0) {
+    return "Error";
+  }
+  if (jobConditionIsTrue(job, "Complete") || (job.status?.succeeded ?? 0) > 0) {
+    return "Completed";
+  }
+  return;
+}
+
+function jobToKubernetesApplicationPod(
+  job: V1Job,
+  status: KubernetesApplicationPodStatus
+): KubernetesApplicationPod {
+  return {
+    name: job.metadata?.name ?? "",
+    ready: status === "Running",
+    status,
+  };
+}
+
+function isPodOwnedByJob(pod: V1Pod, job: V1Job) {
+  const jobName = job.metadata?.name;
+  if (!jobName) {
+    return false;
+  }
+  return ownerReferences(pod.metadata).some(
+    (reference) =>
+      reference.kind === "Job" &&
+      reference.name === jobName &&
+      (!reference.uid || reference.uid === job.metadata?.uid)
+  );
+}
+
+function isPodOwnedByAnyJob(pod: V1Pod, jobs: V1Job[]) {
+  return jobs.some((job) => isPodOwnedByJob(pod, job));
+}
+
+async function listCronJobPods(
+  namespace: string,
+  cronJob: V1CronJob
+): Promise<CronJobPodsResult> {
   const cronJobName = cronJob.metadata?.name;
   if (!cronJobName) {
-    return [];
+    return { pods: [] };
   }
 
   const { batch, core } = getKubernetesApplicationClients();
@@ -210,35 +270,36 @@ async function listCronJobPods(namespace: string, cronJob: V1CronJob) {
     .sort((left, right) => jobTimestamp(right) - jobTimestamp(left));
 
   if (cronJobJobs.length === 0) {
-    return [];
+    return { pods: [] };
   }
 
+  const latestJob = cronJobJobs[0];
+  const latestJobStatus = jobToPodStatus(latestJob);
   const pods = await core.listNamespacedPod({
     namespace,
   });
-  const jobNames = new Set(
-    cronJobJobs
-      .map((job) => job.metadata?.name)
-      .filter((name): name is string => Boolean(name))
-  );
-  const jobUids = new Set(
-    cronJobJobs
-      .map((job) => job.metadata?.uid)
-      .filter((uid): uid is string => Boolean(uid))
-  );
-
-  return pods.items
-    .filter((pod) =>
-      ownerReferences(pod.metadata).some(
-        (reference) =>
-          reference.kind === "Job" &&
-          Boolean(reference.name) &&
-          jobNames.has(reference.name) &&
-          (!reference.uid || jobUids.has(reference.uid))
-      )
-    )
+  const jobPods = pods.items
+    .filter((pod) => isPodOwnedByAnyJob(pod, cronJobJobs))
     .map(toKubernetesApplicationPod)
     .filter(isKubernetesApplicationPod);
+
+  if (
+    latestJobStatus &&
+    !pods.items.some((pod) => isPodOwnedByJob(pod, latestJob))
+  ) {
+    return {
+      lastJobStatus: latestJobStatus,
+      pods: [
+        jobToKubernetesApplicationPod(latestJob, latestJobStatus),
+        ...jobPods,
+      ],
+    };
+  }
+
+  return {
+    lastJobStatus: latestJobStatus,
+    pods: jobPods,
+  };
 }
 
 function deploymentToService(
@@ -286,7 +347,7 @@ function statefulSetToService(
 
 function cronJobToService(
   cronJob: V1CronJob,
-  pods: KubernetesApplicationPod[]
+  { lastJobStatus, pods }: CronJobPodsResult
 ): KubernetesApplicationService {
   const image = firstContainerImage(
     cronJob.spec?.jobTemplate.spec?.template.spec?.containers
@@ -299,6 +360,7 @@ function cronJobToService(
     pods,
     rawStatus: {
       active: cronJob.status?.active?.length,
+      lastJobStatus,
       suspended: cronJob.spec?.suspend,
     },
     type: "CronJob",
@@ -356,8 +418,8 @@ async function readCronJob(
   const { batch } = getKubernetesApplicationClients();
   try {
     const cronJob = await batch.readNamespacedCronJob({ name, namespace });
-    const pods = await listCronJobPods(namespace, cronJob);
-    return cronJobToService(cronJob, pods);
+    const podsResult = await listCronJobPods(namespace, cronJob);
+    return cronJobToService(cronJob, podsResult);
   } catch (error) {
     if (isKubernetesNotFoundError(error)) {
       return null;

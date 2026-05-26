@@ -3,7 +3,6 @@ import {
   CircleCheckIcon,
   CircleDotDashedIcon,
   CircleXIcon,
-  OctagonAlertIcon,
   TriangleAlertIcon,
 } from "lucide-react";
 
@@ -21,10 +20,6 @@ const statusConfig = {
   Terminating: {
     className: "text-orange-500",
     icon: CircleDotDashedIcon,
-  },
-  CrashLoopBackOff: {
-    className: "text-destructive",
-    icon: OctagonAlertIcon,
   },
   Error: {
     className: "text-destructive",

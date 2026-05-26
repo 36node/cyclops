@@ -11,8 +11,21 @@ const applicationServiceSchema = z.object({
   type: z.enum(["Deployment", "StatefulSet", "CronJob"]),
 });
 
+const extraVarInputSchema = z
+  .object({
+    type: z.string().min(1),
+  })
+  .passthrough();
+
+const extraVarSchema = z.object({
+  default: z.string().min(1),
+  input: extraVarInputSchema.optional(),
+  label: z.string().min(1).optional(),
+  overridable: z.boolean().default(false),
+});
+
 const playbookSchema = z.object({
-  extraVars: z.record(z.string(), z.string()).optional(),
+  extraVars: z.record(z.string(), extraVarSchema).optional(),
   image: z.string().min(1),
   tag: z.string().min(1),
 });
