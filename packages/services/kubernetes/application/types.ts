@@ -18,7 +18,6 @@ export type KubernetesApplicationPodStatus =
   | "Warning"
   | "Running"
   | "Terminating"
-  | "CrashLoopBackOff"
   | "Error"
   | "Completed";
 
@@ -30,6 +29,7 @@ export type KubernetesApplicationService = {
   rawStatus: {
     active?: number;
     availableReplicas?: number;
+    lastJobStatus?: KubernetesApplicationPodStatus;
     readyReplicas?: number;
     replicas?: number;
     suspended?: boolean;

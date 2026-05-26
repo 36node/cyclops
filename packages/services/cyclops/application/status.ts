@@ -9,6 +9,27 @@ import type {
   ApplicationServiceStatus,
 } from "./types";
 
+function getCronJobServiceStatus(
+  service: KubernetesApplicationService
+): ApplicationServiceStatus | undefined {
+  if (service.rawStatus.suspended) {
+    return "DISABLED";
+  }
+
+  switch (service.rawStatus.lastJobStatus) {
+    case "Error":
+      return "ERROR";
+    case "Running":
+      return "RUNNING";
+    case "Terminating":
+      return "TERMINATING";
+    case "Completed":
+      return "STOPPED";
+    default:
+      return;
+  }
+}
+
 function getApplicationServiceStatus(
   service: KubernetesApplicationService | null
 ): ApplicationServiceStatus {
@@ -16,19 +37,18 @@ function getApplicationServiceStatus(
     return "PENDING";
   }
 
-  if (service.type === "CronJob" && service.rawStatus.suspended) {
-    return "DISABLED";
+  if (service.type === "CronJob") {
+    const cronJobStatus = getCronJobServiceStatus(service);
+    if (cronJobStatus) {
+      return cronJobStatus;
+    }
   }
 
   if (service.pods.length === 0) {
     return "STOPPED";
   }
 
-  if (
-    service.pods.some(
-      (pod) => pod.status === "Error" || pod.status === "CrashLoopBackOff"
-    )
-  ) {
+  if (service.pods.some((pod) => pod.status === "Error")) {
     return "ERROR";
   }
 

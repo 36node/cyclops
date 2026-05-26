@@ -5,10 +5,14 @@ import { getApplicationConfig, getCyclopsConfig } from "./config";
 import type {
   ApplicationDeployTaskSummary,
   ApplicationPlaybookAction,
+  ApplicationVariableOverrides,
 } from "./types";
+import { resolveApplicationDeployExtraVars } from "./variables";
 
 export type DeployApplicationInput = {
+  overrides?: ApplicationVariableOverrides;
   site: string;
+  variableMode?: "inherit" | "reset";
 };
 
 export type UninstallApplicationInput = {
@@ -87,7 +91,7 @@ async function assertNoActivePlaybookTask(site: string) {
 }
 
 async function createApplicationPlaybookTask(
-  { site }: DeployApplicationInput,
+  { overrides, site, variableMode }: DeployApplicationInput,
   action: ApplicationPlaybookAction
 ): Promise<Task> {
   const [application, config] = await Promise.all([
@@ -108,11 +112,17 @@ async function createApplicationPlaybookTask(
     }
   }
 
+  const extraVars = await resolveApplicationDeployExtraVars({
+    mode: action === "uninstall" ? "inherit" : variableMode,
+    overrides: action === "uninstall" ? undefined : overrides,
+    site,
+  });
+
   return createTask({
     jobId: "",
     parameters: {
       action,
-      extraVarsJson: JSON.stringify(application.playbook.extraVars ?? {}),
+      extraVarsJson: JSON.stringify(extraVars),
       image: application.playbook.image,
       inventory: config.inventory,
       playbookPath: `playbooks/sites/${application.site}/${action}.yaml`,

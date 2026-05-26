@@ -1,4 +1,5 @@
 import { SettingsIcon } from "lucide-react";
+import Link from "next/link";
 
 import type { ApplicationDetail } from "@/features/application";
 import { ApplicationDeployButton } from "./application-deploy-button";
@@ -6,6 +7,7 @@ import { ApplicationPlaybookTaskNotifier } from "./application-playbook-task-not
 import { ApplicationRefreshButton } from "./application-refresh-button";
 import { ApplicationServiceCard } from "./application-service-card";
 import { ApplicationUninstallButton } from "./application-uninstall-button";
+import { isActivePlaybookTask } from "./format";
 
 export function ApplicationServiceList({
   application,
@@ -19,6 +21,8 @@ export function ApplicationServiceList({
   const isUninstalling =
     (hasActivePlaybookTask && application.deployTask?.action === "uninstall") ||
     application.deployStatus === "TERMINATING";
+  const isActionDisabled =
+    isUninstalling || isActivePlaybookTask(application.deployTask);
 
   return (
     <div className="space-y-6">
@@ -29,7 +33,24 @@ export function ApplicationServiceList({
             {application.name}
           </h1>
 
-          <SettingsIcon className="size-4 text-muted-foreground" />
+          {isActionDisabled ? (
+            <button
+              aria-label="应用设置"
+              className="text-muted-foreground/50"
+              disabled
+              type="button"
+            >
+              <SettingsIcon className="size-4" />
+            </button>
+          ) : (
+            <Link
+              aria-label="应用设置"
+              className="text-muted-foreground hover:text-foreground"
+              href={`/applications/${application.site}/settings/variables`}
+            >
+              <SettingsIcon className="size-4" />
+            </Link>
+          )}
         </div>
         <div className="flex items-center gap-2">
           <ApplicationUninstallButton
@@ -43,7 +64,7 @@ export function ApplicationServiceList({
             applicationName={application.name}
             className="h-9"
             deployTask={application.deployTask}
-            isDisabled={isUninstalling}
+            isDisabled={isActionDisabled}
             mode="redeploy"
             site={application.site}
           />

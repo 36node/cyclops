@@ -3,13 +3,26 @@ import type {
   V1CronJob,
   V1Deployment,
   V1EnvVar,
+  V1Pod,
   V1StatefulSet,
 } from "@kubernetes/client-node";
 
-import { getKubernetesApplicationClients } from "./client";
+import {
+  getKubernetesApplicationClients,
+  isKubernetesNotFoundError,
+} from "./client";
 import type { KubernetesApplicationServiceRef } from "./types";
 
 const MANUAL_RESTART_AT = "MANUAL_RESTART_AT";
+const ERROR_WAITING_REASONS = new Set([
+  "CrashLoopBackOff",
+  "ErrImagePull",
+  "ImagePullBackOff",
+  "InvalidImageName",
+  "CreateContainerConfigError",
+  "CreateContainerError",
+  "RunContainerError",
+]);
 
 type KubernetesApplicationServiceActionParams = {
   namespace: string;
@@ -64,6 +77,72 @@ function assertCronJobSpec(cronJob: V1CronJob): NonNullable<V1CronJob["spec"]> {
     throw new Error("CronJob spec 缺失");
   }
   return cronJob.spec;
+}
+
+function labelSelector(matchLabels: Record<string, string> | undefined) {
+  const entries = Object.entries(matchLabels ?? {});
+  if (entries.length === 0) {
+    return;
+  }
+  return entries
+    .map(([key, value]) => `${key}=${value}`)
+    .sort()
+    .join(",");
+}
+
+function podWaitingReason(pod: V1Pod) {
+  return pod.status?.containerStatuses?.find(
+    (status) => status.state?.waiting?.reason
+  )?.state?.waiting?.reason;
+}
+
+function podTerminatedReason(pod: V1Pod) {
+  return pod.status?.containerStatuses?.find(
+    (status) => status.state?.terminated?.reason
+  )?.state?.terminated?.reason;
+}
+
+function isErrorPod(pod: V1Pod) {
+  const waitingReason = podWaitingReason(pod);
+  if (waitingReason && ERROR_WAITING_REASONS.has(waitingReason)) {
+    return true;
+  }
+  return podTerminatedReason(pod) === "Error" || pod.status?.phase === "Failed";
+}
+
+async function deletePodIfExists(namespace: string, name: string) {
+  const { core } = getKubernetesApplicationClients();
+  try {
+    await core.deleteNamespacedPod({ name, namespace });
+  } catch (error) {
+    if (!isKubernetesNotFoundError(error)) {
+      throw error;
+    }
+  }
+}
+
+async function deleteStatefulSetErrorPods(
+  namespace: string,
+  statefulSet: V1StatefulSet
+) {
+  const selector = labelSelector(statefulSet.spec?.selector?.matchLabels);
+  if (!selector) {
+    return;
+  }
+
+  const { core } = getKubernetesApplicationClients();
+  const pods = await core.listNamespacedPod({
+    labelSelector: selector,
+    namespace,
+  });
+  const errorPodNames = pods.items
+    .filter(isErrorPod)
+    .map((pod) => pod.metadata?.name)
+    .filter((name): name is string => Boolean(name));
+
+  await Promise.all(
+    errorPodNames.map((name) => deletePodIfExists(namespace, name))
+  );
 }
 
 async function stopDeployment(namespace: string, name: string) {
@@ -150,6 +229,7 @@ async function restartStatefulSet({
     name: service.name,
     namespace,
   });
+  await deleteStatefulSetErrorPods(namespace, statefulSet);
 }
 
 function setCronJobSuspendBody(cronJob: V1CronJob, suspended: boolean) {

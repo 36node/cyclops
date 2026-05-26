@@ -38,8 +38,18 @@ apps/admin/data/config.json
         "image": "harbor.36node.com/cyclops/cluster",
         "tag": "main",
         "extraVars": {
-          "deploy": "uat",
-          "cronjob_schedule": "*/10 * * * *"
+          "deploy": {
+            "default": "uat",
+            "overridable": false
+          },
+          "cronjob_schedule": {
+            "default": "*/10 * * * *",
+            "overridable": true,
+            "label": "CronJob schedule",
+            "input": {
+              "type": "cron"
+            }
+          }
         }
       },
       "services": [
@@ -113,17 +123,16 @@ setCronJobApplicationServiceSuspended({ namespace, service, suspended })
 | `TERMINATING` | 所有实例都是 `Terminating` |
 | `STOPPED` | 没有实例，或实例都停止完毕 / `Completed` |
 | `DISABLED` | CronJob `spec.suspend=true` |
-| `ERROR` | 任一实例状态是 `Error` 或 `CrashLoopBackOff` |
+| `ERROR` | 任一实例状态是 `Error` |
 
 ### 实例状态
 
 | 状态 | 规则 |
 | --- | --- |
-| `Warning` | Pod 尚未 Ready，或 container waiting reason 不属于 `CrashLoopBackOff` / `Error` |
+| `Warning` | Pod 尚未 Ready，或 container waiting reason 不属于错误类原因 |
 | `Running` | Pod Ready condition 为 `True` |
 | `Terminating` | Pod 存在 `metadata.deletionTimestamp` |
-| `CrashLoopBackOff` | container waiting reason 为 `CrashLoopBackOff` |
-| `Error` | container terminated / waiting reason 为 `Error`，或 Pod phase 为 `Failed` |
+| `Error` | container terminated reason 为 `Error`、container waiting reason 为错误类原因，或 Pod phase 为 `Failed` |
 | `Completed` | container terminated reason 为 `Completed`，或 Pod phase 为 `Succeeded` |
 
 ---

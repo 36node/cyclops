@@ -7,6 +7,7 @@ import {
   getApplicationDetail as getCyclopsApplicationDetail,
   getApplicationInstanceDescribe as getCyclopsApplicationInstanceDescribe,
   getApplicationInstanceLogs as getCyclopsApplicationInstanceLogs,
+  getApplicationVariablesDetail as getCyclopsApplicationVariablesDetail,
   listApplications as listCyclopsApplications,
   redeployApplication as redeployCyclopsApplication,
   restartApplicationService as restartCyclopsApplicationService,
@@ -26,6 +27,9 @@ export const getApplicationInstanceDescribe =
   getCyclopsApplicationInstanceDescribe;
 
 export const getApplicationInstanceLogs = getCyclopsApplicationInstanceLogs;
+
+export const getApplicationVariablesDetail =
+  getCyclopsApplicationVariablesDetail;
 
 export function deployApplication(
   ...args: Parameters<typeof deployCyclopsApplication>
@@ -72,6 +76,8 @@ export function disableCronJobApplicationService(
 export type {
   ApplicationDeployTaskSummary,
   ApplicationDetail,
+  ApplicationExtraVarConfig,
+  ApplicationExtraVarInputConfig,
   ApplicationInstanceDescribe,
   ApplicationInstanceLogs,
   ApplicationInstanceRef,
@@ -79,6 +85,9 @@ export type {
   ApplicationServiceActionInput,
   ApplicationServiceInstanceStatus,
   ApplicationServiceStatus,
+  ApplicationVariableField,
+  ApplicationVariableOverrides,
+  ApplicationVariablesDetail,
   DeployApplicationInput,
   LogEntry,
   LogQueryMode,

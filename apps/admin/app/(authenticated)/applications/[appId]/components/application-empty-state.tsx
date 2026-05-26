@@ -1,6 +1,7 @@
 import { Button } from "@repo/ui";
 import { SettingsIcon } from "lucide-react";
 import Image from "next/image";
+import Link from "next/link";
 
 import type { ApplicationDetail } from "@/features/application";
 import { ApplicationDeployButton } from "./application-deploy-button";
@@ -19,7 +20,13 @@ export function ApplicationEmptyState({
         <h1 className="font-semibold text-base leading-6">
           {application.name}
         </h1>
-        <SettingsIcon className="size-4 text-muted-foreground" />
+        <Link
+          aria-label="应用设置"
+          className="text-muted-foreground hover:text-foreground"
+          href={`/applications/${application.site}/settings/variables`}
+        >
+          <SettingsIcon className="size-4" />
+        </Link>
       </div>
       <div className="flex min-h-[calc(100svh-180px)] items-center justify-center">
         <div className="flex w-[350px] flex-col items-center text-center">
@@ -38,8 +45,17 @@ export function ApplicationEmptyState({
               mode="deploy"
               site={application.site}
             />
-            <Button className="h-9 w-full" type="button" variant="outline">
-              配置应用
+            <Button
+              asChild
+              className="h-9 w-full"
+              type="button"
+              variant="outline"
+            >
+              <Link
+                href={`/applications/${application.site}/settings/variables`}
+              >
+                配置应用
+              </Link>
             </Button>
           </div>
           <span className="sr-only">{application.name}</span>
