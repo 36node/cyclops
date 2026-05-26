@@ -183,21 +183,42 @@
       "name": "Sample App Next",
       "playbook": {
         "image": "harbor.36node.com/cyclops/cluster",
-        "tag": "main"
+        "tag": "main",
+        "extraVars": {
+          "deploy": {
+            "default": "uat",
+            "overridable": false
+          },
+          "sample_app_next_busybox_repository": {
+            "default": "busybox",
+            "overridable": true,
+            "label": "Busybox repository"
+          },
+          "sample_app_next_busybox_tag": {
+            "default": "1.36",
+            "overridable": true,
+            "label": "Busybox tag"
+          },
+          "image_pull_policy": {
+            "default": "IfNotPresent",
+            "overridable": true,
+            "label": "Image pull policy"
+          }
+        }
       },
       "namespace": "sample-app-next-uat",
       "services": [
         {
           "type": "Deployment",
-          "name": "sample-app-deployment"
+          "name": "sample-app-next-deployment"
         },
         {
           "type": "StatefulSet",
-          "name": "sample-app-statefulset"
+          "name": "sample-app-next-statefulset"
         },
         {
           "type": "CronJob",
-          "name": "sample-app-cronjob"
+          "name": "sample-app-next-cronjob"
         }
       ]
     }
