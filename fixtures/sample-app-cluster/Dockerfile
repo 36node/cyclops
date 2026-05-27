@@ -1,6 +1,7 @@
 ARG BASE_IMAGE=harbor.36node.com/common/node:22-alpine3.23
 FROM ${BASE_IMAGE}
 
+ARG PYTHON_VERSION_MIN=3.12
 ARG ANSIBLE_CORE_VERSION=2.20.0
 ARG KUBECTL_VERSION=v1.33.0
 ARG HELM_VERSION=v3.20.0
@@ -16,13 +17,14 @@ RUN apk add --no-cache \
     openssh-client \
     py3-pip \
     py3-virtualenv \
-    python3 \
+    "python3>=${PYTHON_VERSION_MIN}" \
     tar
 
 ENV PATH="/opt/ansible/bin:${PATH}"
 
 COPY python-requirements.txt requirements.yaml /tmp/
-RUN python3 -m venv /opt/ansible \
+RUN python3 -c 'import os, sys; minimum = tuple(map(int, os.environ["PYTHON_VERSION_MIN"].split("."))); assert sys.version_info >= minimum, sys.version' \
+  && python3 -m venv /opt/ansible \
   && pip install --no-cache-dir \
     "ansible-core==${ANSIBLE_CORE_VERSION}" \
   && pip install --no-cache-dir -r /tmp/python-requirements.txt \
