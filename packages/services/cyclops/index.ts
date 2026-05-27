@@ -24,7 +24,13 @@ export type {
   UninstallApplicationInput,
 } from "./application";
 export {
+  ApplicationDeployInProgressError,
   ApplicationInstanceNotFoundError,
+  ApplicationNotFoundError,
+  ApplicationNotInstalledError,
+  ApplicationVariableEmptyError,
+  ApplicationVariableNotOverridableError,
+  ApplicationVariableUnknownError,
   deployApplication,
   disableCronJobApplicationService,
   enableCronJobApplicationService,
@@ -41,6 +47,28 @@ export {
   stopApplicationService,
   uninstallApplication,
 } from "./application";
+export type {
+  ApplicationHook,
+  ApplicationHookDeployResult,
+  ApplicationHookSummary,
+  ApplicationHookTaskPaths,
+  ApplicationHookTaskRef,
+  SseChunk,
+  TriggerApplicationHookDeployInput,
+} from "./application-hook";
+export {
+  ApplicationHookNotFoundError,
+  ApplicationHookTaskNotFoundError,
+  buildHookPostPath,
+  buildHookTaskPaths,
+  findSiteByHookToken,
+  getApplicationHookBySite,
+  getApplicationHookTask,
+  getOrCreateApplicationHook,
+  regenerateApplicationHook,
+  streamApplicationHookTaskLogs,
+  triggerApplicationHookDeploy,
+} from "./application-hook";
 export * from "./db";
 export * from "./glance";
 export * from "./mq";

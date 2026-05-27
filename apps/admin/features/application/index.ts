@@ -8,8 +8,10 @@ import {
   getApplicationInstanceDescribe as getCyclopsApplicationInstanceDescribe,
   getApplicationInstanceLogs as getCyclopsApplicationInstanceLogs,
   getApplicationVariablesDetail as getCyclopsApplicationVariablesDetail,
+  getOrCreateApplicationHook as getOrCreateCyclopsApplicationHook,
   listApplications as listCyclopsApplications,
   redeployApplication as redeployCyclopsApplication,
+  regenerateApplicationHook as regenerateCyclopsApplicationHook,
   restartApplicationService as restartCyclopsApplicationService,
   stopApplicationService as stopCyclopsApplicationService,
   uninstallApplication as uninstallCyclopsApplication,
@@ -30,6 +32,12 @@ export const getApplicationInstanceLogs = getCyclopsApplicationInstanceLogs;
 
 export const getApplicationVariablesDetail =
   getCyclopsApplicationVariablesDetail;
+
+export const getOrCreateApplicationHook = getOrCreateCyclopsApplicationHook;
+
+export const regenerateApplicationHook = regenerateCyclopsApplicationHook;
+
+export { buildHookPostPath } from "@repo/services/cyclops";
 
 export function deployApplication(
   ...args: Parameters<typeof deployCyclopsApplication>
@@ -78,6 +86,7 @@ export type {
   ApplicationDetail,
   ApplicationExtraVarConfig,
   ApplicationExtraVarInputConfig,
+  ApplicationHookSummary,
   ApplicationInstanceDescribe,
   ApplicationInstanceLogs,
   ApplicationInstanceRef,

@@ -51,6 +51,7 @@ export const env = createEnv({
     TEST_HARNESS_ENABLED: z.coerce.boolean().default(false),
     SHARE_PATH: z.string().default("/var/lib/cyclops/shared"),
     UPLOAD_SIZE_LIMIT: z.string().default("100mb"),
+    WEBHOOK_PUBLIC_BASE_URL: z.url().optional(),
   },
   client: {},
   runtimeEnv: {
@@ -75,5 +76,6 @@ export const env = createEnv({
     TEST_HARNESS_ENABLED: process.env.TEST_HARNESS_ENABLED,
     SHARE_PATH: process.env.SHARE_PATH,
     UPLOAD_SIZE_LIMIT: process.env.UPLOAD_SIZE_LIMIT,
+    WEBHOOK_PUBLIC_BASE_URL: process.env.WEBHOOK_PUBLIC_BASE_URL,
   },
 });
