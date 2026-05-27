@@ -12,6 +12,19 @@ datasource db {
 }
 
 // ============================================
+// 应用 Webhook
+// ============================================
+
+/// 应用 web-hook token 持久化（每个 site 仅一条有效记录）
+model ApplicationHook {
+  id        String   @id @default(cuid())
+  site      String   @unique /// 应用 site 标识，与 data/config.json 中 application.site 一致
+  token     String   @unique /// 当前有效 hook token，格式 wht-<site>-<secret>
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz
+}
+
+// ============================================
 // 异步任务执行
 // ============================================
 
@@ -34,16 +47,16 @@ model Task {
   type       TaskType
   parameters Json
   status     TaskStatus @default(PENDING)
-  startedAt  DateTime?  @map("started_at")
-  finishedAt DateTime?  @map("finished_at")
-  createdAt  DateTime   @default(now()) @map("created_at")
-  updatedAt  DateTime   @updatedAt @map("updated_at")
+  startedAt  DateTime?  @map("started_at") @db.Timestamptz
+  finishedAt DateTime?  @map("finished_at") @db.Timestamptz
+  createdAt  DateTime   @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt  DateTime   @updatedAt @map("updated_at") @db.Timestamptz
 }
 
 /// 任务审计日志
 model TaskLog {
   taskId    String   @id @map("task_id")
   logs      Json
-  createdAt DateTime @default(now()) @map("created_at")
-  updatedAt DateTime @updatedAt @map("updated_at")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz
 }

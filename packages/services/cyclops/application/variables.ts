@@ -2,6 +2,12 @@ import z from "zod";
 
 import { db, TaskStatus, TaskType } from "../db";
 import { getApplicationConfig } from "./config";
+import {
+  ApplicationNotFoundError,
+  ApplicationVariableEmptyError,
+  ApplicationVariableNotOverridableError,
+  ApplicationVariableUnknownError,
+} from "./errors";
 import type {
   ApplicationExtraVarConfig,
   ApplicationVariableField,
@@ -79,10 +85,10 @@ function normalizeOverrides(
   for (const [key, rawValue] of Object.entries(overrides ?? {})) {
     const config = extraVars?.[key];
     if (!config) {
-      throw new Error(`变量 ${key} 不在当前应用配置中`);
+      throw new ApplicationVariableUnknownError(key);
     }
     if (!config.overridable) {
-      throw new Error(`变量 ${key} 不允许覆盖`);
+      throw new ApplicationVariableNotOverridableError(key);
     }
 
     const value = rawValue?.trim();
@@ -97,7 +103,7 @@ function normalizeOverrides(
 function assertNonBlankExtraVars(values: Record<string, string>) {
   for (const [key, value] of Object.entries(values)) {
     if (!value.trim()) {
-      throw new Error(`变量 ${key} 不允许为空`);
+      throw new ApplicationVariableEmptyError(key);
     }
   }
 }
@@ -129,7 +135,7 @@ export async function resolveApplicationDeployExtraVars({
 }): Promise<Record<string, string>> {
   const application = await getApplicationConfig(site);
   if (!application) {
-    throw new Error("应用不存在");
+    throw new ApplicationNotFoundError();
   }
 
   const { extraVars } = application.playbook;

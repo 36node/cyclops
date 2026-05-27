@@ -1,7 +1,31 @@
-export default function ApplicationSettingsWebHookPage() {
-  return (
-    <div className="flex min-h-[320px] max-w-[1046px] items-center justify-center rounded-md border border-dashed text-muted-foreground text-sm">
-      web-hook 配置待实现
-    </div>
+import { notFound } from "next/navigation";
+
+import {
+  buildHookPostPath,
+  getApplicationVariablesDetail,
+  getOrCreateApplicationHook,
+} from "@/features/application";
+import { resolveAbsoluteWebhookUrl } from "@/lib/webhook-url";
+import { ApplicationWebHookPanel } from "./application-web-hook-panel";
+
+export const dynamic = "force-dynamic";
+export const revalidate = 0;
+
+type Props = { readonly params: Promise<{ readonly appId: string }> };
+
+export default async function ApplicationSettingsWebHookPage({
+  params,
+}: Props) {
+  const { appId } = await params;
+  const detail = await getApplicationVariablesDetail(appId);
+  if (!detail) {
+    notFound();
+  }
+
+  const hook = await getOrCreateApplicationHook(detail.site);
+  const postUrl = await resolveAbsoluteWebhookUrl(
+    buildHookPostPath(hook.token)
   );
+
+  return <ApplicationWebHookPanel postUrl={postUrl} site={detail.site} />;
 }

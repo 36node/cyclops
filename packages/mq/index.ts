@@ -45,8 +45,9 @@ export const getJobLogs = async (
   limit = 10
 ): Promise<{ total: number; data: string[] }> => {
   const queue = getQueue();
-  const res = await queue.getJobLogs(jobId, offset, offset + limit);
+  const res = await queue.getJobLogs(jobId, offset, offset + limit - 1);
   return {
+    // Redis 中该 job 的全量日志条数；不要作为下一页游标使用，请用 `offset + data.length`。
     total: res.count,
     data: res.logs,
   };

@@ -2,7 +2,7 @@ import { type NextRequest, NextResponse } from "next/server";
 
 import { loadSession } from "./stargate";
 
-const publicPages = ["/sign-in", "/hello", "/health"];
+const publicPages = ["/sign-in", "/hello", "/health", "/api/hooks"];
 
 export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;

@@ -2,6 +2,11 @@ import { namespaceExists } from "../../kubernetes";
 import { createTask } from "../../task";
 import { db, type Task, TaskStatus, TaskType } from "../db";
 import { getApplicationConfig, getCyclopsConfig } from "./config";
+import {
+  ApplicationDeployInProgressError,
+  ApplicationNotFoundError,
+  ApplicationNotInstalledError,
+} from "./errors";
 import type {
   ApplicationDeployTaskSummary,
   ApplicationPlaybookAction,
@@ -86,7 +91,7 @@ async function assertNoActivePlaybookTask(site: string) {
     ACTIVE_DEPLOY_STATUSES
   );
   if (activeTask) {
-    throw new Error("应用正在部署或卸载中，请稍候");
+    throw new ApplicationDeployInProgressError();
   }
 }
 
@@ -100,7 +105,7 @@ async function createApplicationPlaybookTask(
   ]);
 
   if (!application) {
-    throw new Error("应用不存在");
+    throw new ApplicationNotFoundError();
   }
 
   await assertNoActivePlaybookTask(site);
@@ -108,7 +113,7 @@ async function createApplicationPlaybookTask(
   if (action === "uninstall") {
     const exists = await namespaceExists(application.namespace);
     if (!exists) {
-      throw new Error("应用未部署，无需卸载");
+      throw new ApplicationNotInstalledError();
     }
   }
 

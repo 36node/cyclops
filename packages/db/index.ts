@@ -17,7 +17,10 @@ const databaseUrl =
   "postgresql://postgres:123456@localhost:5432/cyclops-local?schema=public";
 
 const createClient = () => {
-  const pool = new Pool({ connectionString: databaseUrl });
+  const pool = new Pool({
+    connectionString: databaseUrl,
+    options: "-c timezone=UTC",
+  });
   const adapter = new PrismaPg(pool);
   return new PrismaClient({ adapter });
 };
