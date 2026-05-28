@@ -143,6 +143,20 @@ db_sha="$(
     "packages/db/package.json"
 )"
 
+mqtt_sub_sha="$(
+  fingerprint \
+    "apps/mqtt-subscriber/Dockerfile" \
+    "apps/mqtt-subscriber/package.json" \
+    "apps/mqtt-subscriber/dist"
+)"
+
+mqtt_pub_sha="$(
+  fingerprint \
+    "apps/mqtt-producer/Dockerfile" \
+    "apps/mqtt-producer/package.json" \
+    "apps/mqtt-producer/dist"
+)"
+
 cluster_sha="$(
   fingerprint \
     "fixtures/sample-app-cluster/Dockerfile" \
@@ -163,4 +177,6 @@ admin_sha=$admin_sha
 runner_sha=$runner_sha
 db_sha=$db_sha
 cluster_sha=$cluster_sha
+mqtt_sub_sha=$mqtt_sub_sha
+mqtt_pub_sha=$mqtt_pub_sha
 EOF

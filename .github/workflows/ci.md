@@ -4,11 +4,11 @@
 
 本项目包含以下 GitHub Actions workflows：
 
-| Workflow | 触发时机 | 功能 |
-|----------|---------|------|
-| `ci.yml` | push main / PR | 测试、构建、部署、通知 |
-| `pr-feishu-thread.yml` | PR opened | 创建飞书话题并记录 message id |
-| `pr-clean.yml` | PR closed | 清理 PR 临时环境 |
+| Workflow               | 触发时机       | 功能                          |
+| ---------------------- | -------------- | ----------------------------- |
+| `ci.yml`               | push main / PR | 测试、构建、部署、通知        |
+| `pr-feishu-thread.yml` | PR opened      | 创建飞书话题并记录 message id |
+| `pr-clean.yml`         | PR closed      | 清理 PR 临时环境              |
 
 ---
 
@@ -146,8 +146,8 @@ git commit -m "feat: xxx"  # 自动触发 pnpm check
     app_id: ${{ secrets.FEISHU_APP_ID }}
     app_secret: ${{ secrets.FEISHU_APP_SECRET }}
     chat_id: ${{ secrets.FEISHU_CHAT_ID }}
-    msg_type: text  # 或 post
-    content: '消息内容'
+    msg_type: text # 或 post
+    content: "消息内容"
 # 输出: message_id
 ```
 
@@ -161,8 +161,8 @@ git commit -m "feat: xxx"  # 自动触发 pnpm check
     app_id: ${{ secrets.FEISHU_APP_ID }}
     app_secret: ${{ secrets.FEISHU_APP_SECRET }}
     message_id: ${{ steps.xxx.outputs.message_id }}
-    content: '回复内容'
-    reply_in_thread: 'true'  # 默认 true
+    content: "回复内容"
+    reply_in_thread: "true" # 默认 true
 ```
 
 ### `.github/actions/pr-comment-data`
@@ -190,6 +190,7 @@ git commit -m "feat: xxx"  # 自动触发 pnpm check
 ### 2. 使用 Turbo 加速构建产物
 
 不使用 paths-filter，直接依赖 Turbo 的依赖图分析和缓存机制生成应用构建产物：
+
 - Turbo 会根据文件内容哈希判断是否需要重新执行 package build
 - 缓存命中时秒级完成
 - 逻辑简单，维护成本低
@@ -197,10 +198,13 @@ git commit -m "feat: xxx"  # 自动触发 pnpm check
 ### 3. 使用镜像输入指纹跳过 Docker 构建
 
 Docker 镜像是否可复用由每个镜像的输入指纹决定，而不是直接依赖 Turbo cache 命中状态：
+
 - `admin` 指纹包含 `apps/admin/Dockerfile`、`.next/standalone`、`.next/static`、`apps/admin/data` 和基础镜像 manifest
 - `runner` 指纹包含 `apps/runner/Dockerfile`、`apps/runner/package.json`、`apps/runner/dist`、`packages/db/generated` 和基础镜像 manifest
 - `db` 指纹包含 `packages/db/Dockerfile`、`packages/db/prisma`、`packages/db/prisma.config.ts`、`packages/db/package.json` 和基础镜像 manifest
 - `cluster` 指纹包含 `fixtures/sample-app-cluster` 下的 runtime image Dockerfile、Ansible 配置、playbooks、roles、inventories、charts 和 Python/collection 依赖声明
+- `mqtt-subscriber` 指纹包含 `apps/mqtt-subscriber/Dockerfile`、`apps/mqtt-subscriber/package.json`、`apps/mqtt-subscriber/dist` 和基础镜像 manifest
+- `mqtt-producer` 指纹包含 `apps/mqtt-producer/Dockerfile`、`apps/mqtt-producer/package.json`、`apps/mqtt-producer/dist` 和基础镜像 manifest
 - 命中 `input-<sha>` 且 TTL 未过期时只 retag；未命中时只 bake 缺失目标，并推送新的 `input-<sha>` 标签
 - `push` 分支匹配 `IMAGE_REBUILD_BRANCHES` 时会检查指纹标签年龄，超过 `IMAGE_REBUILD_TTL_DAYS` 的镜像强制重建；PR 不检查 TTL
 
@@ -209,8 +213,8 @@ Docker 镜像是否可复用由每个镜像的输入指纹决定，而不是直�
 TTL 策略通过 workflow 顶层环境变量配置，默认值如下：
 
 ```yaml
-IMAGE_REBUILD_TTL_DAYS: '7'
-IMAGE_REBUILD_BRANCHES: 'main,milestone/*,release/*'
+IMAGE_REBUILD_TTL_DAYS: "7"
+IMAGE_REBUILD_BRANCHES: "main,milestone/*,release/*"
 ```
 
 `IMAGE_REBUILD_BRANCHES` 支持逗号、空格或换行分隔的列表，并支持 shell wildcard，例如 `main,release/*`。该策略只作用于 `push` 事件；`pull_request` 事件始终复用匹配的 `input-<sha>`，不会因为 TTL 过期而重建。
@@ -224,6 +228,7 @@ IMAGE_REBUILD_BRANCHES: 'main,milestone/*,release/*'
 ### 5. Docker Buildx Bake 统一构建配置
 
 使用 `docker-bake.hcl` 配置文件构建 admin、runner、db 和 cluster 镜像：
+
 - 多个 cache miss 目标可由 Bake 统一调度
 - 统一配置管理
 - 新构建的镜像同时推送常规标签和 `input-<sha>` 指纹标签
@@ -231,16 +236,19 @@ IMAGE_REBUILD_BRANCHES: 'main,milestone/*,release/*'
 ### 6. 飞书话题与 CI 通知分离
 
 飞书话题创建独立为 `pr-feishu-thread.yml`，仅在 PR opened 时执行一次：
+
 - 避免 CI 每次运行都判断是否首次
 - 话题创建和 CI 流程解耦
 
 CI 的 notify job 只负责回复话题和更新 PR comment，消息格式统一：
+
 - 成功时展示部署地址，失败时展示 Actions 详情链接
 - 飞书回复和 PR comment 内容一致
 
 ### 7. 通知独立为单独 Job
 
 notify job 独立于构建和部署逻辑：
+
 - 构建、部署完成后统一汇总状态
 - 部署失败不影响通知逻辑
 
@@ -262,19 +270,19 @@ TURBO_TEAM: haivivi
 
 ## 需要配置的 Secrets
 
-| Secret | 说明 |
-|--------|------|
-| `HARBOR_USERNAME` | Harbor 用户名 |
-| `HARBOR_PASSWORD` | Harbor 密码 |
-| `DEPLOY_KEY` | SSH 私钥（用于连接部署服务器） |
-| `DEPLOY_HOST` | 部署服务器地址 |
-| `DEPLOY_PORT` | 部署服务器 SSH 端口 |
-| `DEPLOY_USERNAME` | 部署服务器用户名 |
-| `FEISHU_APP_ID` | 飞书应用 App ID |
-| `FEISHU_APP_SECRET` | 飞书应用 App Secret |
-| `FEISHU_CHAT_ID` | 飞书群聊 ID |
-| `ADVENTURER_BASE_URL` | Adventurer API 地址 |
-| `ADVENTURER_API_KEY` | Adventurer API Key |
+| Secret                | 说明                           |
+| --------------------- | ------------------------------ |
+| `HARBOR_USERNAME`     | Harbor 用户名                  |
+| `HARBOR_PASSWORD`     | Harbor 密码                    |
+| `DEPLOY_KEY`          | SSH 私钥（用于连接部署服务器） |
+| `DEPLOY_HOST`         | 部署服务器地址                 |
+| `DEPLOY_PORT`         | 部署服务器 SSH 端口            |
+| `DEPLOY_USERNAME`     | 部署服务器用户名               |
+| `FEISHU_APP_ID`       | 飞书应用 App ID                |
+| `FEISHU_APP_SECRET`   | 飞书应用 App Secret            |
+| `FEISHU_CHAT_ID`      | 飞书群聊 ID                    |
+| `ADVENTURER_BASE_URL` | Adventurer API 地址            |
+| `ADVENTURER_API_KEY`  | Adventurer API Key             |
 
 > 注意：Turbo 缓存相关配置（TURBO_API、TURBO_TOKEN、TURBO_TEAM）已在 runner pod 中预设，无需在 GitHub Secrets 中配置。
 
@@ -296,17 +304,20 @@ TURBO_TEAM: haivivi
 - `harbor.36node.com/cyclops/admin:input-<sha>`
 - `harbor.36node.com/cyclops/runner:input-<sha>`
 - `harbor.36node.com/cyclops/db:input-<sha>`
+- `harbor.36node.com/cyclops/mqtt-subscriber:input-<sha>`
+- `harbor.36node.com/cyclops/mqtt-producer:input-<sha>`
 
 同时也会推送 Git ref/版本标签，方便人工查看和定位：
 
-- PR: `harbor.36node.com/cyclops/admin:pr-<number>`、`runner:pr-<number>`、`db:pr-<number>`
-- 分支: `harbor.36node.com/cyclops/admin:main`、`runner:main`、`db:main`
-- 版本: `harbor.36node.com/cyclops/admin:<version>`、`runner:<version>`、`db:<version>`
+- PR: `harbor.36node.com/cyclops/admin:pr-<number>`、`runner:pr-<number>`、`db:pr-<number>`、`mqtt-subscriber:pr-<number>`、`mqtt-producer:pr-<number>`
+- 分支: `harbor.36node.com/cyclops/admin:main`、`runner:main`、`db:main`、`mqtt-subscriber:main`、`mqtt-producer:main`
+- 版本: `harbor.36node.com/cyclops/admin:<version>`、`runner:<version>`、`db:<version>`、`mqtt-subscriber:<version>`、`mqtt-producer:<version>`
 
 ---
 
 ## 部署地址
 
 PR 部署地址格式：
+
 - Admin: `http://admin.cyclops-pr-<number>.36node.com`
 - DB: `http://db.cyclops-pr-<number>.36node.com`

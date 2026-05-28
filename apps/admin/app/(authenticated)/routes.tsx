@@ -1,6 +1,7 @@
-import { BookOpenIcon, BotIcon, CctvIcon } from "lucide-react";
+import { BookOpenIcon, BotIcon, CctvIcon, WrenchIcon } from "lucide-react";
 
 import { listApplications } from "@/features/application";
+import { checkMessageStreams } from "@/features/tools";
 import type { RouteItem } from "@/types/route";
 
 export { findBreadcrumb } from "./breadcrumb";
@@ -31,26 +32,42 @@ const staticRoutes: RouteItem[] = [
     icon: <BotIcon />,
     detailPrefixes: ["/applications/"],
   },
+  {
+    title: "工具",
+    icon: <WrenchIcon />,
+    children: [
+      {
+        title: "消息",
+        href: "/tools/message-stream",
+      },
+    ],
+  },
 ];
 
 export async function getRoutes(): Promise<RouteItem[]> {
   const applications = await listApplications();
+  const showTools = checkMessageStreams();
 
-  if (!applications.length) {
-    return staticRoutes.filter((route) => route.title !== "应用");
-  }
-
-  return staticRoutes.map((route) => {
-    if (route.title !== "应用") {
-      return route;
-    }
-
-    return {
-      ...route,
-      children: applications.map((application) => ({
-        title: application.name,
-        href: `/applications/${application.site}`,
-      })),
-    };
-  });
+  return staticRoutes
+    .filter((route) => {
+      if (route.title === "应用") {
+        return applications.length > 0;
+      }
+      if (route.title === "工具") {
+        return showTools;
+      }
+      return true;
+    })
+    .map((route) => {
+      if (route.title !== "应用") {
+        return route;
+      }
+      return {
+        ...route,
+        children: applications.map((application) => ({
+          title: application.name,
+          href: `/applications/${application.site}`,
+        })),
+      };
+    });
 }

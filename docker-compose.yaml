@@ -28,5 +28,14 @@ services:
     depends_on:
       - redis
 
+  emqx:
+    image: emqx/emqx:5.8
+    ports:
+      - 1883:1883 # MQTT
+      - 8083:8083 # MQTT over WebSocket
+      - 8084:8084 # MQTT over WSS
+      - 8883:8883 # MQTT over TLS
+      - 18083:18083 # Dashboard
+
 volumes:
   cyclops_redis_data:

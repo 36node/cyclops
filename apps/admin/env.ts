@@ -52,6 +52,8 @@ export const env = createEnv({
     SHARE_PATH: z.string().default("/var/lib/cyclops/shared"),
     UPLOAD_SIZE_LIMIT: z.string().default("100mb"),
     WEBHOOK_PUBLIC_BASE_URL: z.url().optional(),
+    MQTT_TOPICS: z.string().default(""),
+    NAMESPACE: z.string().default("cyclops"),
   },
   client: {},
   runtimeEnv: {
@@ -77,5 +79,7 @@ export const env = createEnv({
     SHARE_PATH: process.env.SHARE_PATH,
     UPLOAD_SIZE_LIMIT: process.env.UPLOAD_SIZE_LIMIT,
     WEBHOOK_PUBLIC_BASE_URL: process.env.WEBHOOK_PUBLIC_BASE_URL,
+    MQTT_TOPICS: process.env.MQTT_TOPICS,
+    NAMESPACE: process.env.KUBE_NAMESPACE,
   },
 });

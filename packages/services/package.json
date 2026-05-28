@@ -13,9 +13,11 @@
     "./cyclops/*": "./cyclops/*.ts",
     "./kubernetes": "./kubernetes/index.ts",
     "./loki": "./loki/index.ts",
+    "./mqtt": "./mqtt/index.ts",
     "./prometheus": "./prometheus/index.ts",
     "./redis": "./redis/index.ts",
-    "./task": "./task/index.ts"
+    "./task": "./task/index.ts",
+    "./tools": "./tools/index.ts"
   },
   "scripts": {
     "clean": "git clean -xdf .cache .turbo node_modules",
@@ -30,6 +32,7 @@
     "@t3-oss/env-nextjs": "^0.13.8",
     "bullmq": "^5.76.3",
     "ioredis": "^5.10.1",
+    "mqtt": "^5.15.1",
     "nanoid": "^5.1.6",
     "zod": "^4.3.6"
   },

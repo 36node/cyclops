@@ -18,9 +18,17 @@ variable "CLUSTER_PLATFORMS" {
   default = "linux/amd64"
 }
 
+variable "MQTT_SUB_TAGS" {
+  default = ""
+}
+
+variable "MQTT_PUB_TAGS" {
+  default = ""
+}
+
 # 默认构建所有目标
 group "default" {
-  targets = ["admin", "runner", "db", "cluster"]
+  targets = ["admin", "runner", "db", "cluster", "mqtt-subscriber", "mqtt-producer"]
 }
 
 target "admin" {
@@ -49,4 +57,16 @@ target "cluster" {
 
   cache-from = ["type=registry,ref=harbor.36node.com/cyclops/cluster:cache"]
   cache-to   = ["type=registry,ref=harbor.36node.com/cyclops/cluster:cache,mode=max"]
+}
+
+target "mqtt-subscriber" {
+  context    = "."
+  dockerfile = "apps/mqtt-subscriber/Dockerfile"
+  tags       = MQTT_SUB_TAGS != "" ? split("\n", trimspace(MQTT_SUB_TAGS)) : []
+}
+
+target "mqtt-producer" {
+  context    = "."
+  dockerfile = "apps/mqtt-producer/Dockerfile"
+  tags       = MQTT_PUB_TAGS != "" ? split("\n", trimspace(MQTT_PUB_TAGS)) : []
 }

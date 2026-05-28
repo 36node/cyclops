@@ -1,3 +1,5 @@
+import "dotenv/config";
+
 import { createWorker } from "@repo/services/cyclops";
 import { TaskStatus, TaskType, updateTask } from "@repo/services/task";
 
