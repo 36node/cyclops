@@ -5,5 +5,6 @@ export * from "./detail";
 export * from "./errors";
 export * from "./instance";
 export * from "./status";
+export * from "./task-logs";
 export * from "./types";
 export * from "./variables";

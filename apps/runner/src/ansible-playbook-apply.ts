@@ -80,22 +80,25 @@ async function assertReadableFile(path: string, label: string) {
   }
 }
 
-async function loginToRegistry(image: string, logFn: (msg: string) => void) {
+async function loginToRegistry(
+  image: string,
+  logFn: (msg: string) => Promise<void>
+) {
   const imageRegistry = getImageRegistry(image);
   const registry = HARBOR_HOST || imageRegistry;
 
   if (HARBOR_HOST && imageRegistry && HARBOR_HOST !== imageRegistry) {
-    logFn(
+    await logFn(
       `Warning: HARBOR_HOST=${HARBOR_HOST} does not match image registry ${imageRegistry}`
     );
   }
 
   if (!(registry && HARBOR_USERNAME && HARBOR_PASSWORD)) {
-    logFn("Skipping docker login: registry credentials are incomplete");
+    await logFn("Skipping docker login: registry credentials are incomplete");
     return;
   }
 
-  logFn(`Logging in to ${registry}`);
+  await logFn(`Logging in to ${registry}`);
   await dockerLogin(registry, HARBOR_USERNAME, HARBOR_PASSWORD, logFn);
 }
 
@@ -109,7 +112,7 @@ function parseContainerId(stdout: string): string {
 
 export async function handleAnsiblePlaybookApply(
   parameters: Record<string, string>,
-  logFn: (msg: string) => void
+  logFn: (msg: string) => Promise<void>
 ): Promise<void> {
   const input = parametersSchema.parse(parameters);
   const extraVars = parseExtraVars(input.extraVarsJson);
@@ -129,7 +132,7 @@ export async function handleAnsiblePlaybookApply(
 
   await loginToRegistry(input.image, logFn);
 
-  logFn(`Pulling ${imageRef}`);
+  await logFn(`Pulling ${imageRef}`);
   await spawnDocker(["pull", imageRef], logFn);
 
   const dockerCreateArgs = [
@@ -154,17 +157,17 @@ export async function handleAnsiblePlaybookApply(
     JSON.stringify(extraVars)
   );
 
-  logFn(
+  await logFn(
     `Running ansible playbook ${input.playbookPath} for ${input.site} (action=${input.action})`
   );
 
   let containerId = "";
   try {
-    logFn("Creating ansible playbook container");
+    await logFn("Creating ansible playbook container");
     const createResult = await spawnDocker(dockerCreateArgs, logFn);
     containerId = parseContainerId(createResult.stdout);
 
-    logFn("Copying kubeconfig into ansible playbook container");
+    await logFn("Copying kubeconfig into ansible playbook container");
     await spawnDocker(
       [
         "cp",
@@ -175,7 +178,9 @@ export async function handleAnsiblePlaybookApply(
     );
 
     if (RUNNER_ANSIBLE_VAULT_PASSWORD_SOURCE) {
-      logFn("Copying ansible vault password into ansible playbook container");
+      await logFn(
+        "Copying ansible vault password into ansible playbook container"
+      );
       await spawnDocker(
         [
           "cp",
@@ -189,8 +194,10 @@ export async function handleAnsiblePlaybookApply(
     await spawnDocker(["start", "-a", containerId], logFn);
   } finally {
     if (containerId) {
-      await spawnDocker(["rm", "-f", containerId], logFn).catch(() => {
-        logFn(`Warning: failed to remove playbook container ${containerId}`);
+      await spawnDocker(["rm", "-f", containerId], logFn).catch(async () => {
+        await logFn(
+          `Warning: failed to remove playbook container ${containerId}`
+        );
       });
     }
   }

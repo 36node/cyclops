@@ -43,7 +43,8 @@ playbooks/sites/<site>/uninstall.yaml
 | `deployApplication` | `(input: { site: string }) => Promise<Task>` | 创建应用部署任务 |
 | `redeployApplication` | `(input: { site: string }) => Promise<Task>` | 创建应用重新部署任务，当前与部署共用同一执行路径 |
 | `uninstallApplication` | `(input: { site: string }) => Promise<Task>` | 创建应用卸载任务；创建前校验 namespace 存在 |
-| `getLatestApplicationDeployTask` | `(site: string) => Promise<ApplicationDeployTaskSummary \| undefined>` | 查询应用最近 playbook 任务摘要 |
+| `getCurrentApplicationDeployTask` | `(site: string) => Promise<ApplicationDeployTaskSummary \| undefined>` | 查询应用当前活跃/最近错误的 playbook 任务摘要 |
+| `getLatestApplicationDeployTask` | `(site: string) => Promise<Task \| null>` | 查询应用最近一次部署任务（任意终态，排除 uninstall） |
 
 部署 / 卸载任务参数由应用配置生成：
 

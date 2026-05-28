@@ -5,9 +5,14 @@ import { env } from "@/env";
 import {
   type ApplicationDeployTaskSummary,
   getApplicationDetail,
+  getLatestApplicationDeployTask,
 } from "@/features/application";
+import { ApplicationDeployLogsAutoOpen } from "./components/application-deploy-logs-auto-open";
+import { ApplicationDeployLogsControllerProvider } from "./components/application-deploy-logs-controller";
+import { ApplicationDeployLogsDialog } from "./components/application-deploy-logs-dialog";
 import { ApplicationEmptyState } from "./components/application-empty-state";
 import { ApplicationServiceList } from "./components/application-service-list";
+import { isActivePlaybookTask } from "./components/format";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
@@ -18,8 +23,16 @@ type ApplicationPageProps = {
   }>;
 };
 
-function isActivePlaybookTask(task?: ApplicationDeployTaskSummary) {
-  return task?.status === "PENDING" || task?.status === "RUNNING";
+async function resolveLatestDeployTaskId(
+  site: string,
+  deployTask?: ApplicationDeployTaskSummary
+): Promise<string | null> {
+  if (deployTask && deployTask.action !== "uninstall") {
+    return deployTask.id;
+  }
+
+  const latestTask = await getLatestApplicationDeployTask(site);
+  return latestTask?.id ?? null;
 }
 
 export default async function ApplicationPage({
@@ -32,29 +45,32 @@ export default async function ApplicationPage({
     notFound();
   }
 
+  const latestTaskId = await resolveLatestDeployTaskId(
+    site,
+    application.deployTask
+  );
   const hasActivePlaybookTask = isActivePlaybookTask(application.deployTask);
   const isInitialDeploying =
     hasActivePlaybookTask && application.deployTask?.action === "deploy";
-
-  // 即使首次部署 namespace 尚未创建，只要 deploy 任务已进入 PENDING/RUNNING
-  // 就直接进入服务列表页，使用"部署中"占位 UI；任务终态后下一次刷新会按真实
-  // 部署态回到原状。
-  if (!(application.isDeployed || isInitialDeploying)) {
-    return (
-      <>
-        <AutoRefresh intervalMs={env.APPLICATION_REFRESH_MS} />
-        <ApplicationEmptyState application={application} />
-      </>
-    );
-  }
+  const showEmptyState = !(application.isDeployed || isInitialDeploying);
 
   return (
-    <>
+    <ApplicationDeployLogsControllerProvider>
       <AutoRefresh intervalMs={env.APPLICATION_REFRESH_MS} />
-      <ApplicationServiceList
-        application={application}
-        hasActivePlaybookTask={hasActivePlaybookTask}
+      <ApplicationDeployLogsAutoOpen />
+      <ApplicationDeployLogsDialog
+        applicationName={application.name}
+        site={application.site}
       />
-    </>
+      {showEmptyState ? (
+        <ApplicationEmptyState application={application} />
+      ) : (
+        <ApplicationServiceList
+          application={application}
+          hasActivePlaybookTask={hasActivePlaybookTask}
+          latestTaskId={latestTaskId}
+        />
+      )}
+    </ApplicationDeployLogsControllerProvider>
   );
 }

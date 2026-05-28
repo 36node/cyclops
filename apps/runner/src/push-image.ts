@@ -15,12 +15,12 @@ const LOADED_IMAGE_RE = /Loaded image: (.+)/;
 
 async function cleanupFiles(
   filePath: string,
-  logFn: (msg: string) => void
+  logFn: (msg: string) => Promise<void>
 ): Promise<void> {
   const oneDayAgo = Date.now() - CLEANUP_AGE_SEC * 1000;
 
-  await unlink(filePath).catch((_e) => {
-    logFn(
+  await unlink(filePath).catch(async (_e) => {
+    await logFn(
       `clean up: failed to delete file ${filePath}, ${_e instanceof Error ? _e.message : String(_e)}`
     );
   });
@@ -34,17 +34,17 @@ async function cleanupFiles(
           const s = await stat(entryPath);
           if (s.isFile() && s.mtimeMs < oneDayAgo) {
             await unlink(entryPath);
-            logFn(`clean up: deleted old file ${entryPath}`);
+            await logFn(`clean up: deleted old file ${entryPath}`);
           }
         } catch (_e) {
-          logFn(
+          await logFn(
             `clean up: failed to process ${entryPath}, ${_e instanceof Error ? _e.message : String(_e)}`
           );
         }
       })
     );
   } catch (_e) {
-    logFn(
+    await logFn(
       `clean up: failed to read share directory, ${_e instanceof Error ? _e.message : String(_e)}`
     );
   }
@@ -53,29 +53,29 @@ async function cleanupFiles(
 async function cleanupUntaggedArtifacts(
   projectName: string,
   repoName: string,
-  logFn: (msg: string) => void
+  logFn: (msg: string) => Promise<void>
 ): Promise<void> {
   try {
     const digests = await listUntaggedDigests(projectName, repoName);
     if (digests.length > 0) {
-      logFn(
+      await logFn(
         `cleanupUntaggedArtifacts: found ${digests.length} untagged artifact(s) in ${projectName}/${repoName}`
       );
       await Promise.all(
         digests.map((digest) =>
-          deleteArtifact(projectName, repoName, digest).catch((_e) => {
-            logFn(
+          deleteArtifact(projectName, repoName, digest).catch(async (_e) => {
+            await logFn(
               `cleanupUntaggedArtifacts: failed to delete artifact ${digest}, ${_e instanceof Error ? _e.message : String(_e)}`
             );
           })
         )
       );
-      logFn(
+      await logFn(
         `cleanupUntaggedArtifacts: deleted ${digests.length} untagged artifact(s)`
       );
     }
   } catch (_e) {
-    logFn(
+    await logFn(
       `cleanupUntaggedArtifacts: failed to list untagged artifacts, ${_e instanceof Error ? _e.message : String(_e)}`
     );
   }
@@ -83,51 +83,46 @@ async function cleanupUntaggedArtifacts(
 
 export async function handleContainerImagePush(
   parameters: Record<string, string>,
-  logFn: (msg: string) => void
+  logFn: (msg: string) => Promise<void>
 ): Promise<void> {
   const { projectName, imageName, tag, fileName } = parameters;
   const registry = HARBOR_HOST;
   const filePath = join(SHARE_PATH, fileName);
   const targetImage = `${registry}/${projectName}/${imageName}:${tag}`;
 
-  // 1. docker load
-  logFn(`Loading image from ${filePath}`);
+  await logFn(`Loading image from ${filePath}`);
   const { stdout: loadOutput } = await spawnDocker(
     ["load", "-i", filePath],
     logFn
   );
 
-  // parse: "Loaded image: name:tag" or "Loaded image ID: sha256:..."
   const loadedImageMatch = loadOutput.match(LOADED_IMAGE_RE);
   const loadedImage = loadedImageMatch?.[1]?.trim();
   if (!loadedImage) {
     throw new Error(`无法解析 docker load 输出: ${loadOutput}`);
   }
 
-  // 2. docker tag
-  logFn(`Tagging ${loadedImage} -> ${targetImage}`);
+  await logFn(`Tagging ${loadedImage} -> ${targetImage}`);
   await spawnDocker(["tag", loadedImage, targetImage], logFn);
 
-  // 3. docker login — 有凭据时始终重新登录，确保 token 未过期
   if (HARBOR_USERNAME && HARBOR_PASSWORD) {
-    logFn(`Logging in to ${registry}`);
+    await logFn(`Logging in to ${registry}`);
     await dockerLogin(registry, HARBOR_USERNAME, HARBOR_PASSWORD, logFn);
   }
 
-  // 4. docker push
-  logFn(`Pushing ${targetImage}`);
+  await logFn(`Pushing ${targetImage}`);
   await spawnDocker(["push", targetImage], logFn);
 
-  // 5. cleanup: delete current file + all files older than 1 day in SHARE_PATH
   await cleanupFiles(filePath, logFn);
-  await spawnDocker(["rmi", loadedImage, targetImage], logFn).catch((_e) => {
-    logFn(
-      `clean up: failed to remove docker images ${loadedImage} and ${targetImage}, ${_e instanceof Error ? _e.message : String(_e)}`
-    );
-  });
+  await spawnDocker(["rmi", loadedImage, targetImage], logFn).catch(
+    async (_e) => {
+      await logFn(
+        `clean up: failed to remove docker images ${loadedImage} and ${targetImage}, ${_e instanceof Error ? _e.message : String(_e)}`
+      );
+    }
+  );
 
-  // 6. cleanup: delete untagged artifacts from Harbor repository
   await cleanupUntaggedArtifacts(projectName, imageName, logFn);
 
-  logFn("Cleanup done");
+  await logFn("Cleanup done");
 }

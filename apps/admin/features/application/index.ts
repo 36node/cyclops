@@ -8,6 +8,7 @@ import {
   getApplicationInstanceDescribe as getCyclopsApplicationInstanceDescribe,
   getApplicationInstanceLogs as getCyclopsApplicationInstanceLogs,
   getApplicationVariablesDetail as getCyclopsApplicationVariablesDetail,
+  getLatestApplicationDeployTask as getCyclopsLatestApplicationDeployTask,
   getOrCreateApplicationHook as getOrCreateCyclopsApplicationHook,
   listApplications as listCyclopsApplications,
   redeployApplication as redeployCyclopsApplication,
@@ -25,6 +26,12 @@ export function getApplicationDetail(site: string) {
   return getCyclopsApplicationDetail(site);
 }
 
+export function getLatestApplicationDeployTask(
+  ...args: Parameters<typeof getCyclopsLatestApplicationDeployTask>
+) {
+  return getCyclopsLatestApplicationDeployTask(...args);
+}
+
 export const getApplicationInstanceDescribe =
   getCyclopsApplicationInstanceDescribe;
 
@@ -37,7 +44,11 @@ export const getOrCreateApplicationHook = getOrCreateCyclopsApplicationHook;
 
 export const regenerateApplicationHook = regenerateCyclopsApplicationHook;
 
-export { buildHookPostPath } from "@repo/services/cyclops";
+export {
+  ApplicationTaskNotFoundError,
+  buildHookPostPath,
+  streamApplicationDeployTaskLogs,
+} from "@repo/services/cyclops";
 
 export function deployApplication(
   ...args: Parameters<typeof deployCyclopsApplication>

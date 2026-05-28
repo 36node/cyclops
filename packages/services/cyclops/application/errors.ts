@@ -25,6 +25,15 @@ export class ApplicationNotInstalledError extends Error {
   }
 }
 
+export class ApplicationTaskNotFoundError extends Error {
+  readonly code = "APPLICATION_TASK_NOT_FOUND";
+
+  constructor(message = "应用任务不存在") {
+    super(message);
+    this.name = "ApplicationTaskNotFoundError";
+  }
+}
+
 export class ApplicationVariableUnknownError extends Error {
   readonly code = "APPLICATION_VARIABLE_UNKNOWN";
 

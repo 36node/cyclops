@@ -3,6 +3,7 @@ import Link from "next/link";
 
 import type { ApplicationDetail } from "@/features/application";
 import { ApplicationDeployButton } from "./application-deploy-button";
+import { ApplicationDeployLogsButton } from "./application-deploy-logs-button";
 import { ApplicationPlaybookTaskNotifier } from "./application-playbook-task-notifier";
 import { ApplicationRefreshButton } from "./application-refresh-button";
 import { ApplicationServiceCard } from "./application-service-card";
@@ -12,9 +13,11 @@ import { isActivePlaybookTask } from "./format";
 export function ApplicationServiceList({
   application,
   hasActivePlaybookTask,
+  latestTaskId,
 }: {
   application: ApplicationDetail;
   hasActivePlaybookTask: boolean;
+  latestTaskId: string | null;
 }) {
   const isInitialDeploying =
     hasActivePlaybookTask && application.deployTask?.action === "deploy";
@@ -67,6 +70,11 @@ export function ApplicationServiceList({
             isDisabled={isActionDisabled}
             mode="redeploy"
             site={application.site}
+          />
+          <ApplicationDeployLogsButton
+            className="h-9"
+            isDisabled={isUninstalling}
+            latestTaskId={latestTaskId}
           />
           <ApplicationRefreshButton />
         </div>
