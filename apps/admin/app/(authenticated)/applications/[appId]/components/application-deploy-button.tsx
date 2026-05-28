@@ -19,6 +19,7 @@ import { useTransition } from "react";
 
 import type { ApplicationDeployTaskSummary } from "@/features/application";
 import { deployApplicationAction, redeployApplicationAction } from "../action";
+import { useOptionalDeployLogsController } from "./application-deploy-logs-controller";
 import {
   getPlaybookLoadingLabel,
   isActivePlaybookTask,
@@ -45,6 +46,7 @@ export function ApplicationDeployButton({
   site,
 }: ApplicationDeployButtonProps) {
   const router = useRouter();
+  const deployLogsController = useOptionalDeployLogsController();
   const [isPending, startTransition] = useTransition();
   const isDisabled =
     isExternallyDisabled || isPending || isActivePlaybookTask(deployTask);
@@ -60,6 +62,7 @@ export function ApplicationDeployButton({
     if (result.success) {
       toast.success(successMessage);
       router.refresh();
+      deployLogsController?.openWithTask(result.data.id);
       return;
     }
 

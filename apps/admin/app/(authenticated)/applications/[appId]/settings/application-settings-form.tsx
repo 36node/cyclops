@@ -68,9 +68,13 @@ export function ApplicationSettingsForm({
     });
   }
 
-  function handleSuccess(message: string) {
+  function handleSuccess(message: string, taskId: string) {
     toast.success(message);
-    router.push(`/applications/${detail.site}`);
+    const search = new URLSearchParams({
+      "open-deploy-logs": "1",
+      "task-id": taskId,
+    });
+    router.push(`/applications/${detail.site}?${search.toString()}`);
   }
 
   function submitSave() {
@@ -87,7 +91,7 @@ export function ApplicationSettingsForm({
         site: detail.site,
       });
       if (result.success) {
-        handleSuccess("应用参数已保存，重新部署任务已提交");
+        handleSuccess("应用参数已保存，重新部署任务已提交", result.data.id);
         return;
       }
       setError(result.error.message);
@@ -101,7 +105,7 @@ export function ApplicationSettingsForm({
         site: detail.site,
       });
       if (result.success) {
-        handleSuccess("应用参数已重置，重新部署任务已提交");
+        handleSuccess("应用参数已重置，重新部署任务已提交", result.data.id);
         return;
       }
       setError(result.error.message);

@@ -7,6 +7,7 @@ import type {
   ListTaskQuery,
   Paged,
   Task,
+  TaskLogEntries,
   UpdateTaskInput,
 } from "./types";
 
@@ -79,4 +80,27 @@ export async function updateTask(
 
 export async function deleteTask(id: string): Promise<void> {
   await db.task.delete({ where: { id } });
+}
+
+// ─── Task Log ────────────────────────────────────────────────────────────────
+
+export async function getTaskLog(
+  taskId: string
+): Promise<TaskLogEntries | null> {
+  const row = await db.taskLog.findUnique({ where: { taskId } });
+  if (!row) {
+    return null;
+  }
+  return row.logs as TaskLogEntries;
+}
+
+export async function upsertTaskLog(
+  taskId: string,
+  logs: TaskLogEntries
+): Promise<void> {
+  await db.taskLog.upsert({
+    create: { logs, taskId },
+    update: { logs },
+    where: { taskId },
+  });
 }

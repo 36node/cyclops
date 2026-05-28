@@ -6,6 +6,8 @@ import type { PaginationQuery } from "../types";
 
 type Parameters = Record<string, string>;
 
+export type TaskLogEntries = string[];
+
 export type CreateTaskInput = Pick<Task, "jobId" | "type"> & {
   parameters: Parameters;
   status?: TaskStatus;

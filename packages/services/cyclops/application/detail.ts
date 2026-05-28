@@ -3,7 +3,7 @@ import {
   getNamespacePhase,
 } from "../../kubernetes";
 import { getApplicationConfig } from "./config";
-import { getLatestApplicationDeployTask } from "./deploy";
+import { getCurrentApplicationDeployTask } from "./deploy";
 import { toApplicationService } from "./status";
 import type { ApplicationDetail } from "./types";
 
@@ -15,7 +15,7 @@ export async function getApplicationDetail(
     return null;
   }
 
-  const deployTask = await getLatestApplicationDeployTask(site);
+  const deployTask = await getCurrentApplicationDeployTask(site);
   const namespacePhase = await getNamespacePhase(config.namespace);
 
   if (namespacePhase === "NOT_FOUND") {

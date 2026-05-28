@@ -29,6 +29,11 @@ type DeployTaskCandidate = Pick<
   "id" | "parameters" | "status" | "updatedAt"
 >;
 
+type LatestAnyDeployTaskCandidate = Pick<
+  Task,
+  "id" | "jobId" | "parameters" | "status" | "updatedAt"
+>;
+
 const ACTIVE_DEPLOY_STATUSES = [TaskStatus.PENDING, TaskStatus.RUNNING];
 
 function toDeployTaskSummary(
@@ -66,7 +71,7 @@ function findApplicationDeployTask(
   });
 }
 
-export async function getLatestApplicationDeployTask(
+export async function getCurrentApplicationDeployTask(
   site: string
 ): Promise<ApplicationDeployTaskSummary | undefined> {
   const activeTask = await findApplicationDeployTask(
@@ -83,6 +88,27 @@ export async function getLatestApplicationDeployTask(
   }
 
   return;
+}
+
+export async function getLatestApplicationDeployTask(
+  site: string
+): Promise<LatestAnyDeployTaskCandidate | null> {
+  const task = await db.task.findFirst({
+    orderBy: { createdAt: "desc" },
+    select: {
+      id: true,
+      jobId: true,
+      parameters: true,
+      status: true,
+      updatedAt: true,
+    },
+    where: {
+      NOT: { parameters: { equals: "uninstall", path: ["action"] } },
+      parameters: { equals: site, path: ["site"] },
+      type: TaskType.ANSIBLE_PLAYBOOK_APPLY,
+    },
+  });
+  return task ?? null;
 }
 
 async function assertNoActivePlaybookTask(site: string) {
