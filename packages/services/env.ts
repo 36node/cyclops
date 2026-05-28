@@ -22,6 +22,11 @@ export const env = createEnv({
     CYCLOPS_CONFIG_PATH: z.string().default("data/config.json"),
     TEST_HARNESS_ENABLED: z.coerce.boolean().default(false),
     SHARE_PATH: z.string().default("/var/lib/cyclops/shared"),
+    MQTT_BROKER_URL: z.string().default("mqtt://localhost:1883"),
+    MQTT_USERNAME: z.string().optional(),
+    MQTT_PASSWORD: z.string().optional(),
+    MQTT_CLIENT_ID: z.string().optional(),
+    MQTT_TOPICS: z.string().default(""),
   },
   runtimeEnv: {
     PROMETHEUS_ENDPOINT: process.env.PROMETHEUS_ENDPOINT,
@@ -43,5 +48,10 @@ export const env = createEnv({
     CYCLOPS_CONFIG_PATH: process.env.CYCLOPS_CONFIG_PATH,
     TEST_HARNESS_ENABLED: process.env.TEST_HARNESS_ENABLED,
     SHARE_PATH: process.env.SHARE_PATH,
+    MQTT_BROKER_URL: process.env.MQTT_BROKER_URL,
+    MQTT_USERNAME: process.env.MQTT_USERNAME,
+    MQTT_PASSWORD: process.env.MQTT_PASSWORD,
+    MQTT_CLIENT_ID: process.env.MQTT_CLIENT_ID,
+    MQTT_TOPICS: process.env.MQTT_TOPICS,
   },
 });

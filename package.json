@@ -10,7 +10,7 @@
   "scripts": {
     "build": "turbo build",
     "build:ci": "turbo build:ci",
-    "dev": "turbo dev",
+    "dev": "turbo dev --filter=admin --filter=runner",
     "check": "ultracite check",
     "fix": "ultracite fix",
     "test": "turbo test",
