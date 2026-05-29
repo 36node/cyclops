@@ -7,57 +7,57 @@ import type { ApplicationHookSummary } from "./types";
 
 const SECRET_BYTES = 32;
 
-function generateToken(site: string): string {
-  return `wht-${site}-${randomBytes(SECRET_BYTES).toString("hex")}`;
+function generateToken(applicationId: string): string {
+  return `wht-${applicationId}-${randomBytes(SECRET_BYTES).toString("hex")}`;
 }
 
-export async function getApplicationHookBySite(
-  site: string
+export async function getApplicationHookByApplicationId(
+  applicationId: string
 ): Promise<ApplicationHookSummary | null> {
-  const row = await db.applicationHook.findUnique({ where: { site } });
-  return row ? { site: row.site, token: row.token } : null;
+  const row = await db.applicationHook.findUnique({ where: { applicationId } });
+  return row ? { applicationId: row.applicationId, token: row.token } : null;
 }
 
 export async function getOrCreateApplicationHook(
-  site: string
+  applicationId: string
 ): Promise<ApplicationHookSummary> {
-  const application = await getApplicationConfig(site);
+  const application = await getApplicationConfig(applicationId);
   if (!application) {
     throw new ApplicationNotFoundError();
   }
 
   const row = await db.applicationHook.upsert({
-    where: { site },
-    create: { site, token: generateToken(site) },
+    where: { applicationId },
+    create: { applicationId, token: generateToken(applicationId) },
     update: {},
   });
-  return { site: row.site, token: row.token };
+  return { applicationId: row.applicationId, token: row.token };
 }
 
 export async function regenerateApplicationHook(
-  site: string
+  applicationId: string
 ): Promise<ApplicationHookSummary> {
-  const application = await getApplicationConfig(site);
+  const application = await getApplicationConfig(applicationId);
   if (!application) {
     throw new ApplicationNotFoundError();
   }
 
-  const token = generateToken(site);
+  const token = generateToken(applicationId);
   const row = await db.applicationHook.upsert({
-    create: { site, token },
+    create: { applicationId, token },
     update: { token },
-    where: { site },
+    where: { applicationId },
   });
 
-  return { site: row.site, token: row.token };
+  return { applicationId: row.applicationId, token: row.token };
 }
 
-export async function findSiteByHookToken(
+export async function findApplicationIdByHookToken(
   hookToken: string
 ): Promise<string | null> {
   const row = await db.applicationHook.findUnique({
-    select: { site: true },
+    select: { applicationId: true },
     where: { token: hookToken },
   });
-  return row?.site ?? null;
+  return row?.applicationId ?? null;
 }

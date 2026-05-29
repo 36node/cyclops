@@ -6,7 +6,7 @@ import {
 
 import { requireSession } from "@/lib/require-session";
 
-type Params = { params: Promise<{ site: string; id: string }> };
+type Params = { params: Promise<{ appId: string; id: string }> };
 
 export const dynamic = "force-dynamic";
 
@@ -31,16 +31,16 @@ export async function GET(request: Request, { params }: Params) {
     return gate.response;
   }
 
-  const { site, id } = await params;
+  const { appId, id } = await params;
 
   const stream = new ReadableStream<Uint8Array>({
     async start(controller) {
       try {
-        await getApplicationDeployTask({ site, taskId: id });
+        await getApplicationDeployTask({ appId, taskId: id });
 
         for await (const chunk of streamApplicationDeployTaskLogs({
+          appId,
           signal: request.signal,
-          site,
           taskId: id,
         })) {
           if (chunk.kind === "event") {

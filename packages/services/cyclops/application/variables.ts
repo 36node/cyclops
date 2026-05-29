@@ -45,20 +45,20 @@ function filterConfiguredExtraVars(
   return filtered;
 }
 
-function findLatestSuccessfulApplicationDeployTask(site: string) {
+function findLatestSuccessfulApplicationDeployTask(appId: string) {
   return db.task.findFirst({
     orderBy: { createdAt: "desc" },
     select: { parameters: true },
     where: {
-      parameters: { path: ["site"], equals: site },
+      parameters: { path: ["applicationId"], equals: appId },
       status: TaskStatus.SUCCEEDED,
       type: TaskType.ANSIBLE_PLAYBOOK_APPLY,
     },
   });
 }
 
-async function getLastSuccessfulDeployExtraVars(site: string) {
-  const task = await findLatestSuccessfulApplicationDeployTask(site);
+async function getLastSuccessfulDeployExtraVars(appId: string) {
+  const task = await findLatestSuccessfulApplicationDeployTask(appId);
   const parameters = task?.parameters;
   if (!(parameters && typeof parameters === "object")) {
     return {};
@@ -125,15 +125,15 @@ function toOverrideFields(
 }
 
 export async function resolveApplicationDeployExtraVars({
+  appId,
   mode = "inherit",
   overrides,
-  site,
 }: {
+  appId: string;
   mode?: DeployVariableMode;
   overrides?: ApplicationVariableOverrides;
-  site: string;
 }): Promise<Record<string, string>> {
-  const application = await getApplicationConfig(site);
+  const application = await getApplicationConfig(appId);
   if (!application) {
     throw new ApplicationNotFoundError();
   }
@@ -144,7 +144,7 @@ export async function resolveApplicationDeployExtraVars({
     mode === "reset"
       ? {}
       : filterConfiguredExtraVars(
-          await getLastSuccessfulDeployExtraVars(site),
+          await getLastSuccessfulDeployExtraVars(appId),
           extraVars
         );
   const submitted =
@@ -160,18 +160,19 @@ export async function resolveApplicationDeployExtraVars({
 }
 
 export async function getApplicationVariablesDetail(
-  site: string
+  appId: string
 ): Promise<ApplicationVariablesDetail | null> {
-  const application = await getApplicationConfig(site);
+  const application = await getApplicationConfig(appId);
   if (!application) {
     return null;
   }
 
-  const currentValues = await resolveApplicationDeployExtraVars({ site });
+  const currentValues = await resolveApplicationDeployExtraVars({ appId });
 
   return {
     applicationName: application.name,
-    site: application.site,
+    id: application.id,
+    site: application.playbook.site,
     variables: toOverrideFields(application.playbook.extraVars, currentValues),
   };
 }
@@ -185,24 +186,27 @@ function toPlaybookTaskParameters(
   return parameters as Record<string, unknown>;
 }
 
-function indexLatestPlaybookTaskBySite(
+function indexLatestPlaybookTaskByApplicationId(
   tasks: { parameters: unknown }[]
 ): Map<string, Record<string, unknown> | null> {
-  const latestBySite = new Map<string, Record<string, unknown> | null>();
+  const latestByApplicationId = new Map<
+    string,
+    Record<string, unknown> | null
+  >();
   for (const task of tasks) {
     const record = toPlaybookTaskParameters(task.parameters);
-    if (!record || typeof record.site !== "string") {
+    if (!record || typeof record.applicationId !== "string") {
       continue;
     }
-    if (latestBySite.has(record.site)) {
+    if (latestByApplicationId.has(record.applicationId)) {
       continue;
     }
-    latestBySite.set(
-      record.site,
+    latestByApplicationId.set(
+      record.applicationId,
       record.action === "uninstall" ? null : record
     );
   }
-  return latestBySite;
+  return latestByApplicationId;
 }
 
 function countPlaybookTagRefs(
@@ -242,8 +246,11 @@ export async function getPlaybookImageTagRefCounts({
     },
   });
 
-  const latestBySite = indexLatestPlaybookTaskBySite(tasks);
-  const refCounts = countPlaybookTagRefs(latestBySite.values(), tagSet);
+  const latestByApplicationId = indexLatestPlaybookTaskByApplicationId(tasks);
+  const refCounts = countPlaybookTagRefs(
+    latestByApplicationId.values(),
+    tagSet
+  );
 
   return Object.fromEntries(tags.map((tag) => [tag, refCounts.get(tag) ?? 0]));
 }

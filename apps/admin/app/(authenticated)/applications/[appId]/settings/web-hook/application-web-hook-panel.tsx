@@ -29,11 +29,11 @@ import { useEffect, useState, useTransition } from "react";
 import { regenerateApplicationWebHookAction } from "./action";
 
 type Props = {
+  readonly appId: string;
   readonly postUrl: string;
-  readonly site: string;
 };
 
-export function ApplicationWebHookPanel({ postUrl, site }: Props) {
+export function ApplicationWebHookPanel({ appId, postUrl }: Props) {
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
@@ -65,7 +65,7 @@ export function ApplicationWebHookPanel({ postUrl, site }: Props) {
   function regenerate() {
     setError(null);
     startTransition(async () => {
-      const result = await regenerateApplicationWebHookAction({ site });
+      const result = await regenerateApplicationWebHookAction({ appId });
       if (result.success) {
         toast.success("web-hook 已重新生成");
         setConfirmOpen(false);

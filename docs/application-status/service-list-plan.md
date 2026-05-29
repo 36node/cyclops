@@ -54,7 +54,7 @@ apps/admin
 
 ```mermaid
 flowchart LR
-  Config["config.json"]
+  Config["app.config.json"]
   Admin["apps/admin"]
   Cyclops["services/cyclops/application"]
   Kubernetes["services/kubernetes/application"]
@@ -79,14 +79,14 @@ flowchart LR
 | `services/kubernetes` | 当前已有节点资源访问层，可新增 application 子模块 |
 | `services/cyclops/node` | 可参考其「业务层聚合底层资源」模式 |
 | `services/cyclops/storage` | 可参考 test harness 设计，非本期 |
-| `services/redis` | 后续 application test harness 可复用，非本期 |
+| `@repo/redis` | 后续 application test harness 可复用，非本期 |
 | `services/cyclops/mq` | 后续部署 / 卸载 / 重新部署动作可走异步任务，非本期 |
 
 当前配置文件已经包含本期所需字段：
 
 ```json
 {
-  "site": "sample-app",
+  "id": "sample-app-uat",
   "name": "Sample App",
   "namespace": "sample-app-uat",
   "services": [
@@ -291,7 +291,7 @@ setCronJobApplicationServiceSuspended({
 
 ```ts
 listApplications(): Promise<ApplicationConfig[]>
-getApplicationDetail(site: string): Promise<ApplicationDetail | null>
+getApplicationDetail(appId: string): Promise<ApplicationDetail | null>
 stopApplicationService(input: ApplicationServiceActionInput): Promise<void>
 restartApplicationService(input: ApplicationServiceActionInput): Promise<void>
 enableCronJobApplicationService(input: ApplicationServiceActionInput): Promise<void>
@@ -303,6 +303,7 @@ disableCronJobApplicationService(input: ApplicationServiceActionInput): Promise<
 ```ts
 type ApplicationDetail = {
   deployStatus: ApplicationDeployStatus;
+  id: string;
   isDeployed: boolean;
   name: string;
   namespace: string;
@@ -353,13 +354,13 @@ client 与 API 实例应单例化，且只在 `services/kubernetes` 内部暴露
 
 | 场景 | 处理 |
 | --- | --- |
-| `site` 不存在 | `getApplicationDetail` 返回 `null` |
+| `appId` 不存在 | `getApplicationDetail` 返回 `null` |
 | 单个服务资源不存在 | 服务 `isDeployed=false`，服务状态 `PENDING` |
 | 所有服务资源不存在 | 应用 `isDeployed=false`，展示未部署页 |
 | 部分服务存在、部分缺失 | 展示服务列表，缺失服务显示待部署 |
 | namespace 不存在 | 应用 `isDeployed=false`，展示未部署页 |
 | Kubernetes 鉴权 / 网络 / 证书错误 | 抛错，不吞掉真实问题 |
-| 服务控制时 `site` 不存在 | 抛错，由 admin server action 转成结构化错误 |
+| 服务控制时 `appId` 不存在 | 抛错，由 admin server action 转成结构化错误 |
 | 服务控制时服务不在配置白名单内 | 抛错，由 admin server action 转成结构化错误 |
 | 对不支持的服务类型执行控制动作 | 抛错，由 admin server action 转成结构化错误 |
 
@@ -394,7 +395,7 @@ client 与 API 实例应单例化，且只在 `services/kubernetes` 内部暴露
 
 [] 代码：`services/kubernetes/application` 子模块，控制 Deployment / StatefulSet / CronJob。
 
-[] 代码：`services/cyclops/application` 扩展 `getApplicationDetail(site)`。
+[] 代码：`services/cyclops/application` 扩展 `getApplicationDetail(appId)`。
 
 [] 代码：`services/cyclops/application` 增加单服务控制业务入口。
 

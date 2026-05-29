@@ -1,6 +1,6 @@
 import { redeployApplication } from "../application/deploy";
 import { ApplicationHookNotFoundError } from "./errors";
-import { findSiteByHookToken } from "./token";
+import { findApplicationIdByHookToken } from "./token";
 import type {
   ApplicationHookDeployResult,
   TriggerApplicationHookDeployInput,
@@ -10,14 +10,14 @@ import { buildHookTaskPaths } from "./url";
 export async function triggerApplicationHookDeploy(
   input: TriggerApplicationHookDeployInput
 ): Promise<ApplicationHookDeployResult> {
-  const site = await findSiteByHookToken(input.hookToken);
-  if (!site) {
+  const applicationId = await findApplicationIdByHookToken(input.hookToken);
+  if (!applicationId) {
     throw new ApplicationHookNotFoundError();
   }
 
   const task = await redeployApplication({
+    appId: applicationId,
     overrides: input.overrides,
-    site,
   });
 
   return {

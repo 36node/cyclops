@@ -4,10 +4,10 @@
 
 ## 数据模型
 
-`ApplicationHook` 按 `site` 存储当前有效 token：
+`ApplicationHook` 按 `applicationId` 存储当前有效 token：
 
-- `site`：应用标识，与 `data/config.json` 中的 application site 一致，唯一。
-- `token`：当前有效 token，格式为 `wht-<site>-<secret>`，唯一。
+- `applicationId`：应用标识，与 `data/app.config.json` 中的 `applications[].id` 一致，唯一。
+- `token`：当前有效 token，格式为 `wht-<applicationId>-<secret>`，唯一。
 - 重新生成 token 会覆盖原行，旧 token 立即失效。
 
 token 以明文保存，用于在页面展示完整 Post 地址。数据库访问权限需按敏感配置管理。

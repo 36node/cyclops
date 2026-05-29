@@ -26,19 +26,19 @@ import {
 } from "./format";
 
 type ApplicationUninstallButtonProps = {
+  appId: string;
   applicationName: string;
   className?: string;
   deployTask?: ApplicationDeployTaskSummary;
   isUninstalling?: boolean;
-  site: string;
 };
 
 export function ApplicationUninstallButton({
+  appId,
   applicationName,
   className,
   deployTask,
   isUninstalling = false,
-  site,
 }: ApplicationUninstallButtonProps) {
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
@@ -54,7 +54,7 @@ export function ApplicationUninstallButton({
 
   function submit() {
     startTransition(async () => {
-      const result = await uninstallApplicationAction({ site });
+      const result = await uninstallApplicationAction({ appId });
       if (result.success) {
         toast.success("卸载任务已提交");
         router.refresh();

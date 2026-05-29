@@ -7,17 +7,17 @@ import { getApplicationConfig } from "./config";
 import type { ApplicationServiceConfig } from "./types";
 
 export type ApplicationServiceActionInput = {
+  appId: string;
   serviceName: string;
   serviceType: ApplicationServiceConfig["type"];
-  site: string;
 };
 
 async function getApplicationServiceActionContext({
+  appId,
   serviceName,
   serviceType,
-  site,
 }: ApplicationServiceActionInput) {
-  const application = await getApplicationConfig(site);
+  const application = await getApplicationConfig(appId);
   if (!application) {
     throw new Error("应用不存在");
   }

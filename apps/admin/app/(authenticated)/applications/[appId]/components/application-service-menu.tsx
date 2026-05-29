@@ -23,8 +23,8 @@ import {
 } from "../action";
 
 type ApplicationServiceMenuProps = {
+  appId: string;
   service: ApplicationService;
-  site: string;
 };
 
 type ActionType = "disable" | "enable" | "restart" | "stop";
@@ -48,16 +48,16 @@ function actionErrorMessage(action: ActionType, message: string) {
 }
 
 export function ApplicationServiceMenu({
+  appId,
   service,
-  site,
 }: ApplicationServiceMenuProps) {
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
 
   const input = {
+    appId,
     serviceName: service.name,
     serviceType: service.type,
-    site,
   };
 
   function runAction(action: ActionType): Promise<ServiceActionResult> {

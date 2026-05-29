@@ -8,34 +8,34 @@ import {
 } from "@/features/application";
 import { createAction } from "@/lib/action";
 
-function applicationPath(site: string) {
-  return `/applications/${site}`;
+function applicationPath(appId: string) {
+  return `/applications/${appId}`;
 }
 
-function settingsPath(site: string) {
-  return `${applicationPath(site)}/settings`;
+function settingsPath(appId: string) {
+  return `${applicationPath(appId)}/settings`;
 }
 
 export const saveApplicationVariablesAndDeployAction = createAction(
-  async (input: { overrides: ApplicationVariableOverrides; site: string }) => {
+  async (input: { appId: string; overrides: ApplicationVariableOverrides }) => {
     const task = await redeployApplication({
+      appId: input.appId,
       overrides: input.overrides,
-      site: input.site,
     });
-    revalidatePath(applicationPath(input.site));
-    revalidatePath(settingsPath(input.site));
+    revalidatePath(applicationPath(input.appId));
+    revalidatePath(settingsPath(input.appId));
     return task;
   }
 );
 
 export const resetApplicationVariablesAndDeployAction = createAction(
-  async (input: { site: string }) => {
+  async (input: { appId: string }) => {
     const task = await redeployApplication({
-      site: input.site,
+      appId: input.appId,
       variableMode: "reset",
     });
-    revalidatePath(applicationPath(input.site));
-    revalidatePath(settingsPath(input.site));
+    revalidatePath(applicationPath(input.appId));
+    revalidatePath(settingsPath(input.appId));
     return task;
   }
 );

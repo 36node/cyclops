@@ -15,13 +15,13 @@ import type {
 import { resolveApplicationDeployExtraVars } from "./variables";
 
 export type DeployApplicationInput = {
+  appId: string;
   overrides?: ApplicationVariableOverrides;
-  site: string;
   variableMode?: "inherit" | "reset";
 };
 
 export type UninstallApplicationInput = {
-  site: string;
+  appId: string;
 };
 
 type DeployTaskCandidate = Pick<
@@ -52,7 +52,7 @@ function toDeployTaskSummary(
 }
 
 function findApplicationDeployTask(
-  site: string,
+  appId: string,
   statuses?: TaskStatus[]
 ): Promise<DeployTaskCandidate | null> {
   return db.task.findFirst({
@@ -64,7 +64,7 @@ function findApplicationDeployTask(
       updatedAt: true,
     },
     where: {
-      parameters: { path: ["site"], equals: site },
+      parameters: { path: ["applicationId"], equals: appId },
       ...(statuses ? { status: { in: statuses } } : {}),
       type: TaskType.ANSIBLE_PLAYBOOK_APPLY,
     },
@@ -72,17 +72,17 @@ function findApplicationDeployTask(
 }
 
 export async function getCurrentApplicationDeployTask(
-  site: string
+  appId: string
 ): Promise<ApplicationDeployTaskSummary | undefined> {
   const activeTask = await findApplicationDeployTask(
-    site,
+    appId,
     ACTIVE_DEPLOY_STATUSES
   );
   if (activeTask) {
     return toDeployTaskSummary(activeTask);
   }
 
-  const latestTask = await findApplicationDeployTask(site);
+  const latestTask = await findApplicationDeployTask(appId);
   if (latestTask?.status === TaskStatus.ERROR) {
     return toDeployTaskSummary(latestTask);
   }
@@ -91,7 +91,7 @@ export async function getCurrentApplicationDeployTask(
 }
 
 export async function getLatestApplicationDeployTask(
-  site: string
+  appId: string
 ): Promise<LatestAnyDeployTaskCandidate | null> {
   const task = await db.task.findFirst({
     orderBy: { createdAt: "desc" },
@@ -104,16 +104,16 @@ export async function getLatestApplicationDeployTask(
     },
     where: {
       NOT: { parameters: { equals: "uninstall", path: ["action"] } },
-      parameters: { equals: site, path: ["site"] },
+      parameters: { equals: appId, path: ["applicationId"] },
       type: TaskType.ANSIBLE_PLAYBOOK_APPLY,
     },
   });
   return task ?? null;
 }
 
-async function assertNoActivePlaybookTask(site: string) {
+async function assertNoActivePlaybookTask(appId: string) {
   const activeTask = await findApplicationDeployTask(
-    site,
+    appId,
     ACTIVE_DEPLOY_STATUSES
   );
   if (activeTask) {
@@ -122,11 +122,11 @@ async function assertNoActivePlaybookTask(site: string) {
 }
 
 async function createApplicationPlaybookTask(
-  { overrides, site, variableMode }: DeployApplicationInput,
+  { appId, overrides, variableMode }: DeployApplicationInput,
   action: ApplicationPlaybookAction
 ): Promise<Task> {
   const [application, config] = await Promise.all([
-    getApplicationConfig(site),
+    getApplicationConfig(appId),
     getCyclopsConfig(),
   ]);
 
@@ -134,7 +134,7 @@ async function createApplicationPlaybookTask(
     throw new ApplicationNotFoundError();
   }
 
-  await assertNoActivePlaybookTask(site);
+  await assertNoActivePlaybookTask(appId);
 
   if (action === "uninstall") {
     const exists = await namespaceExists(application.namespace);
@@ -144,20 +144,21 @@ async function createApplicationPlaybookTask(
   }
 
   const extraVars = await resolveApplicationDeployExtraVars({
+    appId,
     mode: action === "uninstall" ? "inherit" : variableMode,
     overrides: action === "uninstall" ? undefined : overrides,
-    site,
   });
 
   return createTask({
     jobId: "",
     parameters: {
       action,
+      applicationId: application.id,
       extraVarsJson: JSON.stringify(extraVars),
       image: application.playbook.image,
       inventory: config.inventory,
-      playbookPath: `playbooks/sites/${application.site}/${action}.yaml`,
-      site: application.site,
+      playbookPath: `playbooks/sites/${application.playbook.site}/${action}.yaml`,
+      site: application.playbook.site,
       tag: application.playbook.tag,
     },
     type: TaskType.ANSIBLE_PLAYBOOK_APPLY,

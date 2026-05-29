@@ -129,7 +129,7 @@ pnpm db:studio
 **关键设计原则：**
 
 - 上层应用通过 `@repo/services` 复用认证、数据库和队列能力
-- `@repo/db` 和 `@repo/mq` 作为底层基础设施包，不直接暴露给前端页面使用
+- `@repo/db`、`@repo/mq` 和 `@repo/redis` 作为底层基础设施包，不直接暴露给前端页面使用
 - Runner 通过 `@repo/services/cyclops` 创建 worker，消费 Redis 中的 BullMQ 任务
 - mqtt-subscriber 和 mqtt-producer 通过 `@repo/services/mqtt` 执行mqtt的推送和订阅操作，其中mqtt-subscriber会将消息通过`@repo/services/loki`写入loki服务
 - 当前没有独立的内部 API 服务，服务层在工作区内直接复用

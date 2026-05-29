@@ -4,7 +4,7 @@ import {
   ApplicationHookNotFoundError,
   ApplicationHookTaskNotFoundError,
 } from "./errors";
-import { findSiteByHookToken } from "./token";
+import { findApplicationIdByHookToken } from "./token";
 
 const POLL_INTERVAL_MS = 1000;
 const LOG_PAGE_SIZE = 100;
@@ -18,23 +18,23 @@ export type SseChunk =
   | { kind: "event"; event: string; data: string }
   | { kind: "comment"; comment: string };
 
-async function resolveSiteOrThrow(hookToken: string): Promise<string> {
-  const site = await findSiteByHookToken(hookToken);
-  if (!site) {
+async function resolveApplicationIdOrThrow(hookToken: string): Promise<string> {
+  const applicationId = await findApplicationIdByHookToken(hookToken);
+  if (!applicationId) {
     throw new ApplicationHookNotFoundError();
   }
-  return site;
+  return applicationId;
 }
 
 async function findHookOwnedTask(input: {
   hookToken: string;
   taskId: string;
 }): Promise<Task> {
-  const site = await resolveSiteOrThrow(input.hookToken);
+  const applicationId = await resolveApplicationIdOrThrow(input.hookToken);
   const task = await db.task.findFirst({
     where: {
       id: input.taskId,
-      parameters: { path: ["site"], equals: site },
+      parameters: { path: ["applicationId"], equals: applicationId },
       type: TaskType.ANSIBLE_PLAYBOOK_APPLY,
     },
   });

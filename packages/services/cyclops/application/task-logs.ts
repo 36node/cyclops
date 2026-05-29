@@ -14,8 +14,8 @@ const TERMINAL_STATUSES = new Set<TaskStatus>([
 
 type DeployTask = Pick<Task, "id" | "jobId" | "status">;
 
-async function findSiteOwnedTask(input: {
-  site: string;
+async function findApplicationOwnedTask(input: {
+  appId: string;
   taskId: string;
 }): Promise<DeployTask> {
   const task = await db.task.findFirst({
@@ -23,7 +23,7 @@ async function findSiteOwnedTask(input: {
     where: {
       id: input.taskId,
       NOT: { parameters: { equals: "uninstall", path: ["action"] } },
-      parameters: { equals: input.site, path: ["site"] },
+      parameters: { equals: input.appId, path: ["applicationId"] },
       type: TaskType.ANSIBLE_PLAYBOOK_APPLY,
     },
   });
@@ -34,10 +34,10 @@ async function findSiteOwnedTask(input: {
 }
 
 export function getApplicationDeployTask(input: {
-  site: string;
+  appId: string;
   taskId: string;
 }): Promise<DeployTask> {
-  return findSiteOwnedTask(input);
+  return findApplicationOwnedTask(input);
 }
 
 function sleep(ms: number): Promise<void> {
@@ -96,11 +96,11 @@ async function readLiveLogPage(
 
 // biome-ignore lint/complexity/noExcessiveCognitiveComplexity: the generator keeps the live, persisted, and fallback log phases together to preserve stream ordering.
 export async function* streamApplicationDeployTaskLogs(input: {
-  site: string;
+  appId: string;
   taskId: string;
   signal?: AbortSignal;
 }): AsyncGenerator<SseChunk> {
-  let task = await findSiteOwnedTask(input);
+  let task = await findApplicationOwnedTask(input);
   let offset = 0;
   let lastKeepaliveAt = Date.now();
 
@@ -126,7 +126,7 @@ export async function* streamApplicationDeployTaskLogs(input: {
     }
 
     await sleep(POLL_INTERVAL_MS);
-    task = await findSiteOwnedTask(input);
+    task = await findApplicationOwnedTask(input);
   }
 
   const rawPersisted = await getTaskLog(task.id);

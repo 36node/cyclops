@@ -1,7 +1,7 @@
+import { getRedisClient } from "@repo/redis";
 import z from "zod";
 
 import { env } from "../../env";
-import { getRedisClient } from "../../redis";
 import type {
   StorageNode,
   StorageNodeStatus,
