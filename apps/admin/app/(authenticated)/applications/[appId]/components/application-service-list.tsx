@@ -49,7 +49,7 @@ export function ApplicationServiceList({
             <Link
               aria-label="应用设置"
               className="text-muted-foreground hover:text-foreground"
-              href={`/applications/${application.site}/settings/variables`}
+              href={`/applications/${application.id}/settings/variables`}
             >
               <SettingsIcon className="size-4" />
             </Link>
@@ -57,19 +57,19 @@ export function ApplicationServiceList({
         </div>
         <div className="flex items-center gap-2">
           <ApplicationUninstallButton
+            appId={application.id}
             applicationName={application.name}
             className="h-9 border-destructive text-destructive hover:text-destructive"
             deployTask={application.deployTask}
             isUninstalling={isUninstalling}
-            site={application.site}
           />
           <ApplicationDeployButton
+            appId={application.id}
             applicationName={application.name}
             className="h-9"
             deployTask={application.deployTask}
             isDisabled={isActionDisabled}
             mode="redeploy"
-            site={application.site}
           />
           <ApplicationDeployLogsButton
             className="h-9"
@@ -82,13 +82,12 @@ export function ApplicationServiceList({
       <div className="space-y-4">
         {application.services.map((service) => (
           <ApplicationServiceCard
-            appId={application.site}
+            appId={application.id}
             hasActivePlaybookTask={hasActivePlaybookTask}
             isInitialDeploying={isInitialDeploying}
             isUninstalling={isUninstalling}
             key={`${service.type}:${service.name}`}
             service={service}
-            site={application.site}
           />
         ))}
       </div>

@@ -27,15 +27,16 @@ const extraVarSchema = z.object({
 const playbookSchema = z.object({
   extraVars: z.record(z.string(), extraVarSchema).optional(),
   image: z.string().min(1),
+  site: z.string().min(1),
   tag: z.string().min(1),
 });
 
 const applicationSchema = z.object({
+  id: z.string().min(1),
   name: z.string().min(1),
   namespace: z.string().min(1),
   playbook: playbookSchema,
   services: z.array(applicationServiceSchema),
-  site: z.string().min(1),
 });
 
 const cyclopsConfigSchema = z.object({
@@ -46,21 +47,24 @@ const cyclopsConfigSchema = z.object({
 type CyclopsConfig = z.infer<typeof cyclopsConfigSchema>;
 
 const resolveConfigPath = () => {
-  if (isAbsolute(env.CYCLOPS_CONFIG_PATH)) {
-    return env.CYCLOPS_CONFIG_PATH;
+  if (isAbsolute(env.CYCLOPS_APP_CONFIG_PATH)) {
+    return env.CYCLOPS_APP_CONFIG_PATH;
   }
-  return resolve(process.cwd(), env.CYCLOPS_CONFIG_PATH);
+  return resolve(process.cwd(), env.CYCLOPS_APP_CONFIG_PATH);
 };
 
 const readConfigFile = async (configPath: string) => {
   try {
     return await readFile(configPath, "utf8");
   } catch (error) {
-    if (env.CYCLOPS_CONFIG_PATH !== "data/config.json") {
+    if (env.CYCLOPS_APP_CONFIG_PATH !== "data/app.config.json") {
       throw error;
     }
 
-    const adminConfigPath = join(process.cwd(), "apps/admin/data/config.json");
+    const adminConfigPath = join(
+      process.cwd(),
+      "apps/admin/data/app.config.json"
+    );
     return readFile(adminConfigPath, "utf8");
   }
 };
@@ -85,7 +89,7 @@ export async function listApplications(): Promise<ApplicationConfig[]> {
   return config.applications;
 }
 
-export async function getApplicationConfig(site: string) {
+export async function getApplicationConfig(appId: string) {
   const applications = await listApplications();
-  return applications.find((application) => application.site === site) ?? null;
+  return applications.find((application) => application.id === appId) ?? null;
 }

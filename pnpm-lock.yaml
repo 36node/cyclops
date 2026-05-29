@@ -72,6 +72,9 @@ importers:
       '@repo/next-table':
         specifier: workspace:*
         version: link:../../packages/next-table
+      '@repo/redis':
+        specifier: workspace:*
+        version: link:../../packages/redis
       '@repo/services':
         specifier: workspace:*
         version: link:../../packages/services
@@ -426,6 +429,22 @@ importers:
         specifier: ^5.9.3
         version: 5.9.3
 
+  packages/redis:
+    dependencies:
+      ioredis:
+        specifier: ^5.10.1
+        version: 5.10.1
+    devDependencies:
+      '@repo/typescript-config':
+        specifier: workspace:*
+        version: link:../typescript-config
+      '@types/node':
+        specifier: 24.10.1
+        version: 24.10.1
+      typescript:
+        specifier: ^5.9.3
+        version: 5.9.3
+
   packages/services:
     dependencies:
       '@36node/auth-sdk':
@@ -443,15 +462,15 @@ importers:
       '@repo/mq':
         specifier: workspace:*
         version: link:../mq
+      '@repo/redis':
+        specifier: workspace:*
+        version: link:../redis
       '@t3-oss/env-nextjs':
         specifier: ^0.13.8
         version: 0.13.8(arktype@2.1.20)(typescript@5.9.3)(valibot@1.2.0(typescript@5.9.3))(zod@4.3.6)
       bullmq:
         specifier: ^5.76.3
         version: 5.76.3
-      ioredis:
-        specifier: ^5.10.1
-        version: 5.10.1
       mqtt:
         specifier: ^5.15.1
         version: 5.15.1(bufferutil@4.0.9)

@@ -8,14 +8,14 @@ import { toApplicationService } from "./status";
 import type { ApplicationDetail } from "./types";
 
 export async function getApplicationDetail(
-  site: string
+  appId: string
 ): Promise<ApplicationDetail | null> {
-  const config = await getApplicationConfig(site);
+  const config = await getApplicationConfig(appId);
   if (!config) {
     return null;
   }
 
-  const deployTask = await getCurrentApplicationDeployTask(site);
+  const deployTask = await getCurrentApplicationDeployTask(appId);
   const namespacePhase = await getNamespacePhase(config.namespace);
 
   if (namespacePhase === "NOT_FOUND") {
@@ -25,11 +25,12 @@ export async function getApplicationDetail(
     return {
       deployStatus: "UNDEPLOYED",
       deployTask,
+      id: config.id,
       isDeployed: false,
       name: config.name,
       namespace: config.namespace,
       services,
-      site: config.site,
+      site: config.playbook.site,
     };
   }
 
@@ -42,11 +43,12 @@ export async function getApplicationDetail(
     return {
       deployStatus: "TERMINATING",
       deployTask,
+      id: config.id,
       isDeployed: true,
       name: config.name,
       namespace: config.namespace,
       services,
-      site: config.site,
+      site: config.playbook.site,
     };
   }
 
@@ -65,10 +67,11 @@ export async function getApplicationDetail(
   return {
     deployStatus: "DEPLOYED",
     deployTask,
+    id: config.id,
     isDeployed: true,
     name: config.name,
     namespace: config.namespace,
     services,
-    site: config.site,
+    site: config.playbook.site,
   };
 }

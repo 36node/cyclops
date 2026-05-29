@@ -30,7 +30,7 @@ export default async function ApplicationSettingsLayout({
         </h1>
         <Link
           className="text-muted-foreground text-sm hover:text-foreground"
-          href={`/applications/${detail.site}`}
+          href={`/applications/${detail.id}`}
         >
           返回
         </Link>
@@ -40,11 +40,11 @@ export default async function ApplicationSettingsLayout({
         className="max-h-[34px] flex-auto [&_a]:h-6 [&_a]:focus:font-semibold [&_li]:h-6 [&_ul]:p-[5px]"
         routes={[
           {
-            href: `/applications/${detail.site}/settings/variables`,
+            href: `/applications/${detail.id}/settings/variables`,
             title: "变量",
           },
           {
-            href: `/applications/${detail.site}/settings/web-hook`,
+            href: `/applications/${detail.id}/settings/web-hook`,
             title: "web-hook",
           },
         ]}

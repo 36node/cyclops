@@ -268,6 +268,7 @@ export type ApplicationVariableField = {
 };
 
 export type ApplicationVariablesDetail = {
+  id: string;
   site: string;
   applicationName: string;
   variables: ApplicationVariableField[];
@@ -280,11 +281,11 @@ export type ApplicationVariableOverrides = Record<string, string | undefined>;
 
 ```ts
 export async function getApplicationVariablesDetail(
-  site: string
+  appId: string
 ): Promise<ApplicationVariablesDetail | null>;
 
 export async function resolveApplicationDeployExtraVars(input: {
-  site: string;
+  appId: string;
   overrides?: ApplicationVariableOverrides;
   mode?: "inherit" | "reset";
 }): Promise<Record<string, string>>;
@@ -302,12 +303,12 @@ export async function resolveApplicationDeployExtraVars(input: {
 在 `deploy.ts` 或 `variables.ts` 中新增查询：
 
 ```ts
-async function findLatestSuccessfulApplicationDeployTask(site: string) {
+async function findLatestSuccessfulApplicationDeployTask(appId: string) {
   return db.task.findFirst({
     orderBy: { createdAt: "desc" },
     select: { parameters: true },
     where: {
-      parameters: { path: ["site"], equals: site },
+      parameters: { path: ["applicationId"], equals: appId },
       status: TaskStatus.SUCCEEDED,
       type: TaskType.ANSIBLE_PLAYBOOK_APPLY,
     },
@@ -335,7 +336,7 @@ extraVarsJson: JSON.stringify(application.playbook.extraVars ?? {})
 
 ```ts
 const extraVars = await resolveApplicationDeployExtraVars({
-  site,
+  appId,
   overrides: input.overrides,
   mode: input.mode ?? "inherit",
 });
@@ -347,12 +348,12 @@ extraVarsJson: JSON.stringify(extraVars)
 
 ```ts
 export type DeployApplicationInput = {
-  site: string;
+  appId: string;
   overrides?: ApplicationVariableOverrides;
 };
 
 export type ResetDeployApplicationInput = {
-  site: string;
+  appId: string;
 };
 ```
 
@@ -360,7 +361,7 @@ export type ResetDeployApplicationInput = {
 
 ```ts
 export type DeployApplicationInput = {
-  site: string;
+  appId: string;
   overrides?: ApplicationVariableOverrides;
   variableMode?: "inherit" | "reset";
 };
@@ -391,7 +392,7 @@ apps/admin/app/(authenticated)/applications/[appId]/settings/page.tsx
 应用详情页标题旁设置按钮跳转：
 
 ```text
-/applications/[site]/settings
+/applications/[appId]/settings
 ```
 
 涉及文件：
@@ -481,27 +482,27 @@ apps/admin/app/(authenticated)/applications/[appId]/settings/action.ts
 ```ts
 export const saveApplicationVariablesAndDeployAction = createAction(
   async (input: {
-    site: string;
+    appId: string;
     overrides: Record<string, string | undefined>;
   }) => {
     const task = await redeployApplication({
-      site: input.site,
+      appId: input.appId,
       overrides: input.overrides,
     });
-    revalidatePath(`/applications/${input.site}`);
-    revalidatePath(`/applications/${input.site}/settings`);
+    revalidatePath(`/applications/${input.appId}`);
+    revalidatePath(`/applications/${input.appId}/settings`);
     return task;
   }
 );
 
 export const resetApplicationVariablesAndDeployAction = createAction(
-  async (input: { site: string }) => {
+  async (input: { appId: string }) => {
     const task = await redeployApplication({
-      site: input.site,
+      appId: input.appId,
       variableMode: "reset",
     });
-    revalidatePath(`/applications/${input.site}`);
-    revalidatePath(`/applications/${input.site}/settings`);
+    revalidatePath(`/applications/${input.appId}`);
+    revalidatePath(`/applications/${input.appId}/settings`);
     return task;
   }
 );
@@ -510,7 +511,7 @@ export const resetApplicationVariablesAndDeployAction = createAction(
 保存成功和重置成功后页面都跳转：
 
 ```ts
-router.push(`/applications/${site}`);
+router.push(`/applications/${appId}`);
 ```
 
 ---
@@ -567,17 +568,17 @@ refCount: 0
 
 ### 推荐口径
 
-推荐统计成功部署任务中引用该镜像 tag 的应用数量，即 distinct site 数：
+推荐统计成功部署任务中引用该镜像 tag 的应用数量，即 distinct applicationId 数：
 
 ```text
 Task.type = ANSIBLE_PLAYBOOK_APPLY
 Task.status = SUCCEEDED
 Task.parameters.image = 当前 repo image
 Task.parameters.tag = 当前 tag
-distinct Task.parameters.site
+distinct Task.parameters.applicationId
 ```
 
-选择 distinct site 而不是 Task 数，避免同一个应用多次部署同一 tag 导致引用数量虚高。
+选择 distinct applicationId 而不是 Task 数，避免同一个应用多次部署同一 tag 导致引用数量虚高。
 
 ### 建议实现
 
@@ -694,7 +695,7 @@ runner 已经通过 `--extra-vars` 传参，并校验所有 extra vars value 都
 目标：
 
 - 历史镜像弹窗展示真实 `refCount`。
-- 统计成功 ansible 部署任务中引用该 image tag 的 distinct site 数。
+- 统计成功 ansible 部署任务中引用该 image tag 的 distinct applicationId 数。
 
 验收：
 

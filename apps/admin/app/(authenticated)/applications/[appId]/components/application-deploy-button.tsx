@@ -27,23 +27,23 @@ import {
 } from "./format";
 
 type ApplicationDeployButtonProps = {
+  appId: string;
   applicationName: string;
   className?: string;
   deployTask?: ApplicationDeployTaskSummary;
   isDisabled?: boolean;
   mode: "deploy" | "redeploy";
-  site: string;
 };
 
 type DeployActionResult = Awaited<ReturnType<typeof deployApplicationAction>>;
 
 export function ApplicationDeployButton({
+  appId,
   applicationName,
   className,
   deployTask,
   isDisabled: isExternallyDisabled = false,
   mode,
-  site,
 }: ApplicationDeployButtonProps) {
   const router = useRouter();
   const deployLogsController = useOptionalDeployLogsController();
@@ -72,8 +72,8 @@ export function ApplicationDeployButton({
   function submit() {
     startTransition(async () => {
       const result = isRedeploy
-        ? await redeployApplicationAction({ site })
-        : await deployApplicationAction({ site });
+        ? await redeployApplicationAction({ appId })
+        : await deployApplicationAction({ appId });
       handleResult(result);
     });
   }

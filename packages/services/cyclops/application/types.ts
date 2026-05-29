@@ -9,6 +9,7 @@ export type ApplicationServiceConfig = {
 export type ApplicationPlaybookConfig = {
   extraVars?: Record<string, ApplicationExtraVarConfig>;
   image: string;
+  site: string;
   tag: string;
 };
 
@@ -25,11 +26,11 @@ export type ApplicationExtraVarConfig = {
 };
 
 export type ApplicationConfig = {
+  id: string;
   name: string;
   namespace: string;
   playbook: ApplicationPlaybookConfig;
   services: ApplicationServiceConfig[];
-  site: string;
 };
 
 export type ApplicationDeployStatus = "DEPLOYED" | "TERMINATING" | "UNDEPLOYED";
@@ -85,6 +86,7 @@ export type ApplicationVariableField = {
 
 export type ApplicationVariablesDetail = {
   applicationName: string;
+  id: string;
   site: string;
   variables: ApplicationVariableField[];
 };
@@ -94,6 +96,7 @@ export type ApplicationVariableOverrides = Record<string, string | undefined>;
 export type ApplicationDetail = {
   deployStatus: ApplicationDeployStatus;
   deployTask?: ApplicationDeployTaskSummary;
+  id: string;
   isDeployed: boolean;
   name: string;
   namespace: string;

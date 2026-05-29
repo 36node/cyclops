@@ -1,5 +1,5 @@
+import { checkRedisHealth } from "@repo/redis";
 import { checkDbHealth } from "@repo/services/cyclops/db";
-import { checkRedisHealth } from "@repo/services/redis";
 import { NextResponse } from "next/server";
 
 export const dynamic = "force-dynamic";

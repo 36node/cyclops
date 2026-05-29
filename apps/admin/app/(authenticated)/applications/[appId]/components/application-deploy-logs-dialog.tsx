@@ -36,11 +36,11 @@ function shortenTaskId(taskId: string): string {
 }
 
 export function ApplicationDeployLogsDialog({
+  appId,
   applicationName,
-  site,
 }: {
+  appId: string;
   applicationName: string;
-  site: string;
 }) {
   const { close, state } = useDeployLogsController();
   const router = useRouter();
@@ -71,7 +71,7 @@ export function ApplicationDeployLogsDialog({
     setHasError(false);
 
     const source = new EventSource(
-      `/api/applications/${site}/tasks/${taskId}/logs`
+      `/api/applications/${appId}/tasks/${taskId}/logs`
     );
 
     const handleStatus = (event: MessageEvent) => {
@@ -114,7 +114,7 @@ export function ApplicationDeployLogsDialog({
     return () => {
       source.close();
     };
-  }, [open, taskId, site, router]);
+  }, [open, taskId, appId, router]);
 
   useEffect(() => {
     if (lineCount === 0) {

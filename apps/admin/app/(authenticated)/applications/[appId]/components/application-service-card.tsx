@@ -12,14 +12,12 @@ export function ApplicationServiceCard({
   isInitialDeploying,
   isUninstalling,
   service,
-  site,
 }: {
   appId: string;
   hasActivePlaybookTask: boolean;
   isInitialDeploying: boolean;
   isUninstalling: boolean;
   service: ApplicationService;
-  site: string;
 }) {
   const isPlaybookPlaceholder = isInitialDeploying || isUninstalling;
   const showInstances = !isPlaybookPlaceholder && service.instances.length > 0;
@@ -40,7 +38,7 @@ export function ApplicationServiceCard({
             />
           </div>
           {!(hasActivePlaybookTask || isUninstalling) && service.isDeployed && (
-            <ApplicationServiceMenu service={service} site={site} />
+            <ApplicationServiceMenu appId={appId} service={service} />
           )}
         </div>
         {showServiceMeta && (

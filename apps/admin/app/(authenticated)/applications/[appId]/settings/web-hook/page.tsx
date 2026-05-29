@@ -22,10 +22,10 @@ export default async function ApplicationSettingsWebHookPage({
     notFound();
   }
 
-  const hook = await getOrCreateApplicationHook(detail.site);
+  const hook = await getOrCreateApplicationHook(detail.id);
   const postUrl = await resolveAbsoluteWebhookUrl(
     buildHookPostPath(hook.token)
   );
 
-  return <ApplicationWebHookPanel postUrl={postUrl} site={detail.site} />;
+  return <ApplicationWebHookPanel appId={detail.id} postUrl={postUrl} />;
 }

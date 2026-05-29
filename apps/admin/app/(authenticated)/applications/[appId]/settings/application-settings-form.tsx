@@ -74,7 +74,7 @@ export function ApplicationSettingsForm({
       "open-deploy-logs": "1",
       "task-id": taskId,
     });
-    router.push(`/applications/${detail.site}?${search.toString()}`);
+    router.push(`/applications/${detail.id}?${search.toString()}`);
   }
 
   function submitSave() {
@@ -87,8 +87,8 @@ export function ApplicationSettingsForm({
 
     startTransition(async () => {
       const result = await saveApplicationVariablesAndDeployAction({
+        appId: detail.id,
         overrides: toOverrides(values),
-        site: detail.site,
       });
       if (result.success) {
         handleSuccess("应用参数已保存，重新部署任务已提交", result.data.id);
@@ -102,7 +102,7 @@ export function ApplicationSettingsForm({
     startTransition(async () => {
       setError(null);
       const result = await resetApplicationVariablesAndDeployAction({
-        site: detail.site,
+        appId: detail.id,
       });
       if (result.success) {
         handleSuccess("应用参数已重置，重新部署任务已提交", result.data.id);

@@ -29,7 +29,7 @@ apps/admin
 | 层级 | 职责 |
 | --- | --- |
 | `apps/admin` | 展示服务菜单、触发 server action、展示 toast、刷新页面 |
-| `services/cyclops/application` | 根据 `site + serviceName + serviceType` 校验服务是否在配置白名单内，并调用 Kubernetes 控制入口 |
+| `services/cyclops/application` | 根据 `appId + serviceName + serviceType` 校验服务是否在配置白名单内，并调用 Kubernetes 控制入口 |
 | `services/kubernetes/application` | 使用 Kubernetes Node.js client 修改 Deployment / StatefulSet / CronJob |
 | Kubernetes API | 执行 workload spec 更新 |
 
@@ -67,7 +67,7 @@ CronJob 菜单项按当前服务状态控制可用性：
 操作提交后：
 
 1. server action 调用服务层。
-2. 成功后 `revalidatePath("/applications/${site}")`。
+2. 成功后 `revalidatePath("/applications/${appId}")`。
 3. 客户端 toast 提示操作已提交。
 4. 客户端 `router.refresh()` 拉取最新服务状态。
 
@@ -184,7 +184,7 @@ type ApplicationDeployStatus = "DEPLOYED" | "UNDEPLOYED";
 
 | 场景 | 处理 |
 | --- | --- |
-| `site` 不存在 | 服务层抛错，server action 返回结构化错误 |
+| `appId` 不存在 | 服务层抛错，server action 返回结构化错误 |
 | 服务不在配置白名单内 | 服务层抛错，server action 返回结构化错误 |
 | 对 CronJob 执行停止 / 重启 | Kubernetes 控制层抛错 |
 | 对 Deployment / StatefulSet 执行启用 / 禁用 | Kubernetes 控制层抛错 |

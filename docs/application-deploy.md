@@ -40,22 +40,23 @@ playbooks/sites/<site>/uninstall.yaml
 
 | 函数 | 签名 | 说明 |
 | --- | --- | --- |
-| `deployApplication` | `(input: { site: string }) => Promise<Task>` | 创建应用部署任务 |
-| `redeployApplication` | `(input: { site: string }) => Promise<Task>` | 创建应用重新部署任务，当前与部署共用同一执行路径 |
-| `uninstallApplication` | `(input: { site: string }) => Promise<Task>` | 创建应用卸载任务；创建前校验 namespace 存在 |
-| `getCurrentApplicationDeployTask` | `(site: string) => Promise<ApplicationDeployTaskSummary \| undefined>` | 查询应用当前活跃/最近错误的 playbook 任务摘要 |
-| `getLatestApplicationDeployTask` | `(site: string) => Promise<Task \| null>` | 查询应用最近一次部署任务（任意终态，排除 uninstall） |
+| `deployApplication` | `(input: { appId: string }) => Promise<Task>` | 创建应用部署任务 |
+| `redeployApplication` | `(input: { appId: string }) => Promise<Task>` | 创建应用重新部署任务，当前与部署共用同一执行路径 |
+| `uninstallApplication` | `(input: { appId: string }) => Promise<Task>` | 创建应用卸载任务；创建前校验 namespace 存在 |
+| `getCurrentApplicationDeployTask` | `(appId: string) => Promise<ApplicationDeployTaskSummary \| undefined>` | 查询应用当前活跃/最近错误的 playbook 任务摘要 |
+| `getLatestApplicationDeployTask` | `(appId: string) => Promise<Task \| null>` | 查询应用最近一次部署任务（任意终态，排除 uninstall） |
 
 部署 / 卸载任务参数由应用配置生成：
 
 ```ts
 {
   action: "deploy", // 或 "uninstall"
+  applicationId: application.id,
   extraVarsJson: JSON.stringify(application.playbook.extraVars ?? {}),
   image: application.playbook.image,
   inventory: config.inventory,
-  playbookPath: `playbooks/sites/${application.site}/${action}.yaml`,
-  site: application.site,
+  playbookPath: `playbooks/sites/${application.playbook.site}/${action}.yaml`,
+  site: application.playbook.site,
   tag: application.playbook.tag,
 }
 ```
@@ -68,7 +69,7 @@ TaskType.ANSIBLE_PLAYBOOK_APPLY
 
 ### 并发保护
 
-服务层会先查询同一 `site` 是否存在 `PENDING` 或 `RUNNING` 的 playbook 任务。如果存在，则拒绝创建新任务并返回：
+服务层会先查询同一 `applicationId` 是否存在 `PENDING` 或 `RUNNING` 的 playbook 任务。如果存在，则拒绝创建新任务并返回：
 
 ```text
 应用正在部署或卸载中，请稍候
@@ -78,7 +79,7 @@ TaskType.ANSIBLE_PLAYBOOK_APPLY
 
 ### 部署任务摘要
 
-`getApplicationDetail(site)` 会附带 `deployTask`：
+`getApplicationDetail(appId)` 会附带 `deployTask`：
 
 ```ts
 type ApplicationDeployTaskSummary = {
@@ -103,17 +104,18 @@ type ApplicationDeployTaskSummary = {
 
 ## 应用配置
 
-应用部署读取 `data/config.json` 中的全局 `inventory` 和应用级 `playbook` 配置：
+应用部署读取 `data/app.config.json` 中的全局 `inventory` 和应用级 `playbook` 配置：
 
 ```json
 {
   "inventory": "stage-cluster",
   "applications": [
     {
-      "site": "sample-app",
+      "id": "sample-app-uat",
       "namespace": "sample-app-uat",
       "playbook": {
         "image": "harbor.36node.com/cyclops/cluster",
+        "site": "sample-app",
         "tag": "main",
         "extraVars": {
           "deploy": "uat",
@@ -128,8 +130,9 @@ type ApplicationDeployTaskSummary = {
 | 字段 | 说明 |
 | --- | --- |
 | `inventory` | 传给 ansible-playbook 的 inventory 名称，Runner 会拼成 `inventories/<inventory>` |
-| `applications[].site` | 应用唯一标识，同时决定 playbook 路径 |
+| `applications[].id` | 应用唯一标识，同时决定 Admin URL 路径 |
 | `applications[].playbook.image` | 包含 Ansible playbook 的 cluster 镜像 |
+| `applications[].playbook.site` | Ansible playbook 站点名，仅用于 runner 执行路径 |
 | `applications[].playbook.tag` | cluster 镜像 tag |
 | `applications[].playbook.extraVars` | 传给 `ansible-playbook --extra-vars` 的变量 |
 
@@ -147,7 +150,7 @@ type ApplicationDeployTaskSummary = {
 export const deployApplicationAction = createAction(
   async (input: DeployApplicationInput) => {
     const task = await deployApplication(input);
-    revalidatePath(applicationPath(input.site));
+    revalidatePath(applicationPath(input.appId));
     return task;
   }
 );
@@ -155,7 +158,7 @@ export const deployApplicationAction = createAction(
 export const redeployApplicationAction = createAction(
   async (input: DeployApplicationInput) => {
     const task = await redeployApplication(input);
-    revalidatePath(applicationPath(input.site));
+    revalidatePath(applicationPath(input.appId));
     return task;
   }
 );
@@ -163,7 +166,7 @@ export const redeployApplicationAction = createAction(
 export const uninstallApplicationAction = createAction(
   async (input: UninstallApplicationInput) => {
     const task = await uninstallApplication(input);
-    revalidatePath(applicationPath(input.site));
+    revalidatePath(applicationPath(input.appId));
     return task;
   }
 );
@@ -280,6 +283,7 @@ Runner 执行流程：
 | 参数 | 规则 |
 | --- | --- |
 | `action` | 必须是 `"deploy"` 或 `"uninstall"` |
+| `applicationId` | 非空字符串，用于 Cyclops 任务归属 |
 | `site` | 非空字符串 |
 | `image` | 非空字符串 |
 | `tag` | 非空字符串 |

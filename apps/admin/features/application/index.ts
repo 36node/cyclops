@@ -22,8 +22,8 @@ export function listApplications() {
   return listCyclopsApplications();
 }
 
-export function getApplicationDetail(site: string) {
-  return getCyclopsApplicationDetail(site);
+export function getApplicationDetail(appId: string) {
+  return getCyclopsApplicationDetail(appId);
 }
 
 export function getLatestApplicationDeployTask(

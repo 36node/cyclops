@@ -12,16 +12,16 @@
 
 ### Cyclops 配置文件
 
-配置文件路径由 `CYCLOPS_CONFIG_PATH` 指定：
+配置文件路径由 `CYCLOPS_APP_CONFIG_PATH` 指定：
 
 ```text
-CYCLOPS_CONFIG_PATH=data/config.json
+CYCLOPS_APP_CONFIG_PATH=data/app.config.json
 ```
 
-相对路径会基于当前进程的 `process.cwd()` 解析。默认路径为 `data/config.json`；当默认路径读取失败时，会兼容从 monorepo 根目录读取：
+相对路径会基于当前进程的 `process.cwd()` 解析。默认路径为 `data/app.config.json`；当默认路径读取失败时，会兼容从 monorepo 根目录读取：
 
 ```text
-apps/admin/data/config.json
+apps/admin/data/app.config.json
 ```
 
 配置结构：
@@ -31,11 +31,12 @@ apps/admin/data/config.json
   "inventory": "stage-cluster",
   "applications": [
     {
-      "site": "sample-app",
+      "id": "sample-app-uat",
       "name": "Sample App",
       "namespace": "sample-app-uat",
       "playbook": {
         "image": "harbor.36node.com/cyclops/cluster",
+        "site": "sample-app",
         "tag": "main",
         "extraVars": {
           "deploy": {
@@ -87,11 +88,12 @@ setCronJobApplicationServiceSuspended({ namespace, service, suspended })
 
 | 业务字段 | 来源 | 说明 |
 | --- | --- | --- |
-| `site` | 配置 `applications[].site` | 应用路由和查询标识 |
+| `id` | 配置 `applications[].id` | 应用路由和查询标识 |
 | `name` | 配置 `applications[].name` | 应用展示名称 |
 | `namespace` | 配置 `applications[].namespace` | Kubernetes namespace |
 | `playbook.image` | 配置 `applications[].playbook.image` | runner 要拉取的 Ansible playbook 镜像 |
 | `playbook.tag` | 配置 `applications[].playbook.tag` | playbook 镜像 tag |
+| `playbook.site` | 配置 `applications[].playbook.site` | Ansible playbook 站点名，仅用于 runner 执行路径 |
 | `playbook.extraVars` | 配置 `applications[].playbook.extraVars` | 传给 ansible-playbook 的额外变量 |
 | `services` | 配置 `applications[].services` | 客户可管理服务白名单 |
 | `service.name` | Kubernetes 资源名，缺失时用配置名 | 服务展示名称 |
@@ -143,7 +145,7 @@ setCronJobApplicationServiceSuspended({ namespace, service, suspended })
 
 ```ts
 listApplications(): Promise<ApplicationConfig[]>
-getApplicationDetail(site: string): Promise<ApplicationDetail | null>
+getApplicationDetail(appId: string): Promise<ApplicationDetail | null>
 deployApplication(input: DeployApplicationInput): Promise<Task>
 redeployApplication(input: DeployApplicationInput): Promise<Task>
 uninstallApplication(input: UninstallApplicationInput): Promise<Task>
@@ -153,11 +155,11 @@ enableCronJobApplicationService(input: ApplicationServiceActionInput): Promise<v
 disableCronJobApplicationService(input: ApplicationServiceActionInput): Promise<void>
 ```
 
-`site` 不存在时，`getApplicationDetail(site)` 返回 `null`，由 admin 页面转成 `notFound()`。
+`appId` 不存在时，`getApplicationDetail(appId)` 返回 `null`，由 admin 页面转成 `notFound()`。
 
-服务控制入口通过 `site + serviceName + serviceType` 查找配置中的服务白名单，只有配置内服务可以被操作。
+服务控制入口通过 `appId + serviceName + serviceType` 查找配置中的服务白名单，只有配置内服务可以被操作。
 
-`deployApplication()` / `redeployApplication()` / `uninstallApplication()` 只创建 `ANSIBLE_PLAYBOOK_APPLY` 任务，不直接执行 Ansible。任务参数包含 `action`、`site`、`inventory`、`playbookPath`、`image`、`tag` 和 `extraVarsJson`，由 runner 拉取 playbook 镜像后执行。
+`deployApplication()` / `redeployApplication()` / `uninstallApplication()` 只创建 `ANSIBLE_PLAYBOOK_APPLY` 任务，不直接执行 Ansible。任务参数包含 `action`、`applicationId`、`site`、`inventory`、`playbookPath`、`image`、`tag` 和 `extraVarsJson`，其中 `applicationId` 用于 Cyclops 任务归属，`site` 仅用于 runner 拉取 playbook 镜像后执行指定站点脚本。
 
 `getApplicationDetail()` 会附带当前应用最近的 playbook 任务摘要 `deployTask`：优先返回 `PENDING` / `RUNNING`，没有 active task 时仅返回最新 `ERROR`。该字段用于 admin 页面持续禁用部署 / 卸载按钮、区分任务 action 文案并触发一次性失败 toast，不改变 Kubernetes 部署态推导。
 
@@ -179,7 +181,7 @@ disableCronJobApplicationService(input: ApplicationServiceActionInput): Promise<
 | namespace 不存在 | 返回未部署应用详情（`isDeployed=false`） |
 | namespace 存在 | 应用 `isDeployed=true`，即使所有 Service 资源都不存在 |
 | 单个服务资源不存在 | 服务 `isDeployed=false`，状态为 `PENDING` |
-| 服务控制时 `site` 不存在 | 抛错，由 admin server action 转成结构化错误 |
+| 服务控制时 `appId` 不存在 | 抛错，由 admin server action 转成结构化错误 |
 | 服务控制时服务不在配置白名单内 | 抛错，由 admin server action 转成结构化错误 |
 | 对不支持的类型执行控制动作 | 抛错，由 admin server action 转成结构化错误 |
 | Kubernetes 鉴权 / 网络 / 证书错误 | 继续抛出，不吞掉真实错误 |
@@ -188,9 +190,9 @@ disableCronJobApplicationService(input: ApplicationServiceActionInput): Promise<
 
 | 动作 | 行为 | 说明 |
 | --- | --- | --- |
-| 部署应用 | 创建 `ANSIBLE_PLAYBOOK_APPLY` 任务 | `action` 固定为 `deploy`，playbook 路径约定为 `playbooks/sites/${site}/deploy.yaml` |
-| 重新部署应用 | 创建同类型任务 | 依赖 playbook 可重入；业务层阻止同一 site 的 PENDING/RUNNING playbook 任务重复提交 |
-| 卸载应用 | 创建同类型任务 | `action` 固定为 `uninstall`，playbook 路径约定为 `playbooks/sites/${site}/uninstall.yaml`；创建前校验 namespace 存在 |
+| 部署应用 | 创建 `ANSIBLE_PLAYBOOK_APPLY` 任务 | `action` 固定为 `deploy`，playbook 路径约定为 `playbooks/sites/${application.playbook.site}/deploy.yaml` |
+| 重新部署应用 | 创建同类型任务 | 依赖 playbook 可重入；业务层阻止同一 `applicationId` 的 PENDING/RUNNING playbook 任务重复提交 |
+| 卸载应用 | 创建同类型任务 | `action` 固定为 `uninstall`，playbook 路径约定为 `playbooks/sites/${application.playbook.site}/uninstall.yaml`；创建前校验 namespace 存在 |
 
 ### 非本模块职责
 

@@ -15,13 +15,12 @@ datasource db {
 // 应用 Webhook
 // ============================================
 
-/// 应用 web-hook token 持久化（每个 site 仅一条有效记录）
+/// 应用 web-hook token 持久化（每个 applicationId 仅一条有效记录）
 model ApplicationHook {
-  id        String   @id @default(cuid())
-  site      String   @unique /// 应用 site 标识，与 data/config.json 中 application.site 一致
-  token     String   @unique /// 当前有效 hook token，格式 wht-<site>-<secret>
-  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
-  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz
+  applicationId String   @id /// 应用 id 标识，与 data/app.config.json 中 application.id 一致
+  token         String   @unique /// 当前有效 hook token，格式 wht-<applicationId>-<secret>
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt     DateTime @updatedAt @map("updated_at") @db.Timestamptz
 }
 
 // ============================================

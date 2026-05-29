@@ -24,29 +24,29 @@ type ApplicationPageProps = {
 };
 
 async function resolveLatestDeployTaskId(
-  site: string,
+  appId: string,
   deployTask?: ApplicationDeployTaskSummary
 ): Promise<string | null> {
   if (deployTask && deployTask.action !== "uninstall") {
     return deployTask.id;
   }
 
-  const latestTask = await getLatestApplicationDeployTask(site);
+  const latestTask = await getLatestApplicationDeployTask(appId);
   return latestTask?.id ?? null;
 }
 
 export default async function ApplicationPage({
   params,
 }: ApplicationPageProps) {
-  const { appId: site } = await params;
-  const application = await getApplicationDetail(site);
+  const { appId } = await params;
+  const application = await getApplicationDetail(appId);
 
   if (!application) {
     notFound();
   }
 
   const latestTaskId = await resolveLatestDeployTaskId(
-    site,
+    appId,
     application.deployTask
   );
   const hasActivePlaybookTask = isActivePlaybookTask(application.deployTask);
@@ -59,8 +59,8 @@ export default async function ApplicationPage({
       <AutoRefresh intervalMs={env.APPLICATION_REFRESH_MS} />
       <ApplicationDeployLogsAutoOpen />
       <ApplicationDeployLogsDialog
+        appId={application.id}
         applicationName={application.name}
-        site={application.site}
       />
       {showEmptyState ? (
         <ApplicationEmptyState application={application} />

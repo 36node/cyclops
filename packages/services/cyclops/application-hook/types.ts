@@ -4,7 +4,7 @@ import type { Task } from "../db";
 export type { ApplicationHook } from "../db";
 
 export type ApplicationHookSummary = {
-  site: string;
+  applicationId: string;
   token: string;
 };
 

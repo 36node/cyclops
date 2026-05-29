@@ -2,11 +2,13 @@
   "inventory": "stage-cluster",
   "applications": [
     {
-      "site": "sample-app",
+      "id": "sample-app-uat",
+      "namespace": "sample-app-uat",
       "name": "Sample App",
       "playbook": {
         "image": "harbor.36node.com/cyclops/cluster",
         "tag": "main",
+        "site": "sample-app",
         "extraVars": {
           "deploy": {
             "default": "uat",
@@ -150,7 +152,6 @@
           }
         }
       },
-      "namespace": "sample-app-uat",
       "services": [
         {
           "type": "Deployment",
@@ -179,11 +180,13 @@
       ]
     },
     {
-      "site": "sample-app-next",
+      "id": "sample-app-next-uat",
+      "namespace": "sample-app-next-uat",
       "name": "Sample App Next",
       "playbook": {
         "image": "harbor.36node.com/cyclops/cluster",
         "tag": "main",
+        "site": "sample-app-next",
         "extraVars": {
           "deploy": {
             "default": "uat",
@@ -206,7 +209,6 @@
           }
         }
       },
-      "namespace": "sample-app-next-uat",
       "services": [
         {
           "type": "Deployment",

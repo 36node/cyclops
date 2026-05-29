@@ -23,7 +23,7 @@ export function ApplicationEmptyState({
         <Link
           aria-label="应用设置"
           className="text-muted-foreground hover:text-foreground"
-          href={`/applications/${application.site}/settings/variables`}
+          href={`/applications/${application.id}/settings/variables`}
         >
           <SettingsIcon className="size-4" />
         </Link>
@@ -39,11 +39,11 @@ export function ApplicationEmptyState({
           </p>
           <div className="mt-6 flex w-full flex-col gap-4">
             <ApplicationDeployButton
+              appId={application.id}
               applicationName={application.name}
               className="h-9 w-full"
               deployTask={application.deployTask}
               mode="deploy"
-              site={application.site}
             />
             <Button
               asChild
@@ -51,9 +51,7 @@ export function ApplicationEmptyState({
               type="button"
               variant="outline"
             >
-              <Link
-                href={`/applications/${application.site}/settings/variables`}
-              >
+              <Link href={`/applications/${application.id}/settings/variables`}>
                 配置应用
               </Link>
             </Button>

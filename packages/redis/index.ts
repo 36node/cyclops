@@ -1,8 +1,8 @@
 import IORedis, { type Redis } from "ioredis";
 
-import { env } from "../env";
-
 let clientSingleton: Redis | undefined;
+
+const redisUrl = process.env.REDIS_URL ?? "redis://localhost:6379";
 
 export const REDIS_CONNECT_TIMEOUT_MS = 3000;
 export const REDIS_COMMAND_TIMEOUT_MS = 2000;
@@ -23,7 +23,7 @@ const getErrorMessage = (error: unknown): string =>
  */
 export function getRedisClient(): Redis {
   if (!clientSingleton || clientSingleton.status === "end") {
-    clientSingleton = new IORedis(env.REDIS_URL, {
+    clientSingleton = new IORedis(redisUrl, {
       commandTimeout: REDIS_COMMAND_TIMEOUT_MS,
       connectTimeout: REDIS_CONNECT_TIMEOUT_MS,
       keepAlive: 30_000,

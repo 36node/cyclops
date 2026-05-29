@@ -66,7 +66,7 @@ export async function getRoutes(): Promise<RouteItem[]> {
         ...route,
         children: applications.map((application) => ({
           title: application.name,
-          href: `/applications/${application.site}`,
+          href: `/applications/${application.id}`,
         })),
       };
     });
