@@ -1,0 +1,43 @@
+{
+  "streams": [
+    {
+      "id": "example",
+      "topic": "topic-test/+/123",
+      "keyFields": [
+        {
+          "label": "业务 ID",
+          "path": "id",
+          "searchable": true
+        },
+        {
+          "label": "状态",
+          "path": "status",
+          "searchable": true
+        }
+      ],
+      "summaryFields": ["type", "message"]
+    },
+    {
+      "id": "heartbeat",
+      "topic": "cyclops-test/#",
+      "keyFields": [
+        {
+          "label": "类型",
+          "path": "type",
+          "searchable": true
+        },
+        {
+          "label": "服务",
+          "path": "producer.service",
+          "searchable": true
+        },
+        {
+          "label": "实例",
+          "path": "producer.instance",
+          "searchable": true
+        }
+      ],
+      "summaryFields": ["type", "msg"]
+    }
+  ]
+}
