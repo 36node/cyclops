@@ -46,7 +46,7 @@ const staticRoutes: RouteItem[] = [
 
 export async function getRoutes(): Promise<RouteItem[]> {
   const applications = await listApplications();
-  const showTools = checkMessageStreams();
+  const showTools = await checkMessageStreams();
 
   return staticRoutes
     .filter((route) => {

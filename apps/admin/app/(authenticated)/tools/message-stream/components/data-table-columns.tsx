@@ -43,7 +43,10 @@ export const columns = [
       </span>
     ),
     meta: { displayName: "最新采集时间" },
-    cell: ({ getValue }) => ymdhms(new Date(getValue())),
+    cell: ({ getValue }) => {
+      const value = getValue();
+      return value ? ymdhms(new Date(value)) : "--";
+    },
     enableHiding: true,
   }),
   columnHelper.display({

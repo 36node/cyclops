@@ -11,10 +11,7 @@ export const metadata: Metadata = {
 };
 
 export default async function MessagePage() {
-  const topics = env.MQTT_TOPICS.split(";")
-    .map((t) => t.trim())
-    .filter((t) => t);
-  const messageStreams = await listMessageStreams(topics, env.NAMESPACE);
+  const messageStreams = await listMessageStreams(env.NAMESPACE);
 
   return (
     <>
