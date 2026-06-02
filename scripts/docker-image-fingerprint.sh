@@ -140,7 +140,8 @@ db_sha="$(
     "packages/db/Dockerfile" \
     "packages/db/prisma" \
     "packages/db/prisma.config.ts" \
-    "packages/db/package.json"
+    "packages/db/package.json" \
+    "packages/db/studio-proxy.ts"
 )"
 
 mqtt_sub_sha="$(
