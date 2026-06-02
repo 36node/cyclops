@@ -1,4 +1,4 @@
-ARG BASE_IMAGE=harbor.36node.com/common/node:22-alpine3.23
+ARG BASE_IMAGE=python:3.12-alpine
 FROM ${BASE_IMAGE}
 
 ARG PYTHON_VERSION_MIN=3.12
