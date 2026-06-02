@@ -13,7 +13,7 @@ export async function harborFetch<T>(
   path: string,
   init?: RequestInit
 ): Promise<T> {
-  const url = `${env.HARBOR_BASE_URL}${path}`;
+  const url = `${env.HARBOR_ENDPOINT}${path}`;
   const response = await fetch(url, {
     ...init,
     headers: buildAuthHeaders(init?.headers),
@@ -36,7 +36,7 @@ export async function harborFetchOrNull<T>(
   path: string,
   init?: RequestInit
 ): Promise<T | null> {
-  const url = `${env.HARBOR_BASE_URL}${path}`;
+  const url = `${env.HARBOR_ENDPOINT}${path}`;
   const response = await fetch(url, {
     ...init,
     headers: buildAuthHeaders(init?.headers),
@@ -59,7 +59,7 @@ export async function harborFetchPaged<T>(
   path: string,
   init?: RequestInit
 ): Promise<{ data: T[]; total: number }> {
-  const url = `${env.HARBOR_BASE_URL}${path}`;
+  const url = `${env.HARBOR_ENDPOINT}${path}`;
   const response = await fetch(url, {
     ...init,
     headers: buildAuthHeaders(init?.headers),
@@ -77,7 +77,7 @@ export async function harborFetchPaged<T>(
 }
 
 export async function harborDelete(path: string): Promise<void> {
-  const url = `${env.HARBOR_BASE_URL}${path}`;
+  const url = `${env.HARBOR_ENDPOINT}${path}`;
   const response = await fetch(url, {
     headers: buildAuthHeaders(),
     method: "DELETE",

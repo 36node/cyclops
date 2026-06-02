@@ -2,6 +2,10 @@
 
 基于 [next-forge](https://github.com/haydenbleasel/next-forge) 构建的 pnpm + Turborepo Monorepo 项目。
 
+## 安装部署
+
+准备将 Cyclops 发布到用户 Kubernetes 集群时，请参考 [Cyclops 安装部署指南](./docs/installation.md)。该文档按功能说明外部依赖、Prometheus 指标要求、运行时组件和部署验证步骤。
+
 ## 快速开始
 
 ### 环境要求
