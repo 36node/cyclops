@@ -93,14 +93,7 @@ docker build --platform linux/arm64 \
   -t harbor.36node.com/cyclops/cluster:dev .
 ```
 
-如果本地账号不能拉取默认的 Harbor 基础镜像，可以仅在本地调试时覆盖基础镜像：
-
-```shell
-docker build --platform linux/arm64 \
-  --build-arg TARGETARCH=arm64 \
-  --build-arg BASE_IMAGE=python:3.12-alpine \
-  -t harbor.36node.com/cyclops/cluster:dev .
-```
+Dockerfile 默认使用 `python:3.12-alpine` 作为基础镜像。若需要在 CI 或本地调试时切换到内部镜像，可以覆盖 `BASE_IMAGE`。
 
 也可以通过仓库根目录的 Bake target 构建。若仍在 `fixtures/sample-app-cluster` 目录内，可用子 shell 回到仓库根目录：
 
