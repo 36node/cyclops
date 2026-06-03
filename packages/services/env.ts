@@ -3,7 +3,9 @@ import z from "zod";
 
 export const env = createEnv({
   server: {
-    PROMETHEUS_ENDPOINT: z.url().default("http://192.0.2.111:9090"),
+    PROMETHEUS_ENDPOINT: z
+      .url()
+      .default("http://prometheus-kube-prometheus-prometheus.monitoring:9090"),
     PROMETHEUS_TIMEOUT_MS: z.coerce.number().int().positive().default(5000),
     REDIS_URL: z.url().default("redis://localhost:6379"),
     STARGATE_ENDPOINT: z.url().default("https://auth.cyclops-uat.36node.com"),
