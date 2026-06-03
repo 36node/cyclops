@@ -41,7 +41,9 @@ export const env = createEnv({
     PASSWORD_RSA_PUBLIC_KEY_PATH: z.string().optional(),
     PASSWORD_RSA_PRIVATE_KEY: z.string().default(DEV_PASSWORD_RSA_PRIVATE_KEY),
     PASSWORD_RSA_PUBLIC_KEY: z.string().default(DEV_PASSWORD_RSA_PUBLIC_KEY),
-    PROMETHEUS_ENDPOINT: z.url().default("http://192.168.198.111:9090"),
+    PROMETHEUS_ENDPOINT: z
+      .url()
+      .default("http://prometheus-kube-prometheus-prometheus.monitoring:9090"),
     PROMETHEUS_TIMEOUT_MS: z.coerce.number().int().positive().default(5000),
     STORAGE_MONITORING_REFRESH_MS: z.coerce
       .number()
