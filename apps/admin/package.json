@@ -4,10 +4,10 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "next dev -p 3000",
-    "build": "NODE_ENV=production next build",
-    "build:ci": "next build --experimental-build-mode compile",
-    "start": "next start",
+    "dev": "NODE_OPTIONS='--require dotenv/config' __NEXT_PROCESSED_ENV=true next dev -p 3000",
+    "build": "NODE_OPTIONS='--require dotenv/config' __NEXT_PROCESSED_ENV=true NODE_ENV=production next build",
+    "build:ci": "NODE_OPTIONS='--require dotenv/config' __NEXT_PROCESSED_ENV=true next build --experimental-build-mode compile",
+    "start": "NODE_OPTIONS='--require dotenv/config' __NEXT_PROCESSED_ENV=true next start",
     "analyze": "ANALYZE=true npm run build",
     "clean": "git clean -xdf .cache .turbo dist node_modules",
     "typecheck": "tsc -p tsconfig.json --noEmit"

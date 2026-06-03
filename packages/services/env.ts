@@ -12,7 +12,13 @@ export const env = createEnv({
     STARGATE_JWT_SECRET: z.string().default("abcdefg"),
     HARBOR_ENDPOINT: z.url().default("https://harbor.36node.com/api/v2.0"),
     HARBOR_HOST: z.string().default("harbor.36node.com"),
-    HARBOR_USERNAME: z.string().default("robot$cyclops-test-deployer"),
+    HARBOR_USERNAME: z
+      .string()
+      .regex(/^robot\$.+$/, {
+        message:
+          'HARBOR_USERNAME must be a Harbor robot username like "robot$name".',
+      })
+      .default("robot$cyclops-test-deployer"),
     HARBOR_PASSWORD: z.string().optional(),
     KUBERNETES_CONTEXT: z.string().optional(),
     KUBERNETES_KUBECONFIG_PATH: z.string().optional(),
@@ -20,6 +26,9 @@ export const env = createEnv({
     LOKI_TIMEOUT_MS: z.coerce.number().int().positive().default(15_000),
     LOKI_BASIC_AUTH: z.string().optional(),
     CYCLOPS_APP_CONFIG_PATH: z.string().default("data/app.config.json"),
+    CYCLOPS_CONTAINER_REGISTRY_CONFIG_PATH: z
+      .string()
+      .default("data/container-registry.config.json"),
     CYCLOPS_MESSAGE_STREAM_CONFIG_PATH: z
       .string()
       .default("data/message-stream.config.json"),
@@ -48,6 +57,8 @@ export const env = createEnv({
     LOKI_TIMEOUT_MS: process.env.LOKI_TIMEOUT_MS,
     LOKI_BASIC_AUTH: process.env.LOKI_BASIC_AUTH,
     CYCLOPS_APP_CONFIG_PATH: process.env.CYCLOPS_APP_CONFIG_PATH,
+    CYCLOPS_CONTAINER_REGISTRY_CONFIG_PATH:
+      process.env.CYCLOPS_CONTAINER_REGISTRY_CONFIG_PATH,
     CYCLOPS_MESSAGE_STREAM_CONFIG_PATH:
       process.env.CYCLOPS_MESSAGE_STREAM_CONFIG_PATH,
     TEST_HARNESS_ENABLED: process.env.TEST_HARNESS_ENABLED,

@@ -1,7 +1,6 @@
 "use client";
 
 import { ymdhms } from "@repo/lib/lang";
-import type { Tag } from "@repo/services/container";
 import {
   Button,
   Checkbox,
@@ -20,6 +19,7 @@ import { useRouter } from "next/navigation";
 import { type ReactNode, useCallback, useEffect, useState } from "react";
 
 import { deleteTagsAction, listTagsAction } from "./action";
+import type { Tag } from "./types";
 
 const MAX_SHOW = 7;
 

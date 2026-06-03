@@ -1,4 +1,5 @@
 import type { Query } from "../types";
+import { isConfiguredProject } from "./config";
 import type { Artifact, HarborArtifact, Tag } from "./types";
 import {
   harborDelete,
@@ -39,6 +40,10 @@ export async function listArtifacts(
   repoName: string,
   query: Query
 ): Promise<Artifact[]> {
+  if (!(await isConfiguredProject(projectName))) {
+    return [];
+  }
+
   const data = await fetchArtifacts(projectName, repoName, query);
   return data.map(toArtifact);
 }
@@ -54,6 +59,10 @@ export async function listTags(
   repoName: string,
   query: Query
 ): Promise<Tag[]> {
+  if (!(await isConfiguredProject(projectName))) {
+    return [];
+  }
+
   const data = await fetchArtifacts(projectName, repoName, query);
   return data.flatMap((a) =>
     a.tags?.length
@@ -85,6 +94,10 @@ export async function deleteTag(
   reference: string,
   tagName: string
 ): Promise<void> {
+  if (!(await isConfiguredProject(projectName))) {
+    return;
+  }
+
   const encodedRepoName = encodeURIComponent(repoName);
   const encodedReference = encodeURIComponent(reference);
   const encodedTagName = encodeURIComponent(tagName);
@@ -105,6 +118,10 @@ export async function getArtifact(
   repoName: string,
   reference: string
 ): Promise<Artifact | null> {
+  if (!(await isConfiguredProject(projectName))) {
+    return null;
+  }
+
   const encodedRepoName = encodeURIComponent(repoName);
   const encodedReference = encodeURIComponent(reference);
 
@@ -124,6 +141,10 @@ export async function deleteArtifact(
   repoName: string,
   reference: string
 ): Promise<void> {
+  if (!(await isConfiguredProject(projectName))) {
+    return;
+  }
+
   const encodedRepoName = encodeURIComponent(repoName);
   const encodedReference = encodeURIComponent(reference);
 
@@ -142,6 +163,10 @@ export async function listUntaggedDigests(
   projectName: string,
   repoName: string
 ): Promise<string[]> {
+  if (!(await isConfiguredProject(projectName))) {
+    return [];
+  }
+
   const encodedRepoName = encodeURIComponent(repoName);
   const pageSize = 100;
   const digests: string[] = [];

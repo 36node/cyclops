@@ -1,5 +1,6 @@
 import { normalizePagination } from "../pagination";
 import { listArtifacts } from "./artifact";
+import { isConfiguredProject } from "./config";
 import type {
   HarborArtifact,
   HarborRepo,
@@ -22,6 +23,13 @@ export async function listRepos(
   projectName: string,
   query: ListRepoQuery
 ): Promise<Paged<Repo>> {
+  if (!(await isConfiguredProject(projectName))) {
+    return {
+      data: [],
+      total: 0,
+    };
+  }
+
   const { name } = query;
   const { page, limit } = normalizePagination(query);
 
@@ -61,6 +69,10 @@ export async function deleteRepo(
   projectName: string,
   repoName: string
 ): Promise<void> {
+  if (!(await isConfiguredProject(projectName))) {
+    return;
+  }
+
   const encodedRepoName = encodeURIComponent(repoName);
   await harborDelete(
     `/projects/${projectName}/repositories/${encodedRepoName}`
@@ -75,6 +87,10 @@ export async function hasAnyTag(
   projectName: string,
   repoName: string
 ): Promise<boolean> {
+  if (!(await isConfiguredProject(projectName))) {
+    return false;
+  }
+
   const encodedRepoName = encodeURIComponent(repoName);
   const pageSize = 100;
   let page = 1;

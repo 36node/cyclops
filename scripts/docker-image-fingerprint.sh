@@ -131,6 +131,7 @@ runner_sha="$(
   fingerprint \
     "apps/runner/Dockerfile" \
     "apps/runner/package.json" \
+    "apps/runner/data" \
     "apps/runner/dist" \
     "packages/db/generated"
 )"

@@ -1,7 +1,11 @@
 import { readdir, stat, unlink } from "node:fs/promises";
 import { join } from "node:path";
 
-import { deleteArtifact, listUntaggedDigests } from "@repo/services/container";
+import {
+  deleteArtifact,
+  isConfiguredProject,
+  listUntaggedDigests,
+} from "@repo/services/container";
 
 import { dockerLogin, spawnDocker } from "./docker";
 
@@ -86,6 +90,10 @@ export async function handleContainerImagePush(
   logFn: (msg: string) => Promise<void>
 ): Promise<void> {
   const { projectName, imageName, tag, fileName } = parameters;
+  if (!(await isConfiguredProject(projectName))) {
+    throw new Error("项目不存在或不在当前仓库配置中");
+  }
+
   const registry = HARBOR_HOST;
   const filePath = join(SHARE_PATH, fileName);
   const targetImage = `${registry}/${projectName}/${imageName}:${tag}`;

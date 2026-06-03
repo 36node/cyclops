@@ -5,12 +5,12 @@ import {
   DataTableResetButton,
   DataTableViewOptions,
 } from "@repo/next-table";
-import type { Project } from "@repo/services/container";
 import { SearchInput } from "@repo/ui";
 import type { Table } from "@tanstack/react-table";
 import { useState } from "react";
 
 import { ProjectTypeFilter } from "@/features/container/project-type-filter";
+import type { Project } from "@/features/container/types";
 
 type DataTableToolbarProps = {
   table: Table<Project>;

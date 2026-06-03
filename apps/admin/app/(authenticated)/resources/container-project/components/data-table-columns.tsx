@@ -2,9 +2,10 @@
 
 import { ymdhms } from "@repo/lib/lang";
 import { type ColumnDef, createColumnHelper } from "@repo/next-table";
-import type { Project } from "@repo/services/container";
-import { ContainerProjectType } from "@repo/services/container";
 import { DetailLink } from "@repo/ui";
+
+import { ContainerProjectType } from "@/features/container/constants";
+import type { Project } from "@/features/container/types";
 
 const columnHelper = createColumnHelper<Project>();
 

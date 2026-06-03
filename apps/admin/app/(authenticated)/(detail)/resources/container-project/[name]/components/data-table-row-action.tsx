@@ -1,10 +1,10 @@
 "use client";
 
-import type { Repo } from "@repo/services/container";
 import type { Row } from "@tanstack/react-table";
 import { useState } from "react";
 
 import { HistoryImageDialog } from "@/features/container/history-image-dialog";
+import type { Repo } from "@/features/container/types";
 
 type DataTableRowActionsProps = {
   row: Row<Repo>;

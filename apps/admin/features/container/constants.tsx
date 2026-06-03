@@ -1,4 +1,7 @@
-import { ContainerProjectType } from "@repo/services/container";
+export const ContainerProjectType = {
+  PROJECT: "Project",
+  PROXY_CACHE: "Proxy cache",
+};
 
 /** 项目类型标签 */
 export const projectTypeOptions = [

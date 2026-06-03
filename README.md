@@ -23,6 +23,9 @@ pnpm install
 安装完成后会自动执行 `scripts/setup-env.sh`：如果根目录没有 `.env`，
 会从 `.env.example` 复制一份；随后把根目录 `.env` 软链到各个 workspace
 应用目录，方便 Next.js 和其他 app 从自己的工作目录读取同一份环境变量。
+Admin 的 npm scripts 会通过 `dotenv/config` 预加载当前工作目录下的 `.env`；
+因此本地运行 Admin 时实际读取的是 `apps/admin/.env`，也就是指向根目录
+`.env` 的软链接。
 随后会执行 `scripts/generate-password-rsa-keys.sh`，在本地缺少登录密码
 RSA 密钥时生成 `.secrets/password-rsa/` 下的 PEM 文件。
 
@@ -248,6 +251,13 @@ PASSWORD_RSA_PUBLIC_KEY_PATH=../../.secrets/password-rsa/password_rsa_public_key
 `packages/*/.env`。因此 Admin、Runner、mqtt-subscriber、mqtt-producer 等 workspace app 启动时，会从自己的
 工作目录读取同一份环境变量；上面的 `../../.secrets/...` 路径是从这些
 workspace 目录回到仓库根目录。
+Admin 的 `dev` / `build` / `build:ci` / `start` 脚本会设置
+`__NEXT_PROCESSED_ENV=true`，并用 `dotenv/config` 显式加载 `.env`，避免跳过
+Next.js 内置 env 处理后丢失 `HARBOR_USERNAME` 等服务端变量，同时禁用 Next.js
+内置的 env expansion。
+`HARBOR_USERNAME` 必须符合 `robot$...` 格式；这个校验是
+有意保留的，如果 `__NEXT_PROCESSED_ENV` workaround 失效，Next.js env expansion
+可能把 `$...` 当作变量展开，导致 Admin 启动时报出格式错误，便于尽早发现配置加载问题。
 
 也可以指定输出目录：
 

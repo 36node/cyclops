@@ -17,6 +17,28 @@ Authorization: Basic xxxxxxxxxxxxxxxxxxxx
 
 **注意：** Harbor API `page_size` 最大为 100。目前只取100条即可。
 
+### Cyclops 项目配置
+
+仓库项目展示与操作会先读取 Cyclops 容器仓库配置：
+
+```text
+CYCLOPS_CONTAINER_REGISTRY_CONFIG_PATH=data/container-registry.config.json
+```
+
+默认开发路径为 `apps/admin/data/container-registry.config.json`。配置格式：
+
+```json
+{
+  "projects": [
+    {
+      "name": "cyclops-test"
+    }
+  ]
+}
+```
+
+Harbor 凭据决定后端账号能访问哪些项目，Cyclops 配置决定管理界面实际暴露哪些项目。项目列表会取两者交集；未配置项目的仓库、artifact、tag 读取返回空结果。面向页面的 tag 删除 action 会在项目未配置时返回错误，不会调用 Harbor；底层删除 helper 对未配置项目保持 no-op，避免绕过配置访问 Harbor。
+
 ---
 
 ## 字段映射
