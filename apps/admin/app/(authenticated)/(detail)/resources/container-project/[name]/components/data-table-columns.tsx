@@ -2,8 +2,8 @@
 
 import { ymdhms } from "@repo/lib/lang";
 import { type ColumnDef, createColumnHelper } from "@repo/next-table";
-import type { Repo } from "@repo/services/container";
 
+import type { Repo } from "@/features/container/types";
 import { DataTableRowActions } from "./data-table-row-action";
 
 const columnHelper = createColumnHelper<Repo>();

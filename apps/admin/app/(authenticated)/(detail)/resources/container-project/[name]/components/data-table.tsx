@@ -5,10 +5,10 @@ import {
   type DataTableMoreButtonProps,
   useDataTableSearch,
 } from "@repo/next-table";
-import type { Repo } from "@repo/services/container";
 import { useRouter } from "next/navigation";
 import { useCallback, useTransition } from "react";
 
+import type { Repo } from "@/features/container/types";
 import { columns } from "./data-table-columns";
 import { DataTableToolbar } from "./data-table-toolbar";
 import { searchSchema } from "./schema";

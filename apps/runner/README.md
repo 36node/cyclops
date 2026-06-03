@@ -12,7 +12,10 @@ Runtime configuration:
 HARBOR_HOST=harbor.36node.com
 HARBOR_USERNAME=robot$example
 HARBOR_PASSWORD=...
+CYCLOPS_CONTAINER_REGISTRY_CONFIG_PATH=data/container-registry.config.json
 ```
+
+The runner uses its own `data/container-registry.config.json` to validate image push tasks before running Docker commands. This file should include only projects that the runner is allowed to push to; for example, the runner config excludes proxy/cache projects such as `docker-io`.
 
 By default, the runner reads the kubeconfig from `RUNNER_KUBECONFIG_SOURCE`, then `KUBERNETES_KUBECONFIG_PATH`, then `/run/secrets/cyclops-kubeconfig/kubeconfig`. Mount the `cyclops-kubeconfig` secret into the runner container as read-only, and set `KUBERNETES_KUBECONFIG_PATH` or `RUNNER_KUBECONFIG_SOURCE` when the environment uses a different mount path.
 

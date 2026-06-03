@@ -8,6 +8,7 @@ import {
   deleteTag,
   getArtifact,
   hasAnyTag,
+  isConfiguredProject,
   listProjects,
   listTags,
   listUntaggedDigests,
@@ -122,6 +123,10 @@ export async function listTagsAction(
   query: Query
 ) {
   const tags = await listTags(projectName, repoName, query);
+  if (tags.length === 0) {
+    return [];
+  }
+
   const image = `${process.env.HARBOR_HOST ?? "harbor.36node.com"}/${projectName}/${repoName}`;
   const refCounts = await getPlaybookImageTagRefCounts({
     image,
@@ -140,6 +145,10 @@ export async function deleteTagsAction(
 ): Promise<DeleteTagsResult> {
   if (!(projectName && repoShortName)) {
     throw new Error("项目名或仓库名不能为空");
+  }
+
+  if (!(await isConfiguredProject(projectName))) {
+    throw new Error("项目不存在或不在当前仓库配置中");
   }
 
   const result: DeleteTagsResult = {
@@ -207,6 +216,10 @@ export async function listProjectOptionsAction(): Promise<ProjectOption[]> {
 
 export const createPushImageTaskAction = createAction(
   async (data: PushImageInput) => {
+    if (!(await isConfiguredProject(data.projectName))) {
+      throw new Error("项目不存在或不在当前仓库配置中");
+    }
+
     const payload = {
       jobId: "", // 先置空
       type: TaskType.CONTAINER_IMAGE_PUSH,

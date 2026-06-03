@@ -1,3 +1,4 @@
+import { listConfiguredProjects } from "./config";
 import { ContainerProjectType } from "./constants";
 import type { HarborProject, Project, ProjectType } from "./types";
 import { harborFetch } from "./utils";
@@ -17,6 +18,15 @@ function toProject(raw: HarborProject): Project {
 }
 
 export async function listProjects(): Promise<Project[]> {
-  const data = await harborFetch<HarborProject[]>(LIST_PROJECTS_URL);
-  return data.map(toProject);
+  const [data, configuredProjects] = await Promise.all([
+    harborFetch<HarborProject[]>(LIST_PROJECTS_URL),
+    listConfiguredProjects(),
+  ]);
+  const configuredProjectNames = new Set(
+    configuredProjects.map((project) => project.name)
+  );
+
+  return data
+    .filter((project) => configuredProjectNames.has(project.name))
+    .map(toProject);
 }

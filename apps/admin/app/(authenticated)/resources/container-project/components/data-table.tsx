@@ -1,10 +1,10 @@
 "use client";
 
 import { DataTable } from "@repo/next-table";
-import type { Project } from "@repo/services/container";
 import { useRouter } from "next/navigation";
 import { useTransition } from "react";
 
+import type { Project } from "@/features/container/types";
 import { columns } from "./data-table-columns";
 import { DataTableToolbar } from "./data-table-toolbar";
 

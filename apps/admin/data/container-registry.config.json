@@ -1,0 +1,10 @@
+{
+  "projects": [
+    {
+      "name": "cyclops-test"
+    },
+    {
+      "name": "docker-io"
+    }
+  ]
+}

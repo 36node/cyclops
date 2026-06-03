@@ -1,13 +1,13 @@
 "use client";
 
 import { DataTableRefreshButton, DataTableViewOptions } from "@repo/next-table";
-import type { Repo } from "@repo/services/container";
 import { Button, SearchInput } from "@repo/ui";
 import type { Table } from "@tanstack/react-table";
 import { BookUp2Icon } from "lucide-react";
 import { useState } from "react";
 
 import { PushImageDialog } from "@/features/container/push-image-dialog";
+import type { Repo } from "@/features/container/types";
 
 type DataTableToolbarProps = {
   projectName: string;
