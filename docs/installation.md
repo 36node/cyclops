@@ -123,9 +123,8 @@ GET <PROMETHEUS_ENDPOINT>/api/v1/rules
 | `HARBOR_ENDPOINT` | `admin` | Harbor API 地址，例如 `https://harbor.example.com/api/v2.0`。 |
 | `HARBOR_HOST` | `admin`、`runner` | 镜像 registry host，例如 `harbor.example.com`。 |
 | `HARBOR_USERNAME` / `HARBOR_PASSWORD` | `admin`、`runner` | Harbor 访问凭据。 |
-| `KUBERNETES_KUBECONFIG_PATH` | `admin`、`runner` | kubeconfig 文件路径；`admin` 用于集群状态读取，`runner` 可复用。 |
-| `RUNNER_KUBECONFIG_SOURCE` | `runner` | runner 专用 kubeconfig 文件路径，优先级高于 `KUBERNETES_KUBECONFIG_PATH`。 |
-| `RUNNER_ANSIBLE_VAULT_PASSWORD_SOURCE` | `runner` | 可选，Ansible Vault password 文件路径。 |
+| `KUBERNETES_KUBECONFIG_PATH` | `admin`、`runner` | kubeconfig 文件路径，默认 `data/kube_config.placeholder`；`admin` 用于集群状态读取，`runner` 会复制到 cluster 容器并设置 `KUBECONFIG`。 |
+| `RUNNER_ANSIBLE_VAULT_PASSWORD_FILE` | `runner` | Ansible Vault password 文件路径，默认 `data/vault_pass.placeholder`。Runner 会复制到 cluster 容器并设置 `ANSIBLE_VAULT_PASSWORD_FILE`。 |
 | `CYCLOPS_APP_CONFIG_PATH` | `admin` | 应用配置文件路径，默认 `data/app.config.json`。 |
 | `PROMETHEUS_ENDPOINT` | `admin` | Prometheus HTTP 地址，启用监控功能时配置。 |
 | `LOKI_ENDPOINT` / `LOKI_BASIC_AUTH` | `admin`、`mqtt-subscriber` | Loki 查询和写入配置。 |
@@ -183,7 +182,7 @@ stringData:
     -----END PUBLIC KEY-----
 ```
 
-`runner` 需要可读的 kubeconfig。默认路径是 `/run/secrets/cyclops-kubeconfig/kubeconfig`：
+`admin` 和 `runner` 默认使用镜像内置的 `data/kube_config.placeholder`。需要访问真实集群时，准备 kubeconfig Secret，并通过 `KUBERNETES_KUBECONFIG_PATH` 指向挂载后的文件：
 
 ```yaml
 apiVersion: v1
@@ -271,13 +270,14 @@ containers:
 - 可访问 Docker daemon。
 - 可读 kubeconfig Secret。
 
-`runner` 查找 kubeconfig 的优先级如下：
+`runner` 和 `admin` 使用同一个 kubeconfig 路径配置。`runner` 查找 kubeconfig 的优先级如下：
 
 ```text
-RUNNER_KUBECONFIG_SOURCE
-→ KUBERNETES_KUBECONFIG_PATH
-→ /run/secrets/cyclops-kubeconfig/kubeconfig
+KUBERNETES_KUBECONFIG_PATH
+→ data/kube_config.placeholder
 ```
+
+执行应用 playbook 时，`runner` 会先创建 cluster 容器，再用 `docker cp` 把选中的 kubeconfig 复制到容器内的 `/tmp/cyclops-kubeconfig`，并设置 `KUBECONFIG=/tmp/cyclops-kubeconfig`。cluster 镜像不会读取 `KUBECONFIG_SOURCE`，也不会自行复制 kubeconfig。
 
 示例片段：
 
@@ -291,7 +291,7 @@ containers:
     env:
       - name: SHARE_PATH
         value: /var/lib/cyclops/shared
-      - name: RUNNER_KUBECONFIG_SOURCE
+      - name: KUBERNETES_KUBECONFIG_PATH
         value: /run/secrets/cyclops-kubeconfig/kubeconfig
     volumeMounts:
       - name: cyclops-shared
@@ -455,12 +455,11 @@ containers:
 检查 Secret 是否挂载到 `runner` 容器，并确认实际路径符合以下优先级：
 
 ```text
-RUNNER_KUBECONFIG_SOURCE
-→ KUBERNETES_KUBECONFIG_PATH
-→ /run/secrets/cyclops-kubeconfig/kubeconfig
+KUBERNETES_KUBECONFIG_PATH
+→ data/kube_config.placeholder
 ```
 
-如果设置了 `RUNNER_KUBECONFIG_SOURCE`，请确保该文件在 `runner` 容器内可读。
+如果设置了 `KUBERNETES_KUBECONFIG_PATH`，请确保该文件在 `runner` 容器内可读。未设置时会使用镜像内置的 `data/kube_config.placeholder`；cluster 容器会收到复制后的 `/tmp/cyclops-kubeconfig` 并通过 `KUBECONFIG` 使用。
 
 ### 镜像推送或应用部署无法执行 Docker 命令
 

@@ -165,7 +165,7 @@ cluster_sha="$(
     "fixtures/sample-app-cluster/.dockerignore" \
     "fixtures/sample-app-cluster/ansible.cfg" \
     "fixtures/sample-app-cluster/charts" \
-    "fixtures/sample-app-cluster/entrypoint.sh" \
+    "fixtures/sample-app-cluster/docker-entrypoint.sh" \
     "fixtures/sample-app-cluster/inventories/z-aliyun-stage/group_vars/all/main.yaml" \
     "fixtures/sample-app-cluster/inventories/z-aliyun-stage/hosts" \
     "fixtures/sample-app-cluster/playbooks" \

@@ -17,14 +17,14 @@ CYCLOPS_CONTAINER_REGISTRY_CONFIG_PATH=data/container-registry.config.json
 
 The runner uses its own `data/container-registry.config.json` to validate image push tasks before running Docker commands. This file should include only projects that the runner is allowed to push to; for example, the runner config excludes proxy/cache projects such as `docker-io`.
 
-By default, the runner reads the kubeconfig from `RUNNER_KUBECONFIG_SOURCE`, then `KUBERNETES_KUBECONFIG_PATH`, then `/run/secrets/cyclops-kubeconfig/kubeconfig`. Mount the `cyclops-kubeconfig` secret into the runner container as read-only, and set `KUBERNETES_KUBECONFIG_PATH` or `RUNNER_KUBECONFIG_SOURCE` when the environment uses a different mount path.
+By default, the runner reads the kubeconfig from `KUBERNETES_KUBECONFIG_PATH`, falling back to `data/kube_config.placeholder`. Mount a real kubeconfig into the runner container and set `KUBERNETES_KUBECONFIG_PATH` when playbook deployment needs cluster access.
 
-The runner copies the kubeconfig into the cluster playbook container at `/tmp/cyclops-kubeconfig-source` and sets `KUBECONFIG_SOURCE=/tmp/cyclops-kubeconfig-source`. This avoids depending on Docker-in-Docker host bind mount paths being visible from both the runner and dind containers.
+The runner copies the kubeconfig into the cluster playbook container at `/tmp/cyclops-kubeconfig` and sets `KUBECONFIG=/tmp/cyclops-kubeconfig`. This avoids depending on Docker-in-Docker host bind mount paths being visible from both the runner and dind containers.
 
-Optional vault configuration:
+Vault configuration:
 
 ```env
-RUNNER_ANSIBLE_VAULT_PASSWORD_SOURCE=/run/secrets/ansible-vault-pass
+RUNNER_ANSIBLE_VAULT_PASSWORD_FILE=/run/secrets/ansible-vault-pass
 ```
 
-When present, the runner copies it into the cluster playbook container and sets `ANSIBLE_VAULT_PASSWORD_SOURCE=/tmp/cyclops-ansible-vault-source`.
+The runner defaults to `data/vault_pass.placeholder`, so the cluster playbook container always receives a vault password file. Override `RUNNER_ANSIBLE_VAULT_PASSWORD_FILE` when a playbook needs the real vault password. The runner copies the selected file into the cluster playbook container and sets `ANSIBLE_VAULT_PASSWORD_FILE=/tmp/cyclops-ansible-vault-password`.
