@@ -272,7 +272,7 @@ Runner 执行流程：
 3. 如配置 vault password 文件，则校验其可读
 4. 登录 Harbor
 5. docker pull <playbook image>:<tag>
-6. docker create <playbook image>:<tag> -i inventories/<inventory> playbooks/sites/<site>/<action>.yaml --extra-vars <json>
+6. docker create <playbook image>:<tag> ansible-playbook -i inventories/<inventory> playbooks/sites/<site>/<action>.yaml --extra-vars <json>
 7. docker cp kubeconfig / vault password 到 playbook 容器
 8. docker start -a <container>
 9. docker rm -f <container>
@@ -314,18 +314,16 @@ Runner 需要能访问 Docker socket、Harbor 凭据和 kubeconfig。
 | `HARBOR_HOST` | 部署环境注入 | 镜像 registry host |
 | `HARBOR_USERNAME` | 部署环境注入 | Harbor 登录用户名，需符合 `robot$...` 格式 |
 | `HARBOR_PASSWORD` | 部署环境注入 | Harbor 登录密码 |
-| `RUNNER_KUBECONFIG_SOURCE` | 可选覆盖 | Runner 专用 kubeconfig 源文件路径 |
-| `KUBERNETES_KUBECONFIG_PATH` | 可选复用 | 现有 Kubernetes 客户端 kubeconfig 文件路径 |
+| `KUBERNETES_KUBECONFIG_PATH` | 可选覆盖 | admin 和 runner 共用的 kubeconfig 文件路径，默认 `data/kube_config.placeholder` |
 
 Runner 选择 kubeconfig 源文件的优先级：
 
 ```text
-RUNNER_KUBECONFIG_SOURCE
-→ KUBERNETES_KUBECONFIG_PATH
-→ /run/secrets/cyclops-kubeconfig/kubeconfig
+KUBERNETES_KUBECONFIG_PATH
+→ data/kube_config.placeholder
 ```
 
-如果部署模板已经把 kubeconfig 挂到 `KUBERNETES_KUBECONFIG_PATH`，Runner 会直接复用该路径。否则需要把 kubeconfig secret 挂到默认路径，或显式配置 `RUNNER_KUBECONFIG_SOURCE`。
+如果部署模板已经把 kubeconfig 挂到 `KUBERNETES_KUBECONFIG_PATH`，Runner 会直接复用该路径。否则会使用镜像内置的 placeholder 文件。
 
 ### kubeconfig Secret 挂载
 
@@ -336,7 +334,7 @@ secret: cyclops-kubeconfig
 key: kubeconfig
 ```
 
-Runner 容器内默认目标路径：
+如果使用 kubeconfig Secret，建议挂载到 runner 容器内的目标路径：
 
 ```text
 /run/secrets/cyclops-kubeconfig/kubeconfig
@@ -370,22 +368,24 @@ volumes:
 
 则不需要额外挂载默认路径。
 
-### 可选 vault 配置
+### vault 配置
 
 ```env
-RUNNER_ANSIBLE_VAULT_PASSWORD_SOURCE=/run/secrets/ansible-vault/password
+RUNNER_ANSIBLE_VAULT_PASSWORD_FILE=/run/secrets/ansible-vault/password
 ```
 
-配置后 Runner 会把该文件复制到 cluster 容器：
+Runner 默认使用 `data/vault_pass.placeholder`，因此每次启动 cluster 容器都会复制一个 vault password file。需要解密真实 vault 数据时，用 `RUNNER_ANSIBLE_VAULT_PASSWORD_FILE` 覆盖为真实文件路径。
+
+Runner 会把选中的文件复制到 cluster 容器：
 
 ```text
-/tmp/cyclops-ansible-vault-source
+/tmp/cyclops-ansible-vault-password
 ```
 
 并设置：
 
 ```text
-ANSIBLE_VAULT_PASSWORD_SOURCE=/tmp/cyclops-ansible-vault-source
+ANSIBLE_VAULT_PASSWORD_FILE=/tmp/cyclops-ansible-vault-password
 ```
 
 ---
@@ -396,13 +396,14 @@ Runner 不直接在自身容器里运行 `ansible-playbook`，而是通过 Docke
 
 ```text
 docker create \
-  -e KUBECONFIG_SOURCE=/tmp/cyclops-kubeconfig-source \
+  -e KUBECONFIG=/tmp/cyclops-kubeconfig \
   harbor.36node.com/cyclops/cluster:<tag> \
+  ansible-playbook \
   -i inventories/<inventory> \
   playbooks/sites/<site>/<action>.yaml \
   --extra-vars '<extraVarsJson>'
 
-docker cp <RUNNER_KUBECONFIG_SOURCE> <container>:/tmp/cyclops-kubeconfig-source
+docker cp <KUBERNETES_KUBECONFIG_PATH> <container>:/tmp/cyclops-kubeconfig
 docker start -a <container>
 docker rm -f <container>
 ```
@@ -451,21 +452,18 @@ redis-cli hgetall bull:cyclops:<jobId>
 
 ## 常见问题排查
 
-### `RUNNER_KUBECONFIG_SOURCE 未配置`
-
-说明当前镜像或代码没有默认 kubeconfig 路径。
+### kubeconfig 使用 placeholder
 
 当前实现会按以下优先级取路径：
 
 ```text
-RUNNER_KUBECONFIG_SOURCE
-→ KUBERNETES_KUBECONFIG_PATH
-→ /run/secrets/cyclops-kubeconfig/kubeconfig
+KUBERNETES_KUBECONFIG_PATH
+→ data/kube_config.placeholder
 ```
 
-正常情况下不应再出现“未配置”，除非运行的 runner 镜像不是最新版本。
+如果没有设置 `KUBERNETES_KUBECONFIG_PATH`，runner 会复制 placeholder 给 cluster 容器。placeholder 只能保证文件存在，不能访问真实集群。
 
-### `RUNNER_KUBECONFIG_SOURCE 不存在或不可读`
+### `KUBERNETES_KUBECONFIG_PATH 不存在或不可读`
 
 说明默认路径已生效，但 runner 容器内没有对应文件，或文件权限不可读。
 
@@ -521,7 +519,7 @@ kubectl -n <namespace> exec runner-0 -c runner -- \
 
    ```bash
    kubectl -n <namespace> exec runner-0 -c runner -- \
-     sh -lc 'test -r "${RUNNER_KUBECONFIG_SOURCE:-${KUBERNETES_KUBECONFIG_PATH:-/run/secrets/cyclops-kubeconfig/kubeconfig}}"'
+     sh -lc 'test -r "${KUBERNETES_KUBECONFIG_PATH:-data/kube_config.placeholder}"'
    ```
 
 3. 应用详情页未部署应用显示「部署应用」，已部署应用显示「卸载应用」和「重新部署」。

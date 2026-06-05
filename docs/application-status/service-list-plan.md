@@ -330,21 +330,17 @@ type ApplicationDetail = {
 
 | 变量 | 说明 |
 | --- | --- |
-| `KUBERNETES_KUBECONFIG_PATH` | 本地 / stage 调试 kubeconfig 文件 |
+| `KUBERNETES_KUBECONFIG_PATH` | kubeconfig 文件，默认 `data/kube_config.placeholder` |
 | `KUBERNETES_CONTEXT` | 可选，指定 kubeconfig context |
 
 加载策略：
 
 ```text
-有 KUBERNETES_KUBECONFIG_PATH -> loadFromFile
-否则检测到 KUBERNETES_SERVICE_HOST 和 KUBERNETES_SERVICE_PORT -> loadFromCluster
-否则 -> loadFromDefault
+KUBERNETES_KUBECONFIG_PATH -> loadFromFile
 ```
 
-说明：`@kubernetes/client-node` 的 `loadFromCluster()` 在本地环境缺少
-`KUBERNETES_SERVICE_HOST` / `KUBERNETES_SERVICE_PORT` 时不会可靠抛错，可能生成无效的
-`https://undefined:undefined` API server。因此本地和 stage 调试默认走 kubeconfig，
-只有明确处于 in-cluster 环境时才调用 `loadFromCluster()`。
+默认 placeholder 仅用于保证路径存在；需要读取真实集群状态时必须通过
+`KUBERNETES_KUBECONFIG_PATH` 指向有效 kubeconfig。
 
 client 与 API 实例应单例化，且只在 `services/kubernetes` 内部暴露。
 

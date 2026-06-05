@@ -41,18 +41,7 @@ function resolveKubeconfigPath(configured: string): string {
 function createKubeConfig() {
   const config = new KubeConfig();
 
-  if (env.KUBERNETES_KUBECONFIG_PATH) {
-    config.loadFromFile(resolveKubeconfigPath(env.KUBERNETES_KUBECONFIG_PATH));
-  } else if (
-    process.env.KUBERNETES_SERVICE_HOST &&
-    process.env.KUBERNETES_SERVICE_PORT
-  ) {
-    config.loadFromCluster();
-  } else {
-    throw new Error(
-      "Kubernetes config not available: set KUBERNETES_KUBECONFIG_PATH (relative to repo root or absolute) or run in-cluster with KUBERNETES_SERVICE_HOST/PORT."
-    );
-  }
+  config.loadFromFile(resolveKubeconfigPath(env.KUBERNETES_KUBECONFIG_PATH));
 
   if (env.KUBERNETES_CONTEXT) {
     config.setCurrentContext(env.KUBERNETES_CONTEXT);

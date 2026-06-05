@@ -23,7 +23,9 @@ export const env = createEnv({
       .default("robot$example"),
     HARBOR_PASSWORD: z.string().optional(),
     KUBERNETES_CONTEXT: z.string().optional(),
-    KUBERNETES_KUBECONFIG_PATH: z.string().optional(),
+    KUBERNETES_KUBECONFIG_PATH: z
+      .string()
+      .default("data/kube_config.placeholder"),
     LOKI_ENDPOINT: z.url().default("http://loki-gateway.loki"),
     LOKI_TIMEOUT_MS: z.coerce.number().int().positive().default(15_000),
     LOKI_BASIC_AUTH: z.string().optional(),

@@ -8,17 +8,15 @@ import { dockerLogin, spawnDocker } from "./docker";
 const HARBOR_HOST = process.env.HARBOR_HOST ?? "";
 const HARBOR_USERNAME = process.env.HARBOR_USERNAME ?? "";
 const HARBOR_PASSWORD = process.env.HARBOR_PASSWORD ?? "";
-const DEFAULT_RUNNER_KUBECONFIG_SOURCE =
-  "/run/secrets/cyclops-kubeconfig/kubeconfig";
-const RUNNER_KUBECONFIG_SOURCE =
-  process.env.RUNNER_KUBECONFIG_SOURCE ||
-  process.env.KUBERNETES_KUBECONFIG_PATH ||
-  DEFAULT_RUNNER_KUBECONFIG_SOURCE;
-const RUNNER_ANSIBLE_VAULT_PASSWORD_SOURCE =
-  process.env.RUNNER_ANSIBLE_VAULT_PASSWORD_SOURCE ?? "";
-const CONTAINER_KUBECONFIG_SOURCE = "/tmp/cyclops-kubeconfig-source";
-const CONTAINER_ANSIBLE_VAULT_PASSWORD_SOURCE =
-  "/tmp/cyclops-ansible-vault-source";
+const DEFAULT_KUBECONFIG_PATH = "data/kube_config.placeholder";
+const KUBERNETES_KUBECONFIG_PATH =
+  process.env.KUBERNETES_KUBECONFIG_PATH || DEFAULT_KUBECONFIG_PATH;
+const RUNNER_ANSIBLE_VAULT_PASSWORD_FILE =
+  process.env.RUNNER_ANSIBLE_VAULT_PASSWORD_FILE ||
+  "data/vault_pass.placeholder";
+const CONTAINER_KUBECONFIG = "/tmp/cyclops-kubeconfig";
+const CONTAINER_ANSIBLE_VAULT_PASSWORD_FILE =
+  "/tmp/cyclops-ansible-vault-password";
 const WHITESPACE_PATTERN = /\s+/;
 
 const parametersSchema = z
@@ -119,16 +117,14 @@ export async function handleAnsiblePlaybookApply(
   const imageRef = `${input.image}:${input.tag}`;
 
   await assertReadableFile(
-    RUNNER_KUBECONFIG_SOURCE,
-    "RUNNER_KUBECONFIG_SOURCE"
+    KUBERNETES_KUBECONFIG_PATH,
+    "KUBERNETES_KUBECONFIG_PATH"
   );
 
-  if (RUNNER_ANSIBLE_VAULT_PASSWORD_SOURCE) {
-    await assertReadableFile(
-      RUNNER_ANSIBLE_VAULT_PASSWORD_SOURCE,
-      "RUNNER_ANSIBLE_VAULT_PASSWORD_SOURCE"
-    );
-  }
+  await assertReadableFile(
+    RUNNER_ANSIBLE_VAULT_PASSWORD_FILE,
+    "RUNNER_ANSIBLE_VAULT_PASSWORD_FILE"
+  );
 
   await loginToRegistry(input.image, logFn);
 
@@ -138,18 +134,14 @@ export async function handleAnsiblePlaybookApply(
   const dockerCreateArgs = [
     "create",
     "-e",
-    `KUBECONFIG_SOURCE=${CONTAINER_KUBECONFIG_SOURCE}`,
+    `KUBECONFIG=${CONTAINER_KUBECONFIG}`,
+    "-e",
+    `ANSIBLE_VAULT_PASSWORD_FILE=${CONTAINER_ANSIBLE_VAULT_PASSWORD_FILE}`,
   ];
-
-  if (RUNNER_ANSIBLE_VAULT_PASSWORD_SOURCE) {
-    dockerCreateArgs.push(
-      "-e",
-      `ANSIBLE_VAULT_PASSWORD_SOURCE=${CONTAINER_ANSIBLE_VAULT_PASSWORD_SOURCE}`
-    );
-  }
 
   dockerCreateArgs.push(
     imageRef,
+    "ansible-playbook",
     "-i",
     `inventories/${input.inventory}`,
     input.playbookPath,
@@ -171,25 +163,23 @@ export async function handleAnsiblePlaybookApply(
     await spawnDocker(
       [
         "cp",
-        RUNNER_KUBECONFIG_SOURCE,
-        `${containerId}:${CONTAINER_KUBECONFIG_SOURCE}`,
+        KUBERNETES_KUBECONFIG_PATH,
+        `${containerId}:${CONTAINER_KUBECONFIG}`,
       ],
       logFn
     );
 
-    if (RUNNER_ANSIBLE_VAULT_PASSWORD_SOURCE) {
-      await logFn(
-        "Copying ansible vault password into ansible playbook container"
-      );
-      await spawnDocker(
-        [
-          "cp",
-          RUNNER_ANSIBLE_VAULT_PASSWORD_SOURCE,
-          `${containerId}:${CONTAINER_ANSIBLE_VAULT_PASSWORD_SOURCE}`,
-        ],
-        logFn
-      );
-    }
+    await logFn(
+      "Copying ansible vault password into ansible playbook container"
+    );
+    await spawnDocker(
+      [
+        "cp",
+        RUNNER_ANSIBLE_VAULT_PASSWORD_FILE,
+        `${containerId}:${CONTAINER_ANSIBLE_VAULT_PASSWORD_FILE}`,
+      ],
+      logFn
+    );
 
     await spawnDocker(["start", "-a", containerId], logFn);
   } finally {

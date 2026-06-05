@@ -16,10 +16,11 @@ cd fixtures/sample-app-cluster
 ansible-galaxy install -r requirements.yaml
 ```
 
-`ansible.cfg` 默认从本目录的 `.vault_pass` 读取 vault password。demo 环境可以从示例文件复制：
+如果 playbook 需要解密 Ansible Vault，通过 `ANSIBLE_VAULT_PASSWORD_FILE` 指定 vault password 文件。demo 环境可以从示例文件复制：
 
 ```shell
 cp .vault_pass.example .vault_pass
+export ANSIBLE_VAULT_PASSWORD_FILE="$PWD/.vault_pass"
 ```
 
 ### 受限 kubeconfig
@@ -93,7 +94,7 @@ docker build --platform linux/arm64 \
   -t harbor.36node.com/cyclops/cluster:dev .
 ```
 
-Dockerfile 默认使用 `python:3.12-alpine` 作为基础镜像。若需要在 CI 或本地调试时切换到内部镜像，可以覆盖 `BASE_IMAGE`。
+Dockerfile 使用固定的 `python:3.12-alpine` 作为基础镜像。
 
 也可以通过仓库根目录的 Bake target 构建。若仍在 `fixtures/sample-app-cluster` 目录内，可用子 shell 回到仓库根目录：
 
@@ -131,13 +132,26 @@ docker run --rm --entrypoint ansible-galaxy \
 
 `roles/kubectx/tasks/main.yaml` 会执行 `kubectl config use-context`，该命令会写 kubeconfig 的 `current-context`。因此不要直接把宿主机 kubeconfig 只读挂载到 `/root/.kube/config`。
 
-推荐做法是只读挂载源 kubeconfig，并通过 `KUBECONFIG_SOURCE` 传给 entrypoint。entrypoint 会复制一份到容器内临时路径，再设置 `KUBECONFIG` 指向副本。
+cluster 镜像直接使用容器内的 `KUBECONFIG`。它不会复制 kubeconfig，也不会识别 `KUBECONFIG_SOURCE`。调用方需要先准备一份可写副本，再把 `KUBECONFIG` 指向该副本。
+
+Runner 会读取 `KUBERNETES_KUBECONFIG_PATH`，默认回退到 `data/kube_config.placeholder`，再用 `docker cp` 把文件复制到 cluster 容器内的 `/tmp/cyclops-kubeconfig`，并设置：
+
+```text
+KUBECONFIG=/tmp/cyclops-kubeconfig
+```
+
+本地手动 `docker run` 时，可以自己准备这个副本：
+
+```shell
+cp sample-app-deployer.kubeconfig sample-app-deployer.runtime.kubeconfig
+```
 
 ```shell
 docker run --rm \
-  -v "$PWD/sample-app-deployer.kubeconfig:/kubeconfig/source:ro" \
-  -e KUBECONFIG_SOURCE=/kubeconfig/source \
+  -v "$PWD/sample-app-deployer.runtime.kubeconfig:/tmp/cyclops-kubeconfig:rw" \
+  -e KUBECONFIG=/tmp/cyclops-kubeconfig \
   harbor.36node.com/cyclops/cluster:dev \
+  ansible-playbook \
   playbooks/sites/sample-app/deploy.yaml \
   -e "deploy=uat cronjob_schedule='*/10 * * * *'"
 ```
@@ -148,22 +162,27 @@ docker run --rm \
 
 `.vault_pass` 是本地文件，不应提交到 Git。`.vault_pass.example` 只包含假密码 `demo-vault-password-not-secret`，仅用于 demo 或测试夹具；不要把真实 vault password 写入该文件。
 
-镜像不内置 vault password。若 playbook 需要 Ansible Vault，可在运行时挂载 vault password file：
+镜像不内置 vault password，也不创建临时占位文件。若 playbook 需要 Ansible Vault，可在运行时挂载 vault password file，并直接设置 `ANSIBLE_VAULT_PASSWORD_FILE`：
 
 ```shell
 docker run --rm \
-  -v "$PWD/sample-app-deployer.kubeconfig:/kubeconfig/source:ro" \
-  -v ~/.ansible/.vault_pass:/run/secrets/ansible-vault-pass:ro \
-  -e KUBECONFIG_SOURCE=/kubeconfig/source \
-  -e ANSIBLE_VAULT_PASSWORD_SOURCE=/run/secrets/ansible-vault-pass \
+  -v "$PWD/sample-app-deployer.runtime.kubeconfig:/tmp/cyclops-kubeconfig:rw" \
+  -v ~/.ansible/.vault_pass:/tmp/cyclops-ansible-vault-password:ro \
+  -e KUBECONFIG=/tmp/cyclops-kubeconfig \
+  -e ANSIBLE_VAULT_PASSWORD_FILE=/tmp/cyclops-ansible-vault-password \
   harbor.36node.com/cyclops/cluster:dev \
+  ansible-playbook \
   playbooks/sites/sample-app/deploy.yaml \
   -e "deploy=uat"
 ```
 
-如果调用方已经设置好容器内可读的 `ANSIBLE_VAULT_PASSWORD_FILE`，entrypoint 会直接透传给 Ansible。
+Runner 默认使用 `data/vault_pass.placeholder`，所以总会复制一个 vault password file 到 cluster 容器内的 `/tmp/cyclops-ansible-vault-password`，并设置：
 
-未传入 vault password 时，entrypoint 会提供一个容器内临时占位文件，避免不需要解密 vault 的命令因为 `ansible.cfg` 配置的 `./.vault_pass` 不存在而失败。真正需要解密 vault 数据时必须挂载有效的 vault password。
+```text
+ANSIBLE_VAULT_PASSWORD_FILE=/tmp/cyclops-ansible-vault-password
+```
+
+如果 playbook 需要真实 vault password，再通过 `RUNNER_ANSIBLE_VAULT_PASSWORD_FILE` 覆盖 runner 读取的文件。
 
 本地 `secrets.yaml` 会被 `.dockerignore` 排除，不会打进 runtime image。当前 sample app 测试不依赖这些集群级 secret；如果未来某个 playbook 需要 vault-encrypted 变量，应通过运行时挂载或专门的构建流程注入，而不是把明文或本地 secret 打包进镜像。
 
@@ -175,9 +194,10 @@ docker run --rm \
 
 ```shell
 docker run --rm \
-  -v "$PWD/sample-app-deployer.kubeconfig:/kubeconfig/source:ro" \
-  -e KUBECONFIG_SOURCE=/kubeconfig/source \
+  -v "$PWD/sample-app-deployer.runtime.kubeconfig:/tmp/cyclops-kubeconfig:rw" \
+  -e KUBECONFIG=/tmp/cyclops-kubeconfig \
   harbor.36node.com/cyclops/cluster:dev \
+  ansible-playbook \
   playbooks/sites/sample-app-next/deploy.yaml
 ```
 
@@ -185,8 +205,9 @@ docker run --rm \
 
 ```shell
 docker run --rm \
-  -v "$PWD/sample-app-deployer.kubeconfig:/kubeconfig/source:ro" \
-  -e KUBECONFIG_SOURCE=/kubeconfig/source \
+  -v "$PWD/sample-app-deployer.runtime.kubeconfig:/tmp/cyclops-kubeconfig:rw" \
+  -e KUBECONFIG=/tmp/cyclops-kubeconfig \
   harbor.36node.com/cyclops/cluster:dev \
+  ansible-playbook \
   playbooks/sites/sample-app-next/uninstall.yaml
 ```

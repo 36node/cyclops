@@ -40,7 +40,7 @@ facade 入口（[`packages/services/cyclops/application/instance.ts`](../../pack
 | `GET /api/v1/namespaces/{ns}/pods/{name}` | `CoreV1Api.readNamespacedPod` | 读 Pod spec + status + container statuses |
 | `GET /api/v1/namespaces/{ns}/events` | `CoreV1Api.listNamespacedEvent` | 列 namespace 内事件，按 `involvedObject.name == podName` 客户端过滤 |
 
-> 不依赖 `kubectl`，统一走 `@kubernetes/client-node`。kubeconfig 通过 `KUBERNETES_KUBECONFIG_PATH`（相对路径相对仓库根解析）或集群内 in-cluster 模式加载。
+> 不依赖 `kubectl`，统一走 `@kubernetes/client-node`。kubeconfig 通过 `KUBERNETES_KUBECONFIG_PATH` 加载，默认值为 `data/kube_config.placeholder`；相对路径会按运行位置解析到应用内置数据目录。
 
 ### 2.2 字段映射（节选）
 
@@ -135,7 +135,7 @@ facade 入口（[`packages/services/cyclops/application/instance.ts`](../../pack
 
 | 变量 | 必填 | 用途 | 默认 / 示例 |
 | --- | --- | --- | --- |
-| `KUBERNETES_KUBECONFIG_PATH` | 集群外开发必填，集群内可省 | kubeconfig 路径（相对仓库根） | `.secrets/stage-kubeconfig.yaml` |
+| `KUBERNETES_KUBECONFIG_PATH` | 可选覆盖 | kubeconfig 路径 | `data/kube_config.placeholder` |
 | `KUBERNETES_CONTEXT` | 可选 | 多 context kubeconfig 时强制选用 | `stage-cluster` |
 | `LOKI_ENDPOINT` | 必填 | Loki HTTP gateway | dev: `http://192.0.2.111:9080`<br>prod: `http://loki-gateway.loki` |
 | `LOKI_TIMEOUT_MS` | 可选 | 单次请求超时 | `15000` |
