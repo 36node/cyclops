@@ -41,4 +41,16 @@ spec:
             - while true; do date -u +"%Y-%m-%dT%H:%M:%SZ"; sleep 60; done
           resources:
             {{- toYaml .Values.deployment.resources | nindent 12 }}
+          {{- with .Values.deployment.livenessProbe }}
+          livenessProbe:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+          {{- with .Values.deployment.readinessProbe }}
+          readinessProbe:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+          {{- with .Values.deployment.envFrom }}
+          envFrom:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
 {{- end }}

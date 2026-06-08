@@ -16,6 +16,28 @@ deployment:
     limits:
       cpu: 50m
       memory: 64Mi
+  livenessProbe:
+    exec:
+      command:
+        - sh
+        - -c
+        - "true"
+    initialDelaySeconds: 5
+    periodSeconds: 30
+    timeoutSeconds: 3
+  readinessProbe:
+    exec:
+      command:
+        - sh
+        - -c
+        - "true"
+    initialDelaySeconds: 3
+    periodSeconds: 10
+    timeoutSeconds: 2
+  envFrom:
+    - secretRef:
+        name: sample-app-env-secret
+        optional: true
   nodeSelector: {}
   tolerations: []
   affinity: {}
