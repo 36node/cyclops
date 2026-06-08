@@ -2,6 +2,7 @@ import type {
   CoreV1Event,
   V1Container,
   V1ContainerStatus,
+  V1EnvFromSource,
   V1EnvVar,
   V1Pod,
   V1Probe,
@@ -332,6 +333,25 @@ function pushProbes(lines: string[], container: V1Container): void {
   }
 }
 
+function formatEnvFromEntry(entry: V1EnvFromSource): string {
+  const ref = entry.secretRef ?? entry.configMapRef;
+  const name = ref?.name ?? "<unknown>";
+  const kind = entry.secretRef ? "Secret" : "ConfigMap";
+  const optional = ref?.optional ?? false;
+  const source = entry.prefix ? `${kind} with prefix '${entry.prefix}'` : kind;
+  return `${name}  ${source}  Optional: ${optional}`;
+}
+
+function pushEnvFrom(lines: string[], container: V1Container): void {
+  if (!container.envFrom?.length) {
+    return;
+  }
+  lines.push("Environment Variables from:");
+  for (const entry of container.envFrom) {
+    lines.push(`  ${formatEnvFromEntry(entry)}`);
+  }
+}
+
 function pushEnvAndMounts(
   lines: string[],
   container: V1Container,
@@ -387,6 +407,7 @@ function buildContainerLines(
   );
   pushResources(lines, container);
   pushProbes(lines, container);
+  pushEnvFrom(lines, container);
   pushEnvAndMounts(lines, container, CONTAINER_TAIL_WIDTH);
   return lines;
 }
