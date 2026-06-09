@@ -154,6 +154,10 @@ async function createApplicationPlaybookTask(
     parameters: {
       action,
       applicationId: application.id,
+      ...(application.playbook.externalHelmChart && {
+        externalHelmChartRegistry:
+          application.playbook.externalHelmChart.registry,
+      }),
       extraVarsJson: JSON.stringify(extraVars),
       image: application.playbook.image,
       inventory: config.inventory,

@@ -469,6 +469,8 @@ KUBERNETES_KUBECONFIG_PATH
 
 检查 `HARBOR_HOST` 是否与镜像地址的 registry host 一致，并确认 `HARBOR_USERNAME`、`HARBOR_PASSWORD` 已注入 `runner`。如果 playbook 镜像在私有仓库，部署应用前 `runner` 必须能 `docker pull <image>:<tag>`。
 
+如果应用配置了 `playbook.externalHelmChart.registry`，runner 还会在 playbook 容器内执行 `helm registry login`。此时需要确认 cluster/playbook 镜像内包含 Helm CLI，且同一组 `HARBOR_USERNAME`、`HARBOR_PASSWORD` 对该 Helm OCI registry 有拉取权限。
+
 ### 工具 - 消息不显示
 
 先确认 `admin` 可以读取 `CYCLOPS_MESSAGE_STREAM_CONFIG_PATH` 指向的配置文件，且其中 `streams` 至少有一条记录。导航栏只会在消息流配置非空时显示「工具」分组。

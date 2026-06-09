@@ -24,7 +24,12 @@ const extraVarSchema = z.object({
   overridable: z.boolean().default(false),
 });
 
+const externalHelmChartSchema = z.object({
+  registry: z.string().min(1),
+});
+
 const playbookSchema = z.object({
+  externalHelmChart: externalHelmChartSchema.optional(),
   extraVars: z.record(z.string(), extraVarSchema).optional(),
   image: z.string().min(1),
   site: z.string().min(1),

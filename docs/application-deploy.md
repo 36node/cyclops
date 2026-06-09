@@ -117,6 +117,9 @@ type ApplicationDeployTaskSummary = {
         "image": "harbor.36node.com/cyclops/cluster",
         "site": "sample-app",
         "tag": "main",
+        "externalHelmChart": {
+          "registry": "harbor.36node.com"
+        },
         "extraVars": {
           "deploy": "uat",
           "cronjob_schedule": "*/10 * * * *"
@@ -134,6 +137,7 @@ type ApplicationDeployTaskSummary = {
 | `applications[].playbook.image` | 包含 Ansible playbook 的 cluster 镜像 |
 | `applications[].playbook.site` | Ansible playbook 站点名，仅用于 runner 执行路径 |
 | `applications[].playbook.tag` | cluster 镜像 tag |
+| `applications[].playbook.externalHelmChart.registry` | 可选；配置后 Runner 会在 playbook 容器内登录该 Helm OCI registry |
 | `applications[].playbook.extraVars` | 传给 `ansible-playbook --extra-vars` 的变量 |
 
 `extraVars` 会被序列化为 JSON 字符串，Runner 端要求它是 object，并且所有 value 都是字符串。
@@ -270,9 +274,9 @@ Runner 执行流程：
 1. 校验任务参数
 2. 校验 kubeconfig 文件可读
 3. 如配置 vault password 文件，则校验其可读
-4. 登录 Harbor
+4. 登录 Harbor 拉取 playbook 镜像
 5. docker pull <playbook image>:<tag>
-6. docker create <playbook image>:<tag> ansible-playbook -i inventories/<inventory> playbooks/sites/<site>/<action>.yaml --extra-vars <json>
+6. docker create <playbook image>:<tag>；如配置 externalHelmChartRegistry，容器内先执行 helm registry login，再执行 ansible-playbook
 7. docker cp kubeconfig / vault password 到 playbook 容器
 8. docker start -a <container>
 9. docker rm -f <container>
@@ -289,6 +293,7 @@ Runner 执行流程：
 | `tag` | 非空字符串 |
 | `inventory` | 非空字符串 |
 | `playbookPath` | 必须匹配 `playbooks/sites/<site>/(deploy\|uninstall).yaml` 结构，并且文件名必须与 `action` 一致 |
+| `externalHelmChartRegistry` | 可选；非空字符串，存在时要求 runner 已配置 `HARBOR_USERNAME` 和 `HARBOR_PASSWORD` |
 | `extraVarsJson` | JSON object，且所有 value 都是字符串 |
 
 ### Docker 调用
@@ -406,6 +411,13 @@ docker create \
 docker cp <KUBERNETES_KUBECONFIG_PATH> <container>:/tmp/cyclops-kubeconfig
 docker start -a <container>
 docker rm -f <container>
+```
+
+当任务参数包含 `externalHelmChartRegistry` 时，Runner 会额外把 `HARBOR_USERNAME`、`HARBOR_PASSWORD` 和 `EXTERNAL_HELM_CHART_REGISTRY` 传入 playbook 容器，并把启动命令包装为：
+
+```text
+printf %s "$HARBOR_PASSWORD" | helm registry login "$EXTERNAL_HELM_CHART_REGISTRY" --username "$HARBOR_USERNAME" --password-stdin
+ansible-playbook -i inventories/<inventory> playbooks/sites/<site>/<action>.yaml --extra-vars '<extraVarsJson>'
 ```
 
 因此 kubeconfig 文件只需要满足：

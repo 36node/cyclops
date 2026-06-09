@@ -38,6 +38,9 @@ apps/admin/data/app.config.json
         "image": "harbor.36node.com/cyclops/cluster",
         "site": "sample-app",
         "tag": "main",
+        "externalHelmChart": {
+          "registry": "harbor.36node.com"
+        },
         "extraVars": {
           "deploy": {
             "default": "uat",
@@ -94,6 +97,7 @@ setCronJobApplicationServiceSuspended({ namespace, service, suspended })
 | `playbook.image` | 配置 `applications[].playbook.image` | runner 要拉取的 Ansible playbook 镜像 |
 | `playbook.tag` | 配置 `applications[].playbook.tag` | playbook 镜像 tag |
 | `playbook.site` | 配置 `applications[].playbook.site` | Ansible playbook 站点名，仅用于 runner 执行路径 |
+| `playbook.externalHelmChart.registry` | 配置 `applications[].playbook.externalHelmChart.registry` | 可选；存在时 runner 会在 playbook 容器内先执行 `helm registry login` |
 | `playbook.extraVars` | 配置 `applications[].playbook.extraVars` | 传给 ansible-playbook 的额外变量 |
 | `services` | 配置 `applications[].services` | 客户可管理服务白名单 |
 | `service.name` | Kubernetes 资源名，缺失时用配置名 | 服务展示名称 |
@@ -159,7 +163,7 @@ disableCronJobApplicationService(input: ApplicationServiceActionInput): Promise<
 
 服务控制入口通过 `appId + serviceName + serviceType` 查找配置中的服务白名单，只有配置内服务可以被操作。
 
-`deployApplication()` / `redeployApplication()` / `uninstallApplication()` 只创建 `ANSIBLE_PLAYBOOK_APPLY` 任务，不直接执行 Ansible。任务参数包含 `action`、`applicationId`、`site`、`inventory`、`playbookPath`、`image`、`tag` 和 `extraVarsJson`，其中 `applicationId` 用于 Cyclops 任务归属，`site` 仅用于 runner 拉取 playbook 镜像后执行指定站点脚本。
+`deployApplication()` / `redeployApplication()` / `uninstallApplication()` 只创建 `ANSIBLE_PLAYBOOK_APPLY` 任务，不直接执行 Ansible。任务参数包含 `action`、`applicationId`、`site`、`inventory`、`playbookPath`、`image`、`tag` 和 `extraVarsJson`；配置了 `playbook.externalHelmChart.registry` 时还会包含 `externalHelmChartRegistry`。其中 `applicationId` 用于 Cyclops 任务归属，`site` 仅用于 runner 拉取 playbook 镜像后执行指定站点脚本。
 
 `getApplicationDetail()` 会附带当前应用最近的 playbook 任务摘要 `deployTask`：优先返回 `PENDING` / `RUNNING`，没有 active task 时仅返回最新 `ERROR`。该字段用于 admin 页面持续禁用部署 / 卸载按钮、区分任务 action 文案并触发一次性失败 toast，不改变 Kubernetes 部署态推导。
 
