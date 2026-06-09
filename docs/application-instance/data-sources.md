@@ -93,7 +93,7 @@ facade 入口（[`packages/services/cyclops/application/instance.ts`](../../pack
 | --- | --- | --- | --- | --- |
 | `stream-label` | `/labels` 命中 `hostname` | `pod-stream` | `{namespace="<ns>", hostname="<pod>"}` | pod 级（最理想） |
 | `metadata` | `/detected_labels` 命中 `hostname` | `pod-metadata` | `{namespace="<ns>"} \| hostname="<pod>"` | pod 级（structured metadata 过滤） |
-| `missing` | 都未命中（含 detect 异常） | `service` | `{namespace="<ns>", service_name="<service>"}` | service 级聚合，多副本日志会**合并展示** |
+| `missing` | 都未命中（含 detect 异常） | `service` | `{namespace="<ns>", app="<pod app>"}` | app 级聚合，多副本日志会**合并展示** |
 
 ### 3.3 日志条目字段映射
 
@@ -104,6 +104,10 @@ facade 入口（[`packages/services/cyclops/application/instance.ts`](../../pack
 | `tsNs` | `streams[].values[i][0]` | 纳秒时间戳，**字符串保留**（避免 JS Number 精度丢失），客户端用 `BigInt` 比较 |
 | `line` | `streams[].values[i][1]` | 原始日志行（应用 stdout/stderr 内容） |
 | `stream` | `streams[].stream` | 该批日志的 stream labels（如 `{app, namespace, service_name, node, ...}`） |
+
+fallback service 模式下，`app` 来自 Kubernetes pod 元数据到 Loki 标签的采集映射：优先使用 `pod.metadata.labels["app.kubernetes.io/name"]`，缺失时退化为 `pod.spec.containers[0].name`。
+
+为避免单次 Loki `query_range` 响应过大导致请求超时或 abort，`getApplicationInstanceLogs` 会按 `DEFAULT_POLL_BATCH_SIZE = 50` 分批向前翻页查询，直到达到调用方传入的 `limit`、Loki 返回不足一批、没有更多数据，或游标早于 `startNs`。服务层仍返回按时间升序合并后的 `entries`，`lastNs` 继续指向本次结果中的最新日志时间戳。
 
 ### 3.4 当前 stage Loki 实测（2026-05）
 

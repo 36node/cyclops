@@ -1,4 +1,8 @@
-import { getApplicationServiceStatus, readPodDescribe } from "../../kubernetes";
+import {
+  getApplicationServiceStatus,
+  readPodDescribe,
+  resolveInstanceLogAppName,
+} from "../../kubernetes";
 import {
   type HostnameLocation,
   type LogEntry,
@@ -12,6 +16,7 @@ import { getApplicationConfig } from "./config";
 const HOSTNAME_PROBE_TTL_MS = 5 * 60 * 1000;
 const HOSTNAME_PROBE_FAILURE_TTL_MS = 30 * 1000;
 const DEFAULT_LOG_LIMIT = 1000;
+const DEFAULT_POLL_BATCH_SIZE = 50;
 const DEFAULT_LOG_WINDOW_MS = 24 * 60 * 60 * 1000;
 
 const NS_PER_MS = 1_000_000n;
@@ -86,9 +91,9 @@ function buildLogQuery(input: {
   location: HostnameLocation;
   namespace: string;
   podName: string;
-  serviceName: string;
+  appName: string;
 }): string {
-  const { location, namespace, podName, serviceName } = input;
+  const { location, namespace, podName, appName } = input;
   if (location === "stream-label") {
     return `{namespace=${JSON.stringify(namespace)}, hostname=${JSON.stringify(
       podName
@@ -99,9 +104,72 @@ function buildLogQuery(input: {
       podName
     )}`;
   }
-  return `{namespace=${JSON.stringify(namespace)}, service_name=${JSON.stringify(
-    serviceName
+  return `{namespace=${JSON.stringify(namespace)}, app=${JSON.stringify(
+    appName
   )}}`;
+}
+
+function compareNsString(left: string, right: string): number {
+  if (left.length !== right.length) {
+    return left.length - right.length;
+  }
+  if (left === right) {
+    return 0;
+  }
+  return left < right ? -1 : 1;
+}
+
+function nsBeforeTimestamp(tsNs: string): string | null {
+  const value = BigInt(tsNs);
+  if (value <= 0n) {
+    return null;
+  }
+  return (value - 1n).toString();
+}
+
+async function queryRangeInBatches(input: {
+  query: string;
+  startNs: string;
+  endNs: string;
+  limit: number;
+}): Promise<LogEntry[]> {
+  const entries: LogEntry[] = [];
+  let cursorEndNs: string | null = input.endNs;
+
+  while (cursorEndNs && entries.length < input.limit) {
+    if (compareNsString(cursorEndNs, input.startNs) < 0) {
+      break;
+    }
+
+    const remaining = input.limit - entries.length;
+    const batchLimit = Math.min(remaining, DEFAULT_POLL_BATCH_SIZE);
+    const batch = await queryRange({
+      direction: "backward",
+      endNs: cursorEndNs,
+      limit: batchLimit,
+      query: input.query,
+      startNs: input.startNs,
+    });
+
+    if (batch.length === 0) {
+      break;
+    }
+
+    entries.unshift(...batch);
+
+    if (batch.length < batchLimit) {
+      break;
+    }
+
+    const oldestNs = batch.at(0)?.tsNs;
+    if (!oldestNs) {
+      break;
+    }
+
+    cursorEndNs = nsBeforeTimestamp(oldestNs);
+  }
+
+  return entries.slice(-input.limit);
 }
 
 export type ApplicationInstanceRef = {
@@ -204,11 +272,16 @@ export async function getApplicationInstanceLogs(
     const { namespace, podName, serviceName } =
       await resolveApplicationInstance(input);
     const location = await detectHostnameLabel(namespace);
-    const query = buildLogQuery({ location, namespace, podName, serviceName });
+    const appName = await resolveInstanceLogAppName({ namespace, podName });
+    const query = buildLogQuery({
+      location,
+      namespace,
+      podName,
+      appName: appName ?? serviceName,
+    });
     const endNs = input.endNs ?? nowNs();
     const startNs = input.startNs ?? nsBefore(DEFAULT_LOG_WINDOW_MS);
-    const entries = await queryRange({
-      direction: "backward",
+    const entries = await queryRangeInBatches({
       endNs,
       limit: input.limit ?? DEFAULT_LOG_LIMIT,
       query,

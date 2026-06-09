@@ -1,3 +1,4 @@
+export * from "./instance-log";
 export * from "./pod-describe";
 export * from "./service-control";
 export * from "./service-status";
