@@ -17,11 +17,18 @@ const RUNNER_ANSIBLE_VAULT_PASSWORD_FILE =
 const CONTAINER_KUBECONFIG = "/tmp/cyclops-kubeconfig";
 const CONTAINER_ANSIBLE_VAULT_PASSWORD_FILE =
   "/tmp/cyclops-ansible-vault-password";
+const HELM_REGISTRY_LOGIN_SCRIPT = [
+  "set -e",
+  'echo "Logging in to Helm registry $EXTERNAL_HELM_CHART_REGISTRY"',
+  'printf %s "$HARBOR_PASSWORD" | helm registry login "$EXTERNAL_HELM_CHART_REGISTRY" --username "$HARBOR_USERNAME" --password-stdin',
+  'exec "$@"',
+].join("\n");
 const WHITESPACE_PATTERN = /\s+/;
 
 const parametersSchema = z
   .object({
     action: z.enum(["deploy", "uninstall"]),
+    externalHelmChartRegistry: z.string().min(1).optional(),
     extraVarsJson: z.string().default("{}"),
     image: z.string().min(1),
     inventory: z.string().min(1),
@@ -139,15 +146,44 @@ export async function handleAnsiblePlaybookApply(
     `ANSIBLE_VAULT_PASSWORD_FILE=${CONTAINER_ANSIBLE_VAULT_PASSWORD_FILE}`,
   ];
 
-  dockerCreateArgs.push(
-    imageRef,
+  if (input.externalHelmChartRegistry) {
+    if (!(HARBOR_USERNAME && HARBOR_PASSWORD)) {
+      throw new Error(
+        "externalHelmChartRegistry 已配置，但 HARBOR_USERNAME 或 HARBOR_PASSWORD 未配置"
+      );
+    }
+
+    dockerCreateArgs.push(
+      "-e",
+      "HARBOR_USERNAME",
+      "-e",
+      "HARBOR_PASSWORD",
+      "-e",
+      `EXTERNAL_HELM_CHART_REGISTRY=${input.externalHelmChartRegistry}`
+    );
+  }
+
+  const ansiblePlaybookArgs = [
     "ansible-playbook",
     "-i",
     `inventories/${input.inventory}`,
     input.playbookPath,
     "--extra-vars",
-    JSON.stringify(extraVars)
-  );
+    JSON.stringify(extraVars),
+  ];
+
+  if (input.externalHelmChartRegistry) {
+    dockerCreateArgs.push(
+      imageRef,
+      "sh",
+      "-c",
+      HELM_REGISTRY_LOGIN_SCRIPT,
+      "_",
+      ...ansiblePlaybookArgs
+    );
+  } else {
+    dockerCreateArgs.push(imageRef, ...ansiblePlaybookArgs);
+  }
 
   await logFn(
     `Running ansible playbook ${input.playbookPath} for ${input.site} (action=${input.action})`

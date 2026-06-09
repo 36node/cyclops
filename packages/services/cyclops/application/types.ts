@@ -7,10 +7,15 @@ export type ApplicationServiceConfig = {
 };
 
 export type ApplicationPlaybookConfig = {
+  externalHelmChart?: ApplicationExternalHelmChartConfig;
   extraVars?: Record<string, ApplicationExtraVarConfig>;
   image: string;
   site: string;
   tag: string;
+};
+
+export type ApplicationExternalHelmChartConfig = {
+  registry: string;
 };
 
 export type ApplicationExtraVarInputConfig = {

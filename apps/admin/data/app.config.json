@@ -9,6 +9,9 @@
         "image": "harbor.36node.com/cyclops/cluster",
         "tag": "main",
         "site": "sample-app",
+        "externalHelmChart": {
+          "registry": "harbor.36node.com"
+        },
         "extraVars": {
           "deploy": {
             "default": "uat",
