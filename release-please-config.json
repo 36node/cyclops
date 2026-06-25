@@ -1,19 +1,35 @@
 {
   "$schema": "https://raw.githubusercontent.com/googleapis/release-please/main/schemas/config.json",
   "release-type": "node",
-  "packages": {
-    "apps/admin": {
-      "component": "admin",
-      "changelog-path": "CHANGELOG.md"
-    },
-    "apps/runner": {
-      "component": "runner",
-      "changelog-path": "CHANGELOG.md"
-    }
-  },
-  "separate-pull-requests": true,
   "include-component-in-tag": true,
   "include-v-in-tag": true,
+  "separate-pull-requests": false,
+  "packages": {
+    "apps/admin": {
+      "package-name": "admin",
+      "release-type": "node"
+    },
+    "apps/runner": {
+      "package-name": "runner",
+      "release-type": "node"
+    },
+    "apps/mqtt-subscriber": {
+      "package-name": "mqtt-subscriber",
+      "release-type": "node"
+    },
+    "apps/mqtt-producer": {
+      "package-name": "mqtt-producer",
+      "release-type": "node"
+    },
+    "packages/db": {
+      "package-name": "db",
+      "release-type": "node"
+    },
+    "fixtures/sample-app-cluster": {
+      "package-name": "cluster",
+      "release-type": "simple"
+    }
+  },
   "changelog-sections": [
     { "type": "feat", "section": "Features" },
     { "type": "fix", "section": "Bug Fixes" },
