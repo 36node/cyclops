@@ -1,8 +1,8 @@
 {
-  "apps/admin": "0.1.0",
-  "apps/runner": "0.1.0",
-  "apps/mqtt-subscriber": "0.1.0",
-  "apps/mqtt-producer": "0.1.0",
-  "packages/db": "0.0.0",
-  "fixtures/sample-app-cluster": "0.1.0"
+  "apps/admin": "1.0.0",
+  "apps/runner": "1.0.0",
+  "apps/mqtt-subscriber": "1.0.0",
+  "apps/mqtt-producer": "1.0.0",
+  "packages/db": "1.0.0",
+  "fixtures/sample-app-cluster": "1.0.0"
 }
