@@ -1,0 +1,24 @@
+- [首页](index.md)
+- [安装部署](installation.md)
+- 监控
+  - [监控概览 PromQL](monitoring/glance/promql-mapping.md)
+  - [节点监控 PromQL](monitoring/node/promql-mapping.md)
+  - [节点监控测试](monitoring/node/test-harness.md)
+  - [存储监控 PromQL](monitoring/storage/promql-mapping.md)
+  - [存储监控测试](monitoring/storage/test-harness.md)
+  - [Prometheus 报警](monitoring/prometheus-alert-rules.md)
+- 资源
+  - 容器
+    - [Harbor 仓库](resources/container/harbor-projects.md)
+    - [Harbor 镜像](resources/container/harbor-repo-artifacts.md)
+    - [镜像推送](resources/container/image-push.md)
+- 应用
+  - [应用部署](application/deploy.md)
+  - [部署日志](application/deploy-logs.md)
+  - [Web Hook](application/web-hook.md)
+  - [实例详情数据源](application/instance/data-sources.md)
+  - [状态与服务列表](application/status/service-list-plan.md)
+  - [单服务控制](application/status/service-control.md)
+  - [应用变量编辑](application/config/application-variable-edit-plan.md)
+- 工具
+  - [消息流](tools/message-stream.md)
