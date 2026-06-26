@@ -15,7 +15,7 @@ const HARBOR_USERNAME = process.env.HARBOR_USERNAME ?? "";
 const HARBOR_PASSWORD = process.env.HARBOR_PASSWORD ?? "";
 const CLEANUP_AGE_SEC = Number(process.env.CLEANUP_AGE_SEC ?? 24 * 60 * 60);
 
-const LOADED_IMAGE_RE = /Loaded image: (.+)/;
+const LOADED_IMAGE_RE = /Loaded image(?: ID)?: (.+)/;
 
 async function cleanupFiles(
   filePath: string,
