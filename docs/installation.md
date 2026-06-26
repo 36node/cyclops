@@ -26,7 +26,8 @@ Cyclops 生产部署通常至少包含 `admin` 和 `runner` 两个组件：
 - Cyclops 正式版对应的容器镜像已经构建并推送到镜像仓库。
 - Postgres 可访问，供 Prisma 使用。
 - Redis 可访问，供 BullMQ 队列使用。
-- Stargate 认证服务可访问，并提供生产环境 API Key / JWT 配置。
+- 生产环境使用 `CYCLOPS_AUTH_MODE=stargate` 时，Stargate 认证服务可访问，并提供生产环境 API Key / JWT 配置。
+- 本地或单机部署使用 `CYCLOPS_AUTH_MODE=local` 时，准备 `LOCAL_USERNAME` 和 `LOCAL_PASSWORD`。
 - 生产环境登录密码传输 RSA 密钥已经生成，并以 Secret 文件或环境变量注入。
 - 如需执行异步任务，`admin` 和 `runner` 使用同一个 `SHARE_PATH` 共享卷。
 - 如需镜像推送或应用部署，`runner` 必须能访问 Docker daemon，例如 Docker socket 或 DinD sidecar。
@@ -113,6 +114,8 @@ GET <PROMETHEUS_ENDPOINT>/api/v1/rules
 | --- | --- | --- |
 | `DATABASE_URL` | `admin`、`runner`、DB Job | Postgres 连接串。 |
 | `REDIS_URL` | `admin`、`runner` | BullMQ Redis 连接串。 |
+| `CYCLOPS_AUTH_MODE` | `admin` | 认证模式，支持 `stargate` / `local`，默认 `stargate`。 |
+| `LOCAL_USERNAME` / `LOCAL_PASSWORD` | `admin` | `CYCLOPS_AUTH_MODE=local` 时使用的本地登录账号密码，默认 `admin` / `cyclops@36node`；生产环境务必覆盖默认密码。 |
 | `STARGATE_ENDPOINT` | `admin` | Stargate 认证服务地址。 |
 | `STARGATE_API_KEY` | `admin` | Stargate API Key。 |
 | `STARGATE_JWT_SECRET` / `STARGATE_JWT_PUBLIC_KEY` | `admin` | JWT 校验配置，按 Stargate 签名方式选择。 |
@@ -137,6 +140,23 @@ GET <PROMETHEUS_ENDPOINT>/api/v1/rules
 | `KUBE_SERVICE` | `mqtt-subscriber`、`mqtt-producer` | `mqtt-subscriber` 用作 Loki `app` label；`mqtt-producer` 用于默认 topic 和测试消息中的 `producer.service` 字段。 |
 | `KUBE_INSTANCE` | `mqtt-producer` | producer 实例标识，用于默认 topic 和测试消息中的 `producer.instance` 字段。 |
 
+### 认证模式
+
+Cyclops 支持 `stargate` 和 `local` 两种认证模式。未显式配置时默认使用 `stargate`，保持现有生产行为：登录请求调用 Stargate，后续 session 使用 Stargate JWT 配置校验，并继续依赖 `STARGATE_ENDPOINT`、`STARGATE_API_KEY`、`STARGATE_JWT_SECRET` 或 `STARGATE_JWT_PUBLIC_KEY`。
+
+本地或离线环境只需把认证模式切到 `local`：
+
+```bash
+CYCLOPS_AUTH_MODE=local
+# 以下两项可选，默认 admin / cyclops@36node，生产环境务必覆盖默认密码
+LOCAL_USERNAME=admin
+LOCAL_PASSWORD=replace-me
+```
+
+`local` 模式不会调用 Stargate。用户仍访问原登录页，并输入 `LOCAL_USERNAME` / `LOCAL_PASSWORD` 配置的账号密码；未显式配置时使用默认值 `admin` / `cyclops@36node`，**生产环境请务必覆盖默认密码**。登录成功后，Cyclops 会使用账号密码派生出的本地签名密钥签发 session；相同账号密码在重启后可以校验旧 session，修改 `LOCAL_PASSWORD` 会让旧 session 立即失效。session 过期后需要重新登录。
+
+`local` 模式面向单机或简单部署场景，提供一个本地管理员账号访问受保护页面和 API。依赖 Stargate 作为数据源的用户、命名空间、角色管理能力在离线环境中不可用。
+
 ## 安装步骤
 
 ### 1. 准备 namespace 和 Secret
@@ -156,6 +176,27 @@ stringData:
   STARGATE_ENDPOINT: https://auth.example.com
   STARGATE_API_KEY: replace-me
   STARGATE_JWT_SECRET: replace-me
+  HARBOR_ENDPOINT: https://harbor.example.com/api/v2.0
+  HARBOR_HOST: harbor.example.com
+  HARBOR_USERNAME: robot$cyclops
+  HARBOR_PASSWORD: replace-me
+```
+
+如果是本地或单机部署，不接入 Stargate，可以把认证部分改为：
+
+```yaml
+apiVersion: v1
+kind: Secret
+metadata:
+  name: cyclops-env
+  namespace: cyclops
+type: Opaque
+stringData:
+  DATABASE_URL: postgresql://user:password@postgres.example.com:5432/cyclops?schema=public
+  REDIS_URL: redis://redis.example.com:6379
+  CYCLOPS_AUTH_MODE: local
+  LOCAL_USERNAME: admin
+  LOCAL_PASSWORD: replace-me
   HARBOR_ENDPOINT: https://harbor.example.com/api/v2.0
   HARBOR_HOST: harbor.example.com
   HARBOR_USERNAME: robot$cyclops
