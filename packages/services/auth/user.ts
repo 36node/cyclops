@@ -5,6 +5,7 @@ import type {
   User as UserModel,
 } from "@36node/auth-sdk";
 
+import { env } from "../env";
 import { auth } from "./client";
 import type {
   CreateUserDto,
@@ -27,6 +28,18 @@ function toUser(model: UserModel): User {
     expireAt: model.expireAt,
     createdAt: model.createdAt,
     updatedAt: model.updatedAt,
+  };
+}
+
+function getLocalUser(id: string): User {
+  const username = env.LOCAL_USERNAME;
+  return {
+    id,
+    username,
+    name: username,
+    ns: process.env.KUBE_NAMESPACE ?? "cyclops",
+    roles: ["admin"],
+    active: true,
   };
 }
 
@@ -95,6 +108,10 @@ export async function createUser(dto: CreateUserDto): Promise<User> {
  * @returns 用户信息，获取失败返回 undefined
  */
 export async function getUserSafe(id: string): Promise<User | undefined> {
+  if (env.CYCLOPS_AUTH_MODE === "local") {
+    return getLocalUser(id);
+  }
+
   try {
     const res = await auth.getUser({ path: { userId: id } });
     return toUser(res.data);
@@ -110,6 +127,10 @@ export async function getUserSafe(id: string): Promise<User | undefined> {
  * @returns 用户信息
  */
 export async function getUser(id: string, requireActive = true): Promise<User> {
+  if (env.CYCLOPS_AUTH_MODE === "local") {
+    return getLocalUser(id);
+  }
+
   const res = await auth.getUser({ path: { userId: id } });
   const user = toUser(res.data);
   if (requireActive && !user.active) {

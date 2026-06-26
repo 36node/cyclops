@@ -63,6 +63,7 @@ async function setSessionCookies(
 }
 
 export {
+  setSessionTokenCookie,
   getSessionTokenFromCookie,
   getRefreshTokenFromCookie,
   clearSessionCookies,
