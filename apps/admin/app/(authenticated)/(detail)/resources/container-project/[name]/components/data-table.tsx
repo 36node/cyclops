@@ -9,7 +9,7 @@ import { useRouter } from "next/navigation";
 import { useCallback, useTransition } from "react";
 
 import type { Repo } from "@/features/container/types";
-import { columns } from "./data-table-columns";
+import { createColumns } from "./data-table-columns";
 import { DataTableToolbar } from "./data-table-toolbar";
 import { searchSchema } from "./schema";
 
@@ -18,6 +18,7 @@ type ContainerRepoTableProps = {
   projectName: string;
   total: number;
   maxSize?: string;
+  readonly?: boolean;
 };
 
 export function ContainerRepoTable({
@@ -25,6 +26,7 @@ export function ContainerRepoTable({
   data,
   total,
   maxSize,
+  readonly = false,
 }: ContainerRepoTableProps) {
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
@@ -34,10 +36,11 @@ export function ContainerRepoTable({
       <DataTableToolbar
         maxSize={maxSize}
         projectName={projectName}
+        readonly={readonly}
         {...props}
       />
     ),
-    [projectName, maxSize]
+    [projectName, maxSize, readonly]
   );
 
   const tableSearch = useDataTableSearch({
@@ -46,7 +49,7 @@ export function ContainerRepoTable({
 
   return (
     <DataTable
-      columns={columns}
+      columns={createColumns(readonly)}
       data={data}
       {...tableSearch}
       pending={isPending}

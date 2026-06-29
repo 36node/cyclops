@@ -4,6 +4,7 @@ import { join } from "node:path";
 import {
   deleteArtifact,
   isConfiguredProject,
+  isWritableProject,
   listUntaggedDigests,
 } from "@repo/services/container";
 
@@ -92,6 +93,10 @@ export async function handleContainerImagePush(
   const { projectName, imageName, tag, fileName } = parameters;
   if (!(await isConfiguredProject(projectName))) {
     throw new Error("项目不存在或不在当前仓库配置中");
+  }
+
+  if (!(await isWritableProject(projectName))) {
+    throw new Error("项目为只读，无法推送镜像");
   }
 
   const registry = HARBOR_HOST;

@@ -8,9 +8,13 @@ import type { Repo } from "@/features/container/types";
 
 type DataTableRowActionsProps = {
   row: Row<Repo>;
+  readonly?: boolean;
 };
 
-export function DataTableRowActions({ row }: DataTableRowActionsProps) {
+export function DataTableRowActions({
+  row,
+  readonly = false,
+}: DataTableRowActionsProps) {
   const repo = row.original;
   const [dialogOpen, setDialogOpen] = useState(false);
 
@@ -27,6 +31,7 @@ export function DataTableRowActions({ row }: DataTableRowActionsProps) {
         onOpenChange={setDialogOpen}
         open={dialogOpen}
         projectName={repo.projectName}
+        readonly={readonly}
         repoName={repo.name}
       />
     </>

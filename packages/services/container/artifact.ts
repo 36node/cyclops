@@ -1,5 +1,5 @@
 import type { Query } from "../types";
-import { isConfiguredProject } from "./config";
+import { isConfiguredProject, isWritableProject } from "./config";
 import type { Artifact, HarborArtifact, Tag } from "./types";
 import {
   harborDelete,
@@ -94,7 +94,7 @@ export async function deleteTag(
   reference: string,
   tagName: string
 ): Promise<void> {
-  if (!(await isConfiguredProject(projectName))) {
+  if (!(await isWritableProject(projectName))) {
     return;
   }
 
@@ -141,7 +141,7 @@ export async function deleteArtifact(
   repoName: string,
   reference: string
 ): Promise<void> {
-  if (!(await isConfiguredProject(projectName))) {
+  if (!(await isWritableProject(projectName))) {
     return;
   }
 

@@ -13,12 +13,14 @@ type DataTableToolbarProps = {
   projectName: string;
   table: Table<Repo>;
   maxSize?: string;
+  readonly?: boolean;
 };
 
 export function DataTableToolbar({
   table,
   projectName,
   maxSize,
+  readonly = false,
 }: DataTableToolbarProps) {
   const [searchWord, setSearchWord] = useState(
     table.getColumn("name")?.getFilterValue() as string
@@ -45,10 +47,12 @@ export function DataTableToolbar({
         </div>
 
         <div className="flex items-center space-x-1">
-          <Button onClick={() => setDialogOpen(true)} variant="outline">
-            <BookUp2Icon className="size-4" />
-            推送镜像
-          </Button>
+          {!readonly && (
+            <Button onClick={() => setDialogOpen(true)} variant="outline">
+              <BookUp2Icon className="size-4" />
+              推送镜像
+            </Button>
+          )}
 
           <div className="-space-x-1 flex">
             <DataTableViewOptions table={table} />
@@ -56,13 +60,15 @@ export function DataTableToolbar({
           </div>
         </div>
       </div>
-      <PushImageDialog
-        maxSize={maxSize}
-        onOpenChange={setDialogOpen}
-        onSuccess={() => table.options.meta?.refresh?.()}
-        open={dialogOpen}
-        projectName={projectName}
-      />
+      {!readonly && (
+        <PushImageDialog
+          maxSize={maxSize}
+          onOpenChange={setDialogOpen}
+          onSuccess={() => table.options.meta?.refresh?.()}
+          open={dialogOpen}
+          projectName={projectName}
+        />
+      )}
     </>
   );
 }

@@ -1,6 +1,6 @@
 import { normalizePagination } from "../pagination";
 import { listArtifacts } from "./artifact";
-import { isConfiguredProject } from "./config";
+import { isConfiguredProject, isWritableProject } from "./config";
 import type {
   HarborArtifact,
   HarborRepo,
@@ -69,7 +69,7 @@ export async function deleteRepo(
   projectName: string,
   repoName: string
 ): Promise<void> {
-  if (!(await isConfiguredProject(projectName))) {
+  if (!(await isWritableProject(projectName))) {
     return;
   }
 

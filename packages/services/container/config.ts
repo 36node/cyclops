@@ -10,6 +10,7 @@ const DEFAULT_CONTAINER_REGISTRY_CONFIG_PATH =
 
 const containerRegistryProjectSchema = z.object({
   name: z.string().min(1),
+  readonly: z.boolean().default(false),
 });
 
 const containerRegistryConfigSchema = z.object({
@@ -87,4 +88,9 @@ export async function getConfiguredProject(projectName: string) {
 
 export async function isConfiguredProject(projectName: string) {
   return (await getConfiguredProject(projectName)) !== null;
+}
+
+export async function isWritableProject(projectName: string) {
+  const project = await getConfiguredProject(projectName);
+  return project !== null && !project.readonly;
 }

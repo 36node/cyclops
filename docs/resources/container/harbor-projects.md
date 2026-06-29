@@ -31,11 +31,17 @@ CYCLOPS_CONTAINER_REGISTRY_CONFIG_PATH=data/container-registry.config.json
 {
   "projects": [
     {
-      "name": "cyclops-test"
+      "name": "cyclops-test",
+      "readonly": true
     }
   ]
 }
 ```
+
+| 字段 | 类型 | 说明 |
+|------|------|------|
+| `name` | `string` | 项目名称 |
+| `readonly` | `boolean` | 是否只读，可选，默认为 `false`。`true` 时禁止对该项目执行任何写操作（删除 tag/artifact/仓库、推送镜像） |
 
 Harbor 凭据决定后端账号能访问哪些项目，Cyclops 配置决定管理界面实际暴露哪些项目。项目列表会取两者交集；未配置项目的仓库、artifact、tag 读取返回空结果。面向页面的 tag 删除 action 会在项目未配置时返回错误，不会调用 Harbor；底层删除 helper 对未配置项目保持 no-op，避免绕过配置访问 Harbor。
 
