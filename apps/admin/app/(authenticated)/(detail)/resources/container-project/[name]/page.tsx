@@ -1,4 +1,4 @@
-import { listRepos } from "@repo/services/container";
+import { isWritableProject, listRepos } from "@repo/services/container";
 
 import { PageHeader } from "@/components/page-header";
 import { ContainerRepoTable } from "./components/data-table";
@@ -18,12 +18,12 @@ export default async function ContainerPage({
   const { name } = await params;
   const { page, size, ...filter } = searchSchema.parse(await searchParams);
 
-  const { total, data: repos } = await listRepos(name, {
-    page,
-    size,
-    ...filter,
-  });
+  const [projectMeta, { total, data: repos }] = await Promise.all([
+    isWritableProject(name),
+    listRepos(name, { page, size, ...filter }),
+  ]);
 
+  const readonly = !projectMeta;
   const maxSize = process.env.UPLOAD_SIZE_LIMIT;
 
   return (
@@ -37,6 +37,7 @@ export default async function ContainerPage({
         data={repos}
         maxSize={maxSize}
         projectName={name}
+        readonly={readonly}
         total={total}
       />
     </div>

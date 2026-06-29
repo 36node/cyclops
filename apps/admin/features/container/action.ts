@@ -9,6 +9,7 @@ import {
   getArtifact,
   hasAnyTag,
   isConfiguredProject,
+  isWritableProject,
   listProjects,
   listTags,
   listUntaggedDigests,
@@ -151,6 +152,10 @@ export async function deleteTagsAction(
     throw new Error("项目不存在或不在当前仓库配置中");
   }
 
+  if (!(await isWritableProject(projectName))) {
+    throw new Error("项目为只读，无法删除 tag");
+  }
+
   const result: DeleteTagsResult = {
     failed: [],
     repoDeleted: false,
@@ -218,6 +223,10 @@ export const createPushImageTaskAction = createAction(
   async (data: PushImageInput) => {
     if (!(await isConfiguredProject(data.projectName))) {
       throw new Error("项目不存在或不在当前仓库配置中");
+    }
+
+    if (!(await isWritableProject(data.projectName))) {
+      throw new Error("项目为只读，无法推送镜像");
     }
 
     const payload = {

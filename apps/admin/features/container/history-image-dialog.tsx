@@ -26,6 +26,7 @@ const MAX_SHOW = 7;
 type HistoryImagesProps = {
   projectName: string;
   repoName: string;
+  readonly?: boolean;
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
   children?: ReactNode;
@@ -45,6 +46,7 @@ function getRepoShortName(repoName: string) {
 export function HistoryImageDialog({
   projectName,
   repoName,
+  readonly = false,
   open: controlledOpen,
   onOpenChange,
   children,
@@ -236,11 +238,13 @@ export function HistoryImageDialog({
               className="flex items-center justify-center gap-3 rounded px-2 py-1.5 text-sm hover:bg-muted/50"
               key={tag.name}
             >
-              <Checkbox
-                checked={selected.has(tagKey(tag))}
-                disabled={deleteStatus === "pending"}
-                onCheckedChange={() => toggleSelected(tag)}
-              />
+              {!readonly && (
+                <Checkbox
+                  checked={selected.has(tagKey(tag))}
+                  disabled={deleteStatus === "pending"}
+                  onCheckedChange={() => toggleSelected(tag)}
+                />
+              )}
               <span className="w-32 truncate" title={tag.name}>
                 {tag.name}
               </span>
@@ -272,15 +276,17 @@ export function HistoryImageDialog({
             onClick={() => setOpen(false)}
             variant="outline"
           >
-            取 消
+            {readonly ? "关 闭" : "取 消"}
           </Button>
-          <Button
-            disabled={selected.size === 0 || deleteStatus === "pending"}
-            onClick={handleDelete}
-            variant="destructive"
-          >
-            {deleteStatus === "pending" ? "删除中..." : "删除"}
-          </Button>
+          {!readonly && (
+            <Button
+              disabled={selected.size === 0 || deleteStatus === "pending"}
+              onClick={handleDelete}
+              variant="destructive"
+            >
+              {deleteStatus === "pending" ? "删除中..." : "删除"}
+            </Button>
+          )}
         </DialogFooter>
       </DialogContent>
     </Dialog>

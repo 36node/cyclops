@@ -1,7 +1,8 @@
 {
   "projects": [
     {
-      "name": "cyclops-test"
+      "name": "cyclops-test",
+      "readonly": true
     },
     {
       "name": "docker-io"
