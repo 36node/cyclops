@@ -10,6 +10,7 @@ export type ApplicationPlaybookConfig = {
   externalHelmChart?: ApplicationExternalHelmChartConfig;
   extraVars?: Record<string, ApplicationExtraVarConfig>;
   image: string;
+  inventory: string;
   site: string;
   tag: string;
 };
@@ -36,6 +37,11 @@ export type ApplicationConfig = {
   namespace: string;
   playbook: ApplicationPlaybookConfig;
   services: ApplicationServiceConfig[];
+};
+
+export type ApplicationConfigOperator = {
+  id: string;
+  name: string;
 };
 
 export type ApplicationDeployStatus = "DEPLOYED" | "TERMINATING" | "UNDEPLOYED";

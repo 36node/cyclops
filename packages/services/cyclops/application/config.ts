@@ -1,100 +1,123 @@
-import { readFile } from "node:fs/promises";
-import { isAbsolute, join, resolve } from "node:path";
-
 import z from "zod";
 
-import { env } from "../../env";
+import { db } from "../db";
+import { ApplicationConfigInvalidError } from "./errors";
 import type { ApplicationConfig } from "./types";
 
-const applicationServiceSchema = z.object({
-  name: z.string().min(1),
-  type: z.enum(["Deployment", "StatefulSet", "CronJob"]),
+const RequiredStringMessage = "不能为空";
+const requiredString = () =>
+  z.string({ error: RequiredStringMessage }).min(1, RequiredStringMessage);
+
+export const applicationServiceSchema = z.object({
+  name: requiredString(),
+  type: z.enum(["Deployment", "StatefulSet", "CronJob"], {
+    error: "必须是 Deployment、StatefulSet 或 CronJob",
+  }),
 });
 
-const extraVarInputSchema = z
+export const extraVarInputSchema = z
   .object({
-    type: z.string().min(1),
+    type: requiredString(),
   })
   .passthrough();
 
-const extraVarSchema = z.object({
-  default: z.string().min(1),
+export const extraVarSchema = z.object({
+  default: requiredString(),
   input: extraVarInputSchema.optional(),
-  label: z.string().min(1).optional(),
+  label: requiredString().optional(),
   overridable: z.boolean().default(false),
 });
 
-const externalHelmChartSchema = z.object({
-  registry: z.string().min(1),
+export const externalHelmChartSchema = z.object({
+  registry: requiredString(),
 });
 
-const playbookSchema = z.object({
+export const playbookSchema = z.object({
   externalHelmChart: externalHelmChartSchema.optional(),
   extraVars: z.record(z.string(), extraVarSchema).optional(),
-  image: z.string().min(1),
-  site: z.string().min(1),
-  tag: z.string().min(1),
+  image: requiredString(),
+  inventory: requiredString(),
+  site: requiredString(),
+  tag: requiredString(),
 });
 
-const applicationSchema = z.object({
-  id: z.string().min(1),
-  name: z.string().min(1),
-  namespace: z.string().min(1),
+export const applicationConfigSchema = z.object({
+  id: requiredString(),
+  name: requiredString(),
+  namespace: requiredString(),
   playbook: playbookSchema,
   services: z.array(applicationServiceSchema),
 });
 
-const cyclopsConfigSchema = z.object({
-  applications: z.array(applicationSchema),
-  inventory: z.string().min(1),
-});
+type ApplicationJsonInput = Parameters<
+  typeof db.application.create
+>[0]["data"]["playbook"];
 
-type CyclopsConfig = z.infer<typeof cyclopsConfigSchema>;
+export function toApplicationJsonInput(value: unknown): ApplicationJsonInput {
+  return JSON.parse(JSON.stringify(value)) as ApplicationJsonInput;
+}
 
-const resolveConfigPath = () => {
-  if (isAbsolute(env.CYCLOPS_APP_CONFIG_PATH)) {
-    return env.CYCLOPS_APP_CONFIG_PATH;
+export function toZodIssuePath(path: readonly PropertyKey[]) {
+  return path.length > 0 ? path.map(String).join(".") : "root";
+}
+
+export function toZodIssueDetails(error: z.ZodError) {
+  return Object.fromEntries(
+    error.issues.map((issue) => [toZodIssuePath(issue.path), issue.message])
+  );
+}
+
+export function parseApplicationConfig(input: unknown): ApplicationConfig {
+  const result = applicationConfigSchema.safeParse(input);
+  if (!result.success) {
+    throw new ApplicationConfigInvalidError(toZodIssueDetails(result.error));
   }
-  return resolve(process.cwd(), env.CYCLOPS_APP_CONFIG_PATH);
+  return result.data;
+}
+
+type ApplicationConfigRow = {
+  id: string;
+  name: string;
+  namespace: string;
+  playbook: unknown;
+  services: unknown;
 };
 
-const readConfigFile = async (configPath: string) => {
+export function toApplicationConfig(row: ApplicationConfigRow) {
+  return parseApplicationConfig({
+    id: row.id,
+    name: row.name,
+    namespace: row.namespace,
+    playbook: row.playbook,
+    services: row.services,
+  });
+}
+
+function toListApplicationConfig(row: ApplicationConfigRow) {
   try {
-    return await readFile(configPath, "utf8");
+    return toApplicationConfig(row);
   } catch (error) {
-    if (env.CYCLOPS_APP_CONFIG_PATH !== "data/app.config.json") {
-      throw error;
+    if (error instanceof ApplicationConfigInvalidError) {
+      console.error("Skip invalid application config row", {
+        applicationId: row.id,
+        details: error.details,
+      });
+      return null;
     }
-
-    const adminConfigPath = join(
-      process.cwd(),
-      "apps/admin/data/app.config.json"
-    );
-    return readFile(adminConfigPath, "utf8");
+    throw error;
   }
-};
-
-const loadCyclopsConfig = async (): Promise<CyclopsConfig> => {
-  const configPath = resolveConfigPath();
-  const rawConfig = await readConfigFile(configPath);
-  const parsedConfig = JSON.parse(rawConfig);
-
-  return cyclopsConfigSchema.parse(parsedConfig);
-};
-
-let cyclopsConfigCache: CyclopsConfig | undefined;
-
-export async function getCyclopsConfig() {
-  cyclopsConfigCache ??= await loadCyclopsConfig();
-  return cyclopsConfigCache;
 }
 
 export async function listApplications(): Promise<ApplicationConfig[]> {
-  const config = await getCyclopsConfig();
-  return config.applications;
+  const rows = await db.application.findMany({
+    orderBy: { name: "asc" },
+  });
+  return rows
+    .map(toListApplicationConfig)
+    .filter((application): application is ApplicationConfig => !!application);
 }
 
 export async function getApplicationConfig(appId: string) {
-  const applications = await listApplications();
-  return applications.find((application) => application.id === appId) ?? null;
+  const row = await db.application.findUnique({ where: { id: appId } });
+  return row ? toApplicationConfig(row) : null;
 }

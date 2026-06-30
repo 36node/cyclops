@@ -1,6 +1,8 @@
 import "server-only";
 
 import {
+  createApplication as createCyclopsApplication,
+  deleteApplication as deleteCyclopsApplication,
   deployApplication as deployCyclopsApplication,
   disableCronJobApplicationService as disableCyclopsCronJobApplicationService,
   enableCronJobApplicationService as enableCyclopsCronJobApplicationService,
@@ -16,10 +18,29 @@ import {
   restartApplicationService as restartCyclopsApplicationService,
   stopApplicationService as stopCyclopsApplicationService,
   uninstallApplication as uninstallCyclopsApplication,
+  updateApplication as updateCyclopsApplication,
 } from "@repo/services/cyclops";
 
 export function listApplications() {
   return listCyclopsApplications();
+}
+
+export function createApplication(
+  ...args: Parameters<typeof createCyclopsApplication>
+) {
+  return createCyclopsApplication(...args);
+}
+
+export function updateApplication(
+  ...args: Parameters<typeof updateCyclopsApplication>
+) {
+  return updateCyclopsApplication(...args);
+}
+
+export function deleteApplication(
+  ...args: Parameters<typeof deleteCyclopsApplication>
+) {
+  return deleteCyclopsApplication(...args);
 }
 
 export function getApplicationDetail(appId: string) {
@@ -93,6 +114,8 @@ export function disableCronJobApplicationService(
 }
 
 export type {
+  ApplicationConfig,
+  ApplicationConfigOperator,
   ApplicationDeployTaskSummary,
   ApplicationDetail,
   ApplicationExtraVarConfig,

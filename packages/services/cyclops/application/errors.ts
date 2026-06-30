@@ -34,6 +34,44 @@ export class ApplicationTaskNotFoundError extends Error {
   }
 }
 
+export class ApplicationIdExistsError extends Error {
+  readonly code = "APPLICATION_ID_EXISTS";
+
+  constructor(applicationId: string) {
+    super(`应用 id ${applicationId} 已存在`);
+    this.name = "ApplicationIdExistsError";
+  }
+}
+
+export class ApplicationIdImmutableError extends Error {
+  readonly code = "APPLICATION_ID_IMMUTABLE";
+
+  constructor(message = "应用 id 不允许修改") {
+    super(message);
+    this.name = "ApplicationIdImmutableError";
+  }
+}
+
+export class ApplicationConfigInvalidError extends Error {
+  readonly code = "APPLICATION_CONFIG_INVALID";
+  readonly details: Record<string, string>;
+
+  constructor(details: Record<string, string>, message = "应用配置校验失败") {
+    super(message);
+    this.name = "ApplicationConfigInvalidError";
+    this.details = details;
+  }
+}
+
+export class ApplicationDeleteBlockedError extends Error {
+  readonly code = "APPLICATION_DELETE_BLOCKED";
+
+  constructor(message = "应用存在进行中的部署或卸载任务，暂不能删除") {
+    super(message);
+    this.name = "ApplicationDeleteBlockedError";
+  }
+}
+
 export class ApplicationVariableUnknownError extends Error {
   readonly code = "APPLICATION_VARIABLE_UNKNOWN";
 

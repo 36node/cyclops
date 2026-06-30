@@ -10,58 +10,44 @@
 
 ## 数据来源
 
-### Cyclops 配置文件
+### Cyclops 应用配置表
 
-配置文件路径由 `CYCLOPS_APP_CONFIG_PATH` 指定：
-
-```text
-CYCLOPS_APP_CONFIG_PATH=data/app.config.json
-```
-
-相对路径会基于当前进程的 `process.cwd()` 解析。默认路径为 `data/app.config.json`；当默认路径读取失败时，会兼容从 monorepo 根目录读取：
-
-```text
-apps/admin/data/app.config.json
-```
+运行时应用配置来自数据库 `Application` 表，可通过 Admin 的 `/settings/applications` 页面动态维护。`CYCLOPS_APP_CONFIG_PATH` 不再作为运行时数据源，仅用于一次性 seed 脚本从旧配置文件导入数据。
 
 配置结构：
 
 ```json
 {
-  "inventory": "stage-cluster",
-  "applications": [
-    {
-      "id": "sample-app-uat",
-      "name": "Sample App",
-      "namespace": "sample-app-uat",
-      "playbook": {
-        "image": "harbor.36node.com/cyclops/cluster",
-        "site": "sample-app",
-        "tag": "main",
-        "externalHelmChart": {
-          "registry": "harbor.36node.com"
-        },
-        "extraVars": {
-          "deploy": {
-            "default": "uat",
-            "overridable": false
-          },
-          "cronjob_schedule": {
-            "default": "*/10 * * * *",
-            "overridable": true,
-            "label": "CronJob schedule",
-            "input": {
-              "type": "cron"
-            }
-          }
-        }
+  "id": "sample-app-uat",
+  "name": "Sample App",
+  "namespace": "sample-app-uat",
+  "playbook": {
+    "image": "harbor.36node.com/cyclops/cluster",
+    "inventory": "stage-cluster",
+    "site": "sample-app",
+    "tag": "main",
+    "externalHelmChart": {
+      "registry": "harbor.36node.com"
+    },
+    "extraVars": {
+      "deploy": {
+        "default": "uat",
+        "overridable": false
       },
-      "services": [
-        {
-          "type": "Deployment",
-          "name": "sample-app-deployment"
+      "cronjob_schedule": {
+        "default": "*/10 * * * *",
+        "overridable": true,
+        "label": "CronJob schedule",
+        "input": {
+          "type": "cron"
         }
-      ]
+      }
+    }
+  },
+  "services": [
+    {
+      "type": "Deployment",
+      "name": "sample-app-deployment"
     }
   ]
 }
@@ -95,6 +81,7 @@ setCronJobApplicationServiceSuspended({ namespace, service, suspended })
 | `name` | 配置 `applications[].name` | 应用展示名称 |
 | `namespace` | 配置 `applications[].namespace` | Kubernetes namespace |
 | `playbook.image` | 配置 `applications[].playbook.image` | runner 要拉取的 Ansible playbook 镜像 |
+| `playbook.inventory` | 配置 `applications[].playbook.inventory` | runner 执行 ansible-playbook 使用的 inventory 名称 |
 | `playbook.tag` | 配置 `applications[].playbook.tag` | playbook 镜像 tag |
 | `playbook.site` | 配置 `applications[].playbook.site` | Ansible playbook 站点名，仅用于 runner 执行路径 |
 | `playbook.externalHelmChart.registry` | 配置 `applications[].playbook.externalHelmChart.registry` | 可选；存在时 runner 会在 playbook 容器内先执行 `helm registry login` |

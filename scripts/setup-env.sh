@@ -33,7 +33,7 @@ for dir in apps/*/; do
   [ -d "$dir" ] && dirs+=("${dir%/}")
 done
 
-packages=(packages/db)
+packages=(packages/db packages/services packages/services/scripts)
 for pkg in "${packages[@]}"; do
   [ -d "$pkg" ] && dirs+=("$pkg")
 done

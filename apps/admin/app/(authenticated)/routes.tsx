@@ -1,4 +1,10 @@
-import { BookOpenIcon, BotIcon, CctvIcon, WrenchIcon } from "lucide-react";
+import {
+  BookOpenIcon,
+  BotIcon,
+  CctvIcon,
+  SettingsIcon,
+  WrenchIcon,
+} from "lucide-react";
 
 import { listApplications } from "@/features/application";
 import { checkMessageStreams } from "@/features/tools";
@@ -39,6 +45,16 @@ const staticRoutes: RouteItem[] = [
       {
         title: "消息",
         href: "/tools/message-stream",
+      },
+    ],
+  },
+  {
+    title: "设置",
+    icon: <SettingsIcon />,
+    children: [
+      {
+        title: "应用设置",
+        href: "/settings/applications",
       },
     ],
   },

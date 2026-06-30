@@ -1,5 +1,4 @@
 {
-  "inventory": "stage-cluster",
   "applications": [
     {
       "id": "sample-app-uat",
@@ -7,6 +6,7 @@
       "name": "Sample App",
       "playbook": {
         "image": "harbor.36node.com/cyclops/cluster",
+        "inventory": "stage-cluster",
         "tag": "main",
         "site": "sample-app",
         "externalHelmChart": {
@@ -188,6 +188,7 @@
       "name": "Sample App Next",
       "playbook": {
         "image": "harbor.36node.com/cyclops/cluster",
+        "inventory": "stage-cluster",
         "tag": "main",
         "site": "sample-app-next",
         "extraVars": {
