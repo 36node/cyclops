@@ -8,7 +8,7 @@ milestone: "改进增强 v1.2"
 milestoneNo: 1
 parentNo: 1
 createdAt: "2026-06-25T02:24:02.259Z"
-updatedAt: "2026-06-29T05:09:14.332Z"
+updatedAt: "2026-06-30T03:13:18.953Z"
 ---
 
 # 通过界面动态维护应用配置

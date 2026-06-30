@@ -1,5 +1,5 @@
 {
-  "syncedAt": "2026-06-30T02:59:36.990Z",
+  "syncedAt": "2026-06-30T06:02:20.455Z",
   "projectId": "aF26w49vRB1hnbYOvhBJc",
   "milestones": [
     {
@@ -11,11 +11,11 @@
       "no": 1,
       "projectId": "aF26w49vRB1hnbYOvhBJc",
       "settledAt": null,
-      "startAt": null,
+      "startAt": "2026-06-25T16:00:00.000Z",
       "status": "OPEN",
       "title": "改进增强 v1.2",
       "createdAt": "2026-06-24T06:05:02.970Z",
-      "updatedAt": "2026-06-24T07:21:41.627Z"
+      "updatedAt": "2026-06-30T03:27:10.887Z"
     }
   ],
   "tickets": [
@@ -70,11 +70,11 @@
         "no": 1,
         "projectId": "aF26w49vRB1hnbYOvhBJc",
         "settledAt": null,
-        "startAt": null,
+        "startAt": "2026-06-25T16:00:00.000Z",
         "status": "OPEN",
         "title": "改进增强 v1.2",
         "createdAt": "2026-06-24T06:05:02.970Z",
-        "updatedAt": "2026-06-24T07:21:41.627Z"
+        "updatedAt": "2026-06-30T03:27:10.887Z"
       }
     },
     {
@@ -86,8 +86,8 @@
       "cost": 740,
       "costTransId": "cmqualghw001401fcjjwnuf01",
       "deadline": "2026-07-02T15:59:59.999Z",
-      "completedAt": null,
-      "isCompleted": false,
+      "completedAt": "2026-06-30T03:13:18.952Z",
+      "isCompleted": true,
       "isOverdue": false,
       "isPublished": true,
       "isTemplate": false,
@@ -98,7 +98,7 @@
       "no": 2,
       "planAt": "2026-06-26T01:16:09.586Z",
       "overdueTransId": null,
-      "ownerId": "QTAwpPZLspjBacrFdYT7j",
+      "ownerId": "LKfhIpbHvTEm8oczF5SSq",
       "parentId": "cmqsvh5en002m01ld8q75nk9w",
       "points": 4,
       "prBounty": 200,
@@ -111,14 +111,14 @@
       "reviewBounty": 140,
       "reviewTransId": null,
       "settledAt": null,
-      "stageId": "cmqro2n7t000701knlnito5ar",
+      "stageId": "cmqro2n7t000801kn808eis5j",
       "status": "OPEN",
       "taxRate": 3,
       "title": "通过界面动态维护应用配置",
       "tookAt": "2026-06-26T10:34:33.921Z",
       "type": "STORY",
       "createdAt": "2026-06-25T02:24:02.259Z",
-      "updatedAt": "2026-06-29T05:09:14.332Z",
+      "updatedAt": "2026-06-30T03:13:18.953Z",
       "milestone": {
         "id": "cmqro5gfu000a01knv5trvsbo",
         "assigneeId": null,
@@ -128,11 +128,11 @@
         "no": 1,
         "projectId": "aF26w49vRB1hnbYOvhBJc",
         "settledAt": null,
-        "startAt": null,
+        "startAt": "2026-06-25T16:00:00.000Z",
         "status": "OPEN",
         "title": "改进增强 v1.2",
         "createdAt": "2026-06-24T06:05:02.970Z",
-        "updatedAt": "2026-06-24T07:21:41.627Z"
+        "updatedAt": "2026-06-30T03:27:10.887Z"
       },
       "parentNo": 1
     },
@@ -170,14 +170,14 @@
       "reviewBounty": 140,
       "reviewTransId": null,
       "settledAt": null,
-      "stageId": null,
+      "stageId": "cmqro2n7q000501knb46y7sbq",
       "status": "OPEN",
       "taxRate": 3,
       "title": "CI Runner 通过 API 动态增减应用配置",
       "tookAt": null,
       "type": "STORY",
       "createdAt": "2026-06-25T02:26:28.184Z",
-      "updatedAt": "2026-06-26T02:09:00.302Z",
+      "updatedAt": "2026-06-30T04:59:30.225Z",
       "milestone": {
         "id": "cmqro5gfu000a01knv5trvsbo",
         "assigneeId": null,
@@ -187,11 +187,11 @@
         "no": 1,
         "projectId": "aF26w49vRB1hnbYOvhBJc",
         "settledAt": null,
-        "startAt": null,
+        "startAt": "2026-06-25T16:00:00.000Z",
         "status": "OPEN",
         "title": "改进增强 v1.2",
         "createdAt": "2026-06-24T06:05:02.970Z",
-        "updatedAt": "2026-06-24T07:21:41.627Z"
+        "updatedAt": "2026-06-30T03:27:10.887Z"
       },
       "parentNo": 1
     },
@@ -246,11 +246,11 @@
         "no": 1,
         "projectId": "aF26w49vRB1hnbYOvhBJc",
         "settledAt": null,
-        "startAt": null,
+        "startAt": "2026-06-25T16:00:00.000Z",
         "status": "OPEN",
         "title": "改进增强 v1.2",
         "createdAt": "2026-06-24T06:05:02.970Z",
-        "updatedAt": "2026-06-24T07:21:41.627Z"
+        "updatedAt": "2026-06-30T03:27:10.887Z"
       },
       "parentNo": 1
     },
@@ -305,11 +305,11 @@
         "no": 1,
         "projectId": "aF26w49vRB1hnbYOvhBJc",
         "settledAt": null,
-        "startAt": null,
+        "startAt": "2026-06-25T16:00:00.000Z",
         "status": "OPEN",
         "title": "改进增强 v1.2",
         "createdAt": "2026-06-24T06:05:02.970Z",
-        "updatedAt": "2026-06-24T07:21:41.627Z"
+        "updatedAt": "2026-06-30T03:27:10.887Z"
       },
       "parentNo": 1
     },
@@ -364,11 +364,11 @@
         "no": 1,
         "projectId": "aF26w49vRB1hnbYOvhBJc",
         "settledAt": null,
-        "startAt": null,
+        "startAt": "2026-06-25T16:00:00.000Z",
         "status": "OPEN",
         "title": "改进增强 v1.2",
         "createdAt": "2026-06-24T06:05:02.970Z",
-        "updatedAt": "2026-06-24T07:21:41.627Z"
+        "updatedAt": "2026-06-30T03:27:10.887Z"
       }
     },
     {
@@ -422,11 +422,11 @@
         "no": 1,
         "projectId": "aF26w49vRB1hnbYOvhBJc",
         "settledAt": null,
-        "startAt": null,
+        "startAt": "2026-06-25T16:00:00.000Z",
         "status": "OPEN",
         "title": "改进增强 v1.2",
         "createdAt": "2026-06-24T06:05:02.970Z",
-        "updatedAt": "2026-06-24T07:21:41.627Z"
+        "updatedAt": "2026-06-30T03:27:10.887Z"
       }
     },
     {
@@ -480,11 +480,11 @@
         "no": 1,
         "projectId": "aF26w49vRB1hnbYOvhBJc",
         "settledAt": null,
-        "startAt": null,
+        "startAt": "2026-06-25T16:00:00.000Z",
         "status": "OPEN",
         "title": "改进增强 v1.2",
         "createdAt": "2026-06-24T06:05:02.970Z",
-        "updatedAt": "2026-06-24T07:21:41.627Z"
+        "updatedAt": "2026-06-30T03:27:10.887Z"
       }
     },
     {
@@ -538,11 +538,11 @@
         "no": 1,
         "projectId": "aF26w49vRB1hnbYOvhBJc",
         "settledAt": null,
-        "startAt": null,
+        "startAt": "2026-06-25T16:00:00.000Z",
         "status": "OPEN",
         "title": "改进增强 v1.2",
         "createdAt": "2026-06-24T06:05:02.970Z",
-        "updatedAt": "2026-06-24T07:21:41.627Z"
+        "updatedAt": "2026-06-30T03:27:10.887Z"
       },
       "parentNo": 8
     },
@@ -597,11 +597,11 @@
         "no": 1,
         "projectId": "aF26w49vRB1hnbYOvhBJc",
         "settledAt": null,
-        "startAt": null,
+        "startAt": "2026-06-25T16:00:00.000Z",
         "status": "OPEN",
         "title": "改进增强 v1.2",
         "createdAt": "2026-06-24T06:05:02.970Z",
-        "updatedAt": "2026-06-24T07:21:41.627Z"
+        "updatedAt": "2026-06-30T03:27:10.887Z"
       },
       "parentNo": 8
     },
@@ -656,11 +656,11 @@
         "no": 1,
         "projectId": "aF26w49vRB1hnbYOvhBJc",
         "settledAt": null,
-        "startAt": null,
+        "startAt": "2026-06-25T16:00:00.000Z",
         "status": "OPEN",
         "title": "改进增强 v1.2",
         "createdAt": "2026-06-24T06:05:02.970Z",
-        "updatedAt": "2026-06-24T07:21:41.627Z"
+        "updatedAt": "2026-06-30T03:27:10.887Z"
       },
       "parentNo": 8
     },
@@ -669,7 +669,7 @@
       "assigneeId": null,
       "bounty": null,
       "bountyTransId": null,
-      "content": "作为运维人员，我希望在推送容器镜像时可以实时查看推送过程日志，从而及时了解任务进度并在失败时快速定位原因。\n\n### 背景\n\n目前应用部署已有实时日志展示，但镜像推送过程缺少类似能力。镜像推送通常耗时较长，且失败原因可能来自构建、认证、网络、仓库权限或镜像层上传等环节，需要把过程信息呈现给用户。\n\n### 验收标准\n\n* 用户发起镜像推送后，可以在任务执行过程中持续看到新增日志内容。\n* 日志展示应覆盖镜像推送的关键阶段，包括任务开始、镜像构建或准备、仓库认证、镜像上传、任务成功或失败。\n* 当镜像推送失败时，用户可以从日志中看到明确的失败阶段和错误信息。\n* 用户离开页面后再次进入相关任务详情，仍可以查看该次镜像推送已产生的日志。\n* 日志展示不应暴露密码、token、密钥等敏感信息。\n* 设计师后续可以基于该用户故事细化页面入口、布局、状态样式和交互细节。",
+      "content": "作为运维人员，我希望在推送容器镜像时可以实时查看推送过程日志，从而及时了解任务进度并在失败时快速定位原因。\n\n### 背景\n\n目前应用部署已有实时日志展示，但镜像推送过程缺少类似能力。镜像推送通常耗时较长，且失败原因可能来自构建、认证、网络、仓库权限或镜像层上传等环节，需要把过程信息呈现给用户。\n\n### 验收标准\n\n* 用户发起镜像推送后，可以在任务执行过程中持续看到新增日志内容。\n* 当镜像推送失败时，用户可以从日志中看到明确的错误信息。\n* 用户离开页面后再次进入相关任务详情，仍可以查看该次镜像推送已产生的日志。",
       "cost": null,
       "costTransId": null,
       "deadline": null,
@@ -705,7 +705,7 @@
       "tookAt": null,
       "type": "STORY",
       "createdAt": "2026-06-30T02:49:24.625Z",
-      "updatedAt": "2026-06-30T02:49:24.625Z",
+      "updatedAt": "2026-06-30T06:01:27.499Z",
       "milestone": {
         "id": "cmqro5gfu000a01knv5trvsbo",
         "assigneeId": null,
@@ -715,11 +715,11 @@
         "no": 1,
         "projectId": "aF26w49vRB1hnbYOvhBJc",
         "settledAt": null,
-        "startAt": null,
+        "startAt": "2026-06-25T16:00:00.000Z",
         "status": "OPEN",
         "title": "改进增强 v1.2",
         "createdAt": "2026-06-24T06:05:02.970Z",
-        "updatedAt": "2026-06-24T07:21:41.627Z"
+        "updatedAt": "2026-06-30T03:27:10.887Z"
       },
       "parentNo": 6
     },
@@ -728,7 +728,7 @@
       "assigneeId": null,
       "bounty": null,
       "bountyTransId": null,
-      "content": "作为运维人员，我希望在卸载应用时可以实时查看卸载过程日志，从而确认资源清理进度并在异常时快速判断是否需要人工介入。\n\n### 背景\n\n目前应用部署已有实时日志展示，但应用卸载过程缺少类似能力。卸载可能涉及 Helm release、Kubernetes 资源、任务执行器和外部依赖清理，过程不可见会增加等待焦虑和排障成本。\n\n### 验收标准\n\n* 用户发起应用卸载后，可以在任务执行过程中持续看到新增日志内容。\n* 日志展示应覆盖应用卸载的关键阶段，包括任务开始、卸载执行、资源清理、任务成功或失败。\n* 当应用卸载失败或部分资源清理失败时，用户可以从日志中看到明确的失败阶段、资源名称和错误信息。\n* 用户离开页面后再次进入相关任务详情，仍可以查看该次应用卸载已产生的日志。\n* 日志展示不应暴露密码、token、密钥等敏感信息。\n* 设计师后续可以基于该用户故事细化页面入口、布局、状态样式和交互细节。",
+      "content": "作为运维人员，我希望在卸载应用时可以实时查看卸载过程日志，从而确认资源清理进度并在异常时快速判断是否需要人工介入。\n\n### 背景\n\n目前应用部署已有实时日志展示，但应用卸载过程缺少类似能力。卸载可能涉及 Helm release、Kubernetes 资源、任务执行器和外部依赖清理，过程不可见会增加等待焦虑和排障成本。\n\n### 验收标准\n\n* 用户发起应用卸载后，可以在任务执行过程中持续看到新增日志内容。\n* 当应用卸载失败或部分资源清理失败时，用户可以从日志中看到明确的错误信息。\n* 用户离开页面后再次进入相关任务详情，仍可以查看该次应用卸载已产生的日志。",
       "cost": null,
       "costTransId": null,
       "deadline": null,
@@ -764,7 +764,7 @@
       "tookAt": null,
       "type": "STORY",
       "createdAt": "2026-06-30T02:49:24.840Z",
-      "updatedAt": "2026-06-30T02:49:24.840Z",
+      "updatedAt": "2026-06-30T05:57:38.471Z",
       "milestone": {
         "id": "cmqro5gfu000a01knv5trvsbo",
         "assigneeId": null,
@@ -774,11 +774,11 @@
         "no": 1,
         "projectId": "aF26w49vRB1hnbYOvhBJc",
         "settledAt": null,
-        "startAt": null,
+        "startAt": "2026-06-25T16:00:00.000Z",
         "status": "OPEN",
         "title": "改进增强 v1.2",
         "createdAt": "2026-06-24T06:05:02.970Z",
-        "updatedAt": "2026-06-24T07:21:41.627Z"
+        "updatedAt": "2026-06-30T03:27:10.887Z"
       },
       "parentNo": 6
     }
