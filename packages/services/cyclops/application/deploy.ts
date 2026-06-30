@@ -1,7 +1,7 @@
 import { namespaceExists } from "../../kubernetes";
 import { createTask } from "../../task";
 import { db, type Task, TaskStatus, TaskType } from "../db";
-import { getApplicationConfig, getCyclopsConfig } from "./config";
+import { getApplicationConfig } from "./config";
 import {
   ApplicationDeployInProgressError,
   ApplicationNotFoundError,
@@ -125,10 +125,7 @@ async function createApplicationPlaybookTask(
   { appId, overrides, variableMode }: DeployApplicationInput,
   action: ApplicationPlaybookAction
 ): Promise<Task> {
-  const [application, config] = await Promise.all([
-    getApplicationConfig(appId),
-    getCyclopsConfig(),
-  ]);
+  const application = await getApplicationConfig(appId);
 
   if (!application) {
     throw new ApplicationNotFoundError();
@@ -160,7 +157,7 @@ async function createApplicationPlaybookTask(
       }),
       extraVarsJson: JSON.stringify(extraVars),
       image: application.playbook.image,
-      inventory: config.inventory,
+      inventory: application.playbook.inventory,
       playbookPath: `playbooks/sites/${application.playbook.site}/${action}.yaml`,
       site: application.playbook.site,
       tag: application.playbook.tag,

@@ -1,5 +1,7 @@
 export type { LogEntry, LogQueryMode } from "../loki";
 export type {
+  ApplicationConfig,
+  ApplicationConfigOperator,
   ApplicationDeployStatus,
   ApplicationDeployTaskSummary,
   ApplicationDetail,
@@ -9,6 +11,7 @@ export type {
   ApplicationInstanceLogs,
   ApplicationInstanceRef,
   ApplicationPlaybookAction,
+  ApplicationPlaybookConfig,
   ApplicationService,
   ApplicationServiceActionInput,
   ApplicationServiceConfig,
@@ -24,7 +27,11 @@ export type {
   UninstallApplicationInput,
 } from "./application";
 export {
+  ApplicationConfigInvalidError,
+  ApplicationDeleteBlockedError,
   ApplicationDeployInProgressError,
+  ApplicationIdExistsError,
+  ApplicationIdImmutableError,
   ApplicationInstanceNotFoundError,
   ApplicationNotFoundError,
   ApplicationNotInstalledError,
@@ -32,6 +39,8 @@ export {
   ApplicationVariableEmptyError,
   ApplicationVariableNotOverridableError,
   ApplicationVariableUnknownError,
+  createApplication,
+  deleteApplication,
   deployApplication,
   disableCronJobApplicationService,
   enableCronJobApplicationService,
@@ -50,6 +59,7 @@ export {
   stopApplicationService,
   streamApplicationDeployTaskLogs,
   uninstallApplication,
+  updateApplication,
 } from "./application";
 export type {
   ApplicationHook,
@@ -73,6 +83,7 @@ export {
   streamApplicationHookTaskLogs,
   triggerApplicationHookDeploy,
 } from "./application-hook";
+export * from "./config-audit";
 export * from "./db";
 export * from "./glance";
 export * from "./mq";

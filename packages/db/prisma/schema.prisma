@@ -12,15 +12,45 @@ datasource db {
 }
 
 // ============================================
-// 应用 Webhook
+// 应用配置与 Webhook
 // ============================================
+
+/// 应用配置（由界面动态维护，替代 app.config.json）
+model Application {
+  id        String   @id /// 应用 id（slug），与路由/ApplicationHook/Task.parameters 一致
+  name      String /// 展示名称
+  namespace String /// K8s 命名空间
+  playbook  Json /// image/tag/site/inventory/externalHelmChart?/extraVars?
+  services  Json /// 受管服务白名单 [{ name, type }]
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz
+}
 
 /// 应用 web-hook token 持久化（每个 applicationId 仅一条有效记录）
 model ApplicationHook {
-  applicationId String   @id /// 应用 id 标识，与 data/app.config.json 中 application.id 一致
+  applicationId String   @id /// 应用 id 标识，与 Application.id 一致
   token         String   @unique /// 当前有效 hook token，格式 wht-<applicationId>-<secret>
   createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz
   updatedAt     DateTime @updatedAt @map("updated_at") @db.Timestamptz
+}
+
+enum ConfigAuditOperation {
+  CREATE @map("create")
+  UPDATE @map("update")
+  DELETE @map("delete")
+}
+
+/// 通用配置变更审计日志（仅追加）
+model ConfigAuditLog {
+  id           String               @id @default(cuid())
+  resourceType String               @map("resource_type") /// 如 application
+  resourceId   String               @map("resource_id") /// 资源 id 或 name
+  operation    ConfigAuditOperation /// 操作类型
+  operatorId   String               @map("operator_id") /// 修改人用户 id
+  operatorName String               @map("operator_name") /// 修改人展示名
+  createdAt    DateTime             @default(now()) @map("created_at") @db.Timestamptz
+
+  @@index([resourceType, resourceId])
 }
 
 // ============================================
@@ -28,15 +58,15 @@ model ApplicationHook {
 // ============================================
 
 enum TaskType {
-  CONTAINER_IMAGE_PUSH    @map("container-image-push")
-  ANSIBLE_PLAYBOOK_APPLY  @map("ansible-playbook-apply")
+  CONTAINER_IMAGE_PUSH   @map("container-image-push")
+  ANSIBLE_PLAYBOOK_APPLY @map("ansible-playbook-apply")
 }
 
 enum TaskStatus {
-  PENDING    @map("pending")
-  RUNNING    @map("running")
-  SUCCEEDED  @map("succeeded")
-  ERROR      @map("error")
+  PENDING   @map("pending")
+  RUNNING   @map("running")
+  SUCCEEDED @map("succeeded")
+  ERROR     @map("error")
 }
 
 /// 任务历史与状态

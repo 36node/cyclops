@@ -54,7 +54,7 @@ playbooks/sites/<site>/uninstall.yaml
   applicationId: application.id,
   extraVarsJson: JSON.stringify(application.playbook.extraVars ?? {}),
   image: application.playbook.image,
-  inventory: config.inventory,
+  inventory: application.playbook.inventory,
   playbookPath: `playbooks/sites/${application.playbook.site}/${action}.yaml`,
   site: application.playbook.site,
   tag: application.playbook.tag,
@@ -104,37 +104,35 @@ type ApplicationDeployTaskSummary = {
 
 ## 应用配置
 
-应用部署读取 `data/app.config.json` 中的全局 `inventory` 和应用级 `playbook` 配置：
+应用部署读取数据库 `Application` 表中的应用级 `playbook` 配置。`inventory` 已移动到 `application.playbook.inventory`，因此不同应用可以指向不同目标集群。
 
 ```json
 {
-  "inventory": "z-aliyun-stage",
-  "applications": [
-    {
-      "id": "sample-app-uat",
-      "namespace": "sample-app-uat",
-      "playbook": {
-        "image": "harbor.36node.com/cyclops/cluster",
-        "site": "sample-app",
-        "tag": "main",
-        "externalHelmChart": {
-          "registry": "harbor.36node.com"
-        },
-        "extraVars": {
-          "deploy": "uat",
-          "cronjob_schedule": "*/10 * * * *"
-        }
+  "id": "sample-app-uat",
+  "namespace": "sample-app-uat",
+  "playbook": {
+    "image": "harbor.36node.com/cyclops/cluster",
+    "inventory": "z-aliyun-stage",
+    "site": "sample-app",
+    "tag": "main",
+    "externalHelmChart": {
+      "registry": "harbor.36node.com"
+    },
+    "extraVars": {
+      "deploy": {
+        "default": "uat",
+        "overridable": false
       }
     }
-  ]
+  }
 }
 ```
 
 | 字段 | 说明 |
 | --- | --- |
-| `inventory` | 传给 ansible-playbook 的 inventory 名称，Runner 会拼成 `inventories/<inventory>` |
 | `applications[].id` | 应用唯一标识，同时决定 Admin URL 路径 |
 | `applications[].playbook.image` | 包含 Ansible playbook 的 cluster 镜像 |
+| `applications[].playbook.inventory` | 传给 ansible-playbook 的 inventory 名称，Runner 会拼成 `inventories/<inventory>` |
 | `applications[].playbook.site` | Ansible playbook 站点名，仅用于 runner 执行路径 |
 | `applications[].playbook.tag` | cluster 镜像 tag |
 | `applications[].playbook.externalHelmChart.registry` | 可选；配置后 Runner 会在 playbook 容器内登录该 Helm OCI registry |

@@ -1,5 +1,7 @@
 export * from "./action";
 export * from "./config";
+export * from "./create";
+export * from "./delete";
 export * from "./deploy";
 export * from "./detail";
 export * from "./errors";
@@ -7,4 +9,5 @@ export * from "./instance";
 export * from "./status";
 export * from "./task-logs";
 export * from "./types";
+export * from "./update";
 export * from "./variables";

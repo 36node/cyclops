@@ -40,7 +40,7 @@ Prometheus 不是安装 Cyclops 的硬性依赖，但「监控」功能依赖 Pr
 | --- | --- | --- |
 | 监控 | `PROMETHEUS_ENDPOINT`、Prometheus rules API、kube-state-metrics、node-exporter；如启用存储监控还需要 rook-ceph monitoring 指标。 | 监控概览、节点监控、存储监控可能为空、部分不可用或显示错误。 |
 | 资源 - 仓库 | Harbor API：`HARBOR_ENDPOINT`、`HARBOR_HOST`、`HARBOR_USERNAME`、`HARBOR_PASSWORD`。镜像上传 / 推送还需要 `SHARE_PATH`、Redis、Postgres 和 `runner` Docker 访问。 | 仓库列表、镜像列表、镜像推送不可用。 |
-| 应用 | Kubernetes 访问、`CYCLOPS_APP_CONFIG_PATH` 应用配置、Redis、Postgres、`runner` kubeconfig、Harbor 凭据、Docker 访问，以及包含 `playbooks/sites/<site>/deploy.yaml` 和 `uninstall.yaml` 的 cluster playbook 镜像。 | 应用状态、服务控制、部署、重新部署、卸载不可用或部分不可用。 |
+| 应用 | Kubernetes 访问、数据库中的应用配置、Redis、Postgres、`runner` kubeconfig、Harbor 凭据、Docker 访问，以及包含 `playbooks/sites/<site>/deploy.yaml` 和 `uninstall.yaml` 的 cluster playbook 镜像。 | 应用状态、服务控制、部署、重新部署、卸载不可用或部分不可用。 |
 | 工具 - 消息 | MQTT Broker、`mqtt-subscriber`、Loki、`LOKI_ENDPOINT`、`MQTT_BROKER_URL`、`MQTT_TOPICS`，以及 admin 侧 `CYCLOPS_MESSAGE_STREAM_CONFIG_PATH` 消息流配置。 | 导航栏不显示「工具」分组，或消息流列表 / 详情页无数据。 |
 
 ### 监控指标要求
@@ -128,7 +128,7 @@ GET <PROMETHEUS_ENDPOINT>/api/v1/rules
 | `HARBOR_USERNAME` / `HARBOR_PASSWORD` | `admin`、`runner` | Harbor 访问凭据。 |
 | `KUBERNETES_KUBECONFIG_PATH` | `admin`、`runner` | kubeconfig 文件路径，默认 `data/kube_config.placeholder`；`admin` 用于集群状态读取，`runner` 会复制到 cluster 容器并设置 `KUBECONFIG`。 |
 | `RUNNER_ANSIBLE_VAULT_PASSWORD_FILE` | `runner` | Ansible Vault password 文件路径，默认 `data/vault_pass.placeholder`。Runner 会复制到 cluster 容器并设置 `ANSIBLE_VAULT_PASSWORD_FILE`。 |
-| `CYCLOPS_APP_CONFIG_PATH` | `admin` | 应用配置文件路径，默认 `data/app.config.json`。 |
+| `CYCLOPS_APP_CONFIG_PATH` | DB seed | 仅用于一次性 `pnpm db:seed:applications` 从旧应用配置文件导入数据；admin 运行时不再读取该文件。 |
 | `PROMETHEUS_ENDPOINT` | `admin` | Prometheus HTTP 地址，启用监控功能时配置。 |
 | `LOKI_ENDPOINT` / `LOKI_BASIC_AUTH` | `admin`、`mqtt-subscriber` | Loki 查询和写入配置。 |
 | `CYCLOPS_MESSAGE_STREAM_CONFIG_PATH` | `admin` | 消息流配置文件路径，默认 `data/message-stream.config.json`。 |
@@ -259,7 +259,7 @@ DATABASE_URL='postgresql://user:password@postgres.example.com:5432/cyclops?schem
 - livenessProbe 使用 `/hello`，避免依赖短暂异常导致容器反复重启。
 - 挂载 RSA 密钥 Secret。
 - 挂载共享卷到 `SHARE_PATH`，用于镜像上传后让 `runner` 读取。
-- 如需要覆盖应用配置，挂载配置文件并设置 `CYCLOPS_APP_CONFIG_PATH`。
+- 应用配置运行时来自数据库；首次部署或升级时使用 seed 脚本把配置导入 DB。
 
 示例片段：
 
@@ -279,8 +279,6 @@ containers:
         value: /etc/cyclops/password-rsa/password_rsa_public_key.pem
       - name: SHARE_PATH
         value: /var/lib/cyclops/shared
-      - name: CYCLOPS_APP_CONFIG_PATH
-        value: /etc/cyclops/app.config.json
     readinessProbe:
       httpGet:
         path: /health
@@ -292,10 +290,6 @@ containers:
     volumeMounts:
       - name: password-rsa
         mountPath: /etc/cyclops/password-rsa
-        readOnly: true
-      - name: app-config
-        mountPath: /etc/cyclops/app.config.json
-        subPath: app.config.json
         readOnly: true
       - name: cyclops-shared
         mountPath: /var/lib/cyclops/shared
@@ -351,15 +345,14 @@ volumes:
 
 如果使用 DinD sidecar，请确保 `runner` 容器中的 Docker CLI 能连接到该 daemon。应用部署时，`runner` 会先 `docker create` cluster playbook 容器，再用 `docker cp` 把 kubeconfig 复制到 playbook 容器内，因此 kubeconfig 只需要在 `runner` 容器内可读。
 
-### 5. 配置应用列表
+### 5. Seed 应用列表
 
-`admin` 默认读取 `data/app.config.json`。生产环境通常应挂载自己的配置文件，并通过 `CYCLOPS_APP_CONFIG_PATH` 指向它。
+`admin` 运行时读取数据库 `Application` 表。首次部署或升级时，可以通过 `pnpm db:seed:applications` 从旧配置文件导入应用列表；导入后可在「设置 / 应用设置」页面维护。
 
 最小结构示例：
 
 ```json
 {
-  "inventory": "prod",
   "applications": [
     {
       "id": "sample-app-prod",
@@ -367,6 +360,7 @@ volumes:
       "name": "Sample App",
       "playbook": {
         "image": "harbor.example.com/cyclops/cluster",
+        "inventory": "prod",
         "tag": "v1.0.0",
         "site": "sample-app",
         "extraVars": {
@@ -385,6 +379,14 @@ volumes:
     }
   ]
 }
+```
+
+导入示例：
+
+```bash
+DATABASE_URL='postgresql://user:password@postgres.example.com:5432/cyclops?schema=public' \
+CYCLOPS_APP_CONFIG_PATH=/path/to/app.config.json \
+pnpm db:seed:applications
 ```
 
 部署任务会执行以下 playbook 路径：
@@ -481,7 +483,7 @@ containers:
 2. 打开「监控」页面，确认 Prometheus 可访问；如果只启用了部分 exporter，确认页面降级符合预期。
 3. 打开「资源 - 仓库」，确认 Harbor 项目和仓库可查询。
 4. 上传一个测试镜像归档，确认 `admin` 写入 `SHARE_PATH` 后 `runner` 能读取并推送。
-5. 打开「应用」，确认应用列表来自 `CYCLOPS_APP_CONFIG_PATH`。
+5. 打开「设置 / 应用设置」，确认应用配置已 seed 到数据库；再打开「应用」，确认左侧应用列表来自数据库。
 6. 对测试应用执行部署 / 重新部署 / 卸载，确认任务状态从 `PENDING` 到 `RUNNING` 再到 `SUCCEEDED`。
 7. 启用「工具 - 消息」时，向能匹配 `MQTT_TOPICS` 订阅模式的实际 topic 发布一条合法 JSON 消息，确认 `mqtt-subscriber` 日志显示收到消息，Loki 中存在对应 `{topic="<订阅模式>",namespace="<namespace>"}` 记录，admin 导航栏出现「工具」分组，消息流列表和详情页能看到最新消息。
 

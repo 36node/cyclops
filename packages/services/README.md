@@ -16,7 +16,7 @@
 | `STARGATE_JWT_SECRET`   | 否   | `abcdefg`                             | Stargate JWT 签名密钥                      |
 | `KUBERNETES_CONTEXT`    | 否   | 无                                    | 可选，指定 kubeconfig context              |
 | `KUBERNETES_KUBECONFIG_PATH` | 否 | `data/kube_config.placeholder`      | 可选，本地 / stage 调试 kubeconfig 文件路径 |
-| `CYCLOPS_APP_CONFIG_PATH` | 否 | `data/app.config.json`                | Cyclops 应用配置文件路径                   |
+| `CYCLOPS_APP_CONFIG_PATH` | 否 | `apps/admin/data/app.config.json`     | 仅用于应用配置 seed 的文件路径，运行时应用配置读取数据库 |
 | `CYCLOPS_CONTAINER_REGISTRY_CONFIG_PATH` | 否 | `data/container-registry.config.json` | Cyclops 容器仓库项目配置文件路径 |
 | `TEST_HARNESS_ENABLED`  | 否   | `false`                               | 节点监控 Test Harness 开关                 |
 
