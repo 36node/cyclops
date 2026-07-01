@@ -8,7 +8,7 @@ milestone: "改进增强 v1.2"
 milestoneNo: 1
 parentNo: 1
 createdAt: "2026-06-25T02:26:28.184Z"
-updatedAt: "2026-06-30T04:59:30.225Z"
+updatedAt: "2026-07-01T00:46:15.476Z"
 ---
 
 # CI Runner 通过 API 动态增减应用配置
