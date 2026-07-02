@@ -122,6 +122,7 @@ jobs:
       cluster_image_tag: input-${{ steps.image-fingerprints.outputs.cluster_sha }}
       mqtt_sub_image_tag: input-${{ steps.image-fingerprints.outputs.mqtt_sub_sha }}
       mqtt_pub_image_tag: input-${{ steps.image-fingerprints.outputs.mqtt_pub_sha }}
+      aio_image_tag: input-${{ steps.image-fingerprints.outputs.aio_sha }}
 
     steps:
       - name: Checkout
@@ -215,6 +216,16 @@ jobs:
           tags: |
             type=ref,event=branch
             type=ref,event=pr
+            type=semver,pattern={{version}}
+
+      - name: Docker meta for aio
+        if: github.ref_name == 'main' && github.event_name == 'push'
+        id: meta-aio
+        uses: docker/metadata-action@v5
+        with:
+          images: ${{ env.HARBOR_DOMAIN }}/${{ env.HARBOR_PROJECT }}/aio
+          tags: |
+            type=ref,event=branch
             type=semver,pattern={{version}}
 
       - name: Compute image fingerprints
@@ -353,6 +364,10 @@ jobs:
           plan_image "mqtt-subscriber" "$MQTT_SUB_SHA" "$MQTT_SUB_META_TAGS"
           plan_image "mqtt-producer" "$MQTT_PUB_SHA" "$MQTT_PUB_META_TAGS"
 
+          if [ "$GITHUB_REF_NAME" = "main" ] && [ "$GITHUB_EVENT_NAME" = "push" ]; then
+            plan_image "aio" "$AIO_SHA" "$AIO_META_TAGS"
+          fi
+
           if [ "${#bake_targets[@]}" -gt 0 ]; then
             joined_targets="$(IFS=,; echo "${bake_targets[*]}")"
           else
@@ -367,12 +382,14 @@ jobs:
           CLUSTER_SHA: ${{ steps.image-fingerprints.outputs.cluster_sha }}
           MQTT_SUB_SHA: ${{ steps.image-fingerprints.outputs.mqtt_sub_sha }}
           MQTT_PUB_SHA: ${{ steps.image-fingerprints.outputs.mqtt_pub_sha }}
+          AIO_SHA: ${{ steps.image-fingerprints.outputs.aio_sha }}
           ADMIN_META_TAGS: ${{ steps.meta-admin.outputs.tags }}
           RUNNER_META_TAGS: ${{ steps.meta-runner.outputs.tags }}
           DB_META_TAGS: ${{ steps.meta-db.outputs.tags }}
           CLUSTER_META_TAGS: ${{ steps.meta-cluster.outputs.tags }}
           MQTT_SUB_META_TAGS: ${{ steps.meta-mqtt-sub.outputs.tags }}
           MQTT_PUB_META_TAGS: ${{ steps.meta-mqtt-pub.outputs.tags }}
+          AIO_META_TAGS: ${{ steps.meta-aio.outputs.tags || '' }}
           HARBOR_USERNAME: ${{ secrets.HARBOR_USERNAME }}
           HARBOR_PASSWORD: ${{ secrets.HARBOR_PASSWORD }}
 
@@ -391,6 +408,7 @@ jobs:
           CLUSTER_TAGS: ${{ steps.image-plan.outputs.cluster_tags }}
           MQTT_SUB_TAGS: ${{ steps.image-plan.outputs.mqtt-subscriber_tags }}
           MQTT_PUB_TAGS: ${{ steps.image-plan.outputs.mqtt-producer_tags }}
+          AIO_TAGS: ${{ steps.image-plan.outputs.aio_tags }}
 
       # ===========================================
       # 构建结果摘要
@@ -408,6 +426,9 @@ jobs:
           echo "| Cluster | \`${{ steps.image-plan.outputs.cluster_status || 'not-planned' }}\` | \`${{ env.HARBOR_DOMAIN }}/${{ env.HARBOR_PROJECT }}/cluster:${{ steps.meta-cluster.outputs.version }}\` | \`${{ steps.image-plan.outputs.cluster_fingerprint_tag || 'unavailable' }}\` |" >> $GITHUB_STEP_SUMMARY
           echo "| MQTT Subscriber | \`${{ steps.image-plan.outputs.mqtt-subscriber_status || 'not-planned' }}\` | \`${{ env.HARBOR_DOMAIN }}/${{ env.HARBOR_PROJECT }}/mqtt-subscriber:${{ steps.meta-mqtt-sub.outputs.version }}\` | \`${{ steps.image-plan.outputs.mqtt-subscriber_fingerprint_tag || 'unavailable' }}\` |" >> $GITHUB_STEP_SUMMARY
           echo "| MQTT Producer | \`${{ steps.image-plan.outputs.mqtt-producer_status || 'not-planned' }}\` | \`${{ env.HARBOR_DOMAIN }}/${{ env.HARBOR_PROJECT }}/mqtt-producer:${{ steps.meta-mqtt-pub.outputs.version }}\` | \`${{ steps.image-plan.outputs.mqtt-producer_fingerprint_tag || 'unavailable' }}\` |" >> $GITHUB_STEP_SUMMARY
+          if [ "${{ github.ref_name }}" = "main" ] && [ "${{ github.event_name }}" = "push" ]; then
+            echo "| AIO | \`${{ steps.image-plan.outputs.aio_status || 'not-planned' }}\` | \`${{ env.HARBOR_DOMAIN }}/${{ env.HARBOR_PROJECT }}/aio:${{ steps.meta-aio.outputs.version }}\` | \`${{ steps.image-plan.outputs.aio_fingerprint_tag || 'unavailable' }}\` |" >> $GITHUB_STEP_SUMMARY
+          fi
 
   # ===========================================
   # 部署到 stage（需要两个 Job 都成功）

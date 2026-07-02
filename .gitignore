@@ -287,3 +287,5 @@ packages/db/generated
 
 # pnpm store
 .pnpm-store
+
+/data

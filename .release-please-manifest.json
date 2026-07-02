@@ -1,6 +1,7 @@
 {
   "apps/admin": "1.0.0",
   "apps/runner": "1.0.0",
+  "apps/aio": "1.0.0",
   "apps/mqtt-subscriber": "1.0.0",
   "apps/mqtt-producer": "1.0.0",
   "packages/db": "1.0.0",

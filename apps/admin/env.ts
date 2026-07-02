@@ -1,6 +1,6 @@
 import "server-only";
 
-import { readFileSync } from "node:fs";
+import { readFileSync, statSync } from "node:fs";
 
 import { createEnv } from "@t3-oss/env-nextjs";
 import z from "zod";
@@ -20,6 +20,9 @@ function readSecretFile(path: string | undefined, name: string) {
   }
 
   try {
+    if (!statSync(path).isFile()) {
+      throw new Error(`Path is not a file: ${path}`);
+    }
     return normalizeSecret(readFileSync(path, "utf8"));
   } catch (error) {
     throw new Error(`Failed to read ${name} from ${path}`, {

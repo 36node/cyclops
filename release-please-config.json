@@ -13,6 +13,10 @@
       "package-name": "runner",
       "release-type": "node"
     },
+    "apps/aio": {
+      "package-name": "aio",
+      "release-type": "node"
+    },
     "apps/mqtt-subscriber": {
       "package-name": "mqtt-subscriber",
       "release-type": "node"

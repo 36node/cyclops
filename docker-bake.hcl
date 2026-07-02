@@ -26,7 +26,11 @@ variable "MQTT_PUB_TAGS" {
   default = ""
 }
 
-# 默认构建所有目标
+variable "AIO_TAGS" {
+  default = ""
+}
+
+# 默认构建所有目标（AIO 镜像体积大，仅 release 时构建，不加入 default）
 group "default" {
   targets = ["admin", "runner", "db", "cluster", "mqtt-subscriber", "mqtt-producer"]
 }
@@ -69,4 +73,10 @@ target "mqtt-producer" {
   context    = "."
   dockerfile = "apps/mqtt-producer/Dockerfile"
   tags       = MQTT_PUB_TAGS != "" ? split("\n", trimspace(MQTT_PUB_TAGS)) : []
+}
+
+target "aio" {
+  context    = "."
+  dockerfile = "apps/aio/Dockerfile"
+  tags       = AIO_TAGS != "" ? split("\n", trimspace(AIO_TAGS)) : []
 }

@@ -1,0 +1,30 @@
+server:
+  port: 3000
+
+auth:
+  mode: local
+  local:
+    username: admin
+    password: test123
+
+database:
+  embedded: true
+
+redis:
+  embedded: true
+
+harbor:
+  endpoint: https://harbor.36node.com/api/v2.0
+  host: harbor.36node.com
+  username: "robot$example"
+  password: xxxx
+
+admin:
+  containerRegistryConfigPath: /etc/cyclops/container-registry.config.json
+
+observability:
+  prometheus:
+    endpoint: http://192.0.2.111:9090
+
+  loki:
+    endpoint: http://192.0.2.111:9080

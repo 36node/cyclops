@@ -47,6 +47,7 @@ async function runTask(
 
 const logOf =
   (job: { log: (line: string) => Promise<number> }) => async (msg: string) => {
+    console.log("runner msg", msg);
     await job.log(msg);
   };
 

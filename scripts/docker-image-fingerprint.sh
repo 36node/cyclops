@@ -174,6 +174,15 @@ cluster_sha="$(
     "fixtures/sample-app-cluster/roles"
 )"
 
+aio_sha="$(
+  fingerprint \
+    "apps/aio/Dockerfile" \
+    "apps/aio/package.json" \
+    "apps/aio/dist" \
+    "apps/aio/docker-entrypoint.sh" \
+    "apps/aio/service"
+)"
+
 cat <<EOF
 admin_sha=$admin_sha
 runner_sha=$runner_sha
@@ -181,4 +190,5 @@ db_sha=$db_sha
 cluster_sha=$cluster_sha
 mqtt_sub_sha=$mqtt_sub_sha
 mqtt_pub_sha=$mqtt_pub_sha
+aio_sha=$aio_sha
 EOF
