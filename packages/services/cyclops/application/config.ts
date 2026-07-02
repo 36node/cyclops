@@ -2,7 +2,7 @@ import z from "zod";
 
 import { db } from "../db";
 import { ApplicationConfigInvalidError } from "./errors";
-import type { ApplicationConfig } from "./types";
+import type { ApplicationConfig, ListApplicationsInput } from "./types";
 
 const RequiredStringMessage = "不能为空";
 const requiredString = () =>
@@ -108,8 +108,19 @@ function toListApplicationConfig(row: ApplicationConfigRow) {
   }
 }
 
-export async function listApplications(): Promise<ApplicationConfig[]> {
+function toListApplicationsWhere(filter: ListApplicationsInput["filter"]) {
+  return {
+    ...(filter?.id ? { id: filter.id } : {}),
+    ...(filter?.namespace ? { namespace: filter.namespace } : {}),
+  };
+}
+
+export async function listApplications(
+  input: ListApplicationsInput = {}
+): Promise<ApplicationConfig[]> {
+  const where = toListApplicationsWhere(input.filter);
   const rows = await db.application.findMany({
+    ...(Object.keys(where).length > 0 ? { where } : {}),
     orderBy: { name: "asc" },
   });
   return rows

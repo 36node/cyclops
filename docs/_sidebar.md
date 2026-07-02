@@ -16,6 +16,7 @@
   - [应用部署](application/deploy.md)
   - [部署日志](application/deploy-logs.md)
   - [Web Hook](application/web-hook.md)
+  - [CI Runner API](application/ci-runner-api.md)
   - [实例详情数据源](application/instance/data-sources.md)
   - [状态与服务列表](application/status/service-list-plan.md)
   - [单服务控制](application/status/service-control.md)

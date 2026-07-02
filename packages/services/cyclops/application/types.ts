@@ -39,6 +39,15 @@ export type ApplicationConfig = {
   services: ApplicationServiceConfig[];
 };
 
+export type ListApplicationsFilter = {
+  id?: string;
+  namespace?: string;
+};
+
+export type ListApplicationsInput = {
+  filter?: ListApplicationsFilter;
+};
+
 export type ApplicationConfigOperator = {
   id: string;
   name: string;

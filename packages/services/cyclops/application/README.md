@@ -135,7 +135,7 @@ setCronJobApplicationServiceSuspended({ namespace, service, suspended })
 ### 对 admin 暴露
 
 ```ts
-listApplications(): Promise<ApplicationConfig[]>
+listApplications(input?: ListApplicationsInput): Promise<ApplicationConfig[]>
 getApplicationDetail(appId: string): Promise<ApplicationDetail | null>
 deployApplication(input: DeployApplicationInput): Promise<Task>
 redeployApplication(input: DeployApplicationInput): Promise<Task>

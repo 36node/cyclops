@@ -6,6 +6,7 @@ import {
   deployApplication as deployCyclopsApplication,
   disableCronJobApplicationService as disableCyclopsCronJobApplicationService,
   enableCronJobApplicationService as enableCyclopsCronJobApplicationService,
+  getApplicationConfig as getCyclopsApplicationConfig,
   getApplicationDetail as getCyclopsApplicationDetail,
   getApplicationInstanceDescribe as getCyclopsApplicationInstanceDescribe,
   getApplicationInstanceLogs as getCyclopsApplicationInstanceLogs,
@@ -21,8 +22,10 @@ import {
   updateApplication as updateCyclopsApplication,
 } from "@repo/services/cyclops";
 
-export function listApplications() {
-  return listCyclopsApplications();
+export function listApplications(
+  ...args: Parameters<typeof listCyclopsApplications>
+) {
+  return listCyclopsApplications(...args);
 }
 
 export function createApplication(
@@ -46,6 +49,8 @@ export function deleteApplication(
 export function getApplicationDetail(appId: string) {
   return getCyclopsApplicationDetail(appId);
 }
+
+export const getApplicationConfig = getCyclopsApplicationConfig;
 
 export function getLatestApplicationDeployTask(
   ...args: Parameters<typeof getCyclopsLatestApplicationDeployTask>
@@ -132,6 +137,7 @@ export type {
   ApplicationVariableOverrides,
   ApplicationVariablesDetail,
   DeployApplicationInput,
+  ListApplicationsInput,
   LogEntry,
   LogQueryMode,
   UninstallApplicationInput,
