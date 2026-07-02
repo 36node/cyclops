@@ -31,6 +31,8 @@ jobs:
       db_tag: ${{ steps.release.outputs['packages/db--tag_name'] }}
       cluster_released: ${{ steps.release.outputs['fixtures/sample-app-cluster--release_created'] }}
       cluster_tag: ${{ steps.release.outputs['fixtures/sample-app-cluster--tag_name'] }}
+      aio_released: ${{ steps.release.outputs['apps/aio--release_created'] }}
+      aio_tag: ${{ steps.release.outputs['apps/aio--tag_name'] }}
     steps:
       - uses: googleapis/release-please-action@v4
         id: release
@@ -53,6 +55,8 @@ jobs:
           echo "db tag: ${{ steps.release.outputs['packages/db--tag_name'] }}"
           echo "cluster released: ${{ steps.release.outputs['fixtures/sample-app-cluster--release_created'] }}"
           echo "cluster tag: ${{ steps.release.outputs['fixtures/sample-app-cluster--tag_name'] }}"
+          echo "aio released: ${{ steps.release.outputs['apps/aio--release_created'] }}"
+          echo "aio tag: ${{ steps.release.outputs['apps/aio--tag_name'] }}"
 
   # ===========================================
   # 发布 Cyclops Docker 镜像
@@ -139,6 +143,7 @@ jobs:
           plan_image "cluster" "cluster" "$CLUSTER_RELEASED" "$CLUSTER_TAG" "cluster_tags"
           plan_image "mqtt-subscriber" "mqtt-subscriber" "$MQTT_SUB_RELEASED" "$MQTT_SUB_TAG" "mqtt_sub_tags"
           plan_image "mqtt-producer" "mqtt-producer" "$MQTT_PUB_RELEASED" "$MQTT_PUB_TAG" "mqtt_pub_tags"
+          plan_image "aio" "aio" "$AIO_RELEASED" "$AIO_TAG" "aio_tags"
 
           if [ "${#bake_targets[@]}" -gt 0 ]; then
             joined_targets="$(IFS=,; echo "${bake_targets[*]}")"
@@ -160,6 +165,8 @@ jobs:
           MQTT_SUB_TAG: ${{ needs.release-please.outputs.mqtt_sub_tag }}
           MQTT_PUB_RELEASED: ${{ needs.release-please.outputs.mqtt_pub_released }}
           MQTT_PUB_TAG: ${{ needs.release-please.outputs.mqtt_pub_tag }}
+          AIO_RELEASED: ${{ needs.release-please.outputs.aio_released }}
+          AIO_TAG: ${{ needs.release-please.outputs.aio_tag }}
 
       - name: Build and push release images
         if: steps.image-plan.outputs.bake_targets != ''
@@ -176,6 +183,7 @@ jobs:
           CLUSTER_TAGS: ${{ steps.image-plan.outputs.cluster_tags }}
           MQTT_SUB_TAGS: ${{ steps.image-plan.outputs.mqtt_sub_tags }}
           MQTT_PUB_TAGS: ${{ steps.image-plan.outputs.mqtt_pub_tags }}
+          AIO_TAGS: ${{ steps.image-plan.outputs.aio_tags }}
 
       - name: Release image summary
         if: always()

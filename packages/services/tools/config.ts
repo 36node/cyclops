@@ -1,4 +1,4 @@
-import { readFile } from "node:fs/promises";
+import { readFile, stat } from "node:fs/promises";
 import { isAbsolute, join, resolve } from "node:path";
 
 import z from "zod";
@@ -86,6 +86,14 @@ function resolveConfigPath() {
 }
 
 async function readConfigFile(configPath: string) {
+  if (
+    !(await stat(configPath)
+      .then((s) => s.isFile())
+      .catch(() => false))
+  ) {
+    throw new Error(`Message stream config path is not a file: ${configPath}`);
+  }
+
   try {
     return await readFile(configPath, "utf8");
   } catch (error) {

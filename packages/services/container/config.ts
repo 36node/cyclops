@@ -1,4 +1,4 @@
-import { readFile } from "node:fs/promises";
+import { readFile, stat } from "node:fs/promises";
 import { isAbsolute, join, resolve } from "node:path";
 
 import z from "zod";
@@ -32,6 +32,14 @@ function isEnoent(error: unknown): boolean {
   );
 }
 
+async function isFile(path: string): Promise<boolean> {
+  try {
+    return (await stat(path)).isFile();
+  } catch {
+    return false;
+  }
+}
+
 function resolveConfigPath() {
   if (isAbsolute(env.CYCLOPS_CONTAINER_REGISTRY_CONFIG_PATH)) {
     return env.CYCLOPS_CONTAINER_REGISTRY_CONFIG_PATH;
@@ -41,6 +49,12 @@ function resolveConfigPath() {
 }
 
 async function readConfigFile(configPath: string) {
+  if (!(await isFile(configPath))) {
+    throw new Error(
+      `Container registry config path is not a file: ${configPath}`
+    );
+  }
+
   try {
     return await readFile(configPath, "utf8");
   } catch (error) {
