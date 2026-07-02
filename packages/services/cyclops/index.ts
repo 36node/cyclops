@@ -23,6 +23,7 @@ export type {
   ApplicationVariablesDetail,
   DeployApplicationInput,
   GetApplicationInstanceLogsInput,
+  ListApplicationsInput,
   ResolvedApplicationInstance,
   UninstallApplicationInput,
 } from "./application";
@@ -44,6 +45,7 @@ export {
   deployApplication,
   disableCronJobApplicationService,
   enableCronJobApplicationService,
+  getApplicationConfig,
   getApplicationDeployTask,
   getApplicationDetail,
   getApplicationInstanceDescribe,

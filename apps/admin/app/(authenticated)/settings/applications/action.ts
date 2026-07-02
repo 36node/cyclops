@@ -2,7 +2,6 @@
 
 import { getUserSafe } from "@repo/services/auth";
 import { ApplicationConfigInvalidError } from "@repo/services/cyclops";
-import { revalidatePath } from "next/cache";
 
 import {
   type ApplicationConfig,
@@ -12,6 +11,7 @@ import {
   updateApplication,
 } from "@/features/application";
 import { createAction } from "@/lib/action";
+import { revalidateApplicationSettings } from "@/lib/revalidate-application-settings";
 import { loadSession } from "@/stargate";
 
 async function getOperator(): Promise<ApplicationConfigOperator> {
@@ -40,11 +40,6 @@ function parseApplicationJson(json: string): ApplicationConfig {
       "JSON 格式错误"
     );
   }
-}
-
-function revalidateApplicationSettings() {
-  revalidatePath("/settings/applications");
-  revalidatePath("/", "layout");
 }
 
 export const createApplicationConfigAction = createAction(

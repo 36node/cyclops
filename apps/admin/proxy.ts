@@ -2,13 +2,24 @@ import { type NextRequest, NextResponse } from "next/server";
 
 import { loadSession } from "./stargate";
 
-const publicPages = ["/sign-in", "/hello", "/health", "/api/hooks"];
+const publicPagePrefixes = ["/sign-in", "/hello", "/health"];
+const apiRoutePrefixes = ["/api/hooks", "/api/settings/applications"];
+
+function matchesRoutePrefix(pathname: string, prefix: string): boolean {
+  return pathname === prefix || pathname.startsWith(`${prefix}/`);
+}
+
+function isPublicPage(pathname: string): boolean {
+  return (
+    publicPagePrefixes.some((path) => matchesRoutePrefix(pathname, path)) ||
+    apiRoutePrefixes.some((path) => matchesRoutePrefix(pathname, path))
+  );
+}
 
 export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
 
-  const isPublicPage = publicPages.some((path) => pathname.startsWith(path));
-  if (isPublicPage) {
+  if (isPublicPage(pathname)) {
     return NextResponse.next();
   }
 
