@@ -59,7 +59,12 @@ async function main() {
   }
 
   const apiUrl = process.env.GUILD_API_URL || config.apiUrl;
-  const { milestones, tickets } = fetchGuildSnapshot({ projectId, apiUrl });
+  const runOptions = { projectId, apiUrl };
+  let { milestones, tickets } = fetchGuildSnapshot(runOptions);
+
+  if (refreshParentIdeaMilestones(tickets, runOptions) > 0) {
+    ({ milestones, tickets } = fetchGuildSnapshot(runOptions));
+  }
 
   await resetGeneratedTree();
   await writeJson(ticketsPath, {
@@ -189,6 +194,57 @@ function resolveMilestone(
   }
 
   return resolveMilestone(parent, ticketsById, milestonesById, seen);
+}
+
+function refreshParentIdeaMilestones(
+  tickets: GuildTicket[],
+  runOptions: GuildRunOptions
+) {
+  const ticketsByNo = new Map(
+    tickets.map((ticket) => [getTicketNo(ticket), ticket])
+  );
+  const refreshedParentNos = new Set<number>();
+
+  for (const ticket of tickets) {
+    const parentNo = getParentNo(ticket);
+
+    if (!parentNo || hasDirectMilestone(ticket)) {
+      continue;
+    }
+
+    const parent = ticketsByNo.get(parentNo);
+
+    if (!parent || getTicketType(parent) !== "IDEA") {
+      continue;
+    }
+
+    const milestoneNo = getMilestoneNo(getMilestone(parent));
+
+    if (!milestoneNo || refreshedParentNos.has(parentNo)) {
+      continue;
+    }
+
+    runGuild(
+      [
+        "ticket",
+        "set-milestone",
+        "--no",
+        String(parentNo),
+        "--milestone-no",
+        String(milestoneNo),
+      ],
+      runOptions
+    );
+    refreshedParentNos.add(parentNo);
+  }
+
+  if (refreshedParentNos.size > 0) {
+    console.log(
+      `Refreshed milestone inheritance for ${refreshedParentNos.size} parent IDEA ticket(s).`
+    );
+  }
+
+  return refreshedParentNos.size;
 }
 
 function runGuild(
@@ -615,6 +671,10 @@ function getParentNo(ticket: GuildRecord) {
 function getMilestone(ticket: GuildRecord): GuildMilestone | undefined {
   const milestone = getField(ticket, ["milestone"]);
   return isRecord(milestone) ? (milestone as GuildMilestone) : undefined;
+}
+
+function hasDirectMilestone(ticket: GuildTicket) {
+  return Boolean(ticket.milestoneId);
 }
 
 function getMilestoneNo(milestone: GuildMilestone | undefined) {
