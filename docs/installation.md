@@ -114,6 +114,7 @@ GET <PROMETHEUS_ENDPOINT>/api/v1/rules
 | --- | --- | --- |
 | `DATABASE_URL` | `admin`、`runner`、DB Job | Postgres 连接串。 |
 | `REDIS_URL` | `admin`、`runner` | BullMQ Redis 连接串。 |
+| `CI_RUNNER_API_TOKEN` | `admin` | CI Runner 应用配置 API 的 Bearer token，最小长度 20；用于自动化发布流程同步应用配置。 |
 | `CYCLOPS_AUTH_MODE` | `admin` | 认证模式，支持 `stargate` / `local`，默认 `stargate`。 |
 | `LOCAL_USERNAME` / `LOCAL_PASSWORD` | `admin` | `CYCLOPS_AUTH_MODE=local` 时使用的本地登录账号密码，默认 `admin` / `cyclops@36node`；生产环境务必覆盖默认密码。 |
 | `STARGATE_ENDPOINT` | `admin` | Stargate 认证服务地址。 |
@@ -173,6 +174,7 @@ type: Opaque
 stringData:
   DATABASE_URL: postgresql://user:password@postgres.example.com:5432/cyclops?schema=public
   REDIS_URL: redis://redis.example.com:6379
+  CI_RUNNER_API_TOKEN: replace-with-at-least-20-chars
   STARGATE_ENDPOINT: https://auth.example.com
   STARGATE_API_KEY: replace-me
   STARGATE_JWT_SECRET: replace-me
@@ -194,6 +196,7 @@ type: Opaque
 stringData:
   DATABASE_URL: postgresql://user:password@postgres.example.com:5432/cyclops?schema=public
   REDIS_URL: redis://redis.example.com:6379
+  CI_RUNNER_API_TOKEN: replace-with-at-least-20-chars
   CYCLOPS_AUTH_MODE: local
   LOCAL_USERNAME: admin
   LOCAL_PASSWORD: replace-me
@@ -534,4 +537,5 @@ KUBERNETES_KUBECONFIG_PATH
 - [Prometheus 报警列表页、详情页开发文档](./monitoring/prometheus-alert-rules.md)
 - [容器镜像推送功能开发文档](./resources/container/image-push.md)
 - [应用部署功能开发文档](./application/deploy.md)
+- [CI Runner 应用配置 API](./application/ci-runner-api.md)
 - [工具 - 消息流](./tools/message-stream.md)

@@ -34,7 +34,7 @@ function isTokenEqual(input: string, expected: string): boolean {
 }
 
 export function requireRunnerToken(request: Request): RunnerAuthGate {
-  const expectedToken = env.RUNNER_API_TOKEN;
+  const expectedToken = env.CI_RUNNER_API_TOKEN;
   const token = getBearerToken(request);
   if (!(expectedToken && token)) {
     return { ok: false, response: unauthorizedResponse() };
