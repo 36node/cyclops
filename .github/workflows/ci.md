@@ -60,7 +60,8 @@
 ┌─────────────────────────────────────────────────────────────┐
 │  deploy job                                                 │
 │  ┌─────────────────────────────────────────────────────────┐│
-│  │ SSH + Ansible 部署到 Kubernetes                         ││
+│  │ Cyclops API 部署（stage）                               ││
+│  │ PUT 应用配置 → 获取 webhook → POST deploy → 等待任务    ││
 │  │ PR → pr-<number> / main → uat / 其他 → <branch-name>    ││
 │  └─────────────────────────────────────────────────────────┘│
 └─────────────────────────────────────────────────────────────┘
@@ -108,6 +109,17 @@
 **选择性构建**：如果某个 `input-<sha>` 标签不存在，只对缺失目标执行 Docker Buildx Bake，并额外推送 `input-<sha>` 标签供后续复用。配置文件为 `docker-bake.hcl`。
 
 **TTL 强制重建**：对 `IMAGE_REBUILD_BRANCHES` 匹配的 `push` 分支，已存在的 `input-<sha>` 会读取 Harbor artifact 的 `push_time`；如果超过 `IMAGE_REBUILD_TTL_DAYS`，则重新 bake 并覆盖同名指纹标签。PR 不执行 TTL 检查，仍按原逻辑复用匹配的 `input-<sha>`。
+
+#### deploy
+
+通过 stage 环境的 Cyclops API 部署（`CYCLOPS_BASE_URL`，即 `https://cyclops.stage.example.com`），不再 SSH 到部署节点：
+
+1. **解析部署名**：PR → `pr-<number>`，main → `uat`，其他分支 → `<branch-name>`（`/` 转 `-`）。
+2. **渲染并上报应用配置**：以 `.github/workflows/cyclops-app-settings.json` 为模板，替换 `{{deploy}}` / `{{deploy | uppercase}}` 变量，并将 PR body 中的 `+env:KEY=VALUE` 合并为可覆盖的 `extraVars`，然后 `PUT /api/settings/applications/cyclops-<deploy>`（Bearer `CYCLOPS_CI_RUNNER_API_TOKEN`）幂等 upsert。按应用分组的 `+env:APP:KEY=VALUE`（数组型 extra vars）不再支持。
+3. **触发部署**：`GET .../applications/cyclops-<deploy>/hooks` 获取 webhook token，`POST /api/hooks/<token>/deploy`，overrides 传入 docker job 输出的镜像指纹标签（`cyclops_admin_tag` 等）。
+4. **等待任务完成**：SSE 流式输出任务日志（`.../tasks/<id>/logs`），流结束后重新查询任务状态作为最终结果；仅 `SUCCEEDED` 视为成功，否则 job 失败。
+
+PR 关闭时，`pr-clean.yml` 走同样的 API：`POST /api/hooks/<token>/uninstall` 卸载部署（`APPLICATION_NOT_INSTALLED` 视为已清理），成功后 `DELETE /api/settings/applications/cyclops-pr-<number>` 删除应用配置。
 
 ---
 
@@ -270,19 +282,19 @@ TURBO_TEAM: haivivi
 
 ## 需要配置的 Secrets
 
-| Secret                | 说明                           |
-| --------------------- | ------------------------------ |
-| `HARBOR_USERNAME`     | Harbor 用户名                  |
-| `HARBOR_PASSWORD`     | Harbor 密码                    |
-| `DEPLOY_KEY`          | SSH 私钥（用于连接部署服务器） |
-| `DEPLOY_HOST`         | 部署服务器地址                 |
-| `DEPLOY_PORT`         | 部署服务器 SSH 端口            |
-| `DEPLOY_USERNAME`     | 部署服务器用户名               |
-| `FEISHU_APP_ID`       | 飞书应用 App ID                |
-| `FEISHU_APP_SECRET`   | 飞书应用 App Secret            |
-| `FEISHU_CHAT_ID`      | 飞书群聊 ID                    |
-| `ADVENTURER_BASE_URL` | Adventurer API 地址            |
-| `ADVENTURER_API_KEY`  | Adventurer API Key             |
+| Secret                       | 说明                                             |
+| ---------------------------- | ------------------------------------------------ |
+| `HARBOR_USERNAME`            | Harbor 用户名                                    |
+| `HARBOR_PASSWORD`            | Harbor 密码                                      |
+| `CYCLOPS_BASE_URL`           | stage Cyclops 地址（`https://cyclops.stage.example.com`）|
+| `CYCLOPS_CI_RUNNER_API_TOKEN`| stage Cyclops 的 CI Runner API token（部署/清理）|
+| `FEISHU_APP_ID`              | 飞书应用 App ID                                  |
+| `FEISHU_APP_SECRET`          | 飞书应用 App Secret                              |
+| `FEISHU_CHAT_ID`             | 飞书群聊 ID                                      |
+| `ADVENTURER_BASE_URL`        | Adventurer API 地址                              |
+| `ADVENTURER_API_KEY`         | Adventurer API Key                               |
+
+> `DEPLOY_KEY` / `DEPLOY_HOST` / `DEPLOY_PORT` / `DEPLOY_USERNAME` 等 SSH 部署 secrets 已不再被 `ci.yml` 和 `pr-clean.yml` 使用。
 
 > 注意：Turbo 缓存相关配置（TURBO_API、TURBO_TOKEN、TURBO_TEAM）已在 runner pod 中预设，无需在 GitHub Secrets 中配置。
 
