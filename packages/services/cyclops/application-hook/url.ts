@@ -1,3 +1,4 @@
+import type { ApplicationPlaybookAction } from "../application";
 import type { ApplicationHookTaskPaths } from "./types";
 
 export function buildHookTaskPaths(input: {
@@ -13,6 +14,9 @@ export function buildHookTaskPaths(input: {
   };
 }
 
-export function buildHookPostPath(hookToken: string): string {
-  return `/api/hooks/${encodeURIComponent(hookToken)}`;
+export function buildHookActionPath(
+  hookToken: string,
+  action: ApplicationPlaybookAction
+): string {
+  return `/api/hooks/${encodeURIComponent(hookToken)}/${action}`;
 }

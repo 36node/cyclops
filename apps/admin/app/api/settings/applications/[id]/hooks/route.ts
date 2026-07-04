@@ -3,7 +3,7 @@ import { NextResponse } from "next/server";
 
 import {
   type ApplicationHookSummary,
-  buildHookPostPath,
+  buildHookActionPath,
   getOrCreateApplicationHook,
 } from "@/features/application";
 import { requireRunnerToken } from "@/lib/require-runner-token";
@@ -38,13 +38,15 @@ export async function GET(request: Request, { params }: Params) {
   }
 
   try {
-    const webhookUrl = await resolveAbsoluteWebhookUrl(
-      buildHookPostPath(hook.token)
-    );
+    const [deployWebhookUrl, uninstallWebhookUrl] = await Promise.all([
+      resolveAbsoluteWebhookUrl(buildHookActionPath(hook.token, "deploy")),
+      resolveAbsoluteWebhookUrl(buildHookActionPath(hook.token, "uninstall")),
+    ]);
     return NextResponse.json({
       applicationId: hook.applicationId,
+      deployWebhookUrl,
       token: hook.token,
-      webhookUrl,
+      uninstallWebhookUrl,
     });
   } catch (error) {
     console.error("Resolve webhook base URL failed (runner api):", error);

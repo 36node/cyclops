@@ -1,4 +1,7 @@
-import type { ApplicationVariableOverrides } from "../application";
+import type {
+  ApplicationPlaybookAction,
+  ApplicationVariableOverrides,
+} from "../application";
 import type { Task } from "../db";
 
 export type { ApplicationHook } from "../db";
@@ -8,8 +11,9 @@ export type ApplicationHookSummary = {
   token: string;
 };
 
-export type TriggerApplicationHookDeployInput = {
+export type TriggerApplicationHookActionInput = {
   hookToken: string;
+  action: ApplicationPlaybookAction;
   overrides?: ApplicationVariableOverrides;
 };
 
@@ -18,7 +22,7 @@ export type ApplicationHookTaskRef = {
   taskId: string;
 };
 
-export type ApplicationHookDeployResult = {
+export type ApplicationHookTriggerResult = {
   task: Task;
   paths: ApplicationHookTaskPaths;
 };

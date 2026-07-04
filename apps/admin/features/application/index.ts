@@ -72,7 +72,7 @@ export const regenerateApplicationHook = regenerateCyclopsApplicationHook;
 
 export {
   ApplicationTaskNotFoundError,
-  buildHookPostPath,
+  buildHookActionPath,
   streamApplicationDeployTaskLogs,
 } from "@repo/services/cyclops";
 

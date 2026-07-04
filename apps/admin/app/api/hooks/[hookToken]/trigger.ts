@@ -6,41 +6,16 @@ import {
   ApplicationVariableEmptyError,
   ApplicationVariableNotOverridableError,
   ApplicationVariableUnknownError,
-  triggerApplicationHookDeploy,
+  type TriggerApplicationHookActionInput,
+  triggerApplicationHookAction,
 } from "@repo/services/cyclops";
 import { NextResponse } from "next/server";
-import { z } from "zod";
 
 import { resolveWebhookBaseUrl } from "@/lib/webhook-url";
 
-type Params = { params: Promise<{ hookToken: string }> };
-
-const bodySchema = z
-  .object({
-    overrides: z.record(z.string(), z.string()).optional(),
-  })
-  .strict();
-
-export async function POST(request: Request, { params }: Params) {
-  const { hookToken } = await params;
-
-  let parsedBody: z.infer<typeof bodySchema>;
-  try {
-    const raw = (await request.text()).trim();
-    parsedBody = bodySchema.parse(raw ? JSON.parse(raw) : {});
-  } catch (error) {
-    return NextResponse.json(
-      {
-        code: "INVALID_REQUEST_BODY",
-        error:
-          error instanceof z.ZodError
-            ? error.issues.map((issue) => issue.message).join("; ")
-            : "请求体不是合法 JSON 或不符合 schema",
-      },
-      { status: 400 }
-    );
-  }
-
+export async function triggerHookAndRespond(
+  input: TriggerApplicationHookActionInput
+): Promise<NextResponse> {
   let baseUrl: string;
   try {
     baseUrl = await resolveWebhookBaseUrl();
@@ -49,18 +24,14 @@ export async function POST(request: Request, { params }: Params) {
     return NextResponse.json(
       {
         code: "WEBHOOK_BASE_URL_NOT_CONFIGURED",
-        error:
-          "WEBHOOK_PUBLIC_BASE_URL is not configured; refuse to create deploy task",
+        error: `WEBHOOK_PUBLIC_BASE_URL is not configured; refuse to create ${input.action} task`,
       },
       { status: 500 }
     );
   }
 
   try {
-    const { task, paths } = await triggerApplicationHookDeploy({
-      hookToken,
-      overrides: parsedBody.overrides,
-    });
+    const { task, paths } = await triggerApplicationHookAction(input);
     return NextResponse.json(
       {
         getLogsUrl: `${baseUrl}${paths.getLogsPath}`,
@@ -70,11 +41,11 @@ export async function POST(request: Request, { params }: Params) {
       { status: 202 }
     );
   } catch (error) {
-    return mapTriggerError(error);
+    return mapTriggerError(error, input.action);
   }
 }
 
-function mapTriggerError(error: unknown): NextResponse {
+function mapTriggerError(error: unknown, action: string): NextResponse {
   if (
     error instanceof ApplicationHookNotFoundError ||
     error instanceof ApplicationNotFoundError
@@ -106,7 +77,7 @@ function mapTriggerError(error: unknown): NextResponse {
     );
   }
 
-  console.error("Trigger application hook deploy failed:", error);
+  console.error(`Trigger application hook ${action} failed:`, error);
   return NextResponse.json(
     { code: "INTERNAL_SERVER_ERROR", error: "服务器错误" },
     { status: 500 }

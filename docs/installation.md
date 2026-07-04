@@ -226,7 +226,27 @@ stringData:
     -----END PUBLIC KEY-----
 ```
 
-`admin` 和 `runner` 默认使用镜像内置的 `data/kube_config.placeholder`。需要访问真实集群时，准备 kubeconfig Secret，并通过 `KUBERNETES_KUBECONFIG_PATH` 指向挂载后的文件：
+`admin` 和 `runner` 默认使用镜像内置的 `data/kube_config.placeholder`。需要访问真实集群时，准备 kubeconfig Secret，并通过 `KUBERNETES_KUBECONFIG_PATH` 指向挂载后的文件。
+
+如果 Cyclops 只需要部署业务应用，推荐先用仓库内脚本创建受限 deployer 账号。该账号允许读取集群资源，并允许在除 `cyclops`、`cyclops-deployer-system` 之外的 namespace 中执行部署所需的写操作；`ValidatingAdmissionPolicy` 会拒绝它修改 Cyclops 自身运行 namespace 和 deployer 系统 namespace。其他 `cyclops-` 前缀的业务 namespace，例如 `cyclops-uat`，仍然允许部署。
+
+下面的步骤需要先使用集群管理员 kubeconfig 执行：
+
+```bash
+kubectl apply -f scripts/cyclops-deployer.yaml
+bash scripts/cyclops-kubeconfig.sh
+```
+
+生成的 kubeconfig 文件为 `cyclops-deployer.kubeconfig`。把它写入 Cyclops 所在 namespace 的 Secret：
+
+```bash
+kubectl create secret generic cyclops-kubeconfig \
+  --namespace cyclops \
+  --from-file=kubeconfig=cyclops-deployer.kubeconfig \
+  --dry-run=client -o yaml | kubectl apply -f -
+```
+
+如果你已经有自己的受限 kubeconfig，也可以直接按下面的结构创建 Secret：
 
 ```yaml
 apiVersion: v1

@@ -1,7 +1,7 @@
 import { notFound } from "next/navigation";
 
 import {
-  buildHookPostPath,
+  buildHookActionPath,
   getApplicationVariablesDetail,
   getOrCreateApplicationHook,
 } from "@/features/application";
@@ -23,9 +23,16 @@ export default async function ApplicationSettingsWebHookPage({
   }
 
   const hook = await getOrCreateApplicationHook(detail.id);
-  const postUrl = await resolveAbsoluteWebhookUrl(
-    buildHookPostPath(hook.token)
-  );
+  const [deployUrl, uninstallUrl] = await Promise.all([
+    resolveAbsoluteWebhookUrl(buildHookActionPath(hook.token, "deploy")),
+    resolveAbsoluteWebhookUrl(buildHookActionPath(hook.token, "uninstall")),
+  ]);
 
-  return <ApplicationWebHookPanel appId={detail.id} postUrl={postUrl} />;
+  return (
+    <ApplicationWebHookPanel
+      appId={detail.id}
+      deployUrl={deployUrl}
+      uninstallUrl={uninstallUrl}
+    />
+  );
 }

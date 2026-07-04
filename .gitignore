@@ -284,6 +284,7 @@ packages/db/generated
 *.secret
 .secret
 .secrets
+*.kubeconfig
 
 # pnpm store
 .pnpm-store
