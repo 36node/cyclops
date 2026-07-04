@@ -1,0 +1,68 @@
+{
+  "id": "cyclops-{{deploy}}",
+  "name": "Cyclops {{deploy | uppercase}}",
+  "namespace": "cyclops-{{deploy}}",
+  "playbook": {
+    "externalHelmChart": {
+      "registry": "harbor.36node.com"
+    },
+    "extraVars": {
+      "deploy": {
+        "default": "{{deploy}}",
+        "overridable": false
+      },
+      "image_pull_policy": {
+        "default": "IfNotPresent",
+        "label": "Image pull policy",
+        "overridable": true
+      },
+      "cyclops_admin_tag": {
+        "default": "main",
+        "label": "Admin image tag",
+        "overridable": true
+      },
+      "cyclops_runner_tag": {
+        "default": "main",
+        "label": "Runner image tag",
+        "overridable": true
+      },
+      "cyclops_db_tag": {
+        "default": "main",
+        "label": "DB image tag",
+        "overridable": true
+      },
+      "cyclops_mqtt_sub_tag": {
+        "default": "main",
+        "label": "MQTT sub image tag",
+        "overridable": true
+      },
+      "cyclops_mqtt_pub_tag": {
+        "default": "main",
+        "label": "MQTT pub image tag",
+        "overridable": true
+      }
+    },
+    "image": "harbor.36node.com/36node/cluster",
+    "inventory": "z-aliyun-stage",
+    "site": "cyclops",
+    "tag": "main"
+  },
+  "services": [
+    {
+      "name": "admin",
+      "type": "Deployment"
+    },
+    {
+      "name": "runner",
+      "type": "StatefulSet"
+    },
+    {
+      "name": "mqtt-sub",
+      "type": "Deployment"
+    },
+    {
+      "name": "mqtt-pub",
+      "type": "Deployment"
+    }
+  ]
+}

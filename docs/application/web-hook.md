@@ -1,6 +1,6 @@
 # 应用 web-hook
 
-应用 web-hook 为每个应用生成一个可重新部署的公开 Post 地址。持有 token 的外部系统可以触发对应应用重新部署，并通过返回的任务地址查询状态和 SSE 日志。
+应用 web-hook 为每个应用生成一对公开 Post 地址（部署与卸载），共用同一 token。持有 token 的外部系统可以触发对应应用部署（初次部署或重新部署）或卸载，并通过返回的任务地址查询状态和 SSE 日志。
 
 ## 数据模型
 
@@ -28,14 +28,14 @@ base URL 解析优先级：
 约束：
 
 - 所有环境均支持从 request headers 回退生成 base URL。
-- 值会去掉尾部 `/`，最终 URL 形如 `<base>/api/hooks/<token>`。
+- 值会去掉尾部 `/`，最终 URL 形如 `<base>/api/hooks/<token>/deploy` 与 `<base>/api/hooks/<token>/uninstall`。
 - 当两种来源都无法解析时，web-hook settings 页和 `POST` 接口返回 500。
 
 ## API
 
-### POST `/api/hooks/:hookToken`
+### POST `/api/hooks/:hookToken/deploy`
 
-触发应用重新部署。请求体可为空，也可传入可覆盖变量：
+触发应用部署，初次部署与重新部署均可。请求体可为空，也可传入可覆盖变量：
 
 ```json
 {
@@ -65,7 +65,23 @@ base URL 解析优先级：
 | 变量值为空 | 400 | `APPLICATION_VARIABLE_EMPTY` |
 | token 无效或应用不存在 | 404 | `NOT_FOUND` |
 | 应用正在部署或卸载中 | 409 | `APPLICATION_DEPLOY_IN_PROGRESS` |
-| 应用未部署 | 409 | `APPLICATION_NOT_INSTALLED` |
+| 无法解析 base URL（env 未配且无 host header） | 500 | `WEBHOOK_BASE_URL_NOT_CONFIGURED` |
+| 未预期异常 | 500 | `INTERNAL_SERVER_ERROR` |
+
+### POST `/api/hooks/:hookToken/uninstall`
+
+触发应用卸载。请求体必须为空或空对象 `{}`，不接受 `overrides`（卸载复用最后一次成功部署的变量，保证卸载目标与部署时一致）。
+
+成功响应同样为 `202 Accepted`，返回结构与部署一致（task + 状态/日志查询地址）。
+
+错误码：
+
+| 场景 | HTTP | code |
+| --- | --- | --- |
+| JSON 不合法或请求体非空对象 | 400 | `INVALID_REQUEST_BODY` |
+| token 无效或应用不存在 | 404 | `NOT_FOUND` |
+| 应用正在部署或卸载中 | 409 | `APPLICATION_DEPLOY_IN_PROGRESS` |
+| 应用未部署，无需卸载 | 409 | `APPLICATION_NOT_INSTALLED` |
 | 无法解析 base URL（env 未配且无 host header） | 500 | `WEBHOOK_BASE_URL_NOT_CONFIGURED` |
 | 未预期异常 | 500 | `INTERNAL_SERVER_ERROR` |
 
@@ -96,9 +112,13 @@ hook token 等价于该应用的部署任务查询凭证：持 token 可查询�
 ## 调用示例
 
 ```bash
-curl -X POST "$POST_URL" \
+# 触发部署
+curl -X POST "$DEPLOY_URL" \
   -H "Content-Type: application/json" \
   -d '{ "overrides": { "cronjob_schedule": "*/5 * * * *" } }'
+
+# 触发卸载
+curl -X POST "$UNINSTALL_URL"
 
 curl "$GET_STATUS_URL"
 

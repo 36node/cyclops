@@ -33,7 +33,7 @@ HTTP 状态码为 `401`。
 - `GET /api/settings/applications` 返回 `200 { "applications": ApplicationConfig[] }`。
 - `PUT /api/settings/applications/:id` 新建时返回 `201 ApplicationConfig`，更新时返回 `200 ApplicationConfig`。
 - `DELETE /api/settings/applications/:id` 成功时返回 `204`，无响应体。
-- `GET /api/settings/applications/:id/hooks` 返回 `200 { "applicationId": string, "token": string, "webhookUrl": string }`。
+- `GET /api/settings/applications/:id/hooks` 返回 `200 { "applicationId": string, "token": string, "deployWebhookUrl": string, "uninstallWebhookUrl": string }`。
 - 错误统一返回 `{ "code": string, "error": string, "details"?: Record<string, string> }`。
 
 ## ApplicationConfig
@@ -142,7 +142,7 @@ curl -X DELETE "$CYCLOPS_ADMIN_URL/api/settings/applications/sample-app" \
 
 ## GET /api/settings/applications/:id/hooks
 
-获取应用 web-hook token 和完整调用地址。该接口采用 get-or-create 语义：首次调用会为应用创建 `ApplicationHook` 行，后续调用返回同一个 token。
+获取应用 web-hook token 和完整调用地址（部署与卸载）。该接口采用 get-or-create 语义：首次调用会为应用创建 `ApplicationHook` 行，后续调用返回同一个 token。
 
 ```bash
 curl "$CYCLOPS_ADMIN_URL/api/settings/applications/sample-app/hooks" \
@@ -155,9 +155,12 @@ curl "$CYCLOPS_ADMIN_URL/api/settings/applications/sample-app/hooks" \
 {
   "applicationId": "sample-app",
   "token": "wht-sample-app-<secret>",
-  "webhookUrl": "https://admin.example.com/api/hooks/wht-sample-app-%3Csecret%3E"
+  "deployWebhookUrl": "https://admin.example.com/api/hooks/wht-sample-app-%3Csecret%3E/deploy",
+  "uninstallWebhookUrl": "https://admin.example.com/api/hooks/wht-sample-app-%3Csecret%3E/uninstall"
 }
 ```
+
+`deployWebhookUrl` 用于触发部署（初次部署或重新部署），`uninstallWebhookUrl` 用于触发卸载，两者共用同一 token。
 
 结果：
 

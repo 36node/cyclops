@@ -24,43 +24,49 @@ import {
 } from "@repo/ui";
 import { CopyIcon, TriangleAlertIcon } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useEffect, useState, useTransition } from "react";
+import { useState, useTransition } from "react";
 
 import { regenerateApplicationWebHookAction } from "./action";
 
+const DEPLOY_PATH_SUFFIX = /\/deploy$/;
+
 type Props = {
   readonly appId: string;
-  readonly postUrl: string;
+  readonly deployUrl: string;
+  readonly uninstallUrl: string;
 };
 
-export function ApplicationWebHookPanel({ appId, postUrl }: Props) {
+async function copyToClipboard(value: string, successMessage: string) {
+  try {
+    if (navigator.clipboard) {
+      await navigator.clipboard.writeText(value);
+    } else {
+      const textarea = document.createElement("textarea");
+      textarea.value = value;
+      textarea.style.position = "fixed";
+      textarea.style.opacity = "0";
+      document.body.appendChild(textarea);
+      textarea.select();
+      document.execCommand("copy");
+      document.body.removeChild(textarea);
+    }
+    toast.success(successMessage);
+  } catch {
+    toast.error("复制失败，请手动选中复制");
+  }
+}
+
+export function ApplicationWebHookPanel({
+  appId,
+  deployUrl,
+  uninstallUrl,
+}: Props) {
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
   const [confirmOpen, setConfirmOpen] = useState(false);
-  const [displayUrl, setDisplayUrl] = useState(postUrl);
 
-  useEffect(() => setDisplayUrl(postUrl), [postUrl]);
-
-  async function copyPostUrl() {
-    try {
-      if (navigator.clipboard) {
-        await navigator.clipboard.writeText(displayUrl);
-      } else {
-        const textarea = document.createElement("textarea");
-        textarea.value = displayUrl;
-        textarea.style.position = "fixed";
-        textarea.style.opacity = "0";
-        document.body.appendChild(textarea);
-        textarea.select();
-        document.execCommand("copy");
-        document.body.removeChild(textarea);
-      }
-      toast.success("Post 地址已复制");
-    } catch {
-      toast.error("复制失败，请手动选中复制");
-    }
-  }
+  const hookBaseUrl = deployUrl.replace(DEPLOY_PATH_SUFFIX, "");
 
   function regenerate() {
     setError(null);
@@ -89,32 +95,20 @@ export function ApplicationWebHookPanel({ appId, postUrl }: Props) {
         </Alert>
       )}
 
-      <div className="flex flex-col gap-2">
-        <div className="flex items-center gap-2">
-          <Label className="font-medium text-foreground text-sm leading-5">
-            Post地址
-          </Label>
-          <Button
-            aria-label="复制 Post 地址"
-            className="size-4 text-muted-foreground"
-            disabled={isPending}
-            onClick={copyPostUrl}
-            size="icon"
-            type="button"
-            variant="ghost"
-          >
-            <CopyIcon className="size-4" />
-          </Button>
-        </div>
+      <div className="flex flex-col gap-4">
+        <WebHookUrlRow
+          description="通过 POST 请求这个地址可以触发应用部署（初次部署或重新部署）"
+          disabled={isPending}
+          label="部署地址"
+          url={deployUrl}
+        />
+        <WebHookUrlRow
+          description="通过 POST 请求这个地址可以触发应用卸载（复用最后一次部署的变量）"
+          disabled={isPending}
+          label="卸载地址"
+          url={uninstallUrl}
+        />
         <div className="flex items-center gap-4">
-          <div className="max-w-[1016px] flex-1">
-            <Input
-              className="h-9 bg-card text-muted-foreground"
-              onFocus={(event) => event.currentTarget.select()}
-              readOnly
-              value={displayUrl}
-            />
-          </div>
           <AlertDialog onOpenChange={setConfirmOpen} open={confirmOpen}>
             <AlertDialogTrigger asChild>
               <Button disabled={isPending} type="button">
@@ -125,7 +119,7 @@ export function ApplicationWebHookPanel({ appId, postUrl }: Props) {
               <AlertDialogHeader>
                 <AlertDialogTitle>确认重新生成 web-hook？</AlertDialogTitle>
                 <AlertDialogDescription>
-                  重新生成后，<strong>当前 Post 地址会立即失效</strong>
+                  重新生成后，<strong>当前部署地址和卸载地址会同时失效</strong>
                   ，使用旧地址的外部集成将收到 404。请确认所有调用方已知晓。
                 </AlertDialogDescription>
               </AlertDialogHeader>
@@ -137,10 +131,10 @@ export function ApplicationWebHookPanel({ appId, postUrl }: Props) {
               </AlertDialogFooter>
             </AlertDialogContent>
           </AlertDialog>
+          <p className="text-muted-foreground text-sm leading-5">
+            两个地址共用同一 token，重新生成后同时失效
+          </p>
         </div>
-        <p className="text-muted-foreground text-sm leading-5">
-          按照指定规则生成的web-hook地址字符串，通过这个接口可以触发应用重新部署
-        </p>
       </div>
 
       <Card className="border border-border bg-card shadow-sm">
@@ -152,28 +146,74 @@ export function ApplicationWebHookPanel({ appId, postUrl }: Props) {
         <CardContent className="flex flex-col gap-4">
           <UsageBlock
             caption="1. 触发部署（POST 请求体可选）"
-            code={`curl -X POST "${displayUrl}" \\
+            code={`curl -X POST "${deployUrl}" \\
   -H "Content-Type: application/json" \\
   -d '{ "overrides": { "cronjob_schedule": "*/5 * * * *" } }'`}
           />
           <UsageBlock
-            caption="2. 成功响应（HTTP 202）"
+            caption="2. 触发卸载（POST 请求体必须为空或 {}）"
+            code={`curl -X POST "${uninstallUrl}"`}
+          />
+          <UsageBlock
+            caption="3. 成功响应（HTTP 202）"
             code={`{
   "task": { "id": "<task-id>", "status": "PENDING" },
-  "getStatusUrl": "${displayUrl}/tasks/<task-id>",
-  "getLogsUrl": "${displayUrl}/tasks/<task-id>/logs"
+  "getStatusUrl": "${hookBaseUrl}/tasks/<task-id>",
+  "getLogsUrl": "${hookBaseUrl}/tasks/<task-id>/logs"
 }`}
           />
           <UsageBlock
-            caption="3. 查询任务状态"
-            code={`curl "${displayUrl}/tasks/<task-id>"`}
+            caption="4. 查询任务状态"
+            code={`curl "${hookBaseUrl}/tasks/<task-id>"`}
           />
           <UsageBlock
-            caption="4. SSE 实时拉取部署日志"
-            code={`curl -N "${displayUrl}/tasks/<task-id>/logs"`}
+            caption="5. SSE 实时拉取任务日志"
+            code={`curl -N "${hookBaseUrl}/tasks/<task-id>/logs"`}
           />
         </CardContent>
       </Card>
+    </div>
+  );
+}
+
+function WebHookUrlRow({
+  description,
+  disabled,
+  label,
+  url,
+}: {
+  description: string;
+  disabled: boolean;
+  label: string;
+  url: string;
+}) {
+  return (
+    <div className="flex flex-col gap-2">
+      <div className="flex items-center gap-2">
+        <Label className="font-medium text-foreground text-sm leading-5">
+          {label}
+        </Label>
+        <Button
+          aria-label={`复制${label}`}
+          className="size-4 text-muted-foreground"
+          disabled={disabled}
+          onClick={() => copyToClipboard(url, `${label}已复制`)}
+          size="icon"
+          type="button"
+          variant="ghost"
+        >
+          <CopyIcon className="size-4" />
+        </Button>
+      </div>
+      <div className="max-w-[1016px]">
+        <Input
+          className="h-9 bg-card text-muted-foreground"
+          onFocus={(event) => event.currentTarget.select()}
+          readOnly
+          value={url}
+        />
+      </div>
+      <p className="text-muted-foreground text-sm leading-5">{description}</p>
     </div>
   );
 }

@@ -65,17 +65,17 @@ export {
 } from "./application";
 export type {
   ApplicationHook,
-  ApplicationHookDeployResult,
   ApplicationHookSummary,
   ApplicationHookTaskPaths,
   ApplicationHookTaskRef,
+  ApplicationHookTriggerResult,
   SseChunk,
-  TriggerApplicationHookDeployInput,
+  TriggerApplicationHookActionInput,
 } from "./application-hook";
 export {
   ApplicationHookNotFoundError,
   ApplicationHookTaskNotFoundError,
-  buildHookPostPath,
+  buildHookActionPath,
   buildHookTaskPaths,
   findApplicationIdByHookToken,
   getApplicationHookByApplicationId,
@@ -83,7 +83,7 @@ export {
   getOrCreateApplicationHook,
   regenerateApplicationHook,
   streamApplicationHookTaskLogs,
-  triggerApplicationHookDeploy,
+  triggerApplicationHookAction,
 } from "./application-hook";
 export * from "./config-audit";
 export * from "./db";
