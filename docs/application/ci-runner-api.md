@@ -7,10 +7,10 @@ CI Runner 应用配置 API 面向 GitHub Runner 等自动化发布流程开放�
 所有接口都需要 Runner 专用 token：
 
 ```bash
-Authorization: Bearer $RUNNER_API_TOKEN
+Authorization: Bearer $CI_RUNNER_API_TOKEN
 ```
 
-`RUNNER_API_TOKEN` 在 Admin 服务端环境变量中配置，最小长度为 20。未配置、缺失请求头或 token 不匹配时，所有 Runner API 都返回：
+`CI_RUNNER_API_TOKEN` 在 Admin 服务端环境变量中配置，最小长度为 20。未配置、缺失请求头或 token 不匹配时，所有 Runner API 都返回：
 
 ```json
 {
@@ -23,9 +23,9 @@ HTTP 状态码为 `401`。
 
 ## Secret 管理
 
-- `RUNNER_API_TOKEN` 只作为服务端环境变量注入，不进入 client env 或前端 bundle。
+- `CI_RUNNER_API_TOKEN` 只作为服务端环境变量注入，不进入 client env 或前端 bundle。
 - 不要在 PR body、日志、截图、聊天记录或文档示例中写入真实 token。
-- token 轮换方式为更新部署环境中的 `RUNNER_API_TOKEN`，然后重启或重新发布 Admin 服务。
+- token 轮换方式为更新部署环境中的 `CI_RUNNER_API_TOKEN`，然后重启或重新发布 Admin 服务。
 - 当前设计只有一个静态 token，轮换后旧 token 立即失效，没有宽限期。
 
 ## 响应契约
@@ -67,10 +67,10 @@ HTTP 状态码为 `401`。
 
 ```bash
 curl "$CYCLOPS_ADMIN_URL/api/settings/applications?filter[namespace]=sample" \
-  -H "Authorization: Bearer $RUNNER_API_TOKEN"
+  -H "Authorization: Bearer $CI_RUNNER_API_TOKEN"
 
 curl "$CYCLOPS_ADMIN_URL/api/settings/applications?filter[id]=sample-app&filter[namespace]=sample" \
-  -H "Authorization: Bearer $RUNNER_API_TOKEN"
+  -H "Authorization: Bearer $CI_RUNNER_API_TOKEN"
 ```
 
 不支持裸 `?id=` / `?namespace=` 查询参数，也不支持未知 `filter` 字段；查询参数校验失败返回 `400 INVALID_QUERY`。
@@ -107,7 +107,7 @@ curl "$CYCLOPS_ADMIN_URL/api/settings/applications?filter[id]=sample-app&filter[
 
 ```bash
 curl -X PUT "$CYCLOPS_ADMIN_URL/api/settings/applications/sample-app" \
-  -H "Authorization: Bearer $RUNNER_API_TOKEN" \
+  -H "Authorization: Bearer $CI_RUNNER_API_TOKEN" \
   -H "Content-Type: application/json" \
   -d @application-config.json
 ```
@@ -129,7 +129,7 @@ curl -X PUT "$CYCLOPS_ADMIN_URL/api/settings/applications/sample-app" \
 
 ```bash
 curl -X DELETE "$CYCLOPS_ADMIN_URL/api/settings/applications/sample-app" \
-  -H "Authorization: Bearer $RUNNER_API_TOKEN"
+  -H "Authorization: Bearer $CI_RUNNER_API_TOKEN"
 ```
 
 结果：
@@ -146,7 +146,7 @@ curl -X DELETE "$CYCLOPS_ADMIN_URL/api/settings/applications/sample-app" \
 
 ```bash
 curl "$CYCLOPS_ADMIN_URL/api/settings/applications/sample-app/hooks" \
-  -H "Authorization: Bearer $RUNNER_API_TOKEN"
+  -H "Authorization: Bearer $CI_RUNNER_API_TOKEN"
 ```
 
 成功响应：
@@ -170,7 +170,7 @@ base URL 解析规则与应用 web-hook 页面一致：优先使用 `WEBHOOK_PUB
 
 | 场景 | HTTP | code |
 | --- | --- | --- |
-| 缺失 token、错误 token 或 `RUNNER_API_TOKEN` 未配置 | 401 | `UNAUTHORIZED` |
+| 缺失 token、错误 token 或 `CI_RUNNER_API_TOKEN` 未配置 | 401 | `UNAUTHORIZED` |
 | 查询参数不合法，例如裸 `id` / 未知 `filter` 字段 / 空过滤值 | 400 | `INVALID_QUERY` |
 | 请求体不是合法 JSON | 400 | `INVALID_REQUEST_BODY` |
 | 应用配置 schema 校验失败 | 400 | `APPLICATION_CONFIG_INVALID` |

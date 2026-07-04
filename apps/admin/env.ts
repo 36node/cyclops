@@ -48,7 +48,7 @@ export const env = createEnv({
       .url()
       .default("http://prometheus-kube-prometheus-prometheus.monitoring:9090"),
     PROMETHEUS_TIMEOUT_MS: z.coerce.number().int().positive().default(5000),
-    RUNNER_API_TOKEN: z.string().min(20).optional(),
+    CI_RUNNER_API_TOKEN: z.string().min(20).optional(),
     STORAGE_MONITORING_REFRESH_MS: z.coerce
       .number()
       .int()
@@ -79,7 +79,7 @@ export const env = createEnv({
       ) ?? normalizeSecret(process.env.PASSWORD_RSA_PUBLIC_KEY),
     PROMETHEUS_ENDPOINT: process.env.PROMETHEUS_ENDPOINT,
     PROMETHEUS_TIMEOUT_MS: process.env.PROMETHEUS_TIMEOUT_MS,
-    RUNNER_API_TOKEN: process.env.RUNNER_API_TOKEN,
+    CI_RUNNER_API_TOKEN: process.env.CI_RUNNER_API_TOKEN,
     STORAGE_MONITORING_REFRESH_MS: process.env.STORAGE_MONITORING_REFRESH_MS,
     TEST_HARNESS_ENABLED: process.env.TEST_HARNESS_ENABLED,
     SHARE_PATH: process.env.SHARE_PATH,
