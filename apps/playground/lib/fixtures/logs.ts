@@ -24,6 +24,52 @@ export const deployLogLines: string[] = [
   "node-1                     : ok=5    changed=2    unreachable=0    failed=0",
 ];
 
+/** 模拟部署失败的任务日志，用于展示历史失败记录 */
+export const deployErrorLogLines: string[] = [
+  "PLAY [Deploy application] ******************************************************",
+  "",
+  "TASK [Gathering Facts] *********************************************************",
+  "ok: [node-1]",
+  "",
+  "TASK [common : Ensure namespace exists] ****************************************",
+  "ok: [node-1]",
+  "",
+  "TASK [app : Render helm values] ************************************************",
+  "changed: [node-1]",
+  "",
+  "TASK [app : Apply kubernetes manifests] ****************************************",
+  "changed: [node-1]",
+  "",
+  "TASK [app : Wait for rollout to finish] ****************************************",
+  "FAILED - RETRYING: [node-1]: Wait for rollout to finish (3 retries left).",
+  "FAILED - RETRYING: [node-1]: Wait for rollout to finish (2 retries left).",
+  "FAILED - RETRYING: [node-1]: Wait for rollout to finish (1 retries left).",
+  'fatal: [node-1]: FAILED! => {"msg": "error: deployment \\"api\\" exceeded its progress deadline: back-off pulling image \\"harbor.example.com/legacy-app/api:2.11.0\\""}',
+  "",
+  "PLAY RECAP *********************************************************************",
+  "node-1                     : ok=4    changed=2    unreachable=0    failed=1",
+];
+
+/** 模拟卸载失败的任务日志，用于展示历史失败记录 */
+export const uninstallErrorLogLines: string[] = [
+  "PLAY [Uninstall application] ***************************************************",
+  "",
+  "TASK [Gathering Facts] *********************************************************",
+  "ok: [node-1]",
+  "",
+  "TASK [app : Delete kubernetes resources] ***************************************",
+  "changed: [node-1]",
+  "",
+  "TASK [app : Wait for pods to terminate] ****************************************",
+  "FAILED - RETRYING: [node-1]: Wait for pods to terminate (3 retries left).",
+  "FAILED - RETRYING: [node-1]: Wait for pods to terminate (2 retries left).",
+  "FAILED - RETRYING: [node-1]: Wait for pods to terminate (1 retries left).",
+  'fatal: [node-1]: FAILED! => {"msg": "timed out waiting for pods to terminate: pod \\"api-7c9f6b5d44-x6jlp\\" stuck in Terminating (finalizer example.com/protect not removed)"}',
+  "",
+  "PLAY RECAP *********************************************************************",
+  "node-1                     : ok=2    changed=1    unreachable=0    failed=1",
+];
+
 /** 模拟镜像推送任务日志（docker load -> tag -> login -> push），用于推送镜像弹窗的"流式"播放 */
 export function buildPushImageLogLines(options: {
   projectName: string;

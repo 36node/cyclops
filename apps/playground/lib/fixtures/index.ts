@@ -13,7 +13,9 @@ export {
   buildPushImageLogLines,
   buildServiceDescribe,
   buildServiceLogs,
+  deployErrorLogLines,
   deployLogLines,
+  uninstallErrorLogLines,
   uninstallLogLines,
 } from "./logs";
 export type {
