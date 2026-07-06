@@ -18,13 +18,11 @@ import {
 import { LoaderCircleIcon, Trash2 } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 
-import { projects } from "@/lib/fixtures";
+import { buildPushImageLogLines, projects } from "@/lib/fixtures";
 
-const PROGRESS_INTERVAL_MS = 500;
 const MOCK_UPLOAD_DELAY_MS = 900;
 const MOCK_RUNNING_AFTER_MS = 1200;
-const MOCK_SUCCEED_AFTER_MS = 5000;
-const CLOSE_DELAY_MS = 800;
+const LOG_LINE_INTERVAL_MS = 160;
 
 type TaskStatus = "PENDING" | "RUNNING" | "SUCCEEDED";
 
@@ -70,12 +68,16 @@ export function PushImageDialog({
 
   const [taskStatus, setTaskStatus] = useState<TaskStatus | null>(null);
   const [progress, setProgress] = useState(0);
+  const [logLines, setLogLines] = useState<string[]>([]);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const logScrollRef = useRef<HTMLPreElement>(null);
   const timersRef = useRef<ReturnType<typeof setTimeout>[]>([]);
   const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
   const pushing = taskStatus !== null;
+  const succeeded = taskStatus === "SUCCEEDED";
+  const running = pushing && !succeeded;
 
   const clearTimers = useCallback(() => {
     for (const timer of timersRef.current) {
@@ -101,10 +103,21 @@ export function PushImageDialog({
       setUploading(false);
       setTaskStatus(null);
       setProgress(0);
+      setLogLines([]);
     } else {
       clearTimers();
     }
   }, [open, projectName, clearTimers]);
+
+  // 新日志到达时自动滚动到底部
+  useEffect(() => {
+    if (logLines.length === 0) {
+      return;
+    }
+    if (logScrollRef.current) {
+      logScrollRef.current.scrollTop = logScrollRef.current.scrollHeight;
+    }
+  }, [logLines.length]);
 
   function handleFileChange(event: React.ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0];
@@ -128,36 +141,41 @@ export function PushImageDialog({
       return;
     }
 
-    // 模拟推送任务：PENDING -> RUNNING -> SUCCEEDED
+    const lines = buildPushImageLogLines({
+      fileName,
+      imageName: imageName.trim(),
+      projectName: project,
+      tag: tag.trim(),
+    });
+
+    // 模拟推送任务：PENDING -> RUNNING（流式输出日志）-> SUCCEEDED
     setTaskStatus("PENDING");
     setProgress(5);
-
-    intervalRef.current = setInterval(() => {
-      setProgress((prev) => {
-        // < 75%: 快速推进；>= 75%: 缓慢爬行；上限 95%
-        const factor = prev < 75 ? 0.14 : 0.018;
-        return Math.min(
-          95,
-          Math.round((prev + Math.max(0.1, (95 - prev) * factor)) * 10) / 10
-        );
-      });
-    }, PROGRESS_INTERVAL_MS);
-
-    timersRef.current.push(
-      setTimeout(() => setTaskStatus("RUNNING"), MOCK_RUNNING_AFTER_MS)
-    );
+    setLogLines([]);
 
     timersRef.current.push(
       setTimeout(() => {
-        clearTimers();
-        setTaskStatus("SUCCEEDED");
-        setProgress(100);
-        toast.success("镜像推送成功");
-        onPushed(project, imageName.trim(), tag.trim());
-        timersRef.current.push(
-          setTimeout(() => onOpenChange(false), CLOSE_DELAY_MS)
-        );
-      }, MOCK_SUCCEED_AFTER_MS)
+        setTaskStatus("RUNNING");
+
+        let cursor = 0;
+        intervalRef.current = setInterval(() => {
+          cursor += 1;
+          setLogLines(lines.slice(0, cursor));
+          setProgress(
+            Math.min(99, 5 + Math.round((cursor / lines.length) * 94))
+          );
+
+          if (cursor < lines.length) {
+            return;
+          }
+          clearTimers();
+          setTaskStatus("SUCCEEDED");
+          setProgress(100);
+          toast.success("镜像推送成功");
+          // 完成后不自动关闭，保留日志供用户查看
+          onPushed(project, imageName.trim(), tag.trim());
+        }, LOG_LINE_INTERVAL_MS);
+      }, MOCK_RUNNING_AFTER_MS)
     );
   }
 
@@ -166,8 +184,13 @@ export function PushImageDialog({
   return (
     <Dialog onOpenChange={onOpenChange} open={open}>
       <DialogContent
-        className="sm:max-w-md"
-        onInteractOutside={(e) => e.preventDefault()}
+        className="sm:max-w-xl"
+        onInteractOutside={(e) => {
+          // 任务进行中禁止点击外部关闭，完成后允许
+          if (running) {
+            e.preventDefault();
+          }
+        }}
       >
         <DialogHeader className="mb-4 gap-1.5">
           <DialogTitle>推送镜像</DialogTitle>
@@ -259,23 +282,45 @@ export function PushImageDialog({
               )}
             </div>
           )}
+
+          {pushing && (
+            <div className="flex flex-col gap-2">
+              <Label>推送日志</Label>
+              <div className="rounded-lg border bg-card shadow-sm">
+                <pre
+                  className="scrollbar-custom max-h-[260px] min-h-[260px] overflow-y-auto whitespace-pre-wrap p-3 font-mono text-[12px] text-foreground leading-5 [overflow-wrap:anywhere] [scrollbar-gutter:stable]"
+                  ref={logScrollRef}
+                >
+                  {logLines.length > 0 ? logLines.join("\n") : "任务等待中..."}
+                </pre>
+              </div>
+            </div>
+          )}
         </div>
 
         <DialogFooter className="mt-4 gap-4">
-          <Button
-            onClick={() => onOpenChange(false)}
-            type="button"
-            variant="outline"
-          >
-            取 消
-          </Button>
-          <Button disabled={pushing || uploading} onClick={handleSubmit}>
-            {uploading ? (
-              <LoaderCircleIcon className="h-4 w-4 animate-spin" />
-            ) : (
-              "确 定"
-            )}
-          </Button>
+          {succeeded ? (
+            <Button onClick={() => onOpenChange(false)} type="button">
+              关 闭
+            </Button>
+          ) : (
+            <>
+              <Button
+                onClick={() => onOpenChange(false)}
+                type="button"
+                variant="outline"
+              >
+                取 消
+              </Button>
+              <Button disabled={pushing || uploading} onClick={handleSubmit}>
+                {uploading ? (
+                  <LoaderCircleIcon className="h-4 w-4 animate-spin" />
+                ) : (
+                  "确 定"
+                )}
+              </Button>
+            </>
+          )}
         </DialogFooter>
       </DialogContent>
     </Dialog>
