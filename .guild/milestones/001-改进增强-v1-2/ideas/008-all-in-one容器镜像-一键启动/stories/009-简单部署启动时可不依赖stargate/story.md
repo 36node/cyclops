@@ -8,7 +8,7 @@ milestone: "改进增强 v1.2"
 milestoneNo: 1
 parentNo: 8
 createdAt: "2026-06-25T08:11:03.148Z"
-updatedAt: "2026-06-26T12:12:19.950Z"
+updatedAt: "2026-07-06T07:33:17.227Z"
 ---
 
 # 简单部署启动时可不依赖stargate
