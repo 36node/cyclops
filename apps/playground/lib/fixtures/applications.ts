@@ -91,6 +91,12 @@ export function getApplication(appId: string): ApplicationDetail | undefined {
   return applications.find((application) => application.id === appId);
 }
 
+export function getApplicationConfig(
+  appId: string
+): ApplicationConfig | undefined {
+  return applicationConfigs.find((application) => application.id === appId);
+}
+
 export const variablesByApp: Record<string, ApplicationVariableField[]> = {
   "sample-app": [
     {

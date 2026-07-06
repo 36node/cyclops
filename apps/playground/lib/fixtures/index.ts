@@ -2,6 +2,7 @@ export {
   applicationConfigs,
   applications,
   getApplication,
+  getApplicationConfig,
   getApplicationVariables,
   variablesByApp,
 } from "./applications";
@@ -10,6 +11,8 @@ export {
   buildInstanceDescribe,
   buildInstanceLogs,
   buildPushImageLogLines,
+  buildServiceDescribe,
+  buildServiceLogs,
   deployLogLines,
   uninstallLogLines,
 } from "./logs";
