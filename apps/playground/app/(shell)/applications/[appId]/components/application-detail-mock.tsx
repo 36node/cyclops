@@ -29,17 +29,26 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import type { ApplicationDetail, ApplicationService } from "@/lib/fixtures";
-import { deployLogLines, uninstallLogLines } from "@/lib/fixtures";
 import {
-  ApplicationDeployLogsDialog,
-  type MockTaskStatus,
-} from "./application-deploy-logs-dialog";
+  deployErrorLogLines,
+  deployLogLines,
+  uninstallErrorLogLines,
+  uninstallLogLines,
+} from "@/lib/fixtures";
 import { ApplicationServiceCard } from "./application-service-card";
+import {
+  ApplicationTaskLogsDialog,
+  type MockTaskRecord,
+  type TaskAction,
+} from "./application-task-logs-dialog";
 import gearImg from "./gear.png";
 
-type TaskMode = "deploy" | "uninstall";
-
 const LOG_LINE_INTERVAL_MS = 160;
+
+const EMPTY_TASKS: Record<TaskAction, MockTaskRecord | null> = {
+  deploy: null,
+  uninstall: null,
+};
 
 function newTaskId() {
   return Math.random().toString(16).slice(2, 8).toUpperCase();
@@ -87,12 +96,12 @@ export function ApplicationDetailMock({
 
   const [deployed, setDeployed] = useState(application.isDeployed);
   const [services, setServices] = useState(application.services);
-  const [activeMode, setActiveMode] = useState<TaskMode | null>(null);
+  const [activeMode, setActiveMode] = useState<TaskAction | null>(null);
 
   const [logsOpen, setLogsOpen] = useState(false);
-  const [logLines, setLogLines] = useState<string[]>([]);
-  const [taskStatus, setTaskStatus] = useState<MockTaskStatus | null>(null);
-  const [taskId, setTaskId] = useState<string | null>(null);
+  const [tasks, setTasks] =
+    useState<Record<TaskAction, MockTaskRecord | null>>(EMPTY_TASKS);
+  const [dialogAction, setDialogAction] = useState<TaskAction>("deploy");
 
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const hasAutoOpenedRef = useRef(false);
@@ -103,9 +112,8 @@ export function ApplicationDetailMock({
     setServices(application.services);
     setActiveMode(null);
     setLogsOpen(false);
-    setLogLines([]);
-    setTaskStatus(null);
-    setTaskId(null);
+    setTasks(EMPTY_TASKS);
+    setDialogAction("deploy");
   }, [application]);
 
   useEffect(
@@ -118,26 +126,37 @@ export function ApplicationDetailMock({
   );
 
   const runTask = useCallback(
-    (mode: TaskMode) => {
+    (mode: TaskAction) => {
       if (timerRef.current) {
         clearInterval(timerRef.current);
       }
 
       const sourceLines =
         mode === "deploy" ? deployLogLines : uninstallLogLines;
+      const taskId = newTaskId();
 
       setActiveMode(mode);
-      setTaskId(newTaskId());
-      setTaskStatus("RUNNING");
-      setLogLines([]);
+      setDialogAction(mode);
+      setTasks((previous) => ({
+        ...previous,
+        [mode]: { lines: [], status: "RUNNING", taskId },
+      }));
       setLogsOpen(true);
 
       let cursor = 0;
       timerRef.current = setInterval(() => {
         cursor += 1;
-        setLogLines(sourceLines.slice(0, cursor));
+        const finished = cursor >= sourceLines.length;
+        setTasks((previous) => ({
+          ...previous,
+          [mode]: {
+            lines: sourceLines.slice(0, cursor),
+            status: finished ? "SUCCEEDED" : "RUNNING",
+            taskId,
+          },
+        }));
 
-        if (cursor < sourceLines.length) {
+        if (!finished) {
           return;
         }
 
@@ -145,7 +164,6 @@ export function ApplicationDetailMock({
           clearInterval(timerRef.current);
           timerRef.current = null;
         }
-        setTaskStatus("SUCCEEDED");
         setActiveMode(null);
 
         if (mode === "deploy") {
@@ -177,12 +195,20 @@ export function ApplicationDetailMock({
   }, [searchParams, router, application.id, runTask]);
 
   function showLastLogs() {
-    if (!taskId) {
-      // 尚无本次会话任务时，展示一份历史成功日志
-      setTaskId(newTaskId());
-      setTaskStatus("SUCCEEDED");
-      setLogLines(deployLogLines);
-    }
+    // 尚无本次会话任务的操作类型，补一份历史记录；legacy-app 展示失败历史
+    const hasErrorHistory = application.id === "legacy-app";
+    setTasks((previous) => ({
+      deploy: previous.deploy ?? {
+        lines: hasErrorHistory ? deployErrorLogLines : deployLogLines,
+        status: hasErrorHistory ? "ERROR" : "SUCCEEDED",
+        taskId: newTaskId(),
+      },
+      uninstall: previous.uninstall ?? {
+        lines: hasErrorHistory ? uninstallErrorLogLines : uninstallLogLines,
+        status: hasErrorHistory ? "ERROR" : "SUCCEEDED",
+        taskId: newTaskId(),
+      },
+    }));
     setLogsOpen(true);
   }
 
@@ -192,13 +218,13 @@ export function ApplicationDetailMock({
 
   return (
     <>
-      <ApplicationDeployLogsDialog
+      <ApplicationTaskLogsDialog
+        action={dialogAction}
         applicationName={application.name}
-        lines={logLines}
+        onActionChange={setDialogAction}
         onOpenChange={setLogsOpen}
         open={logsOpen}
-        status={taskStatus}
-        taskId={taskId}
+        tasks={tasks}
       />
 
       {deployed || isDeploying ? (
@@ -298,13 +324,12 @@ export function ApplicationDetailMock({
 
               <Button
                 className="h-9"
-                disabled={isUninstalling}
                 onClick={showLastLogs}
                 type="button"
                 variant="outline"
               >
                 <ScrollTextIcon />
-                部署日志
+                操作日志
               </Button>
 
               <Tooltip delayDuration={1500}>
