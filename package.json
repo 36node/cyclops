@@ -58,7 +58,8 @@
   },
   "pnpm": {
     "overrides": {
-      "parse5": "^7.2.1"
+      "parse5": "^7.2.1",
+      "webpack": "^5.108.3"
     },
     "onlyBuiltDependencies": [
       "@prisma/engines",
