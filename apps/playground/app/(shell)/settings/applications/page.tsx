@@ -12,7 +12,10 @@ export const metadata: Metadata = {
 export default function ApplicationSettingsPage() {
   return (
     <>
-      <PageHeader subTitle="维护数据库中的应用配置" title="应用设置" />
+      <PageHeader
+        subTitle="维护应用的命名空间、目标集群和站点剧本目录"
+        title="应用设置"
+      />
       <ApplicationConfigTable initialData={applicationConfigs} />
     </>
   );

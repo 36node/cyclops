@@ -4,6 +4,8 @@ import type {
   ApplicationVariableField,
 } from "./types";
 
+const TARGET_CLUSTER = "production";
+
 export const applications: ApplicationDetail[] = [
   {
     id: "sample-app",
@@ -167,7 +169,7 @@ export const applicationConfigs: ApplicationConfig[] = [
     namespace: "sample-app",
     playbook: {
       image: "harbor.example.com/cyclops/runner",
-      inventory: "production",
+      inventory: TARGET_CLUSTER,
       site: "sites/sample-app",
       tag: "0.9.1",
     },
@@ -183,7 +185,7 @@ export const applicationConfigs: ApplicationConfig[] = [
     namespace: "legacy",
     playbook: {
       image: "harbor.example.com/cyclops/runner",
-      inventory: "production",
+      inventory: TARGET_CLUSTER,
       site: "sites/legacy-app",
       tag: "0.8.7",
     },
@@ -198,7 +200,7 @@ export const applicationConfigs: ApplicationConfig[] = [
     namespace: "new-app",
     playbook: {
       image: "harbor.example.com/cyclops/runner",
-      inventory: "staging",
+      inventory: TARGET_CLUSTER,
       site: "sites/new-app",
       tag: "0.9.1",
     },
