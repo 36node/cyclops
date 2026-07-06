@@ -1,11 +1,13 @@
 "use client";
 
 import { DataTable } from "@repo/next-table";
-import { Button, toast } from "@repo/ui";
-import { useState } from "react";
+import { toast } from "@repo/ui";
+import type { Table } from "@tanstack/react-table";
+import { useCallback, useMemo, useState, useTransition } from "react";
 
 import type { ApplicationConfig } from "@/lib/fixtures";
 import { createColumns } from "./data-table-columns";
+import { DataTableToolbar } from "./data-table-toolbar";
 import { ApplicationConfigDialog, type DialogMode } from "./dialog";
 
 type ApplicationConfigTableProps = {
@@ -17,15 +19,43 @@ export function ApplicationConfigTable({
 }: ApplicationConfigTableProps) {
   // 纯前端内存数据：新增/编辑/删除只作用于本地状态，刷新页面即还原
   const [data, setData] = useState(initialData);
+  const [isPending, startTransition] = useTransition();
   const [dialogOpen, setDialogOpen] = useState(false);
   const [dialogMode, setDialogMode] = useState<DialogMode>("view");
   const [dialogApplication, setDialogApplication] =
     useState<ApplicationConfig | null>(null);
 
-  function openDialog(application: ApplicationConfig | null, mode: DialogMode) {
-    setDialogApplication(application);
-    setDialogMode(mode);
-    setDialogOpen(true);
+  const openDialog = useCallback(
+    (application: ApplicationConfig | null, mode: DialogMode) => {
+      setDialogApplication(application);
+      setDialogMode(mode);
+      setDialogOpen(true);
+    },
+    []
+  );
+
+  const siteOptions = useMemo(() => {
+    const sites = new Set(data.map((application) => application.playbook.site));
+    return Array.from(sites)
+      .sort()
+      .map((site) => ({ label: site, value: site }));
+  }, [data]);
+
+  const toolbar = useCallback(
+    ({ table }: { table: Table<ApplicationConfig> }) => (
+      <DataTableToolbar
+        onCreate={() => openDialog(null, "create")}
+        siteOptions={siteOptions}
+        table={table}
+      />
+    ),
+    [openDialog, siteOptions]
+  );
+
+  function handleRefresh() {
+    startTransition(() => {
+      setData(initialData);
+    });
   }
 
   function handleSaved(application: ApplicationConfig) {
@@ -57,12 +87,13 @@ export function ApplicationConfigTable({
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex justify-end">
-        <Button onClick={() => openDialog(null, "create")} type="button">
-          新增应用
-        </Button>
-      </div>
-      <DataTable columns={columns} data={data} />
+      <DataTable
+        columns={columns}
+        data={data}
+        pending={isPending}
+        refresh={handleRefresh}
+        toolbarComponent={toolbar}
+      />
       <ApplicationConfigDialog
         application={dialogApplication}
         mode={dialogMode}
