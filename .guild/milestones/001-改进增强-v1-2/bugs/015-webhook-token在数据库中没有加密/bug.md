@@ -3,10 +3,11 @@ no: 15
 type: "BUG"
 title: "webhook token在数据库中没有加密"
 status: "OPEN"
+level: 1
 milestone: "改进增强 v1.2"
 milestoneNo: 1
 createdAt: "2026-07-01T01:30:12.848Z"
-updatedAt: "2026-07-01T01:42:42.591Z"
+updatedAt: "2026-07-03T03:52:46.602Z"
 ---
 
 # webhook token在数据库中没有加密

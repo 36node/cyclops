@@ -7,7 +7,7 @@ milestone: "改进增强 v1.2"
 milestoneNo: 1
 parentNo: 6
 createdAt: "2026-07-01T02:10:33.272Z"
-updatedAt: "2026-07-01T02:25:15.451Z"
+updatedAt: "2026-07-03T03:41:34.386Z"
 ---
 
 # 服务详情页展示部署配置和服务日志
