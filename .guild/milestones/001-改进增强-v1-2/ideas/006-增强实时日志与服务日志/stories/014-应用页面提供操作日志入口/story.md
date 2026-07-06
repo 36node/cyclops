@@ -3,11 +3,12 @@ no: 14
 type: "STORY"
 title: "应用页面提供操作日志入口"
 status: "OPEN"
+level: 1
 milestone: "改进增强 v1.2"
 milestoneNo: 1
 parentNo: 6
 createdAt: "2026-06-30T02:49:24.840Z"
-updatedAt: "2026-07-06T07:19:04.006Z"
+updatedAt: "2026-07-06T08:09:46.830Z"
 ---
 
 # 应用页面提供操作日志入口

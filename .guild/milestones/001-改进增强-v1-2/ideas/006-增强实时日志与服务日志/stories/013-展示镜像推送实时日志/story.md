@@ -3,11 +3,12 @@ no: 13
 type: "STORY"
 title: "展示镜像推送实时日志"
 status: "OPEN"
+level: 2
 milestone: "改进增强 v1.2"
 milestoneNo: 1
 parentNo: 6
 createdAt: "2026-06-30T02:49:24.625Z"
-updatedAt: "2026-07-06T07:19:03.763Z"
+updatedAt: "2026-07-06T08:08:58.251Z"
 ---
 
 # 展示镜像推送实时日志

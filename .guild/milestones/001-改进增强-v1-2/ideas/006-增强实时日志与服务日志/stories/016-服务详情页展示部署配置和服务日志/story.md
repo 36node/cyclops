@@ -3,11 +3,12 @@ no: 16
 type: "STORY"
 title: "服务详情页展示部署配置和服务日志"
 status: "OPEN"
+level: 2
 milestone: "改进增强 v1.2"
 milestoneNo: 1
 parentNo: 6
 createdAt: "2026-07-01T02:10:33.272Z"
-updatedAt: "2026-07-06T07:19:04.289Z"
+updatedAt: "2026-07-06T08:09:42.325Z"
 ---
 
 # 服务详情页展示部署配置和服务日志

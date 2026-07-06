@@ -3,11 +3,12 @@ no: 17
 type: "STORY"
 title: "将 Cyclops Helm Chart 从 cluster 剥离并独立发布"
 status: "OPEN"
+level: 1
 milestone: "改进增强 v1.2"
 milestoneNo: 1
 parentNo: 8
 createdAt: "2026-07-06T07:30:22.744Z"
-updatedAt: "2026-07-06T07:33:17.227Z"
+updatedAt: "2026-07-06T08:10:10.474Z"
 ---
 
 # 将 Cyclops Helm Chart 从 cluster 剥离并独立发布
