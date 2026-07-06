@@ -9,6 +9,7 @@ export { buildRepoTags, getRepos, projects, reposByProject } from "./container";
 export {
   buildInstanceDescribe,
   buildInstanceLogs,
+  buildPushImageLogLines,
   deployLogLines,
   uninstallLogLines,
 } from "./logs";

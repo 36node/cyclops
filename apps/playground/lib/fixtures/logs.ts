@@ -22,6 +22,57 @@ export const deployLogLines: string[] = [
   "node-1                     : ok=5    changed=2    unreachable=0    failed=0",
 ];
 
+/** 模拟镜像推送任务日志（docker load -> tag -> login -> push），用于推送镜像弹窗的"流式"播放 */
+export function buildPushImageLogLines(options: {
+  projectName: string;
+  imageName: string;
+  tag: string;
+  fileName: string;
+}): string[] {
+  const { projectName, imageName, tag, fileName } = options;
+  const target = `harbor.example.com/${projectName}/${imageName}:${tag}`;
+  const repository = `harbor.example.com/${projectName}/${imageName}`;
+  return [
+    `Task accepted: type=CONTAINER_IMAGE_PUSH file=${fileName}`,
+    `$ docker load -i /var/lib/cyclops/shared/${fileName}`,
+    "7cd52847ad77: Loading layer [==================================================>]  3.584MB/3.584MB",
+    "e2eb06d8af82: Loading layer [==================================================>]  5.632MB/5.632MB",
+    "1b1312f842d8: Loading layer [==================================================>]  62.34MB/62.34MB",
+    "f4f00eaedec7: Loading layer [==================================================>]  2.048kB/2.048kB",
+    `Loaded image: ${imageName}:${tag}`,
+    "",
+    `$ docker tag ${imageName}:${tag} ${target}`,
+    "",
+    "$ docker login harbor.example.com",
+    "WARNING! Your password will be stored unencrypted in /home/runner/.docker/config.json.",
+    "Login Succeeded",
+    "",
+    `$ docker push ${target}`,
+    `The push refers to repository [${repository}]`,
+    "f4f00eaedec7: Preparing",
+    "1b1312f842d8: Preparing",
+    "e2eb06d8af82: Preparing",
+    "7cd52847ad77: Preparing",
+    "7cd52847ad77: Layer already exists",
+    "e2eb06d8af82: Pushing [==========>                                        ]  1.126MB/5.632MB",
+    "e2eb06d8af82: Pushing [==================================================>]  5.632MB/5.632MB",
+    "e2eb06d8af82: Pushed",
+    "f4f00eaedec7: Pushed",
+    "1b1312f842d8: Pushing [=========>                                         ]  12.06MB/62.34MB",
+    "1b1312f842d8: Pushing [========================>                          ]  30.72MB/62.34MB",
+    "1b1312f842d8: Pushing [=========================================>         ]  51.38MB/62.34MB",
+    "1b1312f842d8: Pushing [==================================================>]  62.34MB/62.34MB",
+    "1b1312f842d8: Pushed",
+    `${tag}: digest: sha256:9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08 size: 1786`,
+    "",
+    `Removing local archive /var/lib/cyclops/shared/${fileName}`,
+    `Untagged: ${target}`,
+    "Deleted: sha256:8f31c2ab9e0d4c1b7f52847ad77e2eb06d8af821b1312f842d8f4f00eaedec7a",
+    "Cleaning up untagged artifacts in harbor project...",
+    `Image push completed: ${target}`,
+  ];
+}
+
 /** 模拟卸载任务日志 */
 export const uninstallLogLines: string[] = [
   "PLAY [Uninstall application] ***************************************************",
