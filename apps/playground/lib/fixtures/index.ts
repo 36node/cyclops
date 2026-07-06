@@ -5,7 +5,7 @@ export {
   getApplicationVariables,
   variablesByApp,
 } from "./applications";
-export { getRepos, projects, reposByProject } from "./container";
+export { buildRepoTags, getRepos, projects, reposByProject } from "./container";
 export {
   buildInstanceDescribe,
   buildInstanceLogs,
@@ -22,4 +22,5 @@ export type {
   ApplicationVariableField,
   Project,
   Repo,
+  Tag,
 } from "./types";

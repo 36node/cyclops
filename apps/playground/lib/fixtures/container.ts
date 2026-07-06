@@ -1,4 +1,4 @@
-import type { Project, Repo } from "./types";
+import type { Project, Repo, Tag } from "./types";
 
 export const projects: Project[] = [
   {
@@ -123,4 +123,34 @@ export const reposByProject: Record<string, Repo[]> = {
 
 export function getRepos(projectName: string): Repo[] {
   return reposByProject[projectName] ?? [];
+}
+
+/** 由字符串生成确定性的伪 sha256 十六进制串（保证 SSR/客户端一致） */
+function pseudoHex(seed: string, length: number): string {
+  const hexChars = "0123456789abcdef";
+  const modulus = 2_147_483_647;
+  let hash = 2_166_136_261 % modulus;
+  // 先吸收完整 seed，保证不同 seed 的输出从首位开始就不同
+  for (let index = 0; index < seed.length; index += 1) {
+    hash = (hash * 31 + seed.charCodeAt(index)) % modulus;
+  }
+  let result = "";
+  for (let index = 0; index < length; index += 1) {
+    hash = (hash * 31 + index + 7) % modulus;
+    result += hexChars[hash % 16];
+  }
+  return result;
+}
+
+const DAY_MS = 86_400_000;
+
+/** 为镜像仓库生成历史版本（tag）模拟数据 */
+export function buildRepoTags(repo: Repo): Tag[] {
+  const baseTime = new Date(repo.updatedAt).getTime();
+  return repo.tags.map((name, index) => ({
+    name,
+    digest: `sha256:${pseudoHex(`${repo.name}:${name}`, 64)}`,
+    updatedAt: new Date(baseTime - index * 11 * DAY_MS).toISOString(),
+    refCount: index === 0 ? 1 : 0,
+  }));
 }
