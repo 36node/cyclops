@@ -3,7 +3,7 @@ no: 13
 type: "STORY"
 title: "展示镜像推送实时日志"
 status: "OPEN"
-level: 2
+level: 1
 milestone: "改进增强 v1.2"
 milestoneNo: 1
 parentNo: 6

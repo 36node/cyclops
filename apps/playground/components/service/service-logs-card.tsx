@@ -73,6 +73,7 @@ export function ServiceLogsCard({
         actions={
           <>
             <LogsRefreshControl
+              enableLive
               intervalMs={autoRefresh.intervalMs}
               onIntervalChange={autoRefresh.setIntervalMs}
               onRefresh={handleRefresh}
