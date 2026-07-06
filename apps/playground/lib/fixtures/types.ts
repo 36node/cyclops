@@ -18,6 +18,13 @@ export type Repo = {
   updatedAt: string;
 };
 
+export type Tag = {
+  name: string;
+  digest: string;
+  updatedAt: string;
+  refCount: number;
+};
+
 export type ApplicationServiceStatus =
   | "PENDING"
   | "RUNNING"
