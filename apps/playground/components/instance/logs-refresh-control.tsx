@@ -22,7 +22,10 @@ const AUTO_REFRESH_OPTIONS = [
   { label: "1m", value: 60_000 },
 ] as const;
 
+const LIVE_VALUE = "live";
 const OFF_VALUE = "off";
+
+export type AutoRefreshMode = number | typeof LIVE_VALUE | null;
 
 export type UseAutoRefreshOptions = {
   /** Fired on each auto-refresh tick (should be a silent refresh). */
@@ -32,8 +35,8 @@ export type UseAutoRefreshOptions = {
 };
 
 export type AutoRefreshState = {
-  intervalMs: number | null;
-  setIntervalMs: (value: number | null) => void;
+  intervalMs: AutoRefreshMode;
+  setIntervalMs: (value: AutoRefreshMode) => void;
   /** Call when a manual refresh happens so the "上次刷新" label stays accurate. */
   markRefreshed: () => void;
   secondsSinceRefresh: number | null;
@@ -43,7 +46,7 @@ export function useAutoRefresh({
   onRefresh,
   paused,
 }: UseAutoRefreshOptions): AutoRefreshState {
-  const [intervalMs, setIntervalMs] = useState<number | null>(null);
+  const [intervalMs, setIntervalMs] = useState<AutoRefreshMode>(null);
   const [lastRefreshedAt, setLastRefreshedAt] = useState<number | null>(null);
   const [visible, setVisible] = useState(true);
   const [, setTick] = useState(0);
@@ -64,10 +67,10 @@ export function useAutoRefresh({
     };
   }, []);
 
-  const active = intervalMs !== null && !paused && visible;
+  const active = typeof intervalMs === "number" && !paused && visible;
 
   useEffect(() => {
-    if (!(active && intervalMs)) {
+    if (!(active && typeof intervalMs === "number")) {
       return;
     }
     const fire = () => {
@@ -84,7 +87,7 @@ export function useAutoRefresh({
   }, [active, intervalMs]);
 
   useEffect(() => {
-    if (intervalMs === null) {
+    if (typeof intervalMs !== "number") {
       return;
     }
     const id = window.setInterval(() => {
@@ -110,14 +113,16 @@ export function useAutoRefresh({
 export type LogsRefreshControlProps = {
   refreshing: boolean;
   onRefresh: () => void;
-  intervalMs: number | null;
-  onIntervalChange: (value: number | null) => void;
+  intervalMs: AutoRefreshMode;
+  onIntervalChange: (value: AutoRefreshMode) => void;
   paused: boolean;
   secondsSinceRefresh: number | null;
   refreshAriaLabel: string;
+  enableLive?: boolean;
 };
 
 export function LogsRefreshControl({
+  enableLive = false,
   intervalMs,
   onIntervalChange,
   onRefresh,
@@ -126,12 +131,15 @@ export function LogsRefreshControl({
   refreshing,
   secondsSinceRefresh,
 }: LogsRefreshControlProps) {
-  const selected = AUTO_REFRESH_OPTIONS.find(
-    (option) => option.value === intervalMs
-  );
+  const selected =
+    intervalMs === LIVE_VALUE
+      ? { label: "Live", value: LIVE_VALUE }
+      : AUTO_REFRESH_OPTIONS.find((option) => option.value === intervalMs);
 
   let statusText: string | null = null;
-  if (intervalMs !== null) {
+  if (intervalMs === LIVE_VALUE) {
+    statusText = paused ? "回到第 1 页恢复实时日志" : "实时日志已开启";
+  } else if (intervalMs !== null) {
     if (paused) {
       statusText = "回到第 1 页恢复自动刷新";
     } else if (secondsSinceRefresh !== null) {
@@ -174,13 +182,26 @@ export function LogsRefreshControl({
           <DropdownMenuContent align="end">
             <DropdownMenuRadioGroup
               onValueChange={(value) => {
-                onIntervalChange(value === OFF_VALUE ? null : Number(value));
+                if (value === OFF_VALUE) {
+                  onIntervalChange(null);
+                  return;
+                }
+                if (value === LIVE_VALUE) {
+                  onIntervalChange(LIVE_VALUE);
+                  return;
+                }
+                onIntervalChange(Number(value));
               }}
               value={intervalMs === null ? OFF_VALUE : String(intervalMs)}
             >
               <DropdownMenuRadioItem value={OFF_VALUE}>
                 关闭
               </DropdownMenuRadioItem>
+              {enableLive ? (
+                <DropdownMenuRadioItem value={LIVE_VALUE}>
+                  Live
+                </DropdownMenuRadioItem>
+              ) : null}
               {AUTO_REFRESH_OPTIONS.map((option) => (
                 <DropdownMenuRadioItem
                   key={option.value}

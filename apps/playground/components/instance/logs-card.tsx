@@ -63,6 +63,7 @@ export function LogsCard({ basePath, instanceName, lines }: LogsCardProps) {
         actions={
           <>
             <LogsRefreshControl
+              enableLive
               intervalMs={autoRefresh.intervalMs}
               onIntervalChange={autoRefresh.setIntervalMs}
               onRefresh={handleRefresh}
