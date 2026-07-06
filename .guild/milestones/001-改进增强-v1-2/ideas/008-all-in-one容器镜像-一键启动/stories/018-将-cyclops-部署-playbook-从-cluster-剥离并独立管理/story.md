@@ -3,11 +3,12 @@ no: 18
 type: "STORY"
 title: "将 Cyclops 部署 Playbook 从 cluster 剥离并独立管理"
 status: "OPEN"
+level: 1
 milestone: "改进增强 v1.2"
 milestoneNo: 1
 parentNo: 8
 createdAt: "2026-07-06T07:30:22.996Z"
-updatedAt: "2026-07-06T07:33:17.227Z"
+updatedAt: "2026-07-06T08:10:15.873Z"
 ---
 
 # 将 Cyclops 部署 Playbook 从 cluster 剥离并独立管理
