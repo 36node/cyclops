@@ -16,17 +16,19 @@ export function ApplicationEmptyState({
   return (
     <div>
       <ApplicationPlaybookTaskNotifier deployTask={application.deployTask} />
-      <div className="flex h-9 items-center gap-2">
-        <h1 className="font-semibold text-base leading-6">
-          {application.name}
-        </h1>
-        <Link
-          aria-label="应用设置"
-          className="text-muted-foreground hover:text-foreground"
-          href={`/applications/${application.id}/settings/variables`}
-        >
-          <SettingsIcon className="size-4" />
-        </Link>
+      <div className="flex h-9 items-center justify-between gap-4">
+        <div className="flex items-center gap-2">
+          <h1 className="font-semibold text-base leading-6">
+            {application.name}
+          </h1>
+          <Link
+            aria-label="应用设置"
+            className="text-muted-foreground hover:text-foreground"
+            href={`/applications/${application.id}/settings/variables`}
+          >
+            <SettingsIcon className="size-4" />
+          </Link>
+        </div>
       </div>
       <div className="flex min-h-[calc(100svh-180px)] items-center justify-center">
         <div className="flex w-[350px] flex-col items-center text-center">

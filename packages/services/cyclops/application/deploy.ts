@@ -9,6 +9,7 @@ import {
 } from "./errors";
 import type {
   ApplicationDeployTaskSummary,
+  ApplicationOperationLogTasks,
   ApplicationPlaybookAction,
   ApplicationVariableOverrides,
 } from "./types";
@@ -35,6 +36,7 @@ type LatestAnyDeployTaskCandidate = Pick<
 >;
 
 const ACTIVE_DEPLOY_STATUSES = [TaskStatus.PENDING, TaskStatus.RUNNING];
+const PLAYBOOK_ACTIONS: ApplicationPlaybookAction[] = ["deploy", "uninstall"];
 
 function toDeployTaskSummary(
   task: Pick<Task, "id" | "parameters" | "status" | "updatedAt">
@@ -109,6 +111,41 @@ export async function getLatestApplicationDeployTask(
     },
   });
   return task ?? null;
+}
+
+export async function getLatestApplicationOperationLogTasks(
+  appId: string
+): Promise<ApplicationOperationLogTasks> {
+  const entries = await Promise.all(
+    PLAYBOOK_ACTIONS.map(async (action) => {
+      const task = await db.task.findFirst({
+        orderBy: { createdAt: "desc" },
+        select: {
+          id: true,
+          parameters: true,
+          status: true,
+          updatedAt: true,
+        },
+        where: {
+          AND: [
+            { parameters: { path: ["applicationId"], equals: appId } },
+            action === "uninstall"
+              ? { parameters: { path: ["action"], equals: "uninstall" } }
+              : {
+                  NOT: {
+                    parameters: { equals: "uninstall", path: ["action"] },
+                  },
+                },
+          ],
+          type: TaskType.ANSIBLE_PLAYBOOK_APPLY,
+        },
+      });
+
+      return [action, task ? toDeployTaskSummary(task) : null] as const;
+    })
+  );
+
+  return Object.fromEntries(entries) as ApplicationOperationLogTasks;
 }
 
 async function assertNoActivePlaybookTask(appId: string) {

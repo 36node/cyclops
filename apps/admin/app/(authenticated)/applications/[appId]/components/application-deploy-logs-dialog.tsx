@@ -6,19 +6,31 @@ import {
   DialogContent,
   DialogHeader,
   DialogTitle,
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
 } from "@repo/ui";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 
+import type {
+  ApplicationOperationLogTasks,
+  ApplicationPlaybookAction,
+} from "@/features/application";
 import { useDeployLogsController } from "./application-deploy-logs-controller";
 
 type TaskStatus = "PENDING" | "RUNNING" | "SUCCEEDED" | "ERROR";
 
-const STATUS_LABEL: Record<TaskStatus, string> = {
-  ERROR: "失败",
-  PENDING: "部署中",
-  RUNNING: "部署中",
-  SUCCEEDED: "成功",
+const ACTION_TITLE: Record<ApplicationPlaybookAction, string> = {
+  deploy: "应用部署",
+  uninstall: "应用卸载",
+};
+
+const ACTION_FILTER_LABEL: Record<ApplicationPlaybookAction, string> = {
+  deploy: "部署",
+  uninstall: "卸载",
 };
 
 const STATUS_BADGE_BASE =
@@ -31,21 +43,34 @@ const STATUS_CLASS: Record<TaskStatus, string> = {
   SUCCEEDED: `${STATUS_BADGE_BASE} bg-lime-500 hover:bg-lime-500`,
 };
 
-function shortenTaskId(taskId: string): string {
-  return taskId.slice(-6).toUpperCase();
+function formatTaskId(taskId: string): string {
+  return taskId.slice(0, 8).toUpperCase();
+}
+
+function getStatusLabel(status: TaskStatus): string {
+  if (status === "SUCCEEDED") {
+    return "成功";
+  }
+  if (status === "ERROR") {
+    return "失败";
+  }
+  return "运行中";
 }
 
 export function ApplicationDeployLogsDialog({
   appId,
   applicationName,
+  latestTasks,
 }: {
   appId: string;
   applicationName: string;
+  latestTasks: ApplicationOperationLogTasks;
 }) {
-  const { close, state } = useDeployLogsController();
+  const { close, setAction, state } = useDeployLogsController();
   const router = useRouter();
   const open = state.open;
-  const taskId = state.open ? state.taskId : null;
+  const action = state.action;
+  const taskId = state.taskIds[action] ?? latestTasks[action]?.id ?? null;
 
   const [status, setStatus] = useState<TaskStatus | null>(null);
   const [lines, setLines] = useState<string[]>([]);
@@ -62,13 +87,17 @@ export function ApplicationDeployLogsDialog({
   }, [open]);
 
   useEffect(() => {
-    if (!(open && taskId)) {
+    if (!open) {
       return;
     }
 
     setStatus(null);
     setLines([]);
     setHasError(false);
+
+    if (!taskId) {
+      return;
+    }
 
     const source = new EventSource(
       `/api/applications/${appId}/tasks/${taskId}/logs`
@@ -128,6 +157,8 @@ export function ApplicationDeployLogsDialog({
   let logContent = lines.join("\n");
   if (hasError) {
     logContent = "无法获取日志，请稍后再试。";
+  } else if (!taskId) {
+    logContent = "暂无日志记录";
   } else if (lineCount === 0) {
     logContent = status === null ? "正在连接..." : "暂无日志输出";
   }
@@ -136,17 +167,38 @@ export function ApplicationDeployLogsDialog({
     <Dialog onOpenChange={(value) => !value && close()} open={open}>
       <DialogContent className="gap-2 p-6 sm:max-w-[852px]">
         <DialogHeader className="gap-5">
-          <DialogTitle className="font-semibold text-[18px] leading-7">
-            {applicationName} 应用部署：Task{" "}
-            {taskId ? `#${shortenTaskId(taskId)}` : ""}
+          <DialogTitle className="break-all font-semibold text-[18px] leading-7">
+            {applicationName} {ACTION_TITLE[action]}
+            {taskId ? `：Task #${formatTaskId(taskId)}` : ""}
           </DialogTitle>
-          {status && (
-            <div>
+          <div className="flex items-center gap-3">
+            <Select
+              onValueChange={(value) =>
+                setAction(value as ApplicationPlaybookAction)
+              }
+              value={action}
+            >
+              <SelectTrigger aria-label="筛选操作类型" size="sm">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {(
+                  Object.keys(
+                    ACTION_FILTER_LABEL
+                  ) as ApplicationPlaybookAction[]
+                ).map((option) => (
+                  <SelectItem key={option} value={option}>
+                    {ACTION_FILTER_LABEL[option]}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            {status && (
               <Badge className={STATUS_CLASS[status]}>
-                {STATUS_LABEL[status]}
+                {getStatusLabel(status)}
               </Badge>
-            </div>
-          )}
+            )}
+          </div>
         </DialogHeader>
 
         <div className="rounded-lg border bg-card shadow-sm">

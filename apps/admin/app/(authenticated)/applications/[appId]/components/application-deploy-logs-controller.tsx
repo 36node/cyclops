@@ -9,11 +9,21 @@ import {
   useState,
 } from "react";
 
-type ControllerState = { open: false } | { open: true; taskId: string };
+import type { ApplicationPlaybookAction } from "@/features/application";
+
+type TaskIdsByAction = Partial<Record<ApplicationPlaybookAction, string>>;
+
+type ControllerState = {
+  action: ApplicationPlaybookAction;
+  open: boolean;
+  taskIds: TaskIdsByAction;
+};
 
 type Controller = {
   close: () => void;
-  openWithTask: (taskId: string) => void;
+  openWithAction: (action: ApplicationPlaybookAction) => void;
+  openWithTask: (action: ApplicationPlaybookAction, taskId: string) => void;
+  setAction: (action: ApplicationPlaybookAction) => void;
   state: ControllerState;
 };
 
@@ -26,16 +36,33 @@ export function ApplicationDeployLogsControllerProvider({
 }: {
   children: ReactNode;
 }) {
-  const [state, setState] = useState<ControllerState>({ open: false });
-  const openWithTask = useCallback((taskId: string) => {
-    setState({ open: true, taskId });
+  const [state, setState] = useState<ControllerState>({
+    action: "deploy",
+    open: false,
+    taskIds: {},
+  });
+  const openWithTask = useCallback(
+    (action: ApplicationPlaybookAction, taskId: string) => {
+      setState((previous) => ({
+        action,
+        open: true,
+        taskIds: { ...previous.taskIds, [action]: taskId },
+      }));
+    },
+    []
+  );
+  const openWithAction = useCallback((action: ApplicationPlaybookAction) => {
+    setState((previous) => ({ ...previous, action, open: true }));
+  }, []);
+  const setAction = useCallback((action: ApplicationPlaybookAction) => {
+    setState((previous) => ({ ...previous, action }));
   }, []);
   const close = useCallback(() => {
-    setState({ open: false });
+    setState((previous) => ({ ...previous, open: false }));
   }, []);
   const value = useMemo<Controller>(
-    () => ({ close, openWithTask, state }),
-    [close, openWithTask, state]
+    () => ({ close, openWithAction, openWithTask, setAction, state }),
+    [close, openWithAction, openWithTask, setAction, state]
   );
 
   return (
