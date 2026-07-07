@@ -19,6 +19,7 @@ import { useTransition } from "react";
 
 import type { ApplicationDeployTaskSummary } from "@/features/application";
 import { uninstallApplicationAction } from "../action";
+import { useOptionalDeployLogsController } from "./application-deploy-logs-controller";
 import {
   getPlaybookLoadingLabel,
   isActivePlaybookTask,
@@ -41,6 +42,7 @@ export function ApplicationUninstallButton({
   isUninstalling = false,
 }: ApplicationUninstallButtonProps) {
   const router = useRouter();
+  const deployLogsController = useOptionalDeployLogsController();
   const [isPending, startTransition] = useTransition();
   const isDisabled =
     isPending || isUninstalling || isActivePlaybookTask(deployTask);
@@ -58,6 +60,7 @@ export function ApplicationUninstallButton({
       if (result.success) {
         toast.success("卸载任务已提交");
         router.refresh();
+        deployLogsController?.openWithTask("uninstall", result.data.id);
         return;
       }
 

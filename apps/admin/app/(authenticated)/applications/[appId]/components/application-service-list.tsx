@@ -1,7 +1,10 @@
 import { SettingsIcon } from "lucide-react";
 import Link from "next/link";
 
-import type { ApplicationDetail } from "@/features/application";
+import type {
+  ApplicationDetail,
+  ApplicationOperationLogTasks,
+} from "@/features/application";
 import { ApplicationDeployButton } from "./application-deploy-button";
 import { ApplicationDeployLogsButton } from "./application-deploy-logs-button";
 import { ApplicationPlaybookTaskNotifier } from "./application-playbook-task-notifier";
@@ -13,11 +16,11 @@ import { isActivePlaybookTask } from "./format";
 export function ApplicationServiceList({
   application,
   hasActivePlaybookTask,
-  latestTaskId,
+  latestTasks,
 }: {
   application: ApplicationDetail;
   hasActivePlaybookTask: boolean;
-  latestTaskId: string | null;
+  latestTasks: ApplicationOperationLogTasks;
 }) {
   const isInitialDeploying =
     hasActivePlaybookTask && application.deployTask?.action === "deploy";
@@ -73,8 +76,7 @@ export function ApplicationServiceList({
           />
           <ApplicationDeployLogsButton
             className="h-9"
-            isDisabled={isUninstalling}
-            latestTaskId={latestTaskId}
+            latestTasks={latestTasks}
           />
           <ApplicationRefreshButton />
         </div>

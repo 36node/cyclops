@@ -14,7 +14,7 @@
     - [镜像推送](resources/container/image-push.md)
 - 应用
   - [应用部署](application/deploy.md)
-  - [部署日志](application/deploy-logs.md)
+  - [操作日志](application/deploy-logs.md)
   - [Web Hook](application/web-hook.md)
   - [CI Runner API](application/ci-runner-api.md)
   - [实例详情数据源](application/instance/data-sources.md)

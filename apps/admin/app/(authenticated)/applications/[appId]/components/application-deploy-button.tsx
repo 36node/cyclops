@@ -62,7 +62,7 @@ export function ApplicationDeployButton({
     if (result.success) {
       toast.success(successMessage);
       router.refresh();
-      deployLogsController?.openWithTask(result.data.id);
+      deployLogsController?.openWithTask("deploy", result.data.id);
       return;
     }
 

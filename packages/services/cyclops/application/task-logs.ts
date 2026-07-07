@@ -16,7 +16,6 @@ async function findApplicationOwnedTask(
     select: { id: true, jobId: true, status: true },
     where: {
       id: params.taskId,
-      NOT: { parameters: { equals: "uninstall", path: ["action"] } },
       parameters: { equals: params.appId, path: ["applicationId"] },
       type: TaskType.ANSIBLE_PLAYBOOK_APPLY,
     },

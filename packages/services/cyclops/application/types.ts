@@ -95,6 +95,13 @@ export type ApplicationDeployTaskSummary = {
   updatedAt: string;
 };
 
+export type ApplicationOperationLogTaskSummary = ApplicationDeployTaskSummary;
+
+export type ApplicationOperationLogTasks = Record<
+  ApplicationPlaybookAction,
+  ApplicationOperationLogTaskSummary | null
+>;
+
 export type ApplicationVariableField = {
   currentValue: string;
   defaultValue: string;

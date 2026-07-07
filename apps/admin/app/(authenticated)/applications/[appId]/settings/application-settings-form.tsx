@@ -71,7 +71,8 @@ export function ApplicationSettingsForm({
   function handleSuccess(message: string, taskId: string) {
     toast.success(message);
     const search = new URLSearchParams({
-      "open-deploy-logs": "1",
+      action: "deploy",
+      "open-operation-logs": "1",
       "task-id": taskId,
     });
     router.push(`/applications/${detail.id}?${search.toString()}`);

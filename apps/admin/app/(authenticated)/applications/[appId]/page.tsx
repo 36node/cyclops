@@ -3,9 +3,8 @@ import { notFound } from "next/navigation";
 import { AutoRefresh } from "@/components/auto-refresh";
 import { env } from "@/env";
 import {
-  type ApplicationDeployTaskSummary,
   getApplicationDetail,
-  getLatestApplicationDeployTask,
+  getLatestApplicationOperationLogTasks,
 } from "@/features/application";
 import { ApplicationDeployLogsAutoOpen } from "./components/application-deploy-logs-auto-open";
 import { ApplicationDeployLogsControllerProvider } from "./components/application-deploy-logs-controller";
@@ -23,18 +22,6 @@ type ApplicationPageProps = {
   }>;
 };
 
-async function resolveLatestDeployTaskId(
-  appId: string,
-  deployTask?: ApplicationDeployTaskSummary
-): Promise<string | null> {
-  if (deployTask && deployTask.action !== "uninstall") {
-    return deployTask.id;
-  }
-
-  const latestTask = await getLatestApplicationDeployTask(appId);
-  return latestTask?.id ?? null;
-}
-
 export default async function ApplicationPage({
   params,
 }: ApplicationPageProps) {
@@ -45,10 +32,7 @@ export default async function ApplicationPage({
     notFound();
   }
 
-  const latestTaskId = await resolveLatestDeployTaskId(
-    appId,
-    application.deployTask
-  );
+  const latestTasks = await getLatestApplicationOperationLogTasks(appId);
   const hasActivePlaybookTask = isActivePlaybookTask(application.deployTask);
   const isInitialDeploying =
     hasActivePlaybookTask && application.deployTask?.action === "deploy";
@@ -61,6 +45,7 @@ export default async function ApplicationPage({
       <ApplicationDeployLogsDialog
         appId={application.id}
         applicationName={application.name}
+        latestTasks={latestTasks}
       />
       {showEmptyState ? (
         <ApplicationEmptyState application={application} />
@@ -68,7 +53,7 @@ export default async function ApplicationPage({
         <ApplicationServiceList
           application={application}
           hasActivePlaybookTask={hasActivePlaybookTask}
-          latestTaskId={latestTaskId}
+          latestTasks={latestTasks}
         />
       )}
     </ApplicationDeployLogsControllerProvider>

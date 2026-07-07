@@ -12,6 +12,7 @@ import {
   getApplicationInstanceLogs as getCyclopsApplicationInstanceLogs,
   getApplicationVariablesDetail as getCyclopsApplicationVariablesDetail,
   getLatestApplicationDeployTask as getCyclopsLatestApplicationDeployTask,
+  getLatestApplicationOperationLogTasks as getCyclopsLatestApplicationOperationLogTasks,
   getOrCreateApplicationHook as getOrCreateCyclopsApplicationHook,
   listApplications as listCyclopsApplications,
   redeployApplication as redeployCyclopsApplication,
@@ -56,6 +57,12 @@ export function getLatestApplicationDeployTask(
   ...args: Parameters<typeof getCyclopsLatestApplicationDeployTask>
 ) {
   return getCyclopsLatestApplicationDeployTask(...args);
+}
+
+export function getLatestApplicationOperationLogTasks(
+  ...args: Parameters<typeof getCyclopsLatestApplicationOperationLogTasks>
+) {
+  return getCyclopsLatestApplicationOperationLogTasks(...args);
 }
 
 export const getApplicationInstanceDescribe =
@@ -129,6 +136,9 @@ export type {
   ApplicationInstanceDescribe,
   ApplicationInstanceLogs,
   ApplicationInstanceRef,
+  ApplicationOperationLogTaskSummary,
+  ApplicationOperationLogTasks,
+  ApplicationPlaybookAction,
   ApplicationService,
   ApplicationServiceActionInput,
   ApplicationServiceInstanceStatus,
