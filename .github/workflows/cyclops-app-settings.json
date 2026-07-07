@@ -40,6 +40,11 @@
         "default": "main",
         "label": "MQTT pub image tag",
         "overridable": true
+      },
+      "cyclops_playground_tag": {
+        "default": "main",
+        "label": "Playground image tag",
+        "overridable": true
       }
     },
     "image": "harbor.36node.com/36node/cluster",
@@ -62,6 +67,10 @@
     },
     {
       "name": "mqtt-pub",
+      "type": "Deployment"
+    },
+    {
+      "name": "playground",
       "type": "Deployment"
     }
   ]

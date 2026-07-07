@@ -100,9 +100,9 @@
 
 构建并推送 Docker 镜像，与 `test` job 并行运行。
 
-**Turbo 构建产物**：先执行 `pnpm turbo build:ci --summarize`，利用远程缓存恢复或生成 `admin`、`runner` 和 `db` 所需产物。
+**Turbo 构建产物**：先执行 `pnpm turbo build:ci --summarize`，利用远程缓存恢复或生成 `admin`、`runner`、`db` 和 `playground` 所需产物。
 
-**镜像输入指纹**：执行 `scripts/docker-image-fingerprint.sh`，分别计算 `admin`、`runner`、`db`、`cluster` 的输入 SHA。指纹包含 Dockerfile、Docker `COPY` 的运行时输入，以及 Dockerfile `FROM` 基础镜像的 registry manifest。
+**镜像输入指纹**：执行 `scripts/docker-image-fingerprint.sh`，分别计算 `admin`、`runner`、`db`、`cluster`、`playground` 的输入 SHA。指纹包含 Dockerfile、Docker `COPY` 的运行时输入，以及 Dockerfile `FROM` 基础镜像的 registry manifest。
 
 **远程 retag**：如果 Harbor 中已存在 `input-<sha>` 标签且 TTL 策略未要求重建，使用 `docker buildx imagetools create` 将该 manifest retag 到当前 commit/PR/branch/semver 标签，不重新构建。
 
@@ -116,7 +116,7 @@
 
 1. **解析部署名**：PR → `pr-<number>`，main → `uat`，其他分支 → `<branch-name>`（`/` 转 `-`）。
 2. **渲染并上报应用配置**：以 `.github/workflows/cyclops-app-settings.json` 为模板，替换 `{{deploy}}` / `{{deploy | uppercase}}` 变量，并将 PR body 中的 `+env:KEY=VALUE` 合并为可覆盖的 `extraVars`，然后 `PUT /api/settings/applications/cyclops-<deploy>`（Bearer `CYCLOPS_CI_RUNNER_API_TOKEN`）幂等 upsert。按应用分组的 `+env:APP:KEY=VALUE`（数组型 extra vars）不再支持。
-3. **触发部署**：`GET .../applications/cyclops-<deploy>/hooks` 获取 webhook token，`POST /api/hooks/<token>/deploy`，overrides 传入 docker job 输出的镜像指纹标签（`cyclops_admin_tag` 等）。
+3. **触发部署**：`GET .../applications/cyclops-<deploy>/hooks` 获取 webhook token，`POST /api/hooks/<token>/deploy`，overrides 传入 docker job 输出的镜像指纹标签（`cyclops_admin_tag`、`cyclops_playground_tag` 等）。
 4. **等待任务完成**：SSE 流式输出任务日志（`.../tasks/<id>/logs`），流结束后重新查询任务状态作为最终结果；仅 `SUCCEEDED` 视为成功，否则 job 失败。
 
 PR 关闭时，`pr-clean.yml` 走同样的 API：`POST /api/hooks/<token>/uninstall` 卸载部署（`APPLICATION_NOT_INSTALLED` 视为已清理），成功后 `DELETE /api/settings/applications/cyclops-pr-<number>` 删除应用配置。
@@ -217,6 +217,7 @@ Docker 镜像是否可复用由每个镜像的输入指纹决定，而不是直�
 - `cluster` 指纹包含 `fixtures/sample-app-cluster` 下的 runtime image Dockerfile、Ansible 配置、playbooks、roles、inventories、charts 和 Python/collection 依赖声明
 - `mqtt-subscriber` 指纹包含 `apps/mqtt-subscriber/Dockerfile`、`apps/mqtt-subscriber/package.json`、`apps/mqtt-subscriber/dist` 和基础镜像 manifest
 - `mqtt-producer` 指纹包含 `apps/mqtt-producer/Dockerfile`、`apps/mqtt-producer/package.json`、`apps/mqtt-producer/dist` 和基础镜像 manifest
+- `playground` 指纹包含 `apps/playground/Dockerfile`、`apps/playground/.next/standalone`、`apps/playground/.next/static` 和基础镜像 manifest
 - 命中 `input-<sha>` 且 TTL 未过期时只 retag；未命中时只 bake 缺失目标，并推送新的 `input-<sha>` 标签
 - `push` 分支匹配 `IMAGE_REBUILD_BRANCHES` 时会检查指纹标签年龄，超过 `IMAGE_REBUILD_TTL_DAYS` 的镜像强制重建；PR 不检查 TTL
 
@@ -239,7 +240,7 @@ IMAGE_REBUILD_BRANCHES: "main,milestone/*,release/*"
 
 ### 5. Docker Buildx Bake 统一构建配置
 
-使用 `docker-bake.hcl` 配置文件构建 admin、runner、db 和 cluster 镜像：
+使用 `docker-bake.hcl` 配置文件构建 admin、runner、db、cluster 和 playground 镜像：
 
 - 多个 cache miss 目标可由 Bake 统一调度
 - 统一配置管理
@@ -318,12 +319,13 @@ TURBO_TEAM: haivivi
 - `harbor.36node.com/cyclops/db:input-<sha>`
 - `harbor.36node.com/cyclops/mqtt-subscriber:input-<sha>`
 - `harbor.36node.com/cyclops/mqtt-producer:input-<sha>`
+- `harbor.36node.com/cyclops/playground:input-<sha>`
 
 同时也会推送 Git ref/版本标签，方便人工查看和定位：
 
-- PR: `harbor.36node.com/cyclops/admin:pr-<number>`、`runner:pr-<number>`、`db:pr-<number>`、`mqtt-subscriber:pr-<number>`、`mqtt-producer:pr-<number>`
-- 分支: `harbor.36node.com/cyclops/admin:main`、`runner:main`、`db:main`、`mqtt-subscriber:main`、`mqtt-producer:main`
-- 版本: `harbor.36node.com/cyclops/admin:<version>`、`runner:<version>`、`db:<version>`、`mqtt-subscriber:<version>`、`mqtt-producer:<version>`
+- PR: `harbor.36node.com/cyclops/admin:pr-<number>`、`runner:pr-<number>`、`db:pr-<number>`、`mqtt-subscriber:pr-<number>`、`mqtt-producer:pr-<number>`、`playground:pr-<number>`
+- 分支: `harbor.36node.com/cyclops/admin:main`、`runner:main`、`db:main`、`mqtt-subscriber:main`、`mqtt-producer:main`、`playground:main`
+- 版本: `harbor.36node.com/cyclops/admin:<version>`、`runner:<version>`、`db:<version>`、`mqtt-subscriber:<version>`、`mqtt-producer:<version>`、`playground:<version>`
 
 ---
 
@@ -333,3 +335,4 @@ PR 部署地址格式：
 
 - Admin: `http://admin.cyclops-pr-<number>.36node.com`
 - DB: `http://db.cyclops-pr-<number>.36node.com`
+- Playground: `http://playground.cyclops-pr-<number>.36node.com`
