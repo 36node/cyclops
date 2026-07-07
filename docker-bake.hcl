@@ -30,9 +30,13 @@ variable "AIO_TAGS" {
   default = ""
 }
 
+variable "PLAYGROUND_TAGS" {
+  default = ""
+}
+
 # 默认构建所有目标（AIO 镜像体积大，仅 release 时构建，不加入 default）
 group "default" {
-  targets = ["admin", "runner", "db", "cluster", "mqtt-subscriber", "mqtt-producer"]
+  targets = ["admin", "runner", "db", "cluster", "mqtt-subscriber", "mqtt-producer", "playground"]
 }
 
 target "admin" {
@@ -79,4 +83,10 @@ target "aio" {
   context    = "."
   dockerfile = "apps/aio/Dockerfile"
   tags       = AIO_TAGS != "" ? split("\n", trimspace(AIO_TAGS)) : []
+}
+
+target "playground" {
+  context    = "."
+  dockerfile = "apps/playground/Dockerfile"
+  tags       = PLAYGROUND_TAGS != "" ? split("\n", trimspace(PLAYGROUND_TAGS)) : []
 }

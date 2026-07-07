@@ -183,6 +183,13 @@ aio_sha="$(
     "apps/aio/service"
 )"
 
+playground_sha="$(
+  fingerprint \
+    "apps/playground/Dockerfile" \
+    "apps/playground/.next/standalone" \
+    "apps/playground/.next/static"
+)"
+
 cat <<EOF
 admin_sha=$admin_sha
 runner_sha=$runner_sha
@@ -191,4 +198,5 @@ cluster_sha=$cluster_sha
 mqtt_sub_sha=$mqtt_sub_sha
 mqtt_pub_sha=$mqtt_pub_sha
 aio_sha=$aio_sha
+playground_sha=$playground_sha
 EOF
