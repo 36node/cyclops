@@ -459,6 +459,7 @@ jobs:
       deploy_name: ${{ steps.deploy-name.outputs.deploy_name }}
       admin_url: ${{ steps.deploy-urls.outputs.admin_url }}
       db_url: ${{ steps.deploy-urls.outputs.db_url }}
+      playground_url: ${{ steps.deploy-urls.outputs.playground_url }}
 
     steps:
       - name: Checkout
@@ -533,6 +534,7 @@ jobs:
           DB_IMAGE_TAG: ${{ needs.docker.outputs.db_image_tag }}
           MQTT_SUB_IMAGE_TAG: ${{ needs.docker.outputs.mqtt_sub_image_tag }}
           MQTT_PUB_IMAGE_TAG: ${{ needs.docker.outputs.mqtt_pub_image_tag }}
+          PLAYGROUND_IMAGE_TAG: ${{ needs.docker.outputs.playground_image_tag }}
         run: |
           set -euo pipefail
 
@@ -567,13 +569,15 @@ jobs:
             --arg db "$DB_IMAGE_TAG" \
             --arg mqtt_sub "$MQTT_SUB_IMAGE_TAG" \
             --arg mqtt_pub "$MQTT_PUB_IMAGE_TAG" \
+            --arg playground "$PLAYGROUND_IMAGE_TAG" \
             '{
               overrides: {
                 cyclops_admin_tag: $admin,
                 cyclops_runner_tag: $runner,
                 cyclops_db_tag: $db,
                 cyclops_mqtt_sub_tag: $mqtt_sub,
-                cyclops_mqtt_pub_tag: $mqtt_pub
+                cyclops_mqtt_pub_tag: $mqtt_pub,
+                cyclops_playground_tag: $playground
               }
             }' > /tmp/deploy-overrides.json
 
@@ -634,6 +638,7 @@ jobs:
           DEPLOY_NAME="${{ steps.deploy-name.outputs.deploy_name }}"
           echo "admin_url=http://admin.cyclops-${DEPLOY_NAME}.36node.com" >> $GITHUB_OUTPUT
           echo "db_url=http://db.cyclops-${DEPLOY_NAME}.36node.com" >> $GITHUB_OUTPUT
+          echo "playground_url=http://playground.cyclops-${DEPLOY_NAME}.36node.com" >> $GITHUB_OUTPUT
 
   # ===========================================
   # 通知 (飞书 + PR comment)
@@ -660,7 +665,8 @@ jobs:
           deploy_urls: >-
             [
               {"name": "Admin", "url": "${{ needs.deploy.outputs.admin_url }}"},
-              {"name": "DB", "url": "${{ needs.deploy.outputs.db_url }}"}
+              {"name": "DB", "url": "${{ needs.deploy.outputs.db_url }}"},
+              {"name": "Playground", "url": "${{ needs.deploy.outputs.playground_url }}"}
             ]
           run_url: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
 
