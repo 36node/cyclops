@@ -6,6 +6,7 @@ export * from "./deploy";
 export * from "./detail";
 export * from "./errors";
 export * from "./instance";
+export * from "./service";
 export * from "./status";
 export * from "./task-logs";
 export * from "./types";

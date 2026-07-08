@@ -30,7 +30,14 @@ export function ApplicationServiceCard({
       >
         <div className="flex w-full items-start justify-between gap-4">
           <div className="flex items-center gap-4">
-            <h2 className="font-semibold text-2xl leading-8">{service.name}</h2>
+            <h2 className="font-semibold text-2xl leading-8">
+              <DetailLink
+                className="text-foreground transition-colors hover:text-primary"
+                href={`/applications/${appId}/services/${service.name}`}
+              >
+                {service.name}
+              </DetailLink>
+            </h2>
             <ApplicationStatusBadge
               isInitialDeploying={isInitialDeploying}
               isUninstalling={isUninstalling}
@@ -61,16 +68,14 @@ export function ApplicationServiceCard({
               className="flex min-w-0 items-center gap-1.5 text-sm"
               key={instance.name}
             >
-              <span className="truncate">
-                {instance.name}：{instance.status}
-              </span>
-              <ApplicationInstanceStatusIcon status={instance.status} />
               <DetailLink
-                className="shrink-0 text-foreground"
+                className="truncate text-foreground transition-colors hover:text-primary"
                 href={`/applications/${appId}/services/${service.name}/instances/${instance.name}`}
               >
-                详情
+                {instance.name}
               </DetailLink>
+              <span className="shrink-0">：{instance.status}</span>
+              <ApplicationInstanceStatusIcon status={instance.status} />
             </div>
           ))}
         </CardContent>
