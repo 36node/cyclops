@@ -1,6 +1,9 @@
 import { env } from "../env";
 
-function buildLokiUrl(pathname: string, params: Record<string, string> = {}) {
+export function buildLokiUrl(
+  pathname: string,
+  params: Record<string, string> = {}
+) {
   const url = new URL(pathname, env.LOKI_ENDPOINT);
   for (const [key, value] of Object.entries(params)) {
     url.searchParams.set(key, value);
@@ -8,7 +11,7 @@ function buildLokiUrl(pathname: string, params: Record<string, string> = {}) {
   return url;
 }
 
-function buildHeaders(): HeadersInit | undefined {
+export function buildLokiHeaders(): HeadersInit | undefined {
   if (!env.LOKI_BASIC_AUTH) {
     return;
   }
@@ -26,7 +29,7 @@ export async function lokiFetch<T>(
   try {
     const response = await fetch(buildLokiUrl(pathname, params), {
       cache: "no-store",
-      headers: buildHeaders(),
+      headers: buildLokiHeaders(),
       signal: controller.signal,
     });
 
@@ -57,7 +60,7 @@ export async function lokiPush(
       method: "POST",
       headers: {
         "Content-Type": "application/json",
-        ...buildHeaders(),
+        ...buildLokiHeaders(),
       },
       body: JSON.stringify({ streams }),
       signal: controller.signal,

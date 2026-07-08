@@ -10,6 +10,8 @@ import {
   getApplicationDetail as getCyclopsApplicationDetail,
   getApplicationInstanceDescribe as getCyclopsApplicationInstanceDescribe,
   getApplicationInstanceLogs as getCyclopsApplicationInstanceLogs,
+  getApplicationServiceDescribe as getCyclopsApplicationServiceDescribe,
+  getApplicationServiceLogs as getCyclopsApplicationServiceLogs,
   getApplicationVariablesDetail as getCyclopsApplicationVariablesDetail,
   getLatestApplicationDeployTask as getCyclopsLatestApplicationDeployTask,
   getLatestApplicationOperationLogTasks as getCyclopsLatestApplicationOperationLogTasks,
@@ -19,6 +21,8 @@ import {
   regenerateApplicationHook as regenerateCyclopsApplicationHook,
   restartApplicationService as restartCyclopsApplicationService,
   stopApplicationService as stopCyclopsApplicationService,
+  streamApplicationInstanceLogs as streamCyclopsApplicationInstanceLogs,
+  streamApplicationServiceLogs as streamCyclopsApplicationServiceLogs,
   uninstallApplication as uninstallCyclopsApplication,
   updateApplication as updateCyclopsApplication,
 } from "@repo/services/cyclops";
@@ -70,12 +74,22 @@ export const getApplicationInstanceDescribe =
 
 export const getApplicationInstanceLogs = getCyclopsApplicationInstanceLogs;
 
+export const getApplicationServiceDescribe =
+  getCyclopsApplicationServiceDescribe;
+
+export const getApplicationServiceLogs = getCyclopsApplicationServiceLogs;
+
 export const getApplicationVariablesDetail =
   getCyclopsApplicationVariablesDetail;
 
 export const getOrCreateApplicationHook = getOrCreateCyclopsApplicationHook;
 
 export const regenerateApplicationHook = regenerateCyclopsApplicationHook;
+
+export const streamApplicationInstanceLogs =
+  streamCyclopsApplicationInstanceLogs;
+
+export const streamApplicationServiceLogs = streamCyclopsApplicationServiceLogs;
 
 export {
   ApplicationTaskNotFoundError,
@@ -141,7 +155,10 @@ export type {
   ApplicationPlaybookAction,
   ApplicationService,
   ApplicationServiceActionInput,
+  ApplicationServiceDescribe,
   ApplicationServiceInstanceStatus,
+  ApplicationServiceLogs,
+  ApplicationServiceRef,
   ApplicationServiceStatus,
   ApplicationVariableField,
   ApplicationVariableOverrides,

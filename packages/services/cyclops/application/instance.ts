@@ -10,6 +10,7 @@ import {
   listDetectedLabels,
   listLabels,
   queryRange,
+  tailLogs,
 } from "../../loki";
 import { getApplicationConfig } from "./config";
 
@@ -26,11 +27,11 @@ let hostnameProbeCache: {
   expiresAt: number;
 } | null = null;
 
-function nowNs(): string {
+export function applicationLogNowNs(): string {
   return (BigInt(Date.now()) * NS_PER_MS).toString();
 }
 
-function nsBefore(ms: number): string {
+export function applicationLogNsBefore(ms: number): string {
   return (BigInt(Date.now() - ms) * NS_PER_MS).toString();
 }
 
@@ -63,9 +64,9 @@ async function detectHostnameLabel(
 
   try {
     const detected = await listDetectedLabels({
-      endNs: nowNs(),
+      endNs: applicationLogNowNs(),
       query: `{namespace=${JSON.stringify(namespace)}}`,
-      startNs: nsBefore(5 * 60 * 1000),
+      startNs: applicationLogNsBefore(5 * 60 * 1000),
     });
     if (detected.some((entry) => entry.label === "hostname")) {
       return cacheHostname("metadata");
@@ -87,7 +88,7 @@ function modeFromLocation(location: HostnameLocation): LogQueryMode {
   return "service";
 }
 
-function buildLogQuery(input: {
+export function buildApplicationInstanceLogQuery(input: {
   location: HostnameLocation;
   namespace: string;
   podName: string;
@@ -109,7 +110,10 @@ function buildLogQuery(input: {
   )}}`;
 }
 
-function compareNsString(left: string, right: string): number {
+export function compareApplicationLogNsString(
+  left: string,
+  right: string
+): number {
   if (left.length !== right.length) {
     return left.length - right.length;
   }
@@ -137,7 +141,7 @@ async function queryRangeInBatches(input: {
   let cursorEndNs: string | null = input.endNs;
 
   while (cursorEndNs && entries.length < input.limit) {
-    if (compareNsString(cursorEndNs, input.startNs) < 0) {
+    if (compareApplicationLogNsString(cursorEndNs, input.startNs) < 0) {
       break;
     }
 
@@ -265,6 +269,15 @@ export type ApplicationInstanceLogs = {
   lastNs: string | null;
 };
 
+export function queryApplicationLogsInBatches(input: {
+  query: string;
+  startNs: string;
+  endNs: string;
+  limit: number;
+}): Promise<LogEntry[]> {
+  return queryRangeInBatches(input);
+}
+
 export async function getApplicationInstanceLogs(
   input: GetApplicationInstanceLogsInput
 ): Promise<ApplicationInstanceLogs | null> {
@@ -273,14 +286,15 @@ export async function getApplicationInstanceLogs(
       await resolveApplicationInstance(input);
     const location = await detectHostnameLabel(namespace);
     const appName = await resolveInstanceLogAppName({ namespace, podName });
-    const query = buildLogQuery({
+    const query = buildApplicationInstanceLogQuery({
       location,
       namespace,
       podName,
       appName: appName ?? serviceName,
     });
-    const endNs = input.endNs ?? nowNs();
-    const startNs = input.startNs ?? nsBefore(DEFAULT_LOG_WINDOW_MS);
+    const endNs = input.endNs ?? applicationLogNowNs();
+    const startNs =
+      input.startNs ?? applicationLogNsBefore(DEFAULT_LOG_WINDOW_MS);
     const entries = await queryRangeInBatches({
       endNs,
       limit: input.limit ?? DEFAULT_LOG_LIMIT,
@@ -292,6 +306,33 @@ export async function getApplicationInstanceLogs(
       lastNs: entries.at(-1)?.tsNs ?? null,
       mode: modeFromLocation(location),
     };
+  } catch (error) {
+    if (isApplicationInstanceNotFoundError(error)) {
+      return null;
+    }
+    throw error;
+  }
+}
+
+export async function streamApplicationInstanceLogs(input: {
+  appId: string;
+  serviceName: string;
+  instanceName: string;
+  startNs?: string;
+  signal?: AbortSignal;
+}): Promise<AsyncGenerator<LogEntry> | null> {
+  try {
+    const { namespace, podName, serviceName } =
+      await resolveApplicationInstance(input);
+    const location = await detectHostnameLabel(namespace);
+    const appName = await resolveInstanceLogAppName({ namespace, podName });
+    const query = buildApplicationInstanceLogQuery({
+      location,
+      namespace,
+      podName,
+      appName: appName ?? serviceName,
+    });
+    return tailLogs({ query, signal: input.signal, startNs: input.startNs });
   } catch (error) {
     if (isApplicationInstanceNotFoundError(error)) {
       return null;

@@ -564,6 +564,9 @@ importers:
       nanoid:
         specifier: ^5.1.6
         version: 5.1.6
+      ws:
+        specifier: ^8.21.0
+        version: 8.21.0(bufferutil@4.0.9)
       zod:
         specifier: ^4.3.6
         version: 4.3.6
@@ -571,6 +574,9 @@ importers:
       '@repo/typescript-config':
         specifier: workspace:*
         version: link:../typescript-config
+      '@types/ws':
+        specifier: ^8.18.1
+        version: 8.18.1
       dotenv:
         specifier: ^17.4.2
         version: 17.4.2
@@ -9126,18 +9132,6 @@ packages:
       utf-8-validate:
         optional: true
 
-  ws@8.20.0:
-    resolution: {integrity: sha512-sAt8BhgNbzCtgGbt2OxmpuryO63ZoDk/sqaB/znQm94T4fCEsy/yV+7CdC1kJhOU9lboAEU7R3kquuycDoibVA==}
-    engines: {node: '>=10.0.0'}
-    peerDependencies:
-      bufferutil: ^4.0.1
-      utf-8-validate: '>=5.0.2'
-    peerDependenciesMeta:
-      bufferutil:
-        optional: true
-      utf-8-validate:
-        optional: true
-
   ws@8.21.0:
     resolution: {integrity: sha512-Vsp28b7DRcimFQvrqu2Wek3z1iYxDCWqHYB8Qsnk/S4RfaCQzPGPyBNuVjJV3cd6UiKtUtp6sNM77gWvzcCH+g==}
     engines: {node: '>=10.0.0'}
@@ -10810,7 +10804,7 @@ snapshots:
       '@types/stream-buffers': 3.0.8
       form-data: 4.0.5
       hpagent: 1.2.0
-      isomorphic-ws: 5.0.0(ws@8.20.0(bufferutil@4.0.9))
+      isomorphic-ws: 5.0.0(ws@8.21.0(bufferutil@4.0.9))
       js-yaml: 4.3.0
       jsonpath-plus: 10.4.0
       node-fetch: 2.7.0
@@ -10819,7 +10813,7 @@ snapshots:
       socks-proxy-agent: 8.0.5
       stream-buffers: 3.0.3
       tar-fs: 3.1.2
-      ws: 8.20.0(bufferutil@4.0.9)
+      ws: 8.21.0(bufferutil@4.0.9)
     transitivePeerDependencies:
       - bare-abort-controller
       - bare-buffer
@@ -15452,9 +15446,9 @@ snapshots:
 
   isexe@2.0.0: {}
 
-  isomorphic-ws@5.0.0(ws@8.20.0(bufferutil@4.0.9)):
+  isomorphic-ws@5.0.0(ws@8.21.0(bufferutil@4.0.9)):
     dependencies:
-      ws: 8.20.0(bufferutil@4.0.9)
+      ws: 8.21.0(bufferutil@4.0.9)
 
   java-properties@1.0.2: {}
 
@@ -15871,7 +15865,7 @@ snapshots:
       socks: 2.8.9
       split2: 4.2.0
       worker-timers: 8.0.31
-      ws: 8.20.0(bufferutil@4.0.9)
+      ws: 8.21.0(bufferutil@4.0.9)
     transitivePeerDependencies:
       - bufferutil
       - supports-color
@@ -17328,7 +17322,7 @@ snapshots:
       recast: 0.23.11
       semver: 7.7.4
       use-sync-external-store: 1.5.0(react@19.2.3)
-      ws: 8.20.0(bufferutil@4.0.9)
+      ws: 8.21.0(bufferutil@4.0.9)
     optionalDependencies:
       prettier: 3.5.3
     transitivePeerDependencies:
@@ -18249,10 +18243,6 @@ snapshots:
   wrappy@1.0.2: {}
 
   ws@7.5.11(bufferutil@4.0.9):
-    optionalDependencies:
-      bufferutil: 4.0.9
-
-  ws@8.20.0(bufferutil@4.0.9):
     optionalDependencies:
       bufferutil: 4.0.9
 

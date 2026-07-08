@@ -36,6 +36,16 @@ export const env = createEnv({
     LOKI_ENDPOINT: z.url().default("http://loki-gateway.loki"),
     LOKI_TIMEOUT_MS: z.coerce.number().int().positive().default(15_000),
     LOKI_BASIC_AUTH: z.string().optional(),
+    LOKI_TAIL_SSE_HEARTBEAT_MS: z.coerce
+      .number()
+      .int()
+      .positive()
+      .default(15_000),
+    LOKI_TAIL_SSE_MAX_AGE_MS: z.coerce
+      .number()
+      .int()
+      .positive()
+      .default(30 * 60 * 1000),
     CYCLOPS_APP_CONFIG_PATH: z
       .string()
       .default("apps/admin/data/app.config.json"),
@@ -73,6 +83,8 @@ export const env = createEnv({
     LOKI_ENDPOINT: process.env.LOKI_ENDPOINT,
     LOKI_TIMEOUT_MS: process.env.LOKI_TIMEOUT_MS,
     LOKI_BASIC_AUTH: process.env.LOKI_BASIC_AUTH,
+    LOKI_TAIL_SSE_HEARTBEAT_MS: process.env.LOKI_TAIL_SSE_HEARTBEAT_MS,
+    LOKI_TAIL_SSE_MAX_AGE_MS: process.env.LOKI_TAIL_SSE_MAX_AGE_MS,
     CYCLOPS_APP_CONFIG_PATH: process.env.CYCLOPS_APP_CONFIG_PATH,
     CYCLOPS_CONTAINER_REGISTRY_CONFIG_PATH:
       process.env.CYCLOPS_CONTAINER_REGISTRY_CONFIG_PATH,
