@@ -104,15 +104,14 @@ Server Component，将 `env.NAMESPACE`（来自 `KUBE_NAMESPACE`）作为 namesp
 
 ### 3.5 表格列定义（`data-table-columns.tsx`）
 
-| 列           | 字段       | 说明                                                          |
-| ------------ | ---------- | ------------------------------------------------------------- |
-| 名称         | `name`     | 配置 `name`（缺省回退为 topic）；表头带 `InfoIcon`，悬停 tooltip |
-| 最新采集时间 | `latestAt` | 格式化为 `ymdhms`；表头带 `InfoIcon`，悬停显示 tooltip        |
-| 操作         | —          | 行级操作按钮；链接按配置 `id` 跳转详情页                       |
+| 列           | 字段       | 说明                                                                 |
+| ------------ | ---------- | -------------------------------------------------------------------- |
+| 名称         | `name`     | 配置 `name`（缺省回退为 topic）；表头带 `InfoIcon`，点击名称按配置 `id` 跳转详情页 |
+| 最新采集时间 | `latestAt` | 格式化为 `ymdhms`；表头带 `InfoIcon`，悬停显示 tooltip；列内容右对齐 |
 
 ### 3.6 消息详情页（`/tools/message-stream/<id>`）
 
-从列表页点击"查看消息详情"进入详情页。路由使用配置项 `id`（普通单段动态路由 `[id]`，Next.js 自动解码），不再使用含 MQTT 通配符的 topic 作为 URL，从根本上规避了 catch-all 段对 `+` / `#` 的编码问题。页面侧用 `getMessageStreamConfigById(id)` 取配置（取不到则 `notFound()`），再用配置中的 `topic` 查询消息。
+从列表页点击消息流名称进入详情页。路由使用配置项 `id`（普通单段动态路由 `[id]`，Next.js 自动解码），不再使用含 MQTT 通配符的 topic 作为 URL，从根本上规避了 catch-all 段对 `+` / `#` 的编码问题。页面侧用 `getMessageStreamConfigById(id)` 取配置（取不到则 `notFound()`），再用配置中的 `topic` 查询消息。
 
 详情页展示列：
 

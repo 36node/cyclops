@@ -1,12 +1,13 @@
 "use client";
 
 import { DataTable } from "@repo/next-table";
-import { Button } from "@repo/ui";
+import type { Table } from "@tanstack/react-table";
 import { useRouter } from "next/navigation";
-import { useState, useTransition } from "react";
+import { useCallback, useMemo, useState, useTransition } from "react";
 
 import type { ApplicationConfig } from "@/features/application";
 import { createColumns } from "./data-table-columns";
+import { DataTableToolbar } from "./data-table-toolbar";
 import { ApplicationConfigDialog, type DialogMode } from "./dialog";
 
 type ApplicationConfigTableProps = {
@@ -21,10 +22,37 @@ export function ApplicationConfigTable({ data }: ApplicationConfigTableProps) {
   const [dialogApplication, setDialogApplication] =
     useState<ApplicationConfig | null>(null);
 
-  function openDialog(application: ApplicationConfig | null, mode: DialogMode) {
-    setDialogApplication(application);
-    setDialogMode(mode);
-    setDialogOpen(true);
+  const openDialog = useCallback(
+    (application: ApplicationConfig | null, mode: DialogMode) => {
+      setDialogApplication(application);
+      setDialogMode(mode);
+      setDialogOpen(true);
+    },
+    []
+  );
+
+  const siteOptions = useMemo(() => {
+    const sites = new Set(data.map((application) => application.playbook.site));
+    return Array.from(sites)
+      .sort()
+      .map((site) => ({ label: site, value: site }));
+  }, [data]);
+
+  const toolbar = useCallback(
+    ({ table }: { table: Table<ApplicationConfig> }) => (
+      <DataTableToolbar
+        onCreate={() => openDialog(null, "create")}
+        siteOptions={siteOptions}
+        table={table}
+      />
+    ),
+    [openDialog, siteOptions]
+  );
+
+  function handleRefresh() {
+    startTransition(() => {
+      router.refresh();
+    });
   }
 
   const columns = createColumns({
@@ -34,20 +62,12 @@ export function ApplicationConfigTable({ data }: ApplicationConfigTableProps) {
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex justify-end">
-        <Button onClick={() => openDialog(null, "create")} type="button">
-          新增应用
-        </Button>
-      </div>
       <DataTable
         columns={columns}
         data={data}
         pending={isPending}
-        refresh={() => {
-          startTransition(() => {
-            router.refresh();
-          });
-        }}
+        refresh={handleRefresh}
+        toolbarComponent={toolbar}
       />
       <ApplicationConfigDialog
         application={dialogApplication}

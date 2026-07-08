@@ -48,6 +48,12 @@ export function createColumns({
       id: "site",
       header: "站点剧本目录",
       enableHiding: true,
+      filterFn: (row, columnId, filterValue) => {
+        if (!Array.isArray(filterValue) || filterValue.length === 0) {
+          return true;
+        }
+        return filterValue.includes(row.getValue(columnId));
+      },
     }),
     columnHelper.display({
       id: "actions",
