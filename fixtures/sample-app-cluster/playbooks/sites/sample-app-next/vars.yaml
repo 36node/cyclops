@@ -24,10 +24,12 @@ sample_app_next_values:
   deployment:
     enabled: "{{ sample_app_next_deployment_enabled | default(true) | bool }}"
     replicaCount: "{{ sample_app_next_deployment_replicas | default(1) | int }}"
+    logIntervalSeconds: "{{ sample_app_next_deployment_log_interval_seconds | default(60) | int }}"
 
   statefulset:
     enabled: "{{ sample_app_next_statefulset_enabled | default(true) | bool }}"
     replicaCount: "{{ sample_app_next_statefulset_replicas | default(1) | int }}"
+    logIntervalSeconds: "{{ sample_app_next_statefulset_log_interval_seconds | default(60) | int }}"
 
   job:
     enabled: "{{ sample_app_next_job_enabled | default(true) | bool }}"

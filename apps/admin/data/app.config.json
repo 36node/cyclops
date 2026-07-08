@@ -33,10 +33,26 @@
               "type": "number"
             }
           },
+          "sample_app_deployment_log_interval_seconds": {
+            "default": "60",
+            "overridable": true,
+            "label": "Deployment log interval seconds",
+            "input": {
+              "type": "number"
+            }
+          },
           "sample_app_statefulset_replicas": {
             "default": "1",
             "overridable": true,
             "label": "StatefulSet replicas",
+            "input": {
+              "type": "number"
+            }
+          },
+          "sample_app_statefulset_log_interval_seconds": {
+            "default": "60",
+            "overridable": true,
+            "label": "StatefulSet log interval seconds",
             "input": {
               "type": "number"
             }
@@ -73,14 +89,6 @@
               "type": "boolean"
             }
           },
-          "sample_app_failing_cronjob_backoff_limit": {
-            "default": "3",
-            "overridable": true,
-            "label": "Failing CronJob backoff limit",
-            "input": {
-              "type": "number"
-            }
-          },
           "sample_app_crashing_deployment_enabled": {
             "default": "true",
             "overridable": true,
@@ -96,11 +104,6 @@
             "input": {
               "type": "number"
             }
-          },
-          "sample_app_busybox_repository": {
-            "default": "busybox",
-            "overridable": true,
-            "label": "Busybox repository"
           },
           "sample_app_busybox_tag": {
             "default": "1.36",
@@ -127,31 +130,6 @@
             "input": {
               "type": "boolean"
             }
-          },
-          "sample_app_deployment_note": {
-            "default": "sample-app deployment note",
-            "overridable": true,
-            "label": "Deployment note"
-          },
-          "sample_app_rollout_window": {
-            "default": "weekday-night",
-            "overridable": true,
-            "label": "Rollout window"
-          },
-          "sample_app_owner": {
-            "default": "platform-team",
-            "overridable": true,
-            "label": "Owner"
-          },
-          "sample_app_release_channel": {
-            "default": "stable",
-            "overridable": true,
-            "label": "Release channel"
-          },
-          "sample_app_observability_level": {
-            "default": "standard",
-            "overridable": true,
-            "label": "Observability level"
           }
         }
       },
@@ -196,15 +174,26 @@
             "default": "uat",
             "overridable": false
           },
-          "sample_app_next_busybox_repository": {
-            "default": "busybox",
-            "overridable": true,
-            "label": "Busybox repository"
-          },
           "sample_app_next_busybox_tag": {
             "default": "1.36",
             "overridable": true,
             "label": "Busybox tag"
+          },
+          "sample_app_next_deployment_log_interval_seconds": {
+            "default": "60",
+            "overridable": true,
+            "label": "Deployment log interval seconds",
+            "input": {
+              "type": "number"
+            }
+          },
+          "sample_app_next_statefulset_log_interval_seconds": {
+            "default": "60",
+            "overridable": true,
+            "label": "StatefulSet log interval seconds",
+            "input": {
+              "type": "number"
+            }
           },
           "image_pull_policy": {
             "default": "IfNotPresent",

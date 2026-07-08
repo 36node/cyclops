@@ -39,7 +39,10 @@ spec:
             - sh
             - -c
           args:
-            - while true; do date -u +"%Y-%m-%dT%H:%M:%SZ"; sleep 60; done
+            - while true; do date -u +"%Y-%m-%dT%H:%M:%SZ"; sleep "$LOG_INTERVAL_SECONDS"; done
+          env:
+            - name: LOG_INTERVAL_SECONDS
+              value: {{ .Values.statefulset.logIntervalSeconds | quote }}
           resources:
             {{- toYaml .Values.statefulset.resources | nindent 12 }}
 {{- end }}

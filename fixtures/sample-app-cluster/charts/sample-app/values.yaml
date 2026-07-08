@@ -9,6 +9,7 @@ image:
 deployment:
   enabled: true
   replicaCount: 1
+  logIntervalSeconds: 60
   resources:
     requests:
       cpu: 10m
@@ -45,6 +46,7 @@ deployment:
 statefulset:
   enabled: true
   replicaCount: 1
+  logIntervalSeconds: 60
   resources:
     requests:
       cpu: 10m
