@@ -20,7 +20,9 @@
   },
   "scripts": {
     "clean": "git clean -xdf .cache .turbo node_modules",
+    "reset:application-hooks": "tsx scripts/reset-application-hooks.ts",
     "seed:applications": "tsx scripts/seed-applications.ts",
+    "test": "vitest run",
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
   "dependencies": {
@@ -40,6 +42,7 @@
     "@repo/typescript-config": "workspace:*",
     "dotenv": "^17.4.2",
     "tsx": "^4.21.0",
-    "typescript": "^5.9.3"
+    "typescript": "^5.9.3",
+    "vitest": "^4.1.8"
   }
 }

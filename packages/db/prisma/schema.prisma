@@ -28,10 +28,12 @@ model Application {
 
 /// 应用 web-hook token 持久化（每个 applicationId 仅一条有效记录）
 model ApplicationHook {
-  applicationId String   @id /// 应用 id 标识，与 Application.id 一致
-  token         String   @unique /// 当前有效 hook token，格式 wht-<applicationId>-<secret>
-  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz
-  updatedAt     DateTime @updatedAt @map("updated_at") @db.Timestamptz
+  applicationId   String   @id /// 应用 id 标识，与 Application.id 一致
+  encryptedSecret String /// AES-256-GCM 密文（base64），对应 token 的 secret 部分
+  tokenNonce      String /// AES-GCM nonce/IV（base64），每次生成 token 随机产生
+  tokenTag        String /// AES-GCM 认证标签（base64）
+  createdAt       DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt       DateTime @updatedAt @map("updated_at") @db.Timestamptz
 }
 
 enum ConfigAuditOperation {
