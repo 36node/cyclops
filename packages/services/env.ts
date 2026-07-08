@@ -15,6 +15,10 @@ export const env = createEnv({
     STARGATE_API_KEY: z.string().default("abcdefg"),
     STARGATE_JWT_PUBLIC_KEY: z.string().optional(),
     STARGATE_JWT_SECRET: z.string().default("abcdefg"),
+    WEBHOOK_TOKEN_ENCRYPTION_KEY: z
+      .string()
+      .min(32)
+      .default("dev-only-webhook-token-encryption-key-do-not-use-in-prod"),
     HARBOR_ENDPOINT: z.url().default("https://harbor.36node.com/api/v2.0"),
     HARBOR_HOST: z.string().default("harbor.36node.com"),
     HARBOR_USERNAME: z
@@ -59,6 +63,7 @@ export const env = createEnv({
     STARGATE_API_KEY: process.env.STARGATE_API_KEY,
     STARGATE_JWT_PUBLIC_KEY: process.env.STARGATE_JWT_PUBLIC_KEY,
     STARGATE_JWT_SECRET: process.env.STARGATE_JWT_SECRET,
+    WEBHOOK_TOKEN_ENCRYPTION_KEY: process.env.WEBHOOK_TOKEN_ENCRYPTION_KEY,
     HARBOR_ENDPOINT: process.env.HARBOR_ENDPOINT,
     HARBOR_HOST: process.env.HARBOR_HOST,
     HARBOR_USERNAME: process.env.HARBOR_USERNAME,

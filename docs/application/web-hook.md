@@ -4,13 +4,17 @@
 
 ## 数据模型
 
-`ApplicationHook` 按 `applicationId` 存储当前有效 token：
+`ApplicationHook` 按 `applicationId` 存储当前有效 token 的加密 secret：
 
 - `applicationId`：应用标识，与 `data/app.config.json` 中的 `applications[].id` 一致，唯一。
-- `token`：当前有效 token，格式为 `wht-<applicationId>-<secret>`，唯一。
-- 重新生成 token 会覆盖原行，旧 token 立即失效。
+- `encryptedSecret`：token 中 secret 部分的 AES-256-GCM 密文（base64）。
+- `tokenNonce`：每次生成 token 时随机生成的 nonce/IV（base64）。
+- `tokenTag`：AES-GCM 认证标签（base64）。
+- 重新生成 token 会覆盖同一行的 `encryptedSecret` / `tokenNonce` / `tokenTag`，旧 token 立即失效。
 
-token 以明文保存，用于在页面展示完整 Post 地址。数据库访问权限需按敏感配置管理。
+完整 token 的格式仍为 `wht-<applicationId>-<secret>`。服务端在管理页面或 Runner API 需要展示完整 webhook URL 时，会解密 secret 后拼接完整 token；数据库中不再保存完整明文 token。
+
+加密使用 `applicationId` 作为 AAD，确保密文与应用绑定。即使把某个应用行里的 `encryptedSecret` / `tokenNonce` / `tokenTag` 搬到另一个应用行，也无法通过认证解密。
 
 ## 环境变量
 
@@ -18,6 +22,7 @@ token 以明文保存，用于在页面展示完整 Post 地址。数据库访�
 
 ```bash
 WEBHOOK_PUBLIC_BASE_URL=https://admin.example.com
+WEBHOOK_TOKEN_ENCRYPTION_KEY=<random-high-entropy-secret>
 ```
 
 base URL 解析优先级：
@@ -30,6 +35,31 @@ base URL 解析优先级：
 - 所有环境均支持从 request headers 回退生成 base URL。
 - 值会去掉尾部 `/`，最终 URL 形如 `<base>/api/hooks/<token>/deploy` 与 `<base>/api/hooks/<token>/uninstall`。
 - 当两种来源都无法解析时，web-hook settings 页和 `POST` 接口返回 500。
+
+`WEBHOOK_TOKEN_ENCRYPTION_KEY` 用于派生 AES-256-GCM 加密密钥：
+
+- 生产环境必须显式配置高熵随机字符串，不能使用仓库默认开发值。
+- 更换该值会导致已有 `ApplicationHook.encryptedSecret` 无法解密。当前没有无感 key 轮换路径；需要先重新生成所有应用 token，或运行清空脚本使旧 webhook 全部失效后再重新生成。
+- 管理页面和 CI Runner API 读取到不可解密的行时返回 500；公开 hook 触发接口对不可解密行统一按无效 token 处理，返回 404。
+
+## 部署说明
+
+本次从明文 token 切换到加密字段时，目标环境如果已有 `ApplicationHook` 行，必须先清空旧行，再执行 schema 同步。否则 `prisma db push` 会因为新增非空字段无法回填而失败。
+
+推荐上线步骤：
+
+```bash
+# 1. 使用本次代码中的 reset 脚本，只读查看旧物理表结构中的存量 ApplicationHook
+pnpm --filter @repo/services reset:application-hooks
+
+# 2. 确认可以接受旧 webhook 全部失效后，清空旧物理表中的存量行并移除旧 token 唯一约束
+pnpm --filter @repo/services reset:application-hooks -- --yes
+
+# 3. 执行 db push / migrate:deploy 应用新 schema
+pnpm db:migrate
+```
+
+清空后，所有已配置应用的旧部署/卸载 webhook 地址会失效。脚本还会移除旧 schema 中 `token` 字段对应的唯一约束，避免后续 `prisma db push` 在删除旧字段时被遗留约束阻塞。访问对应应用的「设置 -> web-hook」页面，或点击「重新生成」，即可生成新的加密存储 token。
 
 ## API
 
