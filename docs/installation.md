@@ -28,6 +28,7 @@ Cyclops 生产部署通常至少包含 `admin` 和 `runner` 两个组件：
 - Redis 可访问，供 BullMQ 队列使用。
 - 生产环境使用 `CYCLOPS_AUTH_MODE=stargate` 时，Stargate 认证服务可访问，并提供生产环境 API Key / JWT 配置。
 - 本地或单机部署使用 `CYCLOPS_AUTH_MODE=local` 时，准备 `LOCAL_USERNAME` 和 `LOCAL_PASSWORD`。
+- 生产环境准备高熵 `WEBHOOK_TOKEN_ENCRYPTION_KEY`，用于加密应用 web-hook token secret。
 - 生产环境登录密码传输 RSA 密钥已经生成，并以 Secret 文件或环境变量注入。
 - 如需执行异步任务，`admin` 和 `runner` 使用同一个 `SHARE_PATH` 共享卷。
 - 如需镜像推送或应用部署，`runner` 必须能访问 Docker daemon，例如 Docker socket 或 DinD sidecar。
@@ -115,6 +116,7 @@ GET <PROMETHEUS_ENDPOINT>/api/v1/rules
 | `DATABASE_URL` | `admin`、`runner`、DB Job | Postgres 连接串。 |
 | `REDIS_URL` | `admin`、`runner` | BullMQ Redis 连接串。 |
 | `CI_RUNNER_API_TOKEN` | `admin` | CI Runner 应用配置 API 的 Bearer token，最小长度 20；用于自动化发布流程同步应用配置。 |
+| `WEBHOOK_TOKEN_ENCRYPTION_KEY` | `admin` | 应用 web-hook token secret 的加密密钥来源，最小长度 32；生产环境必须覆盖开发默认值，变更会导致已有 web-hook token 无法解密。 |
 | `CYCLOPS_AUTH_MODE` | `admin` | 认证模式，支持 `stargate` / `local`，默认 `stargate`。 |
 | `LOCAL_USERNAME` / `LOCAL_PASSWORD` | `admin` | `CYCLOPS_AUTH_MODE=local` 时使用的本地登录账号密码，默认 `admin` / `cyclops@36node`；生产环境务必覆盖默认密码。 |
 | `STARGATE_ENDPOINT` | `admin` | Stargate 认证服务地址。 |
@@ -175,6 +177,7 @@ stringData:
   DATABASE_URL: postgresql://user:password@postgres.example.com:5432/cyclops?schema=public
   REDIS_URL: redis://redis.example.com:6379
   CI_RUNNER_API_TOKEN: replace-with-at-least-20-chars
+  WEBHOOK_TOKEN_ENCRYPTION_KEY: replace-with-at-least-32-random-chars
   STARGATE_ENDPOINT: https://auth.example.com
   STARGATE_API_KEY: replace-me
   STARGATE_JWT_SECRET: replace-me
@@ -197,6 +200,7 @@ stringData:
   DATABASE_URL: postgresql://user:password@postgres.example.com:5432/cyclops?schema=public
   REDIS_URL: redis://redis.example.com:6379
   CI_RUNNER_API_TOKEN: replace-with-at-least-20-chars
+  WEBHOOK_TOKEN_ENCRYPTION_KEY: replace-with-at-least-32-random-chars
   CYCLOPS_AUTH_MODE: local
   LOCAL_USERNAME: admin
   LOCAL_PASSWORD: replace-me
