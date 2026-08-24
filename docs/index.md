@@ -4,7 +4,7 @@ Cyclops 文档按功能分为监控、资源、应用和工具四类。部署 Cy
 
 ## 功能文档
 
-- [监控](./monitoring/glance/promql-mapping.md)：监控概览、节点监控、存储监控和 Prometheus 报警。
-- [资源 - 容器](./resources/container/harbor-projects.md)：Harbor 仓库、镜像 artifact 和容器镜像推送。
-- [应用](./application/deploy.md)：应用部署、状态、服务控制、实例详情和变量配置。
-- [工具](./tools/message-stream.md)：消息流采集和查询。
+- [监控](./engineering/monitoring/glance/promql-mapping.md)：监控概览、节点监控、存储监控和 Prometheus 报警。
+- [资源 - 容器](./engineering/resources/container/harbor-projects.md)：Harbor 仓库、镜像 artifact 和容器镜像推送。
+- [应用](./engineering/application/deploy.md)：应用部署、状态、服务控制、实例详情和变量配置。
+- [工具](./engineering/tools/message-stream.md)：消息流采集和查询。

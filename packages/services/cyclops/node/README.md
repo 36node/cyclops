@@ -24,9 +24,9 @@ flowchart LR
 ## 相关文档
 
 - PromQL 映射与 stage 验证：
-  [`docs/monitoring/node/promql-mapping.md`](../../../../docs/monitoring/node/promql-mapping.md)
+  [`docs/engineering/monitoring/node/promql-mapping.md`](../../../../docs/engineering/monitoring/node/promql-mapping.md)
 - Test harness API 与 QA 流程：
-  [`docs/monitoring/node/test-harness.md`](../../../../docs/monitoring/node/test-harness.md)
+  [`docs/engineering/monitoring/node/test-harness.md`](../../../../docs/engineering/monitoring/node/test-harness.md)
 
 ## 备注
 

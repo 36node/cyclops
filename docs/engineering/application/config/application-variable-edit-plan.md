@@ -627,7 +627,7 @@ packages/services/cyclops/application/variables.ts         新增
 
 ```text
 packages/services/cyclops/application/README.md
-docs/application/deploy.md
+docs/engineering/application/deploy.md
 ```
 
 ### Admin
