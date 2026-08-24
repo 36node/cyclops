@@ -21,7 +21,7 @@ apps/admin
                   └─ queryRange         → /loki/api/v1/query_range
 ```
 
-facade 入口（[`packages/services/cyclops/application/instance.ts`](../../packages/services/cyclops/application/instance.ts)）：
+facade 入口（[`packages/services/cyclops/application/instance.ts`](../../../../packages/services/cyclops/application/instance.ts)）：
 
 | 函数 | 职责 |
 | --- | --- |
@@ -31,7 +31,7 @@ facade 入口（[`packages/services/cyclops/application/instance.ts`](../../pack
 
 ## 2. 部署 Tab：Kubernetes API
 
-实现：[`packages/services/kubernetes/application/pod-describe.ts`](../../packages/services/kubernetes/application/pod-describe.ts)
+实现：[`packages/services/kubernetes/application/pod-describe.ts`](../../../../packages/services/kubernetes/application/pod-describe.ts)
 
 ### 2.1 调用的 K8s 接口
 
@@ -71,9 +71,9 @@ facade 入口（[`packages/services/cyclops/application/instance.ts`](../../pack
 ## 3. 日志 Tab：Loki HTTP API
 
 实现：
-- 客户端：[`packages/services/loki/client.ts`](../../packages/services/loki/client.ts)
-- 查询：[`packages/services/loki/query.ts`](../../packages/services/loki/query.ts)
-- 优雅退化决策：[`packages/services/cyclops/application/instance.ts`](../../packages/services/cyclops/application/instance.ts) → `detectHostnameLabel` / `buildLogQuery`
+- 客户端：[`packages/services/loki/client.ts`](../../../../packages/services/loki/client.ts)
+- 查询：[`packages/services/loki/query.ts`](../../../../packages/services/loki/query.ts)
+- 优雅退化决策：[`packages/services/cyclops/application/instance.ts`](../../../../packages/services/cyclops/application/instance.ts) → `detectHostnameLabel` / `buildLogQuery`
 
 ### 3.1 调用的 Loki 接口
 
