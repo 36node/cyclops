@@ -2,6 +2,7 @@
 no: 19
 type: "STORY"
 title: "配置 All-in-One 启动配置并支持界面编辑部署环境"
+ownerId: "LKfhIpbHvTEm8oczF5SSq"
 status: "OPEN"
 level: 0
 milestone: "改进增强 v1.2"

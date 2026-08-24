@@ -2,12 +2,14 @@
 no: 7
 type: "BUG"
 title: "无法导入无tag的镜像"
-status: "OPEN"
+assigneeId: "tLK33FuRiic3wb2YtkFuR"
+ownerId: "LKfhIpbHvTEm8oczF5SSq"
+status: "CLOSED"
 level: 1
 milestone: "改进增强 v1.2"
 milestoneNo: 1
 createdAt: "2026-06-25T05:30:09.361Z"
-updatedAt: "2026-06-26T11:40:55.222Z"
+updatedAt: "2026-07-19T03:28:58.468Z"
 ---
 
 # 无法导入无tag的镜像

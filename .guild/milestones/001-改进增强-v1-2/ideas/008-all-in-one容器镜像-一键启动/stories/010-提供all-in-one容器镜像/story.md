@@ -2,13 +2,15 @@
 no: 10
 type: "STORY"
 title: "提供all in one容器镜像"
-status: "OPEN"
+assigneeId: "tLK33FuRiic3wb2YtkFuR"
+ownerId: "LKfhIpbHvTEm8oczF5SSq"
+status: "CLOSED"
 level: 2
 milestone: "改进增强 v1.2"
 milestoneNo: 1
 parentNo: 8
 createdAt: "2026-06-25T08:36:43.624Z"
-updatedAt: "2026-07-06T07:33:17.227Z"
+updatedAt: "2026-07-19T03:28:58.498Z"
 ---
 
 # 提供all in one容器镜像

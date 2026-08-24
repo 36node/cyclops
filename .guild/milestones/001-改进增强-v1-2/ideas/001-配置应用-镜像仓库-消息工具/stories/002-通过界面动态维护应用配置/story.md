@@ -2,13 +2,15 @@
 no: 2
 type: "STORY"
 title: "通过界面动态维护应用配置"
-status: "OPEN"
+assigneeId: "vO8U-ND0rKAuZFfTd5ySJ"
+ownerId: "LKfhIpbHvTEm8oczF5SSq"
+status: "CLOSED"
 level: 2
 milestone: "改进增强 v1.2"
 milestoneNo: 1
 parentNo: 1
 createdAt: "2026-06-25T02:24:02.259Z"
-updatedAt: "2026-06-30T03:13:18.953Z"
+updatedAt: "2026-07-19T03:28:58.424Z"
 ---
 
 # 通过界面动态维护应用配置
@@ -34,9 +36,6 @@ updatedAt: "2026-06-30T03:13:18.953Z"
 ### 应用配置页
 
 * 列表展示每个应用的名称name、命名空间namespace、目标集群inventory、站点剧本目录site和操作。
-* 页面副标题说明应用配置维护范围：维护应用的命名空间、目标集群和站点剧本目录。
-* 表格上方工具栏支持按名称搜索、按站点剧本目录筛选、重置筛选、刷新列表和控制列显示。
-* 「新增应用配置」按钮位于表格工具栏右侧，点击后打开新增配置 dialog。
 * 名称可点击打开详情dialog，dialog主标题展示应用名称，副标题展示namespace，dialog底部展示 关闭 和 编辑 按钮，点击编辑进入编辑模式，用代码字体展示和编辑，暂时不做更美化的编辑界面。
 * 编辑模式dialog底部展示 关闭 和 保存 按钮，点击 保存 进入 详情模式。
 * 操作列点击后可以选择编辑或删除。

@@ -1,13 +1,23 @@
 #!/usr/bin/env node
+/** biome-ignore-all lint/nursery/useMaxParams: vibe coding generated */
+/** biome-ignore-all lint/style/noNestedTernary: vibe coding generated */
+/** biome-ignore-all lint/performance/useTopLevelRegex: vibe coding generated */
+/** biome-ignore-all lint/complexity/noExcessiveCognitiveComplexity: vibe coding generated */
 
 import { spawnSync } from "node:child_process";
 import { existsSync, rmSync } from "node:fs";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { homedir } from "node:os";
 import path from "node:path";
 import process from "node:process";
 
 type GuildConfig = {
   projectId?: string;
+  apiUrl?: string;
+};
+
+type GuildCredentials = {
+  apiKey?: string;
   apiUrl?: string;
 };
 
@@ -26,29 +36,42 @@ type GuildTicket = GuildRecord & {
   syncWarning?: string;
 };
 
-type GuildCommand = {
-  cmd: string;
-  args: string[];
-};
-
 type GuildRunOptions = {
   projectId: string;
   apiUrl?: string;
 };
+
+type GuildApiQuery = Record<string, boolean | number | string | undefined>;
 
 type GuildSnapshot = {
   milestones: GuildMilestone[];
   tickets: GuildTicket[];
 };
 
+type PullOptions = {
+  milestoneNo?: number;
+};
+
 const repoRoot = process.cwd();
 const guildDir = path.join(repoRoot, ".guild");
 const configPath = path.join(guildDir, "config.json");
+const credentialsPath = path.join(
+  homedir(),
+  ".config",
+  "guild",
+  "credentials.json"
+);
 const ticketsPath = path.join(guildDir, "tickets.json");
 const milestonesDir = path.join(guildDir, "milestones");
 const unmilestonedDir = path.join(guildDir, "unmilestoned");
+const listPageSize = 100;
+const guildRequestTimeoutMs = 30_000;
+const defaultGuildApiUrl = "https://api.adventurer-next.36node.com";
+const trailingSlashPattern = /\/$/;
+const storyStatusShards = ["OPEN", "CLOSED"] as const;
 
 async function main() {
+  const pullOptions = parsePullOptions(process.argv.slice(2));
   const config = await readConfig();
   const projectId = process.env.GUILD_PROJECT_ID || config.projectId;
 
@@ -60,22 +83,120 @@ async function main() {
 
   const apiUrl = process.env.GUILD_API_URL || config.apiUrl;
   const runOptions = { projectId, apiUrl };
-  let { milestones, tickets } = fetchGuildSnapshot(runOptions);
 
-  if (refreshParentIdeaMilestones(tickets, runOptions) > 0) {
-    ({ milestones, tickets } = fetchGuildSnapshot(runOptions));
+  logProgress(`Starting sync for ${describePullTarget(pullOptions)}`);
+  const { milestones, tickets } = await fetchGuildSnapshot(
+    runOptions,
+    pullOptions
+  );
+
+  if (pullOptions.milestoneNo === undefined) {
+    logProgress("Resetting generated Guild tree");
+    await resetGeneratedTree();
+    logProgress("Writing .guild/tickets.json");
+    await writeJson(ticketsPath, {
+      syncedAt: new Date().toISOString(),
+      projectId,
+      milestones,
+      tickets,
+    });
+  } else {
+    logProgress("Resetting scoped generated Guild tree");
+    await resetScopedTree(pullOptions.milestoneNo, milestones);
   }
 
-  await resetGeneratedTree();
-  await writeJson(ticketsPath, {
-    syncedAt: new Date().toISOString(),
-    projectId,
-    milestones,
-    tickets,
-  });
+  logProgress(`Writing markdown tree for ${tickets.length} ticket(s)`);
   await writeTicketTree(tickets);
 
-  console.log(`Synced ${tickets.length} Guild tickets into .guild/`);
+  console.log(
+    `Synced ${tickets.length} Guild tickets into ${describePullTarget(pullOptions)}`
+  );
+}
+
+function parsePullOptions(args: string[]): PullOptions {
+  const options: PullOptions = {};
+
+  for (let index = 0; index < args.length; index += 1) {
+    const arg = args[index];
+
+    if (arg === "--") {
+      continue;
+    }
+
+    if (arg === "--help" || arg === "-h") {
+      printUsage();
+      process.exit(0);
+    }
+
+    if (arg === "--milestone-no" || arg === "--milestone" || arg === "-m") {
+      const value = args[index + 1];
+      if (value === undefined) {
+        throw new Error(`${arg} requires a milestone number.`);
+      }
+      options.milestoneNo = parseMilestoneNo(value);
+      index += 1;
+      continue;
+    }
+
+    if (arg.startsWith("--milestone-no=")) {
+      options.milestoneNo = parseMilestoneNo(
+        arg.slice("--milestone-no=".length)
+      );
+      continue;
+    }
+
+    if (arg.startsWith("--milestone=")) {
+      options.milestoneNo = parseMilestoneNo(arg.slice("--milestone=".length));
+      continue;
+    }
+
+    if (/^-?\d+$/.test(arg)) {
+      options.milestoneNo = parseMilestoneNo(arg);
+      continue;
+    }
+
+    throw new Error(`Unknown argument: ${arg}`);
+  }
+
+  return options;
+}
+
+function parseMilestoneNo(value: string) {
+  const milestoneNo = Number(value);
+
+  if (!Number.isInteger(milestoneNo)) {
+    throw new Error(`Invalid milestone number: ${value}`);
+  }
+
+  if (milestoneNo < -1) {
+    throw new Error("Milestone number must be -1 or greater.");
+  }
+
+  return milestoneNo;
+}
+
+function printUsage() {
+  console.log(`Usage:
+  pnpm guild:pull
+  pnpm guild:pull -- --milestone-no <no>
+  pnpm guild:pull -- <no>
+
+Options:
+  --milestone-no, --milestone, -m  Only sync tickets under one milestone.
+  -1                              Sync unmilestoned tickets.
+`);
+}
+
+function describePullTarget(options: PullOptions) {
+  if (options.milestoneNo === undefined) {
+    return ".guild/";
+  }
+
+  if (options.milestoneNo === -1) {
+    return ".guild/unmilestoned/";
+  }
+
+  return `.guild/milestones/#${options.milestoneNo}/`;
 }
 
 async function readConfig(): Promise<GuildConfig> {
@@ -87,38 +208,59 @@ async function readConfig(): Promise<GuildConfig> {
   return JSON.parse(content) as GuildConfig;
 }
 
-function fetchGuildSnapshot({
-  projectId,
-  apiUrl,
-}: GuildRunOptions): GuildSnapshot {
-  const summaries = normalizeTickets(
-    parseGuildJson(
-      runGuild(["ticket", "list", "--json"], { projectId, apiUrl })
-    )
-  );
-  const milestones = fetchMilestones({ projectId, apiUrl });
+async function fetchGuildSnapshot(
+  runOptions: GuildRunOptions,
+  pullOptions: PullOptions = {}
+): Promise<GuildSnapshot> {
+  const milestones = await fetchMilestones(runOptions);
+  const ticketSummaries = await fetchAllTicketSummaries(runOptions);
+  const allTickets = enrichTickets(ticketSummaries, milestones);
+  const allTicketsByNo = new Map<number, GuildTicket>();
+  const childrenByParent = buildChildrenByParent(allTickets);
+  const ticketsByNo = new Map<number, GuildTicket>();
 
-  const details: GuildTicket[] = [];
-  for (const summary of summaries) {
-    const no = getTicketNo(summary);
+  for (const ticket of allTickets) {
+    addTicket(allTicketsByNo, ticket);
+  }
 
-    if (!no) {
-      details.push(summary);
-      continue;
+  if (pullOptions.milestoneNo !== -1) {
+    const milestonesToSync =
+      pullOptions.milestoneNo === undefined
+        ? milestones
+        : milestones.filter(
+            (milestone) => getMilestoneNo(milestone) === pullOptions.milestoneNo
+          );
+
+    if (
+      pullOptions.milestoneNo !== undefined &&
+      milestonesToSync.length === 0
+    ) {
+      throw new Error(`Milestone #${pullOptions.milestoneNo} was not found.`);
     }
 
-    try {
-      const detail = parseGuildJson(
-        runGuild(["ticket", "get", "--no", String(no)], { projectId, apiUrl })
+    for (const milestone of milestonesToSync) {
+      collectMilestoneTickets(
+        milestone,
+        allTickets,
+        childrenByParent,
+        ticketsByNo
       );
-      details.push(normalizeTicket(detail) || summary);
-    } catch (error) {
-      details.push({
-        ...summary,
-        syncWarning: `Failed to fetch ticket detail: ${getErrorMessage(error)}`,
-      });
     }
   }
+
+  if (pullOptions.milestoneNo === undefined || pullOptions.milestoneNo === -1) {
+    collectUnmilestonedTickets(
+      allTickets,
+      allTicketsByNo,
+      childrenByParent,
+      ticketsByNo
+    );
+  }
+
+  const details = await fetchTicketDetails(
+    Array.from(ticketsByNo.values()).sort(compareTickets),
+    runOptions
+  );
 
   return {
     milestones: milestones.sort(compareMilestones),
@@ -126,22 +268,505 @@ function fetchGuildSnapshot({
   };
 }
 
-function fetchMilestones({
-  projectId,
-  apiUrl,
-}: GuildRunOptions): GuildMilestone[] {
-  try {
-    return normalizeMilestones(
-      parseGuildJson(
-        runGuild(["milestone", "list", "--json"], { projectId, apiUrl })
-      )
+async function fetchMilestones(
+  runOptions: GuildRunOptions
+): Promise<GuildMilestone[]> {
+  const milestonesByNo = new Map<number, GuildMilestone>();
+  let page = 0;
+
+  while (true) {
+    logProgress(`Fetching milestones page ${page}`);
+    const payload = await runGuildApiGet(
+      "/milestones",
+      { page, size: listPageSize },
+      runOptions
     );
-  } catch (error) {
-    console.warn(
-      `Warning: failed to fetch milestones: ${getErrorMessage(error)}`
+    const pageItems = normalizeMilestones(payload);
+    logProgress(
+      `Fetched ${pageItems.length} milestone record(s) from page ${page}`
     );
-    return [];
+    const newCount = addUniqueMilestones(milestonesByNo, pageItems);
+
+    if (shouldStopPagination(pageItems.length, newCount, "milestones", page)) {
+      break;
+    }
+
+    page += 1;
   }
+
+  return Array.from(milestonesByNo.values());
+}
+
+async function fetchAllTicketSummaries(runOptions: GuildRunOptions) {
+  const ticketsByNo = new Map<number, GuildTicket>();
+  const roots = await fetchTickets(
+    { hasNoParent: true },
+    "root ticket summaries",
+    runOptions
+  );
+
+  for (const ticket of roots) {
+    addTicket(ticketsByNo, ticket);
+  }
+
+  logProgress(`Collected ${roots.length} root ticket summary record(s)`);
+
+  const sampleParentNo = roots
+    .filter((ticket) => getTicketType(ticket) === "IDEA")
+    .map((ticket) => getTicketNo(ticket))
+    .find((no) => Number.isFinite(no));
+
+  if (
+    sampleParentNo !== undefined &&
+    (await isParentNoFilterAvailable(runOptions, sampleParentNo))
+  ) {
+    await fetchTicketTreeSummaries(roots, ticketsByNo, runOptions);
+  } else {
+    logProgress(
+      "parentNo filter unavailable on API; fetching STORY/SUBTASK via type/status shards"
+    );
+    await supplementStoryAndSubtaskSummaries(ticketsByNo, runOptions);
+  }
+
+  const tickets = Array.from(ticketsByNo.values()).sort(compareTickets);
+  logProgress(`Collected ${tickets.length} ticket summary record(s)`);
+
+  return tickets;
+}
+
+async function fetchTicketTreeSummaries(
+  roots: GuildTicket[],
+  ticketsByNo: Map<number, GuildTicket>,
+  runOptions: GuildRunOptions
+) {
+  for (const root of roots) {
+    if (getTicketType(root) !== "IDEA") {
+      continue;
+    }
+
+    const parentNo = getTicketNo(root);
+
+    if (!Number.isFinite(parentNo)) {
+      continue;
+    }
+
+    const stories = await fetchTickets(
+      { parentNo, type: "STORY" },
+      `STORY summaries for IDEA #${parentNo}`,
+      runOptions
+    );
+
+    for (const ticket of stories) {
+      addTicket(ticketsByNo, ticket);
+    }
+  }
+
+  for (const ticket of Array.from(ticketsByNo.values())) {
+    const type = getTicketType(ticket);
+
+    if (type !== "STORY" && type !== "BUG") {
+      continue;
+    }
+
+    const parentNo = getTicketNo(ticket);
+
+    if (!Number.isFinite(parentNo)) {
+      continue;
+    }
+
+    const subtasks = await fetchTickets(
+      { parentNo, type: "SUBTASK" },
+      `SUBTASK summaries for ${type} #${parentNo}`,
+      runOptions
+    );
+
+    for (const subtask of subtasks) {
+      addTicket(ticketsByNo, subtask);
+    }
+  }
+}
+
+async function supplementStoryAndSubtaskSummaries(
+  ticketsByNo: Map<number, GuildTicket>,
+  runOptions: GuildRunOptions
+) {
+  for (const status of storyStatusShards) {
+    const stories = await fetchTickets(
+      { type: "STORY", status },
+      `${status} STORY summaries`,
+      runOptions
+    );
+
+    for (const ticket of stories) {
+      addTicket(ticketsByNo, ticket);
+    }
+  }
+
+  const subtasks = await fetchTickets(
+    { type: "SUBTASK" },
+    "SUBTASK summaries",
+    runOptions
+  );
+
+  for (const ticket of subtasks) {
+    addTicket(ticketsByNo, ticket);
+  }
+}
+
+async function isParentNoFilterAvailable(
+  runOptions: GuildRunOptions,
+  parentNo: number
+) {
+  try {
+    await runGuildApiGet("/tickets", { parentNo, type: "STORY" }, runOptions);
+    return true;
+  } catch (error) {
+    logProgress(
+      `parentNo filter probe failed for IDEA #${parentNo}: ${getErrorMessage(error)}`
+    );
+    return false;
+  }
+}
+
+async function fetchTickets(
+  query: GuildApiQuery,
+  label: string,
+  runOptions: GuildRunOptions
+) {
+  logProgress(`Fetching ${label}`);
+  const payload = await runGuildApiGet("/tickets", query, runOptions);
+  const tickets = normalizeTickets(payload);
+  logProgress(`Fetched ${tickets.length} ticket record(s) for ${label}`);
+
+  return tickets;
+}
+
+function collectMilestoneTickets(
+  milestone: GuildMilestone,
+  allTickets: GuildTicket[],
+  childrenByParent: Map<number, GuildTicket[]>,
+  ticketsByNo: Map<number, GuildTicket>
+) {
+  const milestoneNo = getMilestoneNo(milestone);
+
+  if (!milestoneNo) {
+    return;
+  }
+
+  logProgress(`Collecting milestone #${milestoneNo}`);
+  const roots = allTickets.filter(
+    (ticket) =>
+      !getParentNo(ticket) &&
+      ["IDEA", "BUG"].includes(getTicketType(ticket)) &&
+      ticketMatchesMilestone(ticket, milestone)
+  );
+  logProgress(
+    `Found ${roots.length} root ticket(s) for milestone #${milestoneNo}`
+  );
+
+  for (const root of roots) {
+    collectTicketTree(root, ticketsByNo, childrenByParent);
+  }
+}
+
+function collectUnmilestonedTickets(
+  allTickets: GuildTicket[],
+  allTicketsByNo: Map<number, GuildTicket>,
+  childrenByParent: Map<number, GuildTicket[]>,
+  ticketsByNo: Map<number, GuildTicket>
+) {
+  logProgress("Collecting unmilestoned tickets");
+  const roots = allTickets.filter(
+    (ticket) =>
+      !getParentNo(ticket) &&
+      ["IDEA", "BUG"].includes(getTicketType(ticket)) &&
+      !getTicketMilestoneId(ticket)
+  );
+  logProgress(`Found ${roots.length} unmilestoned root ticket(s)`);
+
+  for (const root of roots) {
+    collectTicketTree(root, ticketsByNo, childrenByParent);
+  }
+
+  const orphanCandidates = allTickets.filter((ticket) =>
+    ["STORY", "SUBTASK"].includes(getTicketType(ticket))
+  );
+
+  for (const orphan of orphanCandidates) {
+    const no = getTicketNo(orphan);
+    const parentNo = getParentNo(orphan);
+
+    if (
+      !Number.isFinite(no) ||
+      ticketsByNo.has(no) ||
+      getTicketMilestoneId(orphan)
+    ) {
+      continue;
+    }
+
+    if (parentNo && allTicketsByNo.has(parentNo)) {
+      continue;
+    }
+
+    addTicket(ticketsByNo, orphan);
+    collectTicketTree(orphan, ticketsByNo, childrenByParent);
+  }
+}
+
+function collectTicketTree(
+  ticket: GuildTicket,
+  ticketsByNo: Map<number, GuildTicket>,
+  childrenByParent: Map<number, GuildTicket[]>
+) {
+  const parentNo = getTicketNo(ticket);
+  const parentType = getTicketType(ticket);
+  addTicket(ticketsByNo, ticket);
+
+  const childTypes =
+    parentType === "IDEA"
+      ? ["STORY"]
+      : parentType === "STORY" || parentType === "BUG"
+        ? ["SUBTASK"]
+        : [];
+
+  if (!Number.isFinite(parentNo) || childTypes.length === 0) {
+    return;
+  }
+
+  for (const child of childrenByParent.get(parentNo) || []) {
+    if (!childTypes.includes(getTicketType(child))) {
+      continue;
+    }
+
+    collectTicketTree(child, ticketsByNo, childrenByParent);
+  }
+}
+
+function addUniqueMilestones(
+  milestonesByNo: Map<number, GuildMilestone>,
+  pageItems: GuildMilestone[]
+) {
+  let newCount = 0;
+
+  for (const milestone of pageItems) {
+    const no = getMilestoneNo(milestone);
+
+    if (!Number.isFinite(no) || milestonesByNo.has(no)) {
+      continue;
+    }
+
+    milestonesByNo.set(no, milestone);
+    newCount += 1;
+  }
+
+  return newCount;
+}
+
+function shouldStopPagination(
+  pageSize: number,
+  newCount: number,
+  label: string,
+  page: number
+) {
+  if (pageSize === 0) {
+    return true;
+  }
+
+  if (newCount === 0) {
+    logProgress(
+      `Stopping ${label} pagination: API returned ${pageSize} duplicate record(s) on page ${page}`
+    );
+    return true;
+  }
+
+  if (pageSize < listPageSize) {
+    return true;
+  }
+
+  return false;
+}
+
+async function fetchTicketDetails(
+  summaries: GuildTicket[],
+  runOptions: GuildRunOptions
+) {
+  const details: GuildTicket[] = [];
+
+  logProgress(`Fetching details for ${summaries.length} ticket candidate(s)`);
+  for (const [index, summary] of summaries.entries()) {
+    const no = getTicketNo(summary);
+    const progressPrefix = `[${index + 1}/${summaries.length}]`;
+
+    if (!Number.isFinite(no)) {
+      logProgress(`${progressPrefix} Keeping ticket without no from summary`);
+      details.push(summary);
+      continue;
+    }
+
+    try {
+      logProgress(`${progressPrefix} Fetching ticket #${no}`);
+      const detail = normalizeTicket(
+        await runGuildApiGet(`/tickets/${no}`, {}, runOptions)
+      );
+      details.push(detail || summary);
+    } catch (error) {
+      logProgress(
+        `${progressPrefix} Failed to fetch ticket #${no}: ${getErrorMessage(error)}`
+      );
+      details.push({
+        ...summary,
+        syncWarning: `Failed to fetch ticket detail: ${getErrorMessage(error)}`,
+      });
+    }
+  }
+
+  return details;
+}
+
+function addTicket(ticketsByNo: Map<number, GuildTicket>, ticket: GuildTicket) {
+  const no = getTicketNo(ticket);
+
+  if (!Number.isFinite(no)) {
+    return;
+  }
+
+  ticketsByNo.set(no, {
+    ...ticketsByNo.get(no),
+    ...ticket,
+  });
+}
+
+function buildChildrenByParent(tickets: GuildTicket[]) {
+  const childrenByParent = new Map<number, GuildTicket[]>();
+
+  for (const ticket of tickets) {
+    const parentNo = getParentNo(ticket);
+
+    if (!parentNo) {
+      continue;
+    }
+
+    const children = childrenByParent.get(parentNo) || [];
+    children.push(ticket);
+    childrenByParent.set(parentNo, children);
+  }
+
+  return childrenByParent;
+}
+
+function ticketMatchesMilestone(
+  ticket: GuildTicket,
+  milestone: GuildMilestone
+) {
+  const ticketMilestoneId = getTicketMilestoneId(ticket);
+  const milestoneNo = getMilestoneNo(milestone);
+
+  if (ticketMilestoneId && ticketMilestoneId === milestone.id) {
+    return true;
+  }
+
+  return getMilestoneNo(getMilestone(ticket)) === milestoneNo;
+}
+
+function getTicketMilestoneId(ticket: GuildRecord) {
+  const milestoneId = getField(ticket, ["milestoneId", "milestone_id"]);
+  return typeof milestoneId === "string" ? milestoneId : undefined;
+}
+
+async function runGuildApiGet(
+  apiPath: string,
+  query: GuildApiQuery,
+  { projectId, apiUrl }: GuildRunOptions
+) {
+  const credentials = await readCredentials();
+  const resolvedApiUrl =
+    apiUrl ||
+    credentials.apiUrl ||
+    process.env.GUILD_API_URL ||
+    defaultGuildApiUrl;
+
+  if (!credentials.apiKey) {
+    throw new Error("Not logged in: run guild auth login first.");
+  }
+
+  const requestUrl = guildApiUrl(resolvedApiUrl, projectId, apiPath, query);
+
+  try {
+    const response = await fetch(requestUrl, {
+      headers: {
+        "content-type": "application/json",
+        "x-api-key": credentials.apiKey,
+      },
+      signal: AbortSignal.timeout(guildRequestTimeoutMs),
+    });
+    const text = await response.text();
+    const data = text ? parseGuildApiJson(text, requestUrl) : null;
+
+    if (!response.ok) {
+      const errorPayload = isRecord(data) ? data : {};
+      const code = errorPayload.code || `HTTP_${response.status}`;
+      const message = errorPayload.message || response.statusText;
+
+      throw new Error(`${message} (${code}) while GET ${requestUrl}`);
+    }
+
+    return data;
+  } catch (error) {
+    if (isTimeoutError(error)) {
+      throw new Error(
+        `Guild API request timed out after ${guildRequestTimeoutMs}ms while GET ${requestUrl}`
+      );
+    }
+
+    throw error;
+  }
+}
+
+async function readCredentials(): Promise<GuildCredentials> {
+  if (!existsSync(credentialsPath)) {
+    return {};
+  }
+
+  const content = await readFile(credentialsPath, "utf8");
+  return JSON.parse(content) as GuildCredentials;
+}
+
+function guildApiUrl(
+  apiUrl: string,
+  projectId: string,
+  apiPath: string,
+  query: GuildApiQuery
+) {
+  const searchParams = new URLSearchParams();
+
+  for (const [key, value] of Object.entries(query)) {
+    if (value !== undefined) {
+      searchParams.set(key, String(value));
+    }
+  }
+
+  const queryString = searchParams.toString();
+  const url = `${apiUrl.replace(
+    trailingSlashPattern,
+    ""
+  )}/projects/${projectId}${apiPath}`;
+
+  return queryString ? `${url}?${queryString}` : url;
+}
+
+function parseGuildApiJson(text: string, requestUrl: string) {
+  try {
+    return JSON.parse(text) as unknown;
+  } catch {
+    throw new Error(`Guild API did not return JSON while GET ${requestUrl}`);
+  }
+}
+
+function isTimeoutError(error: unknown) {
+  return (
+    error instanceof Error &&
+    (error.name === "AbortError" || error.name === "TimeoutError")
+  );
 }
 
 function enrichTickets(
@@ -149,15 +774,26 @@ function enrichTickets(
   milestones: GuildMilestone[]
 ): GuildTicket[] {
   const ticketsById = new Map(tickets.map((ticket) => [ticket.id, ticket]));
+  const ticketsByNo = new Map(
+    tickets.map((ticket) => [getTicketNo(ticket), ticket])
+  );
   const milestonesById = new Map(
     milestones.map((milestone) => [milestone.id, milestone])
   );
 
   return tickets.map((ticket) => {
+    const parentNo = getParentNo(ticket);
     const parent = ticket.parentId
       ? ticketsById.get(ticket.parentId)
-      : undefined;
-    const milestone = resolveMilestone(ticket, ticketsById, milestonesById);
+      : parentNo === undefined
+        ? undefined
+        : ticketsByNo.get(parentNo);
+    const milestone = resolveMilestone(
+      ticket,
+      ticketsById,
+      ticketsByNo,
+      milestonesById
+    );
 
     return {
       ...ticket,
@@ -171,6 +807,7 @@ function enrichTickets(
 function resolveMilestone(
   ticket: GuildTicket,
   ticketsById: Map<string | undefined, GuildTicket>,
+  ticketsByNo: Map<number, GuildTicket>,
   milestonesById: Map<string | undefined, GuildMilestone>,
   seen = new Set<string>()
 ): GuildMilestone | undefined {
@@ -182,155 +819,32 @@ function resolveMilestone(
     return milestonesById.get(ticket.milestoneId);
   }
 
-  if (!ticket.parentId || seen.has(ticket.parentId)) {
+  const parentId = ticket.parentId;
+  const parentNo = getParentNo(ticket);
+  const seenKey = parentId || (parentNo ? `no:${parentNo}` : undefined);
+
+  if (!seenKey || seen.has(seenKey)) {
     return;
   }
 
-  seen.add(ticket.parentId);
-  const parent = ticketsById.get(ticket.parentId);
+  seen.add(seenKey);
+  const parent = parentId
+    ? ticketsById.get(parentId)
+    : parentNo === undefined
+      ? undefined
+      : ticketsByNo.get(parentNo);
 
   if (!parent) {
     return;
   }
 
-  return resolveMilestone(parent, ticketsById, milestonesById, seen);
-}
-
-function refreshParentIdeaMilestones(
-  tickets: GuildTicket[],
-  runOptions: GuildRunOptions
-) {
-  const ticketsByNo = new Map(
-    tickets.map((ticket) => [getTicketNo(ticket), ticket])
+  return resolveMilestone(
+    parent,
+    ticketsById,
+    ticketsByNo,
+    milestonesById,
+    seen
   );
-  const refreshedParentNos = new Set<number>();
-
-  for (const ticket of tickets) {
-    const parentNo = getParentNo(ticket);
-
-    if (!parentNo || hasDirectMilestone(ticket)) {
-      continue;
-    }
-
-    const parent = ticketsByNo.get(parentNo);
-
-    if (!parent || getTicketType(parent) !== "IDEA") {
-      continue;
-    }
-
-    const milestoneNo = getMilestoneNo(getMilestone(parent));
-
-    if (!milestoneNo || refreshedParentNos.has(parentNo)) {
-      continue;
-    }
-
-    runGuild(
-      [
-        "ticket",
-        "set-milestone",
-        "--no",
-        String(parentNo),
-        "--milestone-no",
-        String(milestoneNo),
-      ],
-      runOptions
-    );
-    refreshedParentNos.add(parentNo);
-  }
-
-  if (refreshedParentNos.size > 0) {
-    console.log(
-      `Refreshed milestone inheritance for ${refreshedParentNos.size} parent IDEA ticket(s).`
-    );
-  }
-
-  return refreshedParentNos.size;
-}
-
-function runGuild(
-  args: string[],
-  { projectId, apiUrl }: GuildRunOptions
-): string {
-  const globalArgs = ["--project-id", projectId];
-
-  if (apiUrl) {
-    globalArgs.push("--api-url", apiUrl);
-  }
-
-  const attempts = [
-    [...globalArgs, ...args],
-    [...args, ...globalArgs],
-  ];
-  const commands = getGuildCommands();
-  const errors: string[] = [];
-
-  for (const command of commands) {
-    for (const attemptArgs of attempts) {
-      const result = spawnSync(command.cmd, [...command.args, ...attemptArgs], {
-        encoding: "utf8",
-        env: process.env,
-      });
-      const spawnError = result.error as NodeJS.ErrnoException | undefined;
-
-      if (result.status === 0) {
-        return result.stdout;
-      }
-
-      errors.push(
-        [
-          `${command.cmd} ${[...command.args, ...attemptArgs].join(" ")}`,
-          result.stderr?.trim(),
-          result.stdout?.trim(),
-          spawnError?.message,
-        ]
-          .filter(Boolean)
-          .join("\n")
-      );
-
-      if (spawnError?.code === "ENOENT") {
-        break;
-      }
-    }
-  }
-
-  throw new Error(errors.join("\n\n"));
-}
-
-function getGuildCommands(): GuildCommand[] {
-  if (process.env.GUILD_BIN) {
-    return [{ cmd: process.env.GUILD_BIN, args: [] }];
-  }
-
-  return [
-    { cmd: "guild", args: [] },
-    { cmd: "npx", args: ["-y", "@adventurer-tech/guild-cli"] },
-  ];
-}
-
-function parseGuildJson(stdout: string): unknown {
-  const trimmed = stdout.trim();
-
-  if (!trimmed) {
-    throw new Error("Guild CLI returned empty output.");
-  }
-
-  try {
-    return JSON.parse(trimmed) as unknown;
-  } catch {
-    const objectStart = trimmed.indexOf("{");
-    const objectEnd = trimmed.lastIndexOf("}");
-    const arrayStart = trimmed.indexOf("[");
-    const arrayEnd = trimmed.lastIndexOf("]");
-    const starts = [objectStart, arrayStart].filter((index) => index >= 0);
-
-    if (starts.length === 0) {
-      throw new Error(`Guild CLI did not return JSON: ${trimmed}`);
-    }
-
-    const start = Math.min(...starts);
-    const end = start === arrayStart ? arrayEnd : objectEnd;
-    return JSON.parse(trimmed.slice(start, end + 1)) as unknown;
-  }
 }
 
 function normalizeTickets(payload: unknown): GuildTicket[] {
@@ -426,6 +940,34 @@ async function resetGeneratedTree() {
   await mkdir(unmilestonedDir, { recursive: true });
 }
 
+async function resetScopedTree(
+  milestoneNo: number,
+  milestones: GuildMilestone[]
+) {
+  if (milestoneNo === -1) {
+    if (existsSync(unmilestonedDir)) {
+      rmSync(unmilestonedDir, { force: true, recursive: true });
+    }
+    await mkdir(unmilestonedDir, { recursive: true });
+    return;
+  }
+
+  const milestone = milestones.find(
+    (item) => getMilestoneNo(item) === milestoneNo
+  );
+
+  if (!milestone) {
+    throw new Error(`Milestone #${milestoneNo} was not found.`);
+  }
+
+  const milestoneDir = path.join(milestonesDir, milestoneDirName(milestone));
+
+  if (existsSync(milestoneDir)) {
+    rmSync(milestoneDir, { force: true, recursive: true });
+  }
+  await mkdir(milestonesDir, { recursive: true });
+}
+
 async function writeTicketTree(tickets: GuildTicket[]) {
   const childrenByParent = new Map<number, GuildTicket[]>();
 
@@ -443,7 +985,10 @@ async function writeTicketTree(tickets: GuildTicket[]) {
 
   const roots = tickets.filter((ticket) => !getParentNo(ticket));
 
-  for (const root of roots) {
+  for (const [index, root] of roots.entries()) {
+    logProgress(
+      `[${index + 1}/${roots.length}] Writing ${getTicketType(root) || "ticket"} #${getTicketNo(root)}`
+    );
     const type = getTicketType(root);
 
     if (type === "IDEA") {
@@ -576,6 +1121,8 @@ function renderTicketMarkdown(ticket: GuildTicket) {
     no: getTicketNo(ticket),
     type: getTicketType(ticket),
     title: getTicketTitle(ticket),
+    assigneeId: getField(ticket, ["assigneeId", "assignee_id"]),
+    ownerId: getField(ticket, ["ownerId", "owner_id"]),
     status: getField(ticket, ["status", "state"]),
     stage: getField(ticket, ["stage", "lane"]),
     level: getField(ticket, ["level", "priority"]),
@@ -673,10 +1220,6 @@ function getMilestone(ticket: GuildRecord): GuildMilestone | undefined {
   return isRecord(milestone) ? (milestone as GuildMilestone) : undefined;
 }
 
-function hasDirectMilestone(ticket: GuildTicket) {
-  return Boolean(ticket.milestoneId);
-}
-
 function getMilestoneNo(milestone: GuildMilestone | undefined) {
   if (!milestone) {
     return;
@@ -746,6 +1289,10 @@ function isDefined<T>(value: T | undefined): value is T {
 
 function getErrorMessage(error: unknown) {
   return error instanceof Error ? error.message : String(error);
+}
+
+function logProgress(message: string) {
+  console.error(`[guild:pull] ${message}`);
 }
 
 main().catch((error: unknown) => {

@@ -2,13 +2,15 @@
 no: 3
 type: "STORY"
 title: "CI Runner 通过 API 动态增减应用配置"
-status: "OPEN"
+assigneeId: "vO8U-ND0rKAuZFfTd5ySJ"
+ownerId: "LKfhIpbHvTEm8oczF5SSq"
+status: "CLOSED"
 level: 2
 milestone: "改进增强 v1.2"
 milestoneNo: 1
 parentNo: 1
 createdAt: "2026-06-25T02:26:28.184Z"
-updatedAt: "2026-07-02T03:06:49.147Z"
+updatedAt: "2026-07-19T03:28:58.439Z"
 ---
 
 # CI Runner 通过 API 动态增减应用配置

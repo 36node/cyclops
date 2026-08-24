@@ -2,6 +2,7 @@
 no: 17
 type: "STORY"
 title: "将 Cyclops Helm Chart 从 cluster 剥离并独立发布"
+ownerId: "LKfhIpbHvTEm8oczF5SSq"
 status: "OPEN"
 level: 1
 milestone: "改进增强 v1.2"

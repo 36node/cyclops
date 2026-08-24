@@ -3,11 +3,17 @@
 import { spawnSync } from "node:child_process";
 import { existsSync } from "node:fs";
 import { readFile } from "node:fs/promises";
+import { homedir } from "node:os";
 import path from "node:path";
 import process from "node:process";
 
 type GuildConfig = {
   projectId?: string;
+  apiUrl?: string;
+};
+
+type GuildCredentials = {
+  apiKey?: string;
   apiUrl?: string;
 };
 
@@ -22,9 +28,12 @@ type GuildRunOptions = {
 };
 
 type ParsedTicket = {
+  assigneeId?: string;
   body: string;
+  level?: number;
   milestoneNo?: number;
   no?: number;
+  ownerId?: string;
   parentNo?: number;
   title: string;
   type: string;
@@ -38,9 +47,17 @@ type CliOptions = {
 
 const repoRoot = process.cwd();
 const configPath = path.join(repoRoot, ".guild", "config.json");
+const credentialsPath = path.join(
+  homedir(),
+  ".config",
+  "guild",
+  "credentials.json"
+);
+const defaultGuildApiUrl = "https://api.adventurer-next.36node.com";
 const frontmatterPattern = /^---\n([\s\S]*?)\n---\n\n?([\s\S]*)$/;
 const numberPattern = /^-?\d+(\.\d+)?$/;
 const leadingNewlinesPattern = /^\n+/;
+const trailingSlashPattern = /\/$/;
 const rootTicketTypes = new Set(["IDEA", "BUG"]);
 const childTicketTypes = new Set(["STORY", "SUBTASK"]);
 const supportedTicketTypes = new Set([...rootTicketTypes, ...childTicketTypes]);
@@ -69,11 +86,15 @@ async function main() {
   validateTicket(ticket);
 
   const result = ticket.no
-    ? updateTicket(ticket, { projectId, apiUrl })
-    : createTicket(ticket, { projectId, apiUrl });
+    ? await updateTicket(ticket, { projectId, apiUrl })
+    : await createTicket(ticket, { projectId, apiUrl });
 
   if (rootTicketTypes.has(ticket.type) && ticket.milestoneNo) {
     setMilestone(result.no, ticket.milestoneNo, { projectId, apiUrl });
+  }
+
+  if (ticket.level !== undefined) {
+    setLevel(result.no, ticket.level, { projectId, apiUrl });
   }
 
   console.log(
@@ -91,6 +112,11 @@ function parseArgs(args: string[]): CliOptions {
     if (arg === "--help" || arg === "-h") {
       printUsage();
       process.exit(0);
+    }
+
+    if (arg === "--") {
+      index += 1;
+      continue;
     }
 
     if (arg === "--project-id") {
@@ -138,9 +164,10 @@ function printUsage() {
 
 Behavior:
   - If frontmatter has no: update that remote ticket.
-  - If frontmatter omits no: create a new ticket.
+  - If frontmatter omits no, or no is "draft": create a new ticket.
   - STORY and SUBTASK creation require parentNo.
-  - IDEA and BUG creation can use milestoneNo.`);
+  - IDEA and BUG creation can use milestoneNo.
+  - If frontmatter has level: set it after create/update.`);
 }
 
 async function readConfig(): Promise<GuildConfig> {
@@ -160,9 +187,12 @@ async function readTicketFile(filePath: string): Promise<ParsedTicket> {
   const type = getRequiredString(metadata, "type", absolutePath).toUpperCase();
 
   return {
+    assigneeId: getOptionalString(metadata, "assigneeId"),
     body: stripGeneratedTitle(body, title),
+    level: getOptionalNumber(metadata, "level"),
     milestoneNo: getOptionalNumber(metadata, "milestoneNo"),
     no: getOptionalNumber(metadata, "no"),
+    ownerId: getOptionalString(metadata, "ownerId"),
     parentNo: getOptionalNumber(metadata, "parentNo"),
     title,
     type,
@@ -249,6 +279,14 @@ function getOptionalNumber(metadata: Record<string, unknown>, key: string) {
     return;
   }
 
+  if (
+    key === "no" &&
+    typeof value === "string" &&
+    value.toLowerCase() === "draft"
+  ) {
+    return;
+  }
+
   const numberValue = Number(value);
 
   if (!Number.isFinite(numberValue)) {
@@ -256,6 +294,20 @@ function getOptionalNumber(metadata: Record<string, unknown>, key: string) {
   }
 
   return numberValue;
+}
+
+function getOptionalString(metadata: Record<string, unknown>, key: string) {
+  const value = metadata[key];
+
+  if (value === undefined || value === null || value === "") {
+    return;
+  }
+
+  if (typeof value !== "string") {
+    throw new Error(`Frontmatter field ${key} must be a string`);
+  }
+
+  return value;
 }
 
 function stripGeneratedTitle(body: string, title: string) {
@@ -297,44 +349,41 @@ function validateTicket(ticket: ParsedTicket) {
   }
 }
 
-function createTicket(ticket: ParsedTicket, options: GuildRunOptions) {
-  const args = [
-    "ticket",
-    "create",
-    "--type",
-    ticket.type,
-    "--title",
-    ticket.title,
-    "--content",
-    ticket.body,
-  ];
-
-  if (ticket.parentNo) {
-    args.push("--parent-no", String(ticket.parentNo));
-  }
-
-  if (rootTicketTypes.has(ticket.type) && ticket.milestoneNo) {
-    args.push("--milestone-no", String(ticket.milestoneNo));
-  }
-
-  return parseGuildTicket(runGuild(args, options));
+async function createTicket(ticket: ParsedTicket, options: GuildRunOptions) {
+  return parseGuildTicket(
+    await runGuildApi("POST", "/tickets", buildTicketPayload(ticket), options)
+  );
 }
 
-function updateTicket(ticket: ParsedTicket, options: GuildRunOptions) {
+async function updateTicket(ticket: ParsedTicket, options: GuildRunOptions) {
   return parseGuildTicket(
-    runGuild(
-      [
-        "ticket",
-        "update",
-        "--no",
-        String(ticket.no),
-        "--title",
-        ticket.title,
-        "--content",
-        ticket.body,
-      ],
+    await runGuildApi(
+      "PATCH",
+      `/tickets/${ticket.no}`,
+      buildTicketPayload(ticket),
       options
     )
+  );
+}
+
+function buildTicketPayload(ticket: ParsedTicket) {
+  return removeUndefinedFields({
+    type: ticket.no ? undefined : ticket.type,
+    title: ticket.title,
+    content: ticket.body,
+    parentNo: ticket.no ? undefined : ticket.parentNo,
+    milestoneNo:
+      ticket.no || !rootTicketTypes.has(ticket.type)
+        ? undefined
+        : ticket.milestoneNo,
+    assigneeId: ticket.assigneeId,
+    ownerId: ticket.ownerId,
+  });
+}
+
+function removeUndefinedFields<T extends Record<string, unknown>>(value: T) {
+  return Object.fromEntries(
+    Object.entries(value).filter(([, entryValue]) => entryValue !== undefined)
   );
 }
 
@@ -354,6 +403,67 @@ function setMilestone(
     ],
     options
   );
+}
+
+function setLevel(ticketNo: number, level: number, options: GuildRunOptions) {
+  runGuild(
+    ["ticket", "set-level", "--no", String(ticketNo), "--level", String(level)],
+    options
+  );
+}
+
+async function runGuildApi(
+  method: "POST" | "PATCH",
+  apiPath: string,
+  payload: Record<string, unknown>,
+  { projectId, apiUrl }: GuildRunOptions
+) {
+  const credentials = await readCredentials();
+  const resolvedApiUrl =
+    apiUrl ||
+    credentials.apiUrl ||
+    process.env.GUILD_API_URL ||
+    defaultGuildApiUrl;
+
+  if (!credentials.apiKey) {
+    throw new Error("Not logged in: run guild auth login first.");
+  }
+
+  const response = await fetch(
+    `${resolvedApiUrl.replace(
+      trailingSlashPattern,
+      ""
+    )}/projects/${projectId}${apiPath}`,
+    {
+      method,
+      headers: {
+        "content-type": "application/json",
+        "x-api-key": credentials.apiKey,
+      },
+      body: JSON.stringify(payload),
+    }
+  );
+  const text = await response.text();
+  const data = text ? JSON.parse(text) : null;
+
+  if (!response.ok) {
+    const errorPayload = isRecord(data) ? data : {};
+    const code = errorPayload.code || `HTTP_${response.status}`;
+    const message = errorPayload.message || response.statusText;
+
+    throw new Error(`${message} (${code})`);
+  }
+
+  return data;
+}
+
+async function readCredentials(): Promise<GuildCredentials> {
+  if (!existsSync(credentialsPath)) {
+    return {};
+  }
+
+  const content = await readFile(credentialsPath, "utf8");
+  return JSON.parse(content) as GuildCredentials;
 }
 
 function runGuild(args: string[], { projectId, apiUrl }: GuildRunOptions) {
@@ -413,27 +523,32 @@ function getGuildCommands(): GuildCommand[] {
   ];
 }
 
-function parseGuildTicket(stdout: string) {
-  const payload = JSON.parse(stdout.trim()) as unknown;
+function parseGuildTicket(payload: unknown) {
+  const data =
+    isRecord(payload) && "data" in payload && isRecord(payload.data)
+      ? payload.data
+      : payload;
 
-  if (
-    typeof payload !== "object" ||
-    payload === null ||
-    !("data" in payload) ||
-    typeof payload.data !== "object" ||
-    payload.data === null
-  ) {
-    throw new Error(`Guild CLI returned unexpected output: ${stdout}`);
+  if (typeof data !== "object" || data === null) {
+    throw new Error(
+      `Guild API returned unexpected output: ${JSON.stringify(payload)}`
+    );
   }
 
-  const data = payload.data as { no?: unknown; title?: unknown };
-  const no = Number(data.no);
+  const ticket = data as { no?: unknown; title?: unknown };
+  const no = Number(ticket.no);
 
-  if (!Number.isFinite(no) || typeof data.title !== "string") {
-    throw new Error(`Guild ticket output is missing no or title: ${stdout}`);
+  if (!Number.isFinite(no) || typeof ticket.title !== "string") {
+    throw new Error(
+      `Guild ticket output is missing no or title: ${JSON.stringify(payload)}`
+    );
   }
 
-  return { no, title: data.title };
+  return { no, title: ticket.title };
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null;
 }
 
 main().catch((error: unknown) => {

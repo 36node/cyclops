@@ -2,6 +2,7 @@
 no: 8
 type: "IDEA"
 title: "All in one容器镜像/一键启动"
+ownerId: "LKfhIpbHvTEm8oczF5SSq"
 status: "OPEN"
 milestone: "改进增强 v1.2"
 milestoneNo: 1

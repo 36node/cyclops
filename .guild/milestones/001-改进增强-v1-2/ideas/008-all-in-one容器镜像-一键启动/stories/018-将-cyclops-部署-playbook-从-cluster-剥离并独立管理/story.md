@@ -2,6 +2,7 @@
 no: 18
 type: "STORY"
 title: "将 Cyclops 部署 Playbook 从 cluster 剥离并独立管理"
+ownerId: "LKfhIpbHvTEm8oczF5SSq"
 status: "OPEN"
 level: 1
 milestone: "改进增强 v1.2"
