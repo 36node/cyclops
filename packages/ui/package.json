@@ -73,7 +73,7 @@
     "@types/react": "^19.2.9",
     "@types/react-dom": "19.2.3",
     "next": "16.2.3",
-    "postcss": "^8.5.10",
+    "postcss": "^8.5.23",
     "react-dom": "19.2.3",
     "storybook": "^10.3.5",
     "tailwindcss": "^4.1.18",
