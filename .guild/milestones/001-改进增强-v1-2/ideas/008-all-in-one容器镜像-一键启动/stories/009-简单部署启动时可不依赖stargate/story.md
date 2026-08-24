@@ -2,13 +2,15 @@
 no: 9
 type: "STORY"
 title: "简单部署启动时可不依赖stargate"
-status: "OPEN"
+assigneeId: "vO8U-ND0rKAuZFfTd5ySJ"
+ownerId: "LKfhIpbHvTEm8oczF5SSq"
+status: "CLOSED"
 level: 1
 milestone: "改进增强 v1.2"
 milestoneNo: 1
 parentNo: 8
 createdAt: "2026-06-25T08:11:03.148Z"
-updatedAt: "2026-07-06T07:33:17.227Z"
+updatedAt: "2026-07-19T03:28:58.483Z"
 ---
 
 # 简单部署启动时可不依赖stargate

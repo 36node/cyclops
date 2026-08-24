@@ -2,13 +2,15 @@
 no: 13
 type: "STORY"
 title: "展示镜像推送实时日志"
-status: "OPEN"
+assigneeId: "tLK33FuRiic3wb2YtkFuR"
+ownerId: "LKfhIpbHvTEm8oczF5SSq"
+status: "CLOSED"
 level: 1
 milestone: "改进增强 v1.2"
 milestoneNo: 1
 parentNo: 6
 createdAt: "2026-06-30T02:49:24.625Z"
-updatedAt: "2026-07-06T08:08:58.251Z"
+updatedAt: "2026-07-19T03:28:58.512Z"
 ---
 
 # 展示镜像推送实时日志

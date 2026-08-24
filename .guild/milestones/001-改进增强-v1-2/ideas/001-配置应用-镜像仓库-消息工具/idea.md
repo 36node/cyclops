@@ -2,6 +2,7 @@
 no: 1
 type: "IDEA"
 title: "配置应用、镜像仓库、消息工具"
+ownerId: "LKfhIpbHvTEm8oczF5SSq"
 status: "OPEN"
 milestone: "改进增强 v1.2"
 milestoneNo: 1

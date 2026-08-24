@@ -2,6 +2,7 @@
 no: 11
 type: "STORY"
 title: "可以查询cyclops自身产生的日志"
+ownerId: "LKfhIpbHvTEm8oczF5SSq"
 status: "OPEN"
 milestone: "改进增强 v1.2"
 milestoneNo: 1

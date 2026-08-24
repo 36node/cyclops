@@ -2,6 +2,7 @@
 no: 5
 type: "STORY"
 title: "[draft]通过界面动态维护消息流工具配置"
+ownerId: "LKfhIpbHvTEm8oczF5SSq"
 status: "OPEN"
 milestone: "改进增强 v1.2"
 milestoneNo: 1

@@ -2,13 +2,15 @@
 no: 14
 type: "STORY"
 title: "应用页面提供操作日志入口"
-status: "OPEN"
+assigneeId: "F8AQBjRuUEGgFck2_tMfP"
+ownerId: "LKfhIpbHvTEm8oczF5SSq"
+status: "CLOSED"
 level: 1
 milestone: "改进增强 v1.2"
 milestoneNo: 1
 parentNo: 6
 createdAt: "2026-06-30T02:49:24.840Z"
-updatedAt: "2026-07-06T08:09:46.830Z"
+updatedAt: "2026-07-19T03:28:58.527Z"
 ---
 
 # 应用页面提供操作日志入口

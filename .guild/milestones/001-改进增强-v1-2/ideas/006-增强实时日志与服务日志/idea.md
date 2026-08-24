@@ -2,6 +2,7 @@
 no: 6
 type: "IDEA"
 title: "增强实时日志与服务日志"
+ownerId: "LKfhIpbHvTEm8oczF5SSq"
 status: "OPEN"
 milestone: "改进增强 v1.2"
 milestoneNo: 1

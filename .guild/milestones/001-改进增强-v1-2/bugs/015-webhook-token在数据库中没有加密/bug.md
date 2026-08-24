@@ -2,12 +2,14 @@
 no: 15
 type: "BUG"
 title: "webhook token在数据库中没有加密"
-status: "OPEN"
+assigneeId: "vO8U-ND0rKAuZFfTd5ySJ"
+ownerId: "LKfhIpbHvTEm8oczF5SSq"
+status: "CLOSED"
 level: 1
 milestone: "改进增强 v1.2"
 milestoneNo: 1
 createdAt: "2026-07-01T01:30:12.848Z"
-updatedAt: "2026-07-03T03:52:46.602Z"
+updatedAt: "2026-07-19T03:28:58.541Z"
 ---
 
 # webhook token在数据库中没有加密
