@@ -21,13 +21,7 @@ export const env = createEnv({
       .default("dev-only-webhook-token-encryption-key-do-not-use-in-prod"),
     HARBOR_ENDPOINT: z.url().default("https://harbor.36node.com/api/v2.0"),
     HARBOR_HOST: z.string().default("harbor.36node.com"),
-    HARBOR_USERNAME: z
-      .string()
-      .regex(/^robot\$.+$/, {
-        message:
-          'HARBOR_USERNAME must be a Harbor robot username like "robot$name".',
-      })
-      .default("robot$example"),
+    HARBOR_USERNAME: z.string().min(1).default("robot$example"),
     HARBOR_PASSWORD: z.string().optional(),
     KUBERNETES_CONTEXT: z.string().optional(),
     KUBERNETES_KUBECONFIG_PATH: z

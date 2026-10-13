@@ -276,7 +276,7 @@ ENTRYPOINT ["node", "dist/index.js"]
 | ----------------- | ------------------------- | ----------------- |
 | `SHARE_PATH`      | `/var/lib/cyclops/shared` | 镜像文件共享目录  |
 | `HARBOR_HOST`     | `""`                      | Harbor 注册表地址 |
-| `HARBOR_USERNAME` | `""`                      | Harbor 登录用户名，需符合 `robot$...` 格式 |
+| `HARBOR_USERNAME` | `""`                      | Harbor 登录用户名，支持普通账号和 robot 账号 |
 | `HARBOR_PASSWORD` | `""`                      | Harbor 登录密码   |
 
 ---

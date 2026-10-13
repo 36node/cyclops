@@ -255,9 +255,8 @@ Admin 的 `dev` / `build` / `build:ci` / `start` 脚本会设置
 `__NEXT_PROCESSED_ENV=true`，并用 `dotenv/config` 显式加载 `.env`，避免跳过
 Next.js 内置 env 处理后丢失 `HARBOR_USERNAME` 等服务端变量，同时禁用 Next.js
 内置的 env expansion。
-`HARBOR_USERNAME` 必须符合 `robot$...` 格式；这个校验是
-有意保留的，如果 `__NEXT_PROCESSED_ENV` workaround 失效，Next.js env expansion
-可能把 `$...` 当作变量展开，导致 Admin 启动时报出格式错误，便于尽早发现配置加载问题。
+`HARBOR_USERNAME` 支持普通账号和 robot 账号，配置值不能为空。
+禁用 env expansion 可避免 robot 用户名中的 `$...` 被当作变量展开。
 
 也可以指定输出目录：
 
