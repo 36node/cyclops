@@ -9,7 +9,7 @@ Runner consumes BullMQ tasks and executes long-running operations such as image 
 Runtime configuration:
 
 ```env
-HARBOR_HOST=harbor.36node.com
+HARBOR_HOST=harbor-sh.haivivi.cn
 HARBOR_USERNAME=robot$cyclops-test-deployer
 HARBOR_PASSWORD=...
 CYCLOPS_CONTAINER_REGISTRY_CONFIG_PATH=data/container-registry.config.json

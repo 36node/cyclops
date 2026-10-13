@@ -14,8 +14,8 @@ redis:
   embedded: true
 
 harbor:
-  endpoint: https://harbor.36node.com/api/v2.0
-  host: harbor.36node.com
+  endpoint: https://harbor-sh.haivivi.cn/api/v2.0
+  host: harbor-sh.haivivi.cn
   username: "robot$cyclops-test-deployer"
   password: xxxx
 

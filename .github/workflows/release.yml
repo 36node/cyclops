@@ -11,7 +11,7 @@ permissions:
   pull-requests: write
 
 env:
-  HARBOR_DOMAIN: harbor.36node.com
+  HARBOR_DOMAIN: harbor-sh.haivivi.cn
   HARBOR_PROJECT: cyclops
 
 jobs:
@@ -64,7 +64,7 @@ jobs:
   docker:
     needs: release-please
     if: ${{ needs.release-please.outputs.releases_created == 'true' }}
-    runs-on: arc-runners-haivivi
+    runs-on: arc-runners-haivivi-nb
     timeout-minutes: 30
     steps:
       - name: Checkout

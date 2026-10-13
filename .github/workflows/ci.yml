@@ -17,7 +17,7 @@ concurrency:
 
 env:
   CYCLOPS_BASE_URL: ${{ secrets.CYCLOPS_BASE_URL }}
-  HARBOR_DOMAIN: harbor.36node.com
+  HARBOR_DOMAIN: harbor-sh.haivivi.cn
   HARBOR_PROJECT: cyclops
   IMAGE_REBUILD_TTL_DAYS: '7'
   IMAGE_REBUILD_BRANCHES: 'main,milestone/*,release/*'
@@ -25,7 +25,7 @@ env:
   # =====================================================
   # Turbo 远程缓存配置
   # TURBO_API, TURBO_TOKEN, TURBO_TEAM 已在 self-hosted runner 中预设
-  # 参考: cluster/playbooks/sites/arc/deploy-haivivi.yaml
+  # arc-runners-haivivi-nb 需预设这些环境变量
   # =====================================================
 
 jobs:
@@ -33,7 +33,7 @@ jobs:
   # Job 1: 构建 + 测试
   # ===========================================
   test:
-    runs-on: arc-runners-haivivi
+    runs-on: arc-runners-haivivi-nb
     timeout-minutes: 30
 
     services:
@@ -111,7 +111,7 @@ jobs:
   # ===========================================
   docker:
     if: github.actor != 'dependabot[bot]'
-    runs-on: arc-runners-haivivi
+    runs-on: arc-runners-haivivi-nb
     timeout-minutes: 30
 
     outputs:
@@ -431,7 +431,7 @@ jobs:
     needs: [test, docker]
     # 临时暂停部署；恢复时移除下面条件中的 false &&。
     if: ${{ false && github.actor != 'dependabot[bot]' && (github.event_name == 'pull_request' || github.event_name == 'push') && needs.test.result == 'success' && needs.docker.result == 'success' }}
-    runs-on: arc-runners-haivivi
+    runs-on: arc-runners-haivivi-nb
     timeout-minutes: 30
 
     outputs:
@@ -616,9 +616,9 @@ jobs:
         id: deploy-urls
         run: |
           DEPLOY_NAME="${{ steps.deploy-name.outputs.deploy_name }}"
-          echo "admin_url=http://admin.cyclops-${DEPLOY_NAME}.36node.com" >> $GITHUB_OUTPUT
-          echo "db_url=http://db.cyclops-${DEPLOY_NAME}.36node.com" >> $GITHUB_OUTPUT
-          echo "playground_url=http://playground.cyclops-${DEPLOY_NAME}.36node.com" >> $GITHUB_OUTPUT
+          echo "admin_url=https://cyclops-${DEPLOY_NAME}.nb.haivivi.cn" >> $GITHUB_OUTPUT
+          echo "db_url=https://db-cyclops-${DEPLOY_NAME}.nb.haivivi.cn" >> $GITHUB_OUTPUT
+          echo "playground_url=https://playground-cyclops-${DEPLOY_NAME}.nb.haivivi.cn" >> $GITHUB_OUTPUT
 
   # ===========================================
   # 通知 (飞书 + PR comment)
@@ -626,7 +626,7 @@ jobs:
   notify:
     needs: [test, docker, deploy]
     if: ${{ always() && github.actor != 'dependabot[bot]' && needs.test.result != 'cancelled' && needs.deploy.result != 'cancelled' }}
-    runs-on: arc-runners-haivivi
+    runs-on: arc-runners-haivivi-nb
     timeout-minutes: 5
 
     steps:

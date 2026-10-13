@@ -4,7 +4,7 @@
   "namespace": "cyclops-{{deploy}}",
   "playbook": {
     "externalHelmChart": {
-      "registry": "harbor.36node.com"
+      "registry": "harbor-sh.haivivi.cn"
     },
     "extraVars": {
       "deploy": {
@@ -47,10 +47,10 @@
         "overridable": true
       }
     },
-    "image": "harbor.36node.com/36node/cluster",
-    "inventory": "z-aliyun-stage",
+    "image": "harbor-sh.haivivi.cn/36node/cluster",
+    "inventory": "z-haivivi-stage",
     "site": "cyclops",
-    "tag": "main"
+    "tag": "chore-z-haivivi-stage"
   },
   "services": [
     {

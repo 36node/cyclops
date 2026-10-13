@@ -1,7 +1,7 @@
 # docker compose -f docker-compose.aio.yaml up -d
 services:
   aio:
-    image: harbor.36node.com/cyclops/aio:latest
+    image: harbor-sh.haivivi.cn/cyclops/aio:latest
     container_name: cyclops-aio
     ports:
       - "3000:3000"
