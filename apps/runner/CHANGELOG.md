@@ -1,5 +1,18 @@
 # Changelog
 
+## [1.1.0](https://github.com/haivivi/cyclops/compare/runner-v1.0.0...runner-v1.1.0) (2026-10-13)
+
+
+### Features
+
+* aio ([#90](https://github.com/haivivi/cyclops/issues/90)) ([99a8d1f](https://github.com/haivivi/cyclops/commit/99a8d1ffbee98d83b54c2dc73299ca704815c96a))
+* project readonly ([#85](https://github.com/haivivi/cyclops/issues/85)) ([5d5dc5e](https://github.com/haivivi/cyclops/commit/5d5dc5ea210600c90d40b0185c3f664375b99854))
+
+
+### Bug Fixes
+
+* push image with id ([#84](https://github.com/haivivi/cyclops/issues/84)) ([9c2298f](https://github.com/haivivi/cyclops/commit/9c2298f33cf8f146bc4e8f86c8c88b0f3cae5fd0))
+
 ## [1.0.0](https://github.com/haivivi/cyclops/compare/runner-v0.1.0...runner-v1.0.0) (2026-06-25)
 
 
