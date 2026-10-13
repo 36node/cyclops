@@ -315,7 +315,7 @@ Runner 需要能访问 Docker socket、Harbor 凭据和 kubeconfig。
 | `REDIS_URL` | 部署环境注入 | BullMQ 连接 |
 | `DATABASE_URL` | 部署环境注入 | Task 状态更新 |
 | `HARBOR_HOST` | 部署环境注入 | 镜像 registry host |
-| `HARBOR_USERNAME` | 部署环境注入 | Harbor 登录用户名，需符合 `robot$...` 格式 |
+| `HARBOR_USERNAME` | 部署环境注入 | Harbor 登录用户名，支持普通账号和 robot 账号 |
 | `HARBOR_PASSWORD` | 部署环境注入 | Harbor 登录密码 |
 | `KUBERNETES_KUBECONFIG_PATH` | 可选覆盖 | admin 和 runner 共用的 kubeconfig 文件路径，默认 `data/kube_config.placeholder` |
 
