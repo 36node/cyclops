@@ -111,12 +111,12 @@ type ApplicationDeployTaskSummary = {
   "id": "sample-app-uat",
   "namespace": "sample-app-uat",
   "playbook": {
-    "image": "harbor.36node.com/cyclops/cluster",
+    "image": "harbor.example.com/cyclops/cluster",
     "inventory": "stage-cluster",
     "site": "sample-app",
     "tag": "main",
     "externalHelmChart": {
-      "registry": "harbor.36node.com"
+      "registry": "harbor.example.com"
     },
     "extraVars": {
       "deploy": {
@@ -400,7 +400,7 @@ Runner 不直接在自身容器里运行 `ansible-playbook`，而是通过 Docke
 ```text
 docker create \
   -e KUBECONFIG=/tmp/cyclops-kubeconfig \
-  harbor.36node.com/cyclops/cluster:<tag> \
+  harbor.example.com/cyclops/cluster:<tag> \
   ansible-playbook \
   -i inventories/<inventory> \
   playbooks/sites/<site>/<action>.yaml \
@@ -444,9 +444,9 @@ Runner 会写入以下类型日志：
 
 ```text
 Processing job <id> type=ANSIBLE_PLAYBOOK_APPLY
-Logging in to harbor.36node.com
-Docker login succeeded for harbor.36node.com
-Pulling harbor.36node.com/cyclops/cluster:<tag>
+Logging in to harbor.example.com
+Docker login succeeded for harbor.example.com
+Pulling harbor.example.com/cyclops/cluster:<tag>
 Running ansible playbook playbooks/sites/<site>/<action>.yaml for <site> (action=<action>)
 Error: <message>
 ```

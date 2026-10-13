@@ -22,12 +22,12 @@
   "name": "Sample App",
   "namespace": "sample-app-uat",
   "playbook": {
-    "image": "harbor.36node.com/cyclops/cluster",
+    "image": "harbor.example.com/cyclops/cluster",
     "inventory": "stage-cluster",
     "site": "sample-app",
     "tag": "main",
     "externalHelmChart": {
-      "registry": "harbor.36node.com"
+      "registry": "harbor.example.com"
     },
     "extraVars": {
       "deploy": {

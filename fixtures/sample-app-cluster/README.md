@@ -70,20 +70,20 @@ ansible-playbook playbooks/sites/sample-app/uninstall.yaml \
 本目录也可以构建为 Ansible runtime image，用于通过 `docker run` 执行 playbook。CI 会像 `admin`、`runner`、`db` 镜像一样构建并推送：
 
 ```shell
-harbor.36node.com/cyclops/cluster:<tag>
+harbor.example.com/cyclops/cluster:<tag>
 ```
 
 CI 默认构建 `linux/amd64` 镜像，本地开发镜像名建议使用：
 
 ```shell
-harbor.36node.com/cyclops/cluster:dev
+harbor.example.com/cyclops/cluster:dev
 ```
 
 ### 构建镜像
 
 ```shell
 docker build --platform linux/amd64 \
-  -t harbor.36node.com/cyclops/cluster:dev .
+  -t harbor.example.com/cyclops/cluster:dev .
 ```
 
 在 arm64 macOS 上本地调试时，可以构建原生 `linux/arm64` 镜像，避免模拟 `linux/amd64` 运行：
@@ -91,7 +91,7 @@ docker build --platform linux/amd64 \
 ```shell
 docker build --platform linux/arm64 \
   --build-arg TARGETARCH=arm64 \
-  -t harbor.36node.com/cyclops/cluster:dev .
+  -t harbor.example.com/cyclops/cluster:dev .
 ```
 
 Dockerfile 使用固定的 `python:3.12-alpine` 作为基础镜像。
@@ -100,7 +100,7 @@ Dockerfile 使用固定的 `python:3.12-alpine` 作为基础镜像。
 
 ```shell
 (cd ../.. && \
-  CLUSTER_TAGS=harbor.36node.com/cyclops/cluster:dev \
+  CLUSTER_TAGS=harbor.example.com/cyclops/cluster:dev \
   docker buildx bake -f docker-bake.hcl cluster --load)
 ```
 
@@ -108,7 +108,7 @@ Bake 默认平台同样是 `linux/amd64`。本地 arm64 调试可覆盖平台：
 
 ```shell
 (cd ../.. && \
-  CLUSTER_TAGS=harbor.36node.com/cyclops/cluster:dev \
+  CLUSTER_TAGS=harbor.example.com/cyclops/cluster:dev \
   CLUSTER_PLATFORMS=linux/arm64 \
   docker buildx bake -f docker-bake.hcl cluster --load)
 ```
@@ -118,14 +118,14 @@ Bake 默认平台同样是 `linux/amd64`。本地 arm64 调试可覆盖平台：
 不传参数时，entrypoint 会输出镜像说明和关键工具版本：
 
 ```shell
-docker run --rm harbor.36node.com/cyclops/cluster:dev
+docker run --rm harbor.example.com/cyclops/cluster:dev
 ```
 
 查看 Ansible collections：
 
 ```shell
 docker run --rm --entrypoint ansible-galaxy \
-  harbor.36node.com/cyclops/cluster:dev collection list
+  harbor.example.com/cyclops/cluster:dev collection list
 ```
 
 ## kubeconfig 注入
@@ -150,7 +150,7 @@ cp sample-app-deployer.kubeconfig sample-app-deployer.runtime.kubeconfig
 docker run --rm \
   -v "$PWD/sample-app-deployer.runtime.kubeconfig:/tmp/cyclops-kubeconfig:rw" \
   -e KUBECONFIG=/tmp/cyclops-kubeconfig \
-  harbor.36node.com/cyclops/cluster:dev \
+  harbor.example.com/cyclops/cluster:dev \
   ansible-playbook \
   playbooks/sites/sample-app/deploy.yaml \
   -e "deploy=uat cronjob_schedule='*/10 * * * *'"
@@ -170,7 +170,7 @@ docker run --rm \
   -v ~/.ansible/.vault_pass:/tmp/cyclops-ansible-vault-password:ro \
   -e KUBECONFIG=/tmp/cyclops-kubeconfig \
   -e ANSIBLE_VAULT_PASSWORD_FILE=/tmp/cyclops-ansible-vault-password \
-  harbor.36node.com/cyclops/cluster:dev \
+  harbor.example.com/cyclops/cluster:dev \
   ansible-playbook \
   playbooks/sites/sample-app/deploy.yaml \
   -e "deploy=uat"
@@ -196,7 +196,7 @@ ANSIBLE_VAULT_PASSWORD_FILE=/tmp/cyclops-ansible-vault-password
 docker run --rm \
   -v "$PWD/sample-app-deployer.runtime.kubeconfig:/tmp/cyclops-kubeconfig:rw" \
   -e KUBECONFIG=/tmp/cyclops-kubeconfig \
-  harbor.36node.com/cyclops/cluster:dev \
+  harbor.example.com/cyclops/cluster:dev \
   ansible-playbook \
   playbooks/sites/sample-app-next/deploy.yaml
 ```
@@ -207,7 +207,7 @@ docker run --rm \
 docker run --rm \
   -v "$PWD/sample-app-deployer.runtime.kubeconfig:/tmp/cyclops-kubeconfig:rw" \
   -e KUBECONFIG=/tmp/cyclops-kubeconfig \
-  harbor.36node.com/cyclops/cluster:dev \
+  harbor.example.com/cyclops/cluster:dev \
   ansible-playbook \
   playbooks/sites/sample-app-next/uninstall.yaml
 ```

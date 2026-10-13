@@ -11,7 +11,7 @@ Usage:
     -v /path/to/.ansible/.vault_pass:/tmp/cyclops-ansible-vault-password:ro \
     -e KUBECONFIG=/tmp/cyclops-kubeconfig \
     -e ANSIBLE_VAULT_PASSWORD_FILE=/tmp/cyclops-ansible-vault-password \
-    harbor.36node.com/cyclops/cluster:dev \
+    harbor.example.com/cyclops/cluster:dev \
     ansible-playbook \
     -i inventories/stage-cluster \
     playbooks/sites/sample-app/deploy.yaml

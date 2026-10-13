@@ -2,6 +2,8 @@
 
 本项目使用 Release Please 做版本管理和发布。
 
+Release Please 使用 `ubuntu-latest`，镜像构建使用 `arc-runners-haivivi-nb`，产物推送至 `harbor.example.com/cyclops`。沿用 `HARBOR_USERNAME` / `HARBOR_PASSWORD` Secret 名称，凭据需具备新仓库的推送权限。runner 和控制端的迁移要求见 [CI 新集群迁移前置条件](ci.md#新集群迁移前置条件)。
+
 ## 工作原理
 
 ```text
@@ -23,12 +25,12 @@ push conventional commits 到 main
 
 | 应用 | Tag 格式 | 产物 |
 | --- | --- | --- |
-| Admin | `admin-v1.0.0` | `harbor.36node.com/cyclops/admin:1.0.0` |
-| Runner | `runner-v1.0.0` | `harbor.36node.com/cyclops/runner:1.0.0` |
-| DB | `db-v1.0.0` | `harbor.36node.com/cyclops/db:1.0.0` |
-| Cluster runtime | `cluster-v1.0.0` | `harbor.36node.com/cyclops/cluster:1.0.0` |
-| MQTT Subscriber | `mqtt-subscriber-v1.0.0` | `harbor.36node.com/cyclops/mqtt-subscriber:1.0.0` |
-| MQTT Producer | `mqtt-producer-v1.0.0` | `harbor.36node.com/cyclops/mqtt-producer:1.0.0` |
+| Admin | `admin-v1.0.0` | `harbor.example.com/cyclops/admin:1.0.0` |
+| Runner | `runner-v1.0.0` | `harbor.example.com/cyclops/runner:1.0.0` |
+| DB | `db-v1.0.0` | `harbor.example.com/cyclops/db:1.0.0` |
+| Cluster runtime | `cluster-v1.0.0` | `harbor.example.com/cyclops/cluster:1.0.0` |
+| MQTT Subscriber | `mqtt-subscriber-v1.0.0` | `harbor.example.com/cyclops/mqtt-subscriber:1.0.0` |
+| MQTT Producer | `mqtt-producer-v1.0.0` | `harbor.example.com/cyclops/mqtt-producer:1.0.0` |
 
 ## Commit 规范
 
@@ -61,21 +63,21 @@ push conventional commits 到 main
 发布时推送：
 
 ```text
-harbor.36node.com/cyclops/admin:<version>
-harbor.36node.com/cyclops/admin:latest
+harbor.example.com/cyclops/admin:<version>
+harbor.example.com/cyclops/admin:latest
 
-harbor.36node.com/cyclops/runner:<version>
-harbor.36node.com/cyclops/runner:latest
+harbor.example.com/cyclops/runner:<version>
+harbor.example.com/cyclops/runner:latest
 
-harbor.36node.com/cyclops/db:<version>
-harbor.36node.com/cyclops/db:latest
+harbor.example.com/cyclops/db:<version>
+harbor.example.com/cyclops/db:latest
 
-harbor.36node.com/cyclops/cluster:<version>
-harbor.36node.com/cyclops/cluster:latest
+harbor.example.com/cyclops/cluster:<version>
+harbor.example.com/cyclops/cluster:latest
 
-harbor.36node.com/cyclops/mqtt-subscriber:<version>
-harbor.36node.com/cyclops/mqtt-subscriber:latest
+harbor.example.com/cyclops/mqtt-subscriber:<version>
+harbor.example.com/cyclops/mqtt-subscriber:latest
 
-harbor.36node.com/cyclops/mqtt-producer:<version>
-harbor.36node.com/cyclops/mqtt-producer:latest
+harbor.example.com/cyclops/mqtt-producer:<version>
+harbor.example.com/cyclops/mqtt-producer:latest
 ```

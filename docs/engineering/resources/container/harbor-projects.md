@@ -11,7 +11,7 @@ Harbor 仓库列表页，支持按名称和类型筛选，前端负责分页与�
 ### Harbor API
 
 ```
-GET https://harbor.36node.com/api/v2.0/projects?page_size=100&with_detail=false&page=1
+GET https://harbor.example.com/api/v2.0/projects?page_size=100&with_detail=false&page=1
 Authorization: Basic xxxxxxxxxxxxxxxxxxxx
 ```
 

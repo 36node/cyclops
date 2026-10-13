@@ -14,8 +14,8 @@ redis:
   embedded: true
 
 harbor:
-  endpoint: https://harbor.36node.com/api/v2.0
-  host: harbor.36node.com
+  endpoint: https://harbor.example.com/api/v2.0
+  host: harbor.example.com
   username: "robot$example"
   password: xxxx
 

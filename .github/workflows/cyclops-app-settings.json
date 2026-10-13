@@ -4,7 +4,7 @@
   "namespace": "cyclops-{{deploy}}",
   "playbook": {
     "externalHelmChart": {
-      "registry": "harbor.36node.com"
+      "registry": "harbor.example.com"
     },
     "extraVars": {
       "deploy": {
@@ -47,10 +47,10 @@
         "overridable": true
       }
     },
-    "image": "harbor.36node.com/36node/cluster",
-    "inventory": "stage-cluster",
+    "image": "harbor.example.com/36node/cluster",
+    "inventory": "stage-cluster-2",
     "site": "cyclops",
-    "tag": "main"
+    "tag": "chore-stage-cluster-2"
   },
   "services": [
     {

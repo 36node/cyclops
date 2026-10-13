@@ -4,7 +4,7 @@
 # Managed by runit supervisor
 # ===========================================
 
-FROM harbor.36node.com/common/node:22-bookworm-slim AS base
+FROM harbor.example.com/common/node:22-bookworm-slim AS base
 
 # ── System dependencies ──────────────────────────────────────────────────────
 

@@ -112,7 +112,7 @@
 
 #### deploy
 
-通过 stage 环境的 Cyclops API 部署（`CYCLOPS_BASE_URL`，即 `https://cyclops.stage.example.com`），不再 SSH 到部署节点：
+通过负责 `stage-cluster-2` 集群的 Cyclops 控制端 API 部署（地址从 `CYCLOPS_BASE_URL` Secret 读取），不再 SSH 到部署节点：
 
 1. **解析部署名**：PR → `pr-<number>`，main → `uat`，其他分支 → `<branch-name>`（`/` 转 `-`）。
 2. **渲染并上报应用配置**：以 `.github/workflows/cyclops-app-settings.json` 为模板，替换 `{{deploy}}` / `{{deploy | uppercase}}` 变量，并将 PR body 中的 `+env:KEY=VALUE` 合并为可覆盖的 `extraVars`，然后 `PUT /api/settings/applications/cyclops-<deploy>`（Bearer `CYCLOPS_CI_RUNNER_API_TOKEN`）幂等 upsert。按应用分组的 `+env:APP:KEY=VALUE`（数组型 extra vars）不再支持。
@@ -273,7 +273,7 @@ notify job 独立于构建和部署逻辑：
 
 ```yaml
 # 以下环境变量在 self-hosted runner 中已预设
-# 参考: cluster/playbooks/sites/arc/deploy-haivivi.yaml
+# arc-runners-haivivi-nb 需预设这些环境变量
 TURBO_API: http://turborepo-remote-cache:3000
 TURBO_TOKEN: <从 vault 读取>
 TURBO_TEAM: haivivi
@@ -285,10 +285,10 @@ TURBO_TEAM: haivivi
 
 | Secret                       | 说明                                             |
 | ---------------------------- | ------------------------------------------------ |
-| `HARBOR_USERNAME`            | Harbor 用户名                                    |
-| `HARBOR_PASSWORD`            | Harbor 密码                                      |
-| `CYCLOPS_BASE_URL`           | stage Cyclops 地址（`https://cyclops.stage.example.com`）|
-| `CYCLOPS_CI_RUNNER_API_TOKEN`| stage Cyclops 的 CI Runner API token（部署/清理）|
+| `HARBOR_USERNAME`            | `harbor.example.com` 用户名                                    |
+| `HARBOR_PASSWORD`            | `harbor.example.com` 密码                                      |
+| `CYCLOPS_BASE_URL`           | 负责 `stage-cluster-2` 部署的 Cyclops 控制端地址|
+| `CYCLOPS_CI_RUNNER_API_TOKEN`| 与 `CYCLOPS_BASE_URL` 控制端匹配的 CI Runner API token（部署/清理）|
 | `FEISHU_APP_ID`              | 飞书应用 App ID                                  |
 | `FEISHU_APP_SECRET`          | 飞书应用 App Secret                              |
 | `FEISHU_CHAT_ID`             | 飞书群聊 ID                                      |
@@ -314,25 +314,35 @@ TURBO_TEAM: haivivi
 
 每个镜像都会推送输入指纹标签，用于部署和缓存复用：
 
-- `harbor.36node.com/cyclops/admin:input-<sha>`
-- `harbor.36node.com/cyclops/runner:input-<sha>`
-- `harbor.36node.com/cyclops/db:input-<sha>`
-- `harbor.36node.com/cyclops/mqtt-subscriber:input-<sha>`
-- `harbor.36node.com/cyclops/mqtt-producer:input-<sha>`
-- `harbor.36node.com/cyclops/playground:input-<sha>`
+- `harbor.example.com/cyclops/admin:input-<sha>`
+- `harbor.example.com/cyclops/runner:input-<sha>`
+- `harbor.example.com/cyclops/db:input-<sha>`
+- `harbor.example.com/cyclops/mqtt-subscriber:input-<sha>`
+- `harbor.example.com/cyclops/mqtt-producer:input-<sha>`
+- `harbor.example.com/cyclops/playground:input-<sha>`
 
 同时也会推送 Git ref/版本标签，方便人工查看和定位：
 
-- PR: `harbor.36node.com/cyclops/admin:pr-<number>`、`runner:pr-<number>`、`db:pr-<number>`、`mqtt-subscriber:pr-<number>`、`mqtt-producer:pr-<number>`、`playground:pr-<number>`
-- 分支: `harbor.36node.com/cyclops/admin:main`、`runner:main`、`db:main`、`mqtt-subscriber:main`、`mqtt-producer:main`、`playground:main`
-- 版本: `harbor.36node.com/cyclops/admin:<version>`、`runner:<version>`、`db:<version>`、`mqtt-subscriber:<version>`、`mqtt-producer:<version>`、`playground:<version>`
+- PR: `harbor.example.com/cyclops/admin:pr-<number>`、`runner:pr-<number>`、`db:pr-<number>`、`mqtt-subscriber:pr-<number>`、`mqtt-producer:pr-<number>`、`playground:pr-<number>`
+- 分支: `harbor.example.com/cyclops/admin:main`、`runner:main`、`db:main`、`mqtt-subscriber:main`、`mqtt-producer:main`、`playground:main`
+- 版本: `harbor.example.com/cyclops/admin:<version>`、`runner:<version>`、`db:<version>`、`mqtt-subscriber:<version>`、`mqtt-producer:<version>`、`playground:<version>`
 
 ---
 
 ## 部署地址
 
-PR 部署地址格式：
+main 部署为 `uat`，PR 部署为 `pr-<number>`，通知链接统一使用 HTTPS：
 
-- Admin: `http://admin.cyclops-pr-<number>.36node.com`
-- DB: `http://db.cyclops-pr-<number>.36node.com`
-- Playground: `http://playground.cyclops-pr-<number>.36node.com`
+| 服务 | UAT | PR（以 #12 为例） |
+| --- | --- | --- |
+| Admin | `https://cyclops-uat.example.com` | `https://cyclops-pr-12.example.com` |
+| DB | `https://db-cyclops-uat.example.com` | `https://db-cyclops-pr-12.example.com` |
+| Playground | `https://playground-cyclops-uat.example.com` | `https://playground-cyclops-pr-12.example.com` |
+
+## 新集群迁移前置条件
+
+- CI、Release 镜像构建、PR 清理及飞书线程任务使用 `arc-runners-haivivi-nb`。新 runner 需提供现有流程依赖的工具、Docker 和 Turbo 缓存环境；Release Please 仍使用 `ubuntu-latest`。
+- 构建镜像推送至 `harbor.example.com/cyclops`。Secret 名称保持不变，`HARBOR_USERNAME` / `HARBOR_PASSWORD` 需具备新 Harbor 的相应权限。
+- 应用配置模板使用外部 playbook 镜像 `harbor.example.com/36node/cluster:main`、inventory `stage-cluster-2`、site `cyclops`，Helm registry 为 `harbor.example.com`。外部镜像须包含该 inventory，并配置新镜像仓库、上述 Ingress 域名及 TLS；控制端需具备镜像拉取和新集群部署权限。
+- 部署和 PR 清理共用 `CYCLOPS_BASE_URL` 及 `CYCLOPS_CI_RUNNER_API_TOKEN`，应配置为负责新集群的控制端及匹配的 token，不能直接把 UAT 访问域名当作控制端地址。
+- workflow 中的访问地址仅用于通知，不会修改实际 Ingress。本次配置更新不迁移或清理旧集群资源。
