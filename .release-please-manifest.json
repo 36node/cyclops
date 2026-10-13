@@ -1,9 +1,9 @@
 {
-  "apps/admin": "1.0.0",
-  "apps/runner": "1.0.0",
-  "apps/aio": "1.0.0",
+  "apps/admin": "1.1.0",
+  "apps/runner": "1.1.0",
+  "apps/aio": "1.1.0",
   "apps/mqtt-subscriber": "1.0.0",
   "apps/mqtt-producer": "1.0.0",
-  "packages/db": "1.0.0",
+  "packages/db": "1.1.0",
   "fixtures/sample-app-cluster": "1.0.0"
 }

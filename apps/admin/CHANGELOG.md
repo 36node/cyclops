@@ -1,5 +1,21 @@
 # Changelog
 
+## [1.1.0](https://github.com/haivivi/cyclops/compare/admin-v1.0.0...admin-v1.1.0) (2026-10-13)
+
+
+### Features
+
+* add application operation logs ([#101](https://github.com/haivivi/cyclops/issues/101)) ([e532576](https://github.com/haivivi/cyclops/commit/e5325767cf4306462db875cbdf5efb1af045cb6a))
+* Add CI runner application config API ([#89](https://github.com/haivivi/cyclops/issues/89)) ([2048cc9](https://github.com/haivivi/cyclops/commit/2048cc92ebba74fa2ac59f7cb5072afc75de8a4c))
+* add db-backed application config management ([#88](https://github.com/haivivi/cyclops/issues/88)) ([d723523](https://github.com/haivivi/cyclops/commit/d723523f31860e837e53677df1f14dd0d3ac0876))
+* add local auth mode ([#86](https://github.com/haivivi/cyclops/issues/86)) ([bcbcf61](https://github.com/haivivi/cyclops/commit/bcbcf617b3f5e02ed8775fb3b2a9e9bc3b619ae2))
+* add service detail logs ([#102](https://github.com/haivivi/cyclops/issues/102)) ([9ba93f4](https://github.com/haivivi/cyclops/commit/9ba93f4ee590afcf1318387d7ccfa3e6835d0683))
+* aio ([#90](https://github.com/haivivi/cyclops/issues/90)) ([99a8d1f](https://github.com/haivivi/cyclops/commit/99a8d1ffbee98d83b54c2dc73299ca704815c96a))
+* project readonly ([#85](https://github.com/haivivi/cyclops/issues/85)) ([5d5dc5e](https://github.com/haivivi/cyclops/commit/5d5dc5ea210600c90d40b0185c3f664375b99854))
+* push image log ([#97](https://github.com/haivivi/cyclops/issues/97)) ([4a5727f](https://github.com/haivivi/cyclops/commit/4a5727f2148cd8e2bd471b4b60a8d8dba68fb8e2))
+* unify ui ([#103](https://github.com/haivivi/cyclops/issues/103)) ([ac2347b](https://github.com/haivivi/cyclops/commit/ac2347b1ee569d2b1b33a17697ad5d07af0a847a))
+* uninstall webhook ([#93](https://github.com/haivivi/cyclops/issues/93)) ([3c64a86](https://github.com/haivivi/cyclops/commit/3c64a8616709e4fbdddd0c661bcd1866fdb0fe38))
+
 ## [1.0.0](https://github.com/haivivi/cyclops/compare/admin-v0.1.0...admin-v1.0.0) (2026-06-25)
 
 
