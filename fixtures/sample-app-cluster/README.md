@@ -25,7 +25,7 @@ export ANSIBLE_VAULT_PASSWORD_FILE="$PWD/.vault_pass"
 
 ### 受限 kubeconfig
 
-下面的步骤需要先使用集群管理员 kubeconfig 执行，用于生成一个受限 kubeconfig，context 名称为 `stage-cluster`：
+下面的步骤需要先使用集群管理员 kubeconfig 执行，用于生成一个受限 kubeconfig，context 名称为 `stage-cluster-2`：
 
 - 允许创建 / 删除 namespace，但只能操作 `sample-app-uat`
 - 允许集群范围读取资源，方便 Helm wait 和排查部署状态

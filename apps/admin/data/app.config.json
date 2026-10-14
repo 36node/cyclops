@@ -6,7 +6,7 @@
       "name": "Sample App",
       "playbook": {
         "image": "harbor.example.com/cyclops/cluster",
-        "inventory": "stage-cluster",
+        "inventory": "stage-cluster-2",
         "tag": "main",
         "site": "sample-app",
         "externalHelmChart": {
@@ -166,7 +166,7 @@
       "name": "Sample App Next",
       "playbook": {
         "image": "harbor.example.com/cyclops/cluster",
-        "inventory": "stage-cluster",
+        "inventory": "stage-cluster-2",
         "tag": "main",
         "site": "sample-app-next",
         "extraVars": {

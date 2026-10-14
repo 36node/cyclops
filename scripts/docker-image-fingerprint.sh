@@ -166,8 +166,8 @@ cluster_sha="$(
     "fixtures/sample-app-cluster/ansible.cfg" \
     "fixtures/sample-app-cluster/charts" \
     "fixtures/sample-app-cluster/docker-entrypoint.sh" \
-    "fixtures/sample-app-cluster/inventories/stage-cluster/group_vars/all/main.yaml" \
-    "fixtures/sample-app-cluster/inventories/stage-cluster/hosts" \
+    "fixtures/sample-app-cluster/inventories/stage-cluster-2/group_vars/all/main.yaml" \
+    "fixtures/sample-app-cluster/inventories/stage-cluster-2/hosts" \
     "fixtures/sample-app-cluster/playbooks" \
     "fixtures/sample-app-cluster/python-requirements.txt" \
     "fixtures/sample-app-cluster/requirements.yaml" \

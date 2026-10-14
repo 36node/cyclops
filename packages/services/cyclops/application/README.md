@@ -23,7 +23,7 @@
   "namespace": "sample-app-uat",
   "playbook": {
     "image": "harbor.example.com/cyclops/cluster",
-    "inventory": "stage-cluster",
+    "inventory": "stage-cluster-2",
     "site": "sample-app",
     "tag": "main",
     "externalHelmChart": {
