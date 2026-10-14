@@ -429,8 +429,7 @@ jobs:
   # ===========================================
   deploy:
     needs: [test, docker]
-    # 临时暂停部署；恢复时移除下面条件中的 false &&。
-    if: ${{ false && github.actor != 'dependabot[bot]' && (github.event_name == 'pull_request' || github.event_name == 'push') && needs.test.result == 'success' && needs.docker.result == 'success' }}
+    if: ${{ github.actor != 'dependabot[bot]' && (github.event_name == 'pull_request' || github.event_name == 'push') && needs.test.result == 'success' && needs.docker.result == 'success' }}
     runs-on: arc-runners-haivivi-nb
     timeout-minutes: 30
 
