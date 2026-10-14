@@ -140,7 +140,7 @@ fallback service 模式下，`app` 来自 Kubernetes pod 元数据到 Loki 标�
 | 变量 | 必填 | 用途 | 默认 / 示例 |
 | --- | --- | --- | --- |
 | `KUBERNETES_KUBECONFIG_PATH` | 可选覆盖 | kubeconfig 路径 | `data/kube_config.placeholder` |
-| `KUBERNETES_CONTEXT` | 可选 | 多 context kubeconfig 时强制选用 | `z-aliyun-stage` |
+| `KUBERNETES_CONTEXT` | 可选 | 多 context kubeconfig 时强制选用 | `z-haivivi-stage` |
 | `LOKI_ENDPOINT` | 必填 | Loki HTTP gateway | dev: `http://192.168.198.111:9080`<br>prod: `http://loki-gateway.loki` |
 | `LOKI_TIMEOUT_MS` | 可选 | 单次请求超时 | `15000` |
 | `LOKI_BASIC_AUTH` | 可选 | `user:pass` Basic auth | — |

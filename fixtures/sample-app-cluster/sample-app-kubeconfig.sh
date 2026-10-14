@@ -15,9 +15,9 @@ rm -f "${CA_FILE}"
 kubectl config --kubeconfig sample-app-deployer.kubeconfig set-credentials sample-app-deployer \
   --token="${TOKEN}"
 
-kubectl config --kubeconfig sample-app-deployer.kubeconfig set-context z-aliyun-stage \
+kubectl config --kubeconfig sample-app-deployer.kubeconfig set-context z-haivivi-stage \
   --cluster="${CLUSTER_NAME}" \
   --user=sample-app-deployer \
   --namespace=sample-app-uat
 
-kubectl config --kubeconfig sample-app-deployer.kubeconfig use-context z-aliyun-stage
+kubectl config --kubeconfig sample-app-deployer.kubeconfig use-context z-haivivi-stage

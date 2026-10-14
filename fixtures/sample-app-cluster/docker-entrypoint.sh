@@ -13,7 +13,7 @@ Usage:
     -e ANSIBLE_VAULT_PASSWORD_FILE=/tmp/cyclops-ansible-vault-password \
     harbor-sh.haivivi.cn/cyclops/cluster:dev \
     ansible-playbook \
-    -i inventories/z-aliyun-stage \
+    -i inventories/z-haivivi-stage \
     playbooks/sites/sample-app/deploy.yaml
 
 Environment:

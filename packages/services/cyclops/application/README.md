@@ -23,7 +23,7 @@
   "namespace": "sample-app-uat",
   "playbook": {
     "image": "harbor-sh.haivivi.cn/cyclops/cluster",
-    "inventory": "z-aliyun-stage",
+    "inventory": "z-haivivi-stage",
     "site": "sample-app",
     "tag": "main",
     "externalHelmChart": {
