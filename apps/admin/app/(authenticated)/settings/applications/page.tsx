@@ -15,7 +15,7 @@ export default async function ApplicationSettingsPage() {
   return (
     <>
       <PageHeader
-        subTitle="维护应用的命名空间、目标集群和站点剧本目录"
+        subTitle="维护应用的命名空间、目标集群、站点剧本"
         title="应用设置"
       />
       <ApplicationConfigTable data={applications} />
