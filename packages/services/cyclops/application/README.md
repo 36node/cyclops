@@ -12,7 +12,7 @@
 
 ### Cyclops 应用配置表
 
-运行时应用配置来自数据库 `Application` 表，可通过 Admin 的 `/settings/applications` 页面动态维护。应用设置页按名称、命名空间、目标集群和站点剧本目录展示配置，支持名称搜索、站点剧本目录筛选、刷新、列显示控制，以及通过表格工具栏新增应用配置。`CYCLOPS_APP_CONFIG_PATH` 不再作为运行时数据源，仅用于一次性 seed 脚本从旧配置文件导入数据。
+运行时应用配置来自数据库 `Application` 表，可通过 Admin 的 `/settings/applications` 页面动态维护。应用设置页按名称、命名空间、目标集群、站点剧本目录和剧本版本（`playbook.tag`）展示配置，支持名称搜索、站点剧本目录筛选、刷新、列显示控制，以及通过表格工具栏新增应用配置。`CYCLOPS_APP_CONFIG_PATH` 不再作为运行时数据源，仅用于一次性 seed 脚本从旧配置文件导入数据。
 
 配置结构：
 

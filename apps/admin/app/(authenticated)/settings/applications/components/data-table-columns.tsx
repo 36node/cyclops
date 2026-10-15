@@ -55,6 +55,17 @@ export function createColumns({
         return filterValue.includes(row.getValue(columnId));
       },
     }),
+    columnHelper.accessor((row) => row.playbook.tag, {
+      id: "tag",
+      header: "剧本版本",
+      enableHiding: true,
+      enableSorting: false,
+      cell: ({ getValue }) => (
+        <span className="block max-w-[240px] whitespace-normal break-all font-mono">
+          {getValue()}
+        </span>
+      ),
+    }),
     columnHelper.display({
       id: "actions",
       header: "操作",
