@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.2.0](https://github.com/haivivi/cyclops/compare/admin-v1.1.0...admin-v1.2.0) (2026-10-15)
+
+
+### Features
+
+* playbook tag ([6aec754](https://github.com/haivivi/cyclops/commit/6aec75467ab012e12e15de4e9b4449a50eb7c310))
+
 ## [1.1.0](https://github.com/haivivi/cyclops/compare/admin-v1.0.0...admin-v1.1.0) (2026-10-13)
 
 
