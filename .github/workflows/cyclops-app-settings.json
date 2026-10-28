@@ -50,7 +50,7 @@
     "image": "harbor.example.com/36node/cluster",
     "inventory": "stage-cluster-2",
     "site": "cyclops",
-    "tag": "chore-stage-cluster-2"
+    "tag": "main"
   },
   "services": [
     {
