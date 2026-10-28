@@ -50,7 +50,7 @@
     "image": "harbor-sh.haivivi.cn/36node/cluster",
     "inventory": "z-haivivi-stage",
     "site": "cyclops",
-    "tag": "chore-z-haivivi-stage"
+    "tag": "main"
   },
   "services": [
     {
