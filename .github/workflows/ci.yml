@@ -159,7 +159,7 @@ jobs:
 
       - name: Docker meta for admin
         id: meta-admin
-        uses: docker/metadata-action@v5
+        uses: docker/metadata-action@v6
         with:
           images: ${{ env.HARBOR_DOMAIN }}/${{ env.HARBOR_PROJECT }}/admin
           tags: |
@@ -169,7 +169,7 @@ jobs:
 
       - name: Docker meta for runner
         id: meta-runner
-        uses: docker/metadata-action@v5
+        uses: docker/metadata-action@v6
         with:
           images: ${{ env.HARBOR_DOMAIN }}/${{ env.HARBOR_PROJECT }}/runner
           tags: |
@@ -179,7 +179,7 @@ jobs:
 
       - name: Docker meta for db
         id: meta-db
-        uses: docker/metadata-action@v5
+        uses: docker/metadata-action@v6
         with:
           images: ${{ env.HARBOR_DOMAIN }}/${{ env.HARBOR_PROJECT }}/db
           tags: |
@@ -189,7 +189,7 @@ jobs:
 
       - name: Docker meta for cluster
         id: meta-cluster
-        uses: docker/metadata-action@v5
+        uses: docker/metadata-action@v6
         with:
           images: ${{ env.HARBOR_DOMAIN }}/${{ env.HARBOR_PROJECT }}/cluster
           tags: |
@@ -199,7 +199,7 @@ jobs:
 
       - name: Docker meta for mqtt-subscriber
         id: meta-mqtt-sub
-        uses: docker/metadata-action@v5
+        uses: docker/metadata-action@v6
         with:
           images: ${{ env.HARBOR_DOMAIN }}/${{ env.HARBOR_PROJECT }}/mqtt-subscriber
           tags: |
@@ -209,7 +209,7 @@ jobs:
 
       - name: Docker meta for mqtt-producer
         id: meta-mqtt-pub
-        uses: docker/metadata-action@v5
+        uses: docker/metadata-action@v6
         with:
           images: ${{ env.HARBOR_DOMAIN }}/${{ env.HARBOR_PROJECT }}/mqtt-producer
           tags: |
@@ -219,7 +219,7 @@ jobs:
 
       - name: Docker meta for playground
         id: meta-playground
-        uses: docker/metadata-action@v5
+        uses: docker/metadata-action@v6
         with:
           images: ${{ env.HARBOR_DOMAIN }}/${{ env.HARBOR_PROJECT }}/playground
           tags: |
