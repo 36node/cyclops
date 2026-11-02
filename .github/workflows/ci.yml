@@ -391,7 +391,7 @@ jobs:
 
       - name: Build and push image cache misses
         if: steps.image-plan.outputs.bake_targets != ''
-        uses: docker/bake-action@v6
+        uses: docker/bake-action@v7
         with:
           source: .
           files: docker-bake.hcl
