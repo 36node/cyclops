@@ -1,6 +1,5 @@
 "use server";
 
-import { TaskType } from "@repo/db";
 import type { Query } from "@repo/services";
 import {
   deleteArtifact,
@@ -15,7 +14,7 @@ import {
   listUntaggedDigests,
 } from "@repo/services/container";
 import { getPlaybookImageTagRefCounts } from "@repo/services/cyclops";
-import { createTask, getTask } from "@repo/services/task";
+import { createTask, getTask, TaskType } from "@repo/services/task";
 
 import { createAction } from "@/lib/action";
 import type { PushImageInput } from "./schema";

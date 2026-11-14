@@ -4,7 +4,16 @@
     "baseUrl": ".",
     "paths": {
       "@/*": ["./*"],
-      "@repo/*": ["../../packages/*"]
+      "@repo/lib": ["../../packages/lib"],
+      "@repo/lib/*": ["../../packages/lib/*"],
+      "@repo/next-config": ["../../packages/next-config"],
+      "@repo/next-config/*": ["../../packages/next-config/*"],
+      "@repo/next-stargate": ["../../packages/next-stargate"],
+      "@repo/next-stargate/*": ["../../packages/next-stargate/*"],
+      "@repo/next-table": ["../../packages/next-table"],
+      "@repo/next-table/*": ["../../packages/next-table/*"],
+      "@repo/ui": ["../../packages/ui"],
+      "@repo/ui/*": ["../../packages/ui/*"]
     }
   },
   "include": [
