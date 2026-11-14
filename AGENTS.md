@@ -26,7 +26,7 @@ infra/        docker compose（本地依赖、aio）、k8s RBAC
 docs/         architecture/ 架构与模块设计，specs/ 产品规格，adr/ 决策记录，plans/ 实施计划，runbooks/ 运维
 ```
 
-结构正在按 [docs/plans/2026-11-03-monorepo-restructure.md](docs/plans/2026-11-03-monorepo-restructure.md) 分阶段调整。以磁盘上的实际目录为准；搬迁中的单元不要顺手按目标结构改。
+结构的决策和有意偏离规范的地方见 [ADR-0001](docs/adr/0001-monorepo-structure.md)，不要照着通用规范改回去。
 
 ## Rules
 

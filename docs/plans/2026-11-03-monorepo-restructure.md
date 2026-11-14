@@ -1,9 +1,22 @@
 # Cyclops 工程结构重组实施计划
 
-> 状态：第二版，决策已全部确认（未动任何代码）
+> 状态：阶段 1、2a–2f、3、5 已在 [36node/cyclops#16](https://github.com/36node/cyclops/pull/16) 实施（每个阶段一个 commit）；阶段 4、6 按计划暂不做；阶段 7、8 待后续
 > 依据：《AI-native Monorepo 结构规范》（下称“规范”），布局参考 haivivi-next
 > 范围：目录结构、agent 指令、统一命令、依赖方向 lint、文档归位。不改业务逻辑。
 > 不在范围：仓库迁移到 36node 后遗留的 CI 问题（自托管 runner `arc-runners-haivivi-nb`、新仓库 secrets）。本计划只说明每一步对 CI 的影响，不负责修复 CI。
+
+## 实施记录
+
+与计划不同的地方：
+
+- 阶段 1：`apps/admin`、`services` 的 justfile 加了 `lint`（biome），`check` = lint + typecheck（+ test）
+- 阶段 2b：`packages/prometheus` 的 `index.ts` 补导出了 `range`，ceph 的三处 import 合并为 `@repo/prometheus`
+- 阶段 2c：`tools/dev/setup-env.sh` 在软链目标层级不对时会重建（搬目录后旧软链会失效）
+- 阶段 2d：多加了 `repo-deps-declared` 规则：`@repo/*` 解析不到（通常是没写进 package.json）也报错，否则未声明依赖的违规会被漏掉。`services/scripts` 不受域边界规则约束。基线 30 条
+- 阶段 2e：`dev-services.sh` 用 `--project-directory` 指向仓库根目录，compose 的项目名、volume、`.env` 查找都和搬迁前一致；`compose.aio.yaml` 显式加 `name: cyclops`；根 package.json 加 `private: true`；`tools/codegen/generate-role.ts` 的输出路径改为 `services/auth/role.ts`
+- 阶段 2f：`setup-env.sh` 只给有 package.json 的 app 建 `.env` 软链，cluster 的 `.dockerignore` 加了 `.env`
+- 阶段 3：链接检查脚本是 `tools/docs/check-links.mjs`（不依赖 Node 的 TS 类型剥离），`pnpm lint:docs`，也接进了 CI
+- 阶段 5：`.mcp.json` 先留空，等团队确认 server；CI 加了 agent 配置一致性检查
 
 ## 修订记录
 
