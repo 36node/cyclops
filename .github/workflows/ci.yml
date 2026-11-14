@@ -94,6 +94,9 @@ jobs:
       - name: Dependency boundaries
         run: pnpm lint:deps
 
+      - name: Docs links
+        run: pnpm lint:docs
+
       # ===========================================
       # 构建 - 期望命中 docker 的 Turbo 远程缓存
       # ===========================================

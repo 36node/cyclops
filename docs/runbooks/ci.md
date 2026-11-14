@@ -32,7 +32,7 @@
 │  │          ↓                                              ││
 │  │ pnpm db:migrate                                         ││
 │  │          ↓                                              ││
-│  │ Code check (Biome + typecheck + lint:deps)              ││
+│  │ Code check (Biome + typecheck + lint:deps + lint:docs)  ││
 │  │          ↓                                              ││
 │  │ turbo test (单元测试)                                   ││
 │  └─────────────────────────────────────────────────────────┘│

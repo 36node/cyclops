@@ -1,6 +1,6 @@
 # 产品与领域模型
 
-本文档定义 Cyclops 应用模块的通用语言、参与者、核心概念、关系与领域边界。如与[变更记录](../../features/)冲突，以本目录为准。
+本文档定义 Cyclops 应用模块的通用语言、参与者、核心概念、关系与领域边界。如与[功能规格](../../../)冲突，以本目录为准。
 
 ## 参与者
 
@@ -120,7 +120,7 @@ flowchart TB
 
 实现细节与 API 契约见工程文档：
 
-- [应用部署](../../../../engineering/application/deploy.md)
-- [操作日志](../../../../engineering/application/deploy-logs.md)
-- [CI Runner API](../../../../engineering/application/ci-runner-api.md)
-- [Web Hook](../../../../engineering/application/web-hook.md)
+- [应用部署](../../../../architecture/application/deploy.md)
+- [操作日志](../../../../architecture/application/deploy-logs.md)
+- [CI Runner API](../../../../architecture/application/ci-runner-api.md)
+- [Web Hook](../../../../architecture/application/web-hook.md)

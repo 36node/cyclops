@@ -4,7 +4,7 @@
 
 ## 环境变量
 
-从 `@repo/config` 读取，变量清单见 [packages/config/README.md](../config/README.md)。
+从 `@repo/config` 读取，变量清单见 [packages/config/README.md](../packages/config/README.md)。
 
 ## 模块
 
