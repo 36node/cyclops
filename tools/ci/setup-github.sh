@@ -170,7 +170,8 @@ for entry in "${SECRETS[@]}"; do
     continue
   fi
 
-  printf '%s' "$value" | gh secret set "$name" --repo "$REPO" --body - > /dev/null
+  # gh secret set 不带 --body 时才从标准输入读值；写成 --body - 会把字面量 "-" 存成 secret
+  printf '%s' "$value" | gh secret set "$name" --repo "$REPO" > /dev/null
   info "已设置 $name（来自$source）"
   set_count=$((set_count + 1))
 done
