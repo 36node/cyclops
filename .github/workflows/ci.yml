@@ -17,7 +17,7 @@ concurrency:
 
 env:
   CYCLOPS_BASE_URL: ${{ secrets.CYCLOPS_BASE_URL }}
-  HARBOR_DOMAIN: harbor-sh.haivivi.cn
+  HARBOR_DOMAIN: harbor.36node.com
   HARBOR_PROJECT: cyclops
   IMAGE_REBUILD_TTL_DAYS: '7'
   IMAGE_REBUILD_BRANCHES: 'main,milestone/*,release/*'

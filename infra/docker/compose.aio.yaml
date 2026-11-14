@@ -2,7 +2,7 @@
 name: cyclops
 services:
   aio:
-    image: harbor-sh.haivivi.cn/cyclops/aio:latest
+    image: harbor.36node.com/cyclops/aio:latest
     container_name: cyclops-aio
     ports:
       - "3000:3000"

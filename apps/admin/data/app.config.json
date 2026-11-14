@@ -5,12 +5,12 @@
       "namespace": "sample-app-uat",
       "name": "Sample App",
       "playbook": {
-        "image": "harbor-sh.haivivi.cn/cyclops/cluster",
+        "image": "harbor.36node.com/cyclops/cluster",
         "inventory": "z-haivivi-stage",
         "tag": "main",
         "site": "sample-app",
         "externalHelmChart": {
-          "registry": "harbor-sh.haivivi.cn"
+          "registry": "harbor.36node.com"
         },
         "extraVars": {
           "deploy": {
@@ -165,7 +165,7 @@
       "namespace": "sample-app-next-uat",
       "name": "Sample App Next",
       "playbook": {
-        "image": "harbor-sh.haivivi.cn/cyclops/cluster",
+        "image": "harbor.36node.com/cyclops/cluster",
         "inventory": "z-haivivi-stage",
         "tag": "main",
         "site": "sample-app-next",

@@ -22,12 +22,12 @@
   "name": "Sample App",
   "namespace": "sample-app-uat",
   "playbook": {
-    "image": "harbor-sh.haivivi.cn/cyclops/cluster",
+    "image": "harbor.36node.com/cyclops/cluster",
     "inventory": "z-haivivi-stage",
     "site": "sample-app",
     "tag": "main",
     "externalHelmChart": {
-      "registry": "harbor-sh.haivivi.cn"
+      "registry": "harbor.36node.com"
     },
     "extraVars": {
       "deploy": {

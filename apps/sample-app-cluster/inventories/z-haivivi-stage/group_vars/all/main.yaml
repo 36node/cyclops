@@ -27,7 +27,7 @@ k3s_worker_join:
   targets: [worker-186, worker-187]
   server: master-182
   server_data_dir: /var/lib/rancher/k3s
-  required_registries: [harbor-sh.haivivi.cn]
+  required_registries: [harbor.36node.com]
   # Preserve the path deployed by the original worker join; no host change on refactor.
   sysctl_file: /etc/sysctl.d/90-stage-k3s.conf
   agent_config:
