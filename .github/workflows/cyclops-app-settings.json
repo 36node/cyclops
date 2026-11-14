@@ -48,7 +48,7 @@
       }
     },
     "image": "harbor.36node.com/36node/cluster",
-    "inventory": "stage-cluster-2",
+    "inventory": "stage-cluster",
     "site": "cyclops",
     "tag": "main"
   },

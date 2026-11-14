@@ -15,9 +15,9 @@ rm -f "${CA_FILE}"
 kubectl config --kubeconfig sample-app-deployer.kubeconfig set-credentials sample-app-deployer \
   --token="${TOKEN}"
 
-kubectl config --kubeconfig sample-app-deployer.kubeconfig set-context stage-cluster-2 \
+kubectl config --kubeconfig sample-app-deployer.kubeconfig set-context stage-cluster \
   --cluster="${CLUSTER_NAME}" \
   --user=sample-app-deployer \
   --namespace=sample-app-uat
 
-kubectl config --kubeconfig sample-app-deployer.kubeconfig use-context stage-cluster-2
+kubectl config --kubeconfig sample-app-deployer.kubeconfig use-context stage-cluster
