@@ -1,0 +1,60 @@
+# AGENTS.md
+
+## Project
+
+Cyclops 是运维管理平台：为 Prometheus、Alertmanager、Harbor、Kubernetes、Ansible 等基础设施提供一站式管理界面，并通过 runner 执行应用部署。
+pnpm + Turborepo monorepo，主语言 TypeScript（strict、ESM）。唯一的非 TS 单元是 `fixtures/sample-app-cluster`（Python + Ansible + Helm，runner 的部署目标样例）。
+
+## Map
+
+```text
+apps/         可部署单元
+  admin/        Next.js 16 管理后台（App Router，端口 3000）
+  runner/       BullMQ worker，执行部署任务
+  aio/          admin + runner 一体化镜像
+  mqtt-*/       MQTT 桥：producer 发心跳，subscriber 转写 Loki
+  playground/   UI 试验场
+packages/     内部共享包（private，不发布；db 单独出镜像）
+  services/     @repo/services：业务层 + 外部系统 client + env.ts
+  db/ redis/ mq/  数据层：Prisma、ioredis、BullMQ
+  lib/ ui/ next-*/ typescript-config/
+fixtures/     sample-app-cluster（cluster 镜像，单独发版）
+scripts/      仓库脚本（setup-env、dev-services、fingerprint 等）
+docs/         prd/ 功能规格，engineering/ 模块设计，plans/ 实施计划
+```
+
+结构正在按 [docs/plans/2026-11-03-monorepo-restructure.md](docs/plans/2026-11-03-monorepo-restructure.md) 分阶段调整。以磁盘上的实际目录为准；搬迁中的单元不要顺手按目标结构改。
+
+## Rules
+
+- 依赖方向：`apps → @repo/services → @repo/{db,redis,mq}`。`packages/` 下的包不得依赖 `apps/`，`@repo/services` 以外的包也不得依赖 `@repo/services`。
+- apps 不写业务逻辑，数据和外部系统都经由 `@repo/services`，代码里不直接 import `@repo/db`、`@repo/redis`、`@repo/mq`。现有的少数例外会在重构阶段 2 清掉，不要新增。
+- services 的业务域之间通过对方的 `index.ts` 调用，不新增循环依赖。
+- 外部输入（HTTP、表单、MQTT、队列、环境变量）在边界用 Zod 校验；禁止 `any`。
+- lint 和格式化用 Biome（ultracite 预设），不要引入 ESLint / Prettier。
+- 不要手改生成产物：`packages/db/generated/`、`.next/`、`dist/`、`packages/ui/components/shadcn/`（用 `pnpm bump-ui` 更新）。
+- 不要读取或输出 `.env`、`.secrets/` 下的内容；需要变量名时看 `.env.example`。
+- 新单元如需使用非 TS 语言，先在 `docs/` 写决策记录。
+- 提交信息用 Conventional Commits（release-please 据此发版）：`feat`/`fix` 会触发发版，纯结构调整用 `refactor`/`chore`。
+
+## Commands
+
+```bash
+just setup          # 安装工具链（mise）和依赖；新建 worktree 后先跑这个
+just services-up    # 启动本地 Postgres、Redis、Bull Board
+just db-push        # 同步 Prisma schema 到本地库
+just dev            # 启动 admin + runner
+just check          # 改完代码必须通过：biome + typecheck + test
+just gen            # prisma generate
+```
+
+`just --list` 看全部命令。单元内也有 justfile（如 `apps/admin`），在该目录下执行 `just check` 只检查本单元。
+
+## Where to look
+
+- 当前目录及上级目录的 `AGENTS.md`
+- [README.md](README.md)：本地开发、环境变量
+- `docs/prd/`：功能规格，`docs/prd/current/` 描述系统当前行为
+- `docs/engineering/`：各模块的设计、数据源和 PromQL 映射
+- `docs/installation.md`、`docs/aio.md`：部署
+- `.github/workflows/ci.md`、`release.md`：CI 与发版流程
