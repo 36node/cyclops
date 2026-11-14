@@ -1,0 +1,116 @@
+# 36node 组织的 GitHub Actions runner scale set（Actions Runner Controller）。
+# 部署在 z-aliyun-stage 集群的 arc-runners 命名空间，和 adventurer / edu / mekong 等 scale set
+# 共用同一个 controller（arc）和 Turbo 远程缓存。workflow 里用 runs-on: arc-runners-36node。
+#
+# 安装 / 升级：infra/k8s/arc-runners-36node/install.sh
+# 凭据都在 k8s secret 里，不写进这个文件：
+#   arc-runners-36node-github   github_token：能在 36node 组织注册 self-hosted runner 的 token
+#   arc-runners-36node-turbo    token：Turbo 远程缓存 token
+
+githubConfigUrl: https://github.com/36node
+githubConfigSecret: arc-runners-36node-github
+
+minRunners: 2
+maxRunners: 10
+
+controllerServiceAccount:
+  name: arc-gha-rs-controller
+  namespace: arc-runners
+
+template:
+  spec:
+    securityContext:
+      fsGroup: 1001
+    initContainers:
+      - name: init-dind-externals
+        image: harbor.36node.com/36node/github-runner:latest
+        command: ["cp", "-r", "/home/runner/externals/.", "/home/runner/tmpDir/"]
+        volumeMounts:
+          - name: dind-externals
+            mountPath: /home/runner/tmpDir
+      - name: dind
+        image: docker:dind
+        restartPolicy: Always
+        args:
+          - dockerd
+          - --host=unix:///var/run/docker.sock
+          - --group=$(DOCKER_GROUP_GID)
+          - --registry-mirror=https://docker-io.36node.com
+        env:
+          - name: DOCKER_GROUP_GID
+            value: "123"
+        securityContext:
+          privileged: true
+        startupProbe:
+          exec:
+            command: ["docker", "info"]
+          initialDelaySeconds: 0
+          periodSeconds: 5
+          failureThreshold: 24
+        resources:
+          requests:
+            cpu: 1000m
+            memory: 1Gi
+          limits:
+            cpu: 4000m
+            memory: 8Gi
+        volumeMounts:
+          - name: work
+            mountPath: /home/runner/_work
+          - name: dind-sock
+            mountPath: /var/run
+          - name: dind-externals
+            mountPath: /home/runner/externals
+    containers:
+      - name: runner
+        image: harbor.36node.com/36node/github-runner:latest
+        command: ["/home/runner/run.sh"]
+        env:
+          - name: DOCKER_HOST
+            value: unix:///var/run/docker.sock
+          - name: RUNNER_WAIT_FOR_DOCKER_IN_SECONDS
+            value: "120"
+          - name: TURBO_API
+            value: http://turborepo-remote-cache:3000
+          - name: TURBO_TOKEN
+            valueFrom:
+              secretKeyRef:
+                name: arc-runners-36node-turbo
+                key: token
+          - name: TURBO_TEAM
+            value: "36node"
+          - name: npm_config_registry
+            value: http://verdaccio.verdaccio.svc.cluster.local:4873/
+          - name: ACTIONS_RUNNER_ACTION_ARCHIVE_CACHE
+            value: /home/runner/action-archive-cache
+        resources:
+          requests:
+            cpu: 10m
+            memory: 50Mi
+          limits:
+            cpu: 4000m
+            memory: 16Gi
+        volumeMounts:
+          - name: work
+            mountPath: /home/runner/_work
+          - name: dind-sock
+            mountPath: /var/run
+          - name: action-archive-cache
+            mountPath: /home/runner/action-archive-cache
+    volumes:
+      - name: work
+        ephemeral:
+          volumeClaimTemplate:
+            spec:
+              accessModes: ["ReadWriteOnce"]
+              storageClassName: ceph-block
+              resources:
+                requests:
+                  storage: 15Gi
+      - name: dind-sock
+        emptyDir: {}
+      - name: dind-externals
+        emptyDir: {}
+      - name: action-archive-cache
+        persistentVolumeClaim:
+          claimName: action-archive-cache

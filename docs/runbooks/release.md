@@ -2,7 +2,7 @@
 
 本项目使用 Release Please 做版本管理和发布。
 
-Release Please 使用 `ubuntu-latest`，镜像构建使用 `arc-runners-haivivi-nb`，产物推送至 `harbor.36node.com/cyclops`。沿用 `HARBOR_USERNAME` / `HARBOR_PASSWORD` Secret 名称，凭据需具备新仓库的推送权限。runner 和控制端的迁移要求见 [CI 新集群迁移前置条件](ci.md#新集群迁移前置条件)。
+Release Please 使用 `ubuntu-latest`，镜像构建使用 `arc-runners-36node`，产物推送至 `harbor.36node.com/cyclops`。沿用 `HARBOR_USERNAME` / `HARBOR_PASSWORD` Secret 名称，凭据需具备新仓库的推送权限。runner 和控制端的迁移要求见 [CI 新集群迁移前置条件](ci.md#新集群迁移前置条件)。
 
 ## 工作原理
 
