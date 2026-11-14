@@ -103,9 +103,9 @@ pnpm db:studio
 │   ├── prometheus/ loki/ kubernetes/ ceph/ mqtt/  # 外部系统 client
 │   ├── lib/                # 通用工具函数
 │   ├── next-config/        # Next.js 共享配置
-│   ├── services/           # 业务服务层：认证、应用、监控、容器仓库等
 │   ├── typescript-config/  # TypeScript 共享配置
 │   └── ui/                 # UI 组件库（shadcn/ui + Storybook）
+├── services/               # @repo/services 业务层：认证、应用、监控、容器仓库等
 ├── docker-compose.yaml     # 本地 Postgres + Redis + Bull Board
 ├── pnpm-workspace.yaml     # pnpm workspace 配置
 └── turbo.json              # Turborepo task pipeline
@@ -121,7 +121,7 @@ pnpm db:studio
        │                 │                   │                     │
        ▼                 ▼                   ▼                     ▼
 ┌─────────────────────────────────┐  ┌───────────────┐     ┌───────────────────┐
-│        packages/services        │  │ packages/loki │     │   packages/mqtt   │
+│            services/            │  │ packages/loki │     │   packages/mqtt   │
 │ auth/*、cyclops/db、mq 等出口     │  │   Loki Push   │     │   MQTT Broker     │
 └──────────┬──────────────┬───────┘  └──────┬────────┘     └───────────────────┘
            │              │                 │

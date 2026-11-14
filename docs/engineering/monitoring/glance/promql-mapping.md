@@ -20,7 +20,7 @@ title: 监控概览 PromQL 映射
 
 ## 警报信息
 
-服务实现：`packages/services/cyclops/glance/alert-summary.ts` → `packages/prometheus/alert-rules.ts`。
+服务实现：`services/cyclops/glance/alert-summary.ts` → `packages/prometheus/alert-rules.ts`。
 
 - HTTP：`GET /api/v1/rules`
 - 客户端过滤 `rule.type == "alerting" && rule.labels.severity != "none"`，按 `state` 聚合。
@@ -44,7 +44,7 @@ title: 监控概览 PromQL 映射
 
 ## 容器状态
 
-服务实现：`packages/services/cyclops/glance/container-summary.ts`。
+服务实现：`services/cyclops/glance/container-summary.ts`。
 
 > UI 文案保留"容器状态 / 失败 / 运行中 / 运行成功"以兼容非 K8s 集群（VM / 裸机部署）的语义；K8s 下统一按 **Pod phase** 维度统计。
 
@@ -82,7 +82,7 @@ sum(kube_pod_status_phase{phase="Succeeded"} == 1)
 
 ## 节点状态
 
-服务实现：`packages/services/cyclops/glance/node-summary.ts` → `packages/services/cyclops/node/list.ts` → `packages/kubernetes/node/list.ts`。
+服务实现：`services/cyclops/glance/node-summary.ts` → `services/cyclops/node/list.ts` → `packages/kubernetes/node/list.ts`。
 
 底层 PromQL 与节点监控页一致，详见 [`docs/engineering/monitoring/node/promql-mapping.md`](../node/promql-mapping.md)，关键查询：
 
@@ -106,7 +106,7 @@ kube_node_status_condition{condition="Ready"} == 1
 
 ## 存储集群状态
 
-服务实现：`packages/services/cyclops/glance/storage-cluster.ts`。
+服务实现：`services/cyclops/glance/storage-cluster.ts`。
 
 ```promql
 max(ceph_health_status{job="rook-ceph-mgr"})
@@ -119,7 +119,7 @@ max(ceph_health_status{job="rook-ceph-mgr"})
 | `≥ 2` | `ERROR` | destructive |
 | `null`（无数据） | `null`（卡片显示"暂无数据"） | muted |
 
-> 业务字面量与节点状态卡保持统一：`HEALTHY` / `WARNING` / `ERROR`。后端入口 `ceph_health_status` 的语义化映射在 `packages/services/cyclops/glance/storage-cluster.ts`。
+> 业务字面量与节点状态卡保持统一：`HEALTHY` / `WARNING` / `ERROR`。后端入口 `ceph_health_status` 的语义化映射在 `services/cyclops/glance/storage-cluster.ts`。
 
 > 多 mgr 高可用部署时取最差状态作为集群整体状态。`ceph_health_status` 单源只暴露在 mgr 上，不需要担心和 `rook-ceph-exporter` 的双源问题（与 `ceph_osd_*` 系列不同）。
 >
@@ -127,7 +127,7 @@ max(ceph_health_status{job="rook-ceph-mgr"})
 
 ## 存储容量
 
-服务实现：`packages/services/cyclops/glance/cluster-capacity.ts`。
+服务实现：`services/cyclops/glance/cluster-capacity.ts`。
 
 ```promql
 # 集群总容量（字节）
@@ -143,7 +143,7 @@ sum(ceph_cluster_total_used_bytes{job="rook-ceph-mgr"})
 
 ## 集群 CPU 状态
 
-服务实现：`packages/services/cyclops/glance/cluster-cpu.ts`。
+服务实现：`services/cyclops/glance/cluster-cpu.ts`。
 
 | 字段 | 数据源 | PromQL |
 | --- | --- | --- |
@@ -161,7 +161,7 @@ sum(ceph_cluster_total_used_bytes{job="rook-ceph-mgr"})
 
 ## 集群内存状态
 
-服务实现：`packages/services/cyclops/glance/cluster-memory.ts`。
+服务实现：`services/cyclops/glance/cluster-memory.ts`。
 
 | 字段 | 数据源 | PromQL |
 | --- | --- | --- |

@@ -14,8 +14,8 @@ apps/         可部署单元
   aio/          admin + runner 一体化镜像
   mqtt-*/       MQTT 桥：producer 发心跳，subscriber 转写 Loki
   playground/   UI 试验场
+services/     @repo/services：业务层（TS only，不发布、不单独部署）
 packages/     内部共享包（private，不发布；db 单独出镜像）
-  services/     @repo/services：业务层
   config/       @repo/config：环境变量
   db/ redis/ queue/  数据层：Prisma、ioredis、BullMQ
   prometheus/ loki/ kubernetes/ ceph/ mqtt/  外部系统 client
@@ -29,7 +29,7 @@ docs/         prd/ 功能规格，engineering/ 模块设计，plans/ 实施计�
 
 ## Rules
 
-- 依赖方向：`apps → @repo/services → @repo/{db,redis,queue,prometheus,loki,kubernetes,ceph,mqtt} → @repo/config`。`packages/` 下的包不得依赖 `apps/`，`@repo/services` 以外的包也不得依赖 `@repo/services`。
+- 依赖方向：`apps → @repo/services → @repo/{db,redis,queue,prometheus,loki,kubernetes,ceph,mqtt} → @repo/config`。`packages/` 下的包不得依赖 `services/` 和 `apps/`。
 - apps 不写业务逻辑，数据和外部系统都经由 `@repo/services`，代码里不直接 import 数据层（`@repo/db`、`@repo/redis`、`@repo/queue`）和外部系统 client。例外：mqtt-producer / mqtt-subscriber 是 MQTT 桥，可以直接用 `@repo/mqtt`、`@repo/loki`；admin 现有的 `@repo/prometheus`、`@repo/loki` 引用是已知违规，不要新增。
 - services 的业务域之间通过对方的 `index.ts` 调用，不新增循环依赖。
 - 外部输入（HTTP、表单、MQTT、队列、环境变量）在边界用 Zod 校验；禁止 `any`。

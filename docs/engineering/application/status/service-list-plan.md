@@ -70,7 +70,7 @@ flowchart LR
 
 ## 3. 当前可复用能力
 
-`packages/services` 现有结构已经能支撑本功能：
+`services` 现有结构已经能支撑本功能：
 
 | 模块 | 可复用点 |
 | --- | --- |
@@ -260,7 +260,7 @@ packages/kubernetes/application/
   types.ts
   index.ts
 
-packages/services/cyclops/application/
+services/cyclops/application/
   action.ts
   config.ts
   detail.ts
@@ -316,7 +316,7 @@ type ApplicationDetail = {
 
 ## 7. Kubernetes client 配置
 
-`packages/services` 当前尚未引入 Kubernetes Node.js client，需要新增：
+`services` 当前尚未引入 Kubernetes Node.js client，需要新增：
 
 ```json
 {
@@ -383,7 +383,7 @@ client 与 API 实例应单例化，且只在 `services/kubernetes` 内部暴露
 
 ## 10. 交付物清单
 
-[] 代码：`packages/services` 新增 Kubernetes Node.js client 依赖。
+[] 代码：`services` 新增 Kubernetes Node.js client 依赖。
 
 [] 代码：`services/env.ts` 增加 Kubernetes client 环境变量。
 

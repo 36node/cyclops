@@ -33,7 +33,7 @@ for dir in apps/*/; do
   [ -d "$dir" ] && dirs+=("${dir%/}")
 done
 
-packages=(packages/db packages/services packages/services/scripts)
+packages=(packages/db services services/scripts)
 for pkg in "${packages[@]}"; do
   [ -d "$pkg" ] && dirs+=("$pkg")
 done
@@ -51,8 +51,12 @@ for dir in "${dirs[@]}"; do
   target=$(printf '../%.0s' $(seq 1 "$depth"))".env"
 
   if [ -L "$link" ]; then
-    print_info "  ✓ $link -> $(readlink "$link") (already exists)"
-    continue
+    if [ "$(readlink "$link")" = "$target" ]; then
+      print_info "  ✓ $link -> $target (already exists)"
+      continue
+    fi
+    # 目录搬迁后旧软链的层级不对，重建
+    rm "$link"
   fi
 
   if [ -f "$link" ]; then

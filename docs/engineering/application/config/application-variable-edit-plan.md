@@ -150,7 +150,7 @@ export type ApplicationPlaybookConfig = {
 
 ### schema 计划
 
-在 `packages/services/cyclops/application/config.ts` 中扩展 zod schema：
+在 `services/cyclops/application/config.ts` 中扩展 zod schema：
 
 ```ts
 const extraVarInputSchema = z
@@ -244,7 +244,7 @@ finalVars = defaultVars;
 建议新增：
 
 ```text
-packages/services/cyclops/application/variables.ts
+services/cyclops/application/variables.ts
 ```
 
 职责：
@@ -607,7 +607,7 @@ return tags.map((tag) => ({
 }));
 ```
 
-这样 `packages/services/container` 不需要理解 ansible task 语义，模块边界更清晰。
+这样 `services/container` 不需要理解 ansible task 语义，模块边界更清晰。
 
 ---
 
@@ -616,17 +616,17 @@ return tags.map((tag) => ({
 ### Services
 
 ```text
-packages/services/cyclops/application/config.ts
-packages/services/cyclops/application/types.ts
-packages/services/cyclops/application/deploy.ts
-packages/services/cyclops/application/index.ts
-packages/services/cyclops/application/variables.ts         新增
+services/cyclops/application/config.ts
+services/cyclops/application/types.ts
+services/cyclops/application/deploy.ts
+services/cyclops/application/index.ts
+services/cyclops/application/variables.ts         新增
 ```
 
 可能需要更新：
 
 ```text
-packages/services/cyclops/application/README.md
+services/cyclops/application/README.md
 docs/engineering/application/deploy.md
 ```
 

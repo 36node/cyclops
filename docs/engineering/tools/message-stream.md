@@ -59,7 +59,7 @@ log line (JSON):
 
 > **注意**：stream label `topic` 存储的是**订阅模式**（含 MQTT 通配符 `+` / `#`），而非实际 topic。
 
-### 3.2 数据查询（`packages/services/tools/messages.ts`）
+### 3.2 数据查询（`services/tools/messages.ts`）
 
 | 函数                                            | 说明                                                                                                                              |
 | ----------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
@@ -81,7 +81,7 @@ log line (JSON):
 
 LogQL label value 会转义 `\` 和 `"`；`url.searchParams.set()` 会将 `+` 自动编码为 `%2B`，Loki 服务端正确解码，无需手动处理。
 
-### 3.3 类型定义（`packages/services/tools/types.ts`）
+### 3.3 类型定义（`services/tools/types.ts`）
 
 ```typescript
 export type MessageStream = {

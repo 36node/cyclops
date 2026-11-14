@@ -265,7 +265,7 @@ Runner **只接收**转换后的 vars 用于 staging；general playbook 仍通�
 | **传输层** | `DEPLOY_SECRETS_TRANSPORT_KEY`（CI 与 Cyclops 共享） | CI 加密 → Cyclops 解密 | 保护 HTTPS body、CI 日志、网关 access log |
 | **落库层** | `DEPLOY_SECRETS_STORAGE_KEY`（仅 Cyclops/Runner；可与 `WEBHOOK_TOKEN_ENCRYPTION_KEY` 分离） | Cyclops re-encrypt → Runner 解密 | Task.parameters 持久化；卸载复用 |
 
-两层均使用 **AES-256-GCM**；AAD 绑定 `applicationId`（传输层可附加 `key` 名防串用）。算法与 [ApplicationHook crypto](../../../packages/services/cyclops/application-hook/crypto.ts) 同类，但密钥独立。
+两层均使用 **AES-256-GCM**；AAD 绑定 `applicationId`（传输层可附加 `key` 名防串用）。算法与 [ApplicationHook crypto](../../../services/cyclops/application-hook/crypto.ts) 同类，但密钥独立。
 
 ##### 传输密文格式（`secretsEncoding: aes-gcm-v1`）
 
@@ -377,7 +377,7 @@ ciphertext: <base64>
 tag: <base64>
 ```
 
-**加密参数**（与 [ApplicationHook crypto](../../../packages/services/cyclops/application-hook/crypto.ts) 同类）：
+**加密参数**（与 [ApplicationHook crypto](../../../services/cyclops/application-hook/crypto.ts) 同类）：
 
 - 算法：AES-256-GCM
 - 密钥：`SHA256(DEPLOY_SECRETS_LOCAL_KEY)` → 32 字节

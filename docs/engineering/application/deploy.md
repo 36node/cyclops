@@ -36,7 +36,7 @@ playbooks/sites/<site>/uninstall.yaml
 
 ### 应用部署入口
 
-`packages/services/cyclops/application/deploy.ts`
+`services/cyclops/application/deploy.ts`
 
 | 函数 | 签名 | 说明 |
 | --- | --- | --- |

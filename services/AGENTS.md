@@ -6,7 +6,7 @@
 
 - 业务域：`auth/`、`container/`、`cyclops/`（下有 application、application-hook、config-audit、glance、node、storage）、`task/`、`tools/`
 - `health/`：汇总 db、redis 的健康检查
-- 外部系统 client 和环境变量都在 `packages/` 下：`@repo/prometheus`、`@repo/kubernetes`、`@repo/loki`、`@repo/ceph`、`@repo/config`
+- 本包位于仓库顶层 `services/`，包名仍是 `@repo/services`。外部系统 client 和环境变量都在 `packages/` 下：`@repo/prometheus`、`@repo/kubernetes`、`@repo/loki`、`@repo/ceph`、`@repo/config`
 - `scripts/`：seed / reset 脚本，用 `pnpm --filter @repo/services <脚本名>` 运行
 
 ## 规则
