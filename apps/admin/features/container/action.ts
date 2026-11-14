@@ -127,7 +127,7 @@ export async function listTagsAction(
     return [];
   }
 
-  const image = `${process.env.HARBOR_HOST ?? "harbor.example.com"}/${projectName}/${repoName}`;
+  const image = `${process.env.HARBOR_HOST ?? "harbor.36node.com"}/${projectName}/${repoName}`;
   const refCounts = await getPlaybookImageTagRefCounts({
     image,
     tags: tags.map((tag) => tag.name),

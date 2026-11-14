@@ -63,8 +63,8 @@ target "cluster" {
   platforms  = split(",", CLUSTER_PLATFORMS)
   tags       = CLUSTER_TAGS != "" ? split("\n", trimspace(CLUSTER_TAGS)) : []
 
-  cache-from = ["type=registry,ref=harbor.example.com/cyclops/cluster:cache"]
-  cache-to   = ["type=registry,ref=harbor.example.com/cyclops/cluster:cache,mode=max"]
+  cache-from = ["type=registry,ref=harbor.36node.com/cyclops/cluster:cache"]
+  cache-to   = ["type=registry,ref=harbor.36node.com/cyclops/cluster:cache,mode=max"]
 }
 
 target "mqtt-subscriber" {

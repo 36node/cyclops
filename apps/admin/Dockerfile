@@ -3,7 +3,7 @@
 # 用于 Next.js standalone 模式的生产镜像
 # ===========================================
 
-FROM harbor.example.com/common/node:22-alpine3.23 AS runner
+FROM harbor.36node.com/common/node:22-alpine3.23 AS runner
 
 WORKDIR /app
 

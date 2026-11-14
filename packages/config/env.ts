@@ -19,8 +19,8 @@ export const env = createEnv({
       .string()
       .min(32)
       .default("dev-only-webhook-token-encryption-key-do-not-use-in-prod"),
-    HARBOR_ENDPOINT: z.url().default("https://harbor.example.com/api/v2.0"),
-    HARBOR_HOST: z.string().default("harbor.example.com"),
+    HARBOR_ENDPOINT: z.url().default("https://harbor.36node.com/api/v2.0"),
+    HARBOR_HOST: z.string().default("harbor.36node.com"),
     HARBOR_USERNAME: z.string().min(1).default("robot$example"),
     HARBOR_PASSWORD: z.string().optional(),
     KUBERNETES_CONTEXT: z.string().optional(),

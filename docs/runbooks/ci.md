@@ -285,8 +285,8 @@ TURBO_TEAM: haivivi
 
 | Secret                       | 说明                                             |
 | ---------------------------- | ------------------------------------------------ |
-| `HARBOR_USERNAME`            | `harbor.example.com` 用户名                                    |
-| `HARBOR_PASSWORD`            | `harbor.example.com` 密码                                      |
+| `HARBOR_USERNAME`            | `harbor.36node.com` 用户名                                    |
+| `HARBOR_PASSWORD`            | `harbor.36node.com` 密码                                      |
 | `CYCLOPS_BASE_URL`           | 负责 `stage-cluster-2` 部署的 Cyclops 控制端地址|
 | `CYCLOPS_CI_RUNNER_API_TOKEN`| 与 `CYCLOPS_BASE_URL` 控制端匹配的 CI Runner API token（部署/清理）|
 | `FEISHU_APP_ID`              | 飞书应用 App ID                                  |
@@ -314,18 +314,18 @@ TURBO_TEAM: haivivi
 
 每个镜像都会推送输入指纹标签，用于部署和缓存复用：
 
-- `harbor.example.com/cyclops/admin:input-<sha>`
-- `harbor.example.com/cyclops/runner:input-<sha>`
-- `harbor.example.com/cyclops/db:input-<sha>`
-- `harbor.example.com/cyclops/mqtt-subscriber:input-<sha>`
-- `harbor.example.com/cyclops/mqtt-producer:input-<sha>`
-- `harbor.example.com/cyclops/playground:input-<sha>`
+- `harbor.36node.com/cyclops/admin:input-<sha>`
+- `harbor.36node.com/cyclops/runner:input-<sha>`
+- `harbor.36node.com/cyclops/db:input-<sha>`
+- `harbor.36node.com/cyclops/mqtt-subscriber:input-<sha>`
+- `harbor.36node.com/cyclops/mqtt-producer:input-<sha>`
+- `harbor.36node.com/cyclops/playground:input-<sha>`
 
 同时也会推送 Git ref/版本标签，方便人工查看和定位：
 
-- PR: `harbor.example.com/cyclops/admin:pr-<number>`、`runner:pr-<number>`、`db:pr-<number>`、`mqtt-subscriber:pr-<number>`、`mqtt-producer:pr-<number>`、`playground:pr-<number>`
-- 分支: `harbor.example.com/cyclops/admin:main`、`runner:main`、`db:main`、`mqtt-subscriber:main`、`mqtt-producer:main`、`playground:main`
-- 版本: `harbor.example.com/cyclops/admin:<version>`、`runner:<version>`、`db:<version>`、`mqtt-subscriber:<version>`、`mqtt-producer:<version>`、`playground:<version>`
+- PR: `harbor.36node.com/cyclops/admin:pr-<number>`、`runner:pr-<number>`、`db:pr-<number>`、`mqtt-subscriber:pr-<number>`、`mqtt-producer:pr-<number>`、`playground:pr-<number>`
+- 分支: `harbor.36node.com/cyclops/admin:main`、`runner:main`、`db:main`、`mqtt-subscriber:main`、`mqtt-producer:main`、`playground:main`
+- 版本: `harbor.36node.com/cyclops/admin:<version>`、`runner:<version>`、`db:<version>`、`mqtt-subscriber:<version>`、`mqtt-producer:<version>`、`playground:<version>`
 
 ---
 
@@ -342,7 +342,7 @@ main 部署为 `uat`，PR 部署为 `pr-<number>`，通知链接统一使用 HTT
 ## 新集群迁移前置条件
 
 - CI、Release 镜像构建、PR 清理及飞书线程任务使用 `arc-runners-haivivi-nb`。新 runner 需提供现有流程依赖的工具、Docker 和 Turbo 缓存环境；Release Please 仍使用 `ubuntu-latest`。
-- 构建镜像推送至 `harbor.example.com/cyclops`。Secret 名称保持不变，`HARBOR_USERNAME` / `HARBOR_PASSWORD` 需具备新 Harbor 的相应权限。
-- 应用配置模板使用外部 playbook 镜像 `harbor.example.com/36node/cluster:main`、inventory `stage-cluster-2`、site `cyclops`，Helm registry 为 `harbor.example.com`。外部镜像须包含该 inventory，并配置新镜像仓库、上述 Ingress 域名及 TLS；控制端需具备镜像拉取和新集群部署权限。
+- 构建镜像推送至 `harbor.36node.com/cyclops`。Secret 名称保持不变，`HARBOR_USERNAME` / `HARBOR_PASSWORD` 需具备新 Harbor 的相应权限。
+- 应用配置模板使用外部 playbook 镜像 `harbor.36node.com/36node/cluster:main`、inventory `stage-cluster-2`、site `cyclops`，Helm registry 为 `harbor.36node.com`。外部镜像须包含该 inventory，并配置新镜像仓库、上述 Ingress 域名及 TLS；控制端需具备镜像拉取和新集群部署权限。
 - 部署和 PR 清理共用 `CYCLOPS_BASE_URL` 及 `CYCLOPS_CI_RUNNER_API_TOKEN`，应配置为负责新集群的控制端及匹配的 token，不能直接把 UAT 访问域名当作控制端地址。
 - workflow 中的访问地址仅用于通知，不会修改实际 Ingress。本次配置更新不迁移或清理旧集群资源。

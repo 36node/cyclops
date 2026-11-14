@@ -11,7 +11,7 @@ permissions:
   pull-requests: write
 
 env:
-  HARBOR_DOMAIN: harbor.example.com
+  HARBOR_DOMAIN: harbor.36node.com
   HARBOR_PROJECT: cyclops
 
 jobs:

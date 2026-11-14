@@ -147,8 +147,8 @@ redis:
   url: redis://127.0.0.1:6379
 
 harbor:
-  endpoint: https://harbor.example.com/api/v2.0
-  host: harbor.example.com
+  endpoint: https://harbor.36node.com/api/v2.0
+  host: harbor.36node.com
   username: ""
   password: ""
 
@@ -227,7 +227,7 @@ deploy:
 ```yaml
 services:
   aio:
-    image: harbor.example.com/cyclops/aio:latest
+    image: harbor.36node.com/cyclops/aio:latest
     container_name: cyclops-aio
     ports:
       - "3000:3000"
