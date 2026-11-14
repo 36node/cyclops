@@ -7,7 +7,7 @@
 | 部署态（deployStatus） | 由 namespace 是否存在及其 phase 推导：`UNDEPLOYED` / `DEPLOYED` / `TERMINATING`。与 playbook 任务状态分开 | `services/cyclops/application/status.ts` |
 | Playbook 任务 | 类型为 `ANSIBLE_PLAYBOOK_APPLY` 的异步任务，action 为 `deploy` 或 `uninstall`，状态 `PENDING → RUNNING → SUCCEEDED / ERROR`。同一应用同时只能有一个进行中的任务 | `services/task/`、`services/cyclops/application/deploy.ts` |
 | Playbook / cluster 镜像 | 执行 Ansible playbook 的容器镜像。`apps/sample-app-cluster` 是样例，发版为 `cluster` 镜像 | `apps/sample-app-cluster/` |
-| site / inventory | playbook 的站点剧本目录 / 目标集群（如 `z-haivivi-stage`） | [应用部署](./architecture/application/deploy.md) |
+| site / inventory | playbook 的站点剧本目录 / 目标集群（如 `z-aliyun-stage`） | [应用部署](./architecture/application/deploy.md) |
 | extraVars / overrides | 部署变量定义（含默认值和是否可覆盖）/ 单次部署时覆盖可覆盖变量的值 | 同上 |
 | Runner | BullMQ worker，消费部署任务并运行 cluster 镜像 | `apps/runner/` |
 | CI Runner API | 给 CI/CD 用的 Bearer Token API，用来 upsert / delete 应用配置、获取 Webhook 地址。注意它和 Runner（worker）不是一回事 | [CI Runner API](./architecture/application/ci-runner-api.md) |

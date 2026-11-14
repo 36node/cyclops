@@ -48,7 +48,7 @@
       }
     },
     "image": "harbor.36node.com/36node/cluster",
-    "inventory": "z-haivivi-stage",
+    "inventory": "z-aliyun-stage",
     "site": "cyclops",
     "tag": "main"
   },

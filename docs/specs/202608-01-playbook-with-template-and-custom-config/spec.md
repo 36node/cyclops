@@ -115,7 +115,7 @@ Admin UI 调整：
     "site": "my-app",
     "image": "harbor.example.com/cyclops/cluster",
     "tag": "main",
-    "inventory": "z-haivivi-stage",
+    "inventory": "z-aliyun-stage",
     "template": {
       "sitePath": "general",
       "schema": "general-v1"

@@ -1,0 +1,5 @@
+---
+# kube context 名称，playbooks/utils/k8s-context.yaml 用它切换 context。
+cluster_name: z-aliyun-stage
+# 应用对外域名的后缀，例如 cyclops-uat.36node.com。
+cluster_domain: 36node.com

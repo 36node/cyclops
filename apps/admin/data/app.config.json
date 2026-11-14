@@ -6,7 +6,7 @@
       "name": "Sample App",
       "playbook": {
         "image": "harbor.36node.com/cyclops/cluster",
-        "inventory": "z-haivivi-stage",
+        "inventory": "z-aliyun-stage",
         "tag": "main",
         "site": "sample-app",
         "externalHelmChart": {
@@ -166,7 +166,7 @@
       "name": "Sample App Next",
       "playbook": {
         "image": "harbor.36node.com/cyclops/cluster",
-        "inventory": "z-haivivi-stage",
+        "inventory": "z-aliyun-stage",
         "tag": "main",
         "site": "sample-app-next",
         "extraVars": {
