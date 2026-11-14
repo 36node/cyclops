@@ -3,7 +3,8 @@ import {
   listNodeMemorySeries,
   type NodeMetricSeries,
   type NodeMetricsRange,
-} from "../../prometheus";
+} from "@repo/prometheus";
+
 import type { NodeMetricKind } from "./types";
 
 export function listNodeMetrics(

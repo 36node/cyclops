@@ -1,6 +1,6 @@
+import { env } from "@repo/config";
 import mqtt, { type MqttClient } from "mqtt";
 
-import { env } from "../env";
 import type { MqttPublishOptions, MqttSubscribeHandler } from "./types";
 
 let clientSingleton: MqttClient | undefined;

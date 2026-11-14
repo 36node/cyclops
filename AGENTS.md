@@ -15,8 +15,10 @@ apps/         可部署单元
   mqtt-*/       MQTT 桥：producer 发心跳，subscriber 转写 Loki
   playground/   UI 试验场
 packages/     内部共享包（private，不发布；db 单独出镜像）
-  services/     @repo/services：业务层 + 外部系统 client + env.ts
-  db/ redis/ mq/  数据层：Prisma、ioredis、BullMQ
+  services/     @repo/services：业务层
+  config/       @repo/config：环境变量
+  db/ redis/ queue/  数据层：Prisma、ioredis、BullMQ
+  prometheus/ loki/ kubernetes/ ceph/ mqtt/  外部系统 client
   lib/ ui/ next-*/ typescript-config/
 fixtures/     sample-app-cluster（cluster 镜像，单独发版）
 scripts/      仓库脚本（setup-env、dev-services、fingerprint 等）
@@ -27,8 +29,8 @@ docs/         prd/ 功能规格，engineering/ 模块设计，plans/ 实施计�
 
 ## Rules
 
-- 依赖方向：`apps → @repo/services → @repo/{db,redis,mq}`。`packages/` 下的包不得依赖 `apps/`，`@repo/services` 以外的包也不得依赖 `@repo/services`。
-- apps 不写业务逻辑，数据和外部系统都经由 `@repo/services`，代码里不直接 import `@repo/db`、`@repo/redis`、`@repo/mq`。现有的少数例外会在重构阶段 2 清掉，不要新增。
+- 依赖方向：`apps → @repo/services → @repo/{db,redis,queue,prometheus,loki,kubernetes,ceph,mqtt} → @repo/config`。`packages/` 下的包不得依赖 `apps/`，`@repo/services` 以外的包也不得依赖 `@repo/services`。
+- apps 不写业务逻辑，数据和外部系统都经由 `@repo/services`，代码里不直接 import 数据层（`@repo/db`、`@repo/redis`、`@repo/queue`）和外部系统 client。例外：mqtt-producer / mqtt-subscriber 是 MQTT 桥，可以直接用 `@repo/mqtt`、`@repo/loki`；admin 现有的 `@repo/prometheus`、`@repo/loki` 引用是已知违规，不要新增。
 - services 的业务域之间通过对方的 `index.ts` 调用，不新增循环依赖。
 - 外部输入（HTTP、表单、MQTT、队列、环境变量）在边界用 Zod 校验；禁止 `any`。
 - lint 和格式化用 Biome（ultracite 预设），不要引入 ESLint / Prettier。

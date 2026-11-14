@@ -253,7 +253,7 @@ type ApplicationServiceInstanceStatus =
 建议新增 / 调整：
 
 ```text
-packages/services/kubernetes/application/
+packages/kubernetes/application/
   client.ts
   service-control.ts
   service-status.ts

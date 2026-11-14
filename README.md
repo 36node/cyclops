@@ -96,11 +96,14 @@ pnpm db:studio
 │   ├── mqtt-subscriber/    # MQTT 订阅器，将消息采集写入 Loki
 │   └── mqtt-producer/      # MQTT 生产者，按固定间隔发布心跳消息
 ├── packages/
+│   ├── config/             # 环境变量（@repo/config）
 │   ├── db/                 # Prisma schema、Prisma Client 和数据库入口
+│   ├── redis/              # 共享 ioredis 客户端
+│   ├── queue/              # BullMQ 队列封装
+│   ├── prometheus/ loki/ kubernetes/ ceph/ mqtt/  # 外部系统 client
 │   ├── lib/                # 通用工具函数
-│   ├── mq/                 # BullMQ 队列封装
 │   ├── next-config/        # Next.js 共享配置
-│   ├── services/           # 业务服务层、认证封装和 Cyclops 服务出口
+│   ├── services/           # 业务服务层：认证、应用、监控、容器仓库等
 │   ├── typescript-config/  # TypeScript 共享配置
 │   └── ui/                 # UI 组件库（shadcn/ui + Storybook）
 ├── docker-compose.yaml     # 本地 Postgres + Redis + Bull Board
@@ -118,13 +121,13 @@ pnpm db:studio
        │                 │                   │                     │
        ▼                 ▼                   ▼                     ▼
 ┌─────────────────────────────────┐  ┌───────────────┐     ┌───────────────────┐
-│        packages/services        │  │ services/loki │     │   services/mqtt   │
+│        packages/services        │  │ packages/loki │     │   packages/mqtt   │
 │ auth/*、cyclops/db、mq 等出口     │  │   Loki Push   │     │   MQTT Broker     │
 └──────────┬──────────────┬───────┘  └──────┬────────┘     └───────────────────┘
            │              │                 │
            ▼              ▼                 ▼
    ┌──────────────┐ ┌──────────────┐ ┌──────────────┐
-   │ packages/db  │ │ packages/mq  │ │     Loki     │
+   │ packages/db  │ │packages/queue│ │     Loki     │
    │ Prisma       │ │ BullMQ       │ └──────────────┘
    └──────┬───────┘ └──────┬───────┘
           ▼                ▼
@@ -136,9 +139,9 @@ pnpm db:studio
 **关键设计原则：**
 
 - 上层应用通过 `@repo/services` 复用认证、数据库和队列能力
-- `@repo/db`、`@repo/mq` 和 `@repo/redis` 作为底层基础设施包，不直接暴露给前端页面使用
+- `@repo/db`、`@repo/queue` 和 `@repo/redis` 作为底层基础设施包，不直接暴露给前端页面使用
 - Runner 通过 `@repo/services/cyclops` 创建 worker，消费 Redis 中的 BullMQ 任务
-- mqtt-subscriber 和 mqtt-producer 通过 `@repo/services/mqtt` 执行mqtt的推送和订阅操作，其中mqtt-subscriber会将消息通过`@repo/services/loki`写入loki服务
+- mqtt-subscriber 和 mqtt-producer 通过 `@repo/mqtt` 执行mqtt的推送和订阅操作，其中mqtt-subscriber会将消息通过`@repo/loki`写入loki服务
 - 当前没有独立的内部 API 服务，服务层在工作区内直接复用
 
 ## 技术栈
@@ -181,7 +184,7 @@ pnpm db:migrate
 
 ### 队列开发
 
-`packages/mq` 封装 BullMQ 队列能力，默认使用：
+`packages/queue` 封装 BullMQ 队列能力，默认使用：
 
 - `REDIS_URL=redis://localhost:6379`
 - `BULL_QUEUE_NAME=cyclops`

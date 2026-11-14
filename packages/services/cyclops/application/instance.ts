@@ -2,7 +2,7 @@ import {
   getApplicationServiceStatus,
   readPodDescribe,
   resolveInstanceLogAppName,
-} from "../../kubernetes";
+} from "@repo/kubernetes";
 import {
   type HostnameLocation,
   type LogEntry,
@@ -11,7 +11,8 @@ import {
   listLabels,
   queryRange,
   tailLogs,
-} from "../../loki";
+} from "@repo/loki";
+
 import { getApplicationConfig } from "./config";
 
 const HOSTNAME_PROBE_TTL_MS = 5 * 60 * 1000;

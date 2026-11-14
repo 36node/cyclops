@@ -1,4 +1,5 @@
-import { promScalar } from "../../prometheus";
+import { promScalar } from "@repo/prometheus";
+
 import type { ContainerSummary } from "./types";
 
 // 在 Kubernetes 集群下，"容器状态"卡片实际按 Pod phase 维度做统计，比容器级

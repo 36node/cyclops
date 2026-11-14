@@ -2,7 +2,7 @@
 
 import { ymdhms } from "@repo/lib/lang";
 import { type ColumnDef, createColumnHelper } from "@repo/next-table";
-import type { AlertRule } from "@repo/services/prometheus";
+import type { AlertRule } from "@repo/prometheus";
 import { DetailLink, Truncatable } from "@repo/ui";
 import { cn } from "@repo/ui/lib/utils";
 

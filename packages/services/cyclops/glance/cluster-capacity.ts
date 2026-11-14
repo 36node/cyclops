@@ -1,4 +1,5 @@
-import { promScalar } from "../../prometheus";
+import { promScalar } from "@repo/prometheus";
+
 import type { StorageCapacitySummary } from "./types";
 
 const CEPH_CLUSTER_CAPACITY_QUERY =

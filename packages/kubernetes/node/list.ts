@@ -1,5 +1,6 @@
-import type { PrometheusVectorResult } from "../../prometheus";
-import { promQuery } from "../../prometheus";
+import type { PrometheusVectorResult } from "@repo/prometheus";
+import { promQuery } from "@repo/prometheus";
+
 import type { KubernetesNode, NodeStatus } from "./types";
 
 type NodeBase = {

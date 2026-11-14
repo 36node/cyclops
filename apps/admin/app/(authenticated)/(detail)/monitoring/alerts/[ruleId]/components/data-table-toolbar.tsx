@@ -1,7 +1,7 @@
 "use client";
 
 import { DataTableRefreshButton, DataTableViewOptions } from "@repo/next-table";
-import type { Alert } from "@repo/services/prometheus";
+import type { Alert } from "@repo/prometheus";
 import { SearchInput } from "@repo/ui";
 import type { Table } from "@tanstack/react-table";
 import { useState } from "react";

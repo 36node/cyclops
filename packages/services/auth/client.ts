@@ -43,7 +43,7 @@ import {
 
 export type { SessionWithToken } from "@36node/auth-sdk";
 
-import { env } from "../env";
+import { env } from "@repo/config";
 
 // 初始化 auth client
 client.setConfig({

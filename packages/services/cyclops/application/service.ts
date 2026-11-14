@@ -1,10 +1,11 @@
-import type { KubernetesApplicationService } from "../../kubernetes";
+import type { KubernetesApplicationService } from "@repo/kubernetes";
 import {
   getApplicationServiceStatus,
   readServiceDescribe,
   resolveInstanceLogAppName,
-} from "../../kubernetes";
-import { type LogEntry, type LogQueryMode, tailLogs } from "../../loki";
+} from "@repo/kubernetes";
+import { type LogEntry, type LogQueryMode, tailLogs } from "@repo/loki";
+
 import { getApplicationConfig } from "./config";
 import {
   applicationLogNowNs,

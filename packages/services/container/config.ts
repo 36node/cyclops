@@ -1,9 +1,8 @@
 import { readFile, stat } from "node:fs/promises";
 import { isAbsolute, join, resolve } from "node:path";
 
+import { env } from "@repo/config";
 import z from "zod";
-
-import { env } from "../env";
 
 const DEFAULT_CONTAINER_REGISTRY_CONFIG_PATH =
   "data/container-registry.config.json";

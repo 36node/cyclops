@@ -6,7 +6,7 @@ import {
   timingSafeEqual,
 } from "node:crypto";
 
-import { env } from "../../env";
+import { env } from "@repo/config";
 
 const ALGORITHM = "aes-256-gcm";
 const NONCE_BYTES = 12;

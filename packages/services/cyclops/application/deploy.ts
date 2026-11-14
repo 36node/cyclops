@@ -1,4 +1,5 @@
-import { namespaceExists } from "../../kubernetes";
+import { namespaceExists } from "@repo/kubernetes";
+
 import { createTask } from "../../task";
 import { db, type Task, TaskStatus, TaskType } from "../db";
 import { getApplicationConfig } from "./config";

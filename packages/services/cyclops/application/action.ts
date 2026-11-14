@@ -2,7 +2,8 @@ import {
   restartApplicationService as restartKubernetesApplicationService,
   setCronJobApplicationServiceSuspended,
   stopApplicationService as stopKubernetesApplicationService,
-} from "../../kubernetes";
+} from "@repo/kubernetes";
+
 import { getApplicationConfig } from "./config";
 import type { ApplicationServiceConfig } from "./types";
 

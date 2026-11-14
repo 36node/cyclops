@@ -1,4 +1,5 @@
-import { listAlertRules } from "../../prometheus";
+import { listAlertRules } from "@repo/prometheus";
+
 import type { AlertSummary } from "./types";
 
 export async function getAlertSummary(): Promise<AlertSummary> {
