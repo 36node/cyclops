@@ -13,6 +13,7 @@
     "typecheck": "turbo typecheck",
     "lint:deps": "depcruise --config .dependency-cruiser.cjs --ignore-known .dependency-cruiser-known-violations.json apps services packages",
     "lint:deps:baseline": "depcruise --config .dependency-cruiser.cjs --output-type baseline --output-to .dependency-cruiser-known-violations.json apps services packages",
+    "lint:docs": "node tools/docs/check-links.mjs",
     "analyze": "turbo analyze",
     "translate": "turbo translate",
     "guild:pull": "node tools/guild/pull-guild-tickets.ts",

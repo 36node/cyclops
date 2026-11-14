@@ -23,7 +23,7 @@ packages/     内部共享包（private，不发布；db 单独出镜像）
   lib/ ui/ next-*/ typescript-config/
 tools/        仓库脚本：dev/（setup-env、dev-services）、ci/（镜像指纹）、codegen/、guild/
 infra/        docker compose（本地依赖、aio）、k8s RBAC
-docs/         prd/ 功能规格，engineering/ 模块设计，plans/ 实施计划
+docs/         architecture/ 架构与模块设计，specs/ 产品规格，adr/ 决策记录，plans/ 实施计划，runbooks/ 运维
 ```
 
 结构正在按 [docs/plans/2026-11-03-monorepo-restructure.md](docs/plans/2026-11-03-monorepo-restructure.md) 分阶段调整。以磁盘上的实际目录为准；搬迁中的单元不要顺手按目标结构改。
@@ -48,7 +48,7 @@ just setup          # 安装工具链（mise）和依赖；新建 worktree 后�
 just services-up    # 启动本地 Postgres、Redis、Bull Board
 just db-push        # 同步 Prisma schema 到本地库
 just dev            # 启动 admin + runner
-just check          # 改完代码必须通过：biome + typecheck + 依赖方向 + test
+just check          # 改完代码必须通过：biome + typecheck + 依赖方向 + 文档链接 + test
 just gen            # prisma generate
 ```
 
@@ -58,7 +58,9 @@ just gen            # prisma generate
 
 - 当前目录及上级目录的 `AGENTS.md`
 - [README.md](README.md)：本地开发、环境变量
-- `docs/prd/`：功能规格，`docs/prd/current/` 描述系统当前行为
-- `docs/engineering/`：各模块的设计、数据源和 PromQL 映射
-- `docs/installation.md`、`docs/aio.md`：部署
-- `.github/workflows/ci.md`、`release.md`：CI 与发版流程
+- [docs/index.md](docs/index.md)：文档地图
+- [docs/architecture/overview.md](docs/architecture/overview.md)：目录、依赖方向、运行时架构；各模块设计在 `docs/architecture/<模块>/`
+- `docs/specs/`：产品规格，`docs/specs/current/` 描述系统当前行为
+- `docs/adr/`：架构决策。想改结构或推翻既有做法之前先读，尤其是 [ADR-0001](docs/adr/0001-monorepo-structure.md)
+- [docs/glossary.md](docs/glossary.md)：领域术语
+- `docs/runbooks/`：部署、AIO、CI、发版

@@ -1,6 +1,6 @@
 # 当前产品需求
 
-本目录定义当前产品行为与验收标准；如与[变更记录](../../features/)冲突，以本目录为准。
+本目录定义当前产品行为与验收标准；如与[变更记录](../../)冲突，以本目录为准。
 
 ## 覆盖范围
 
@@ -9,7 +9,7 @@
 - **应用配置**：设置 → 应用设置（Admin UI）与 CI Runner API（`GET/PUT/DELETE /api/settings/applications`）
 - **部署/卸载**：应用详情页（Admin UI）与 Webhook API（`POST /api/hooks/:token/deploy|uninstall`）
 
-实现细节、API 契约与 Runner 执行流程见 [工程文档](../../../engineering/application/deploy.md)。PRD 与 engineering 文档分工：前者定义产品行为与验收标准，后者定义实现与接口细节。
+实现细节、API 契约与 Runner 执行流程见 [工程文档](../../../architecture/application/deploy.md)。PRD 与 engineering 文档分工：前者定义产品行为与验收标准，后者定义实现与接口细节。
 
 ## 阅读顺序
 
@@ -18,4 +18,4 @@
 
 ## 历史参考
 
-[变更记录](../../features/) 保留历史功能设计与验收意图，供追溯使用。
+[变更记录](../../) 保留历史功能设计与验收意图，供追溯使用。

@@ -403,7 +403,7 @@ client 与 API 实例应单例化，且只在 `services/kubernetes` 内部暴露
 
 [] 文档：`services/cyclops/application/README.md`，说明配置、数据流、状态推导与边界。
 
-[] 文档：`docs/engineering/application/status/service-control.md`，说明单服务控制链路。
+[] 文档：`docs/architecture/application/status/service-control.md`，说明单服务控制链路。
 
 [] 联调：未部署应用验证未部署页；手动部署后验证服务列表和实例状态。
 

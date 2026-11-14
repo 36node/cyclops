@@ -23,12 +23,13 @@ Cyclops 管理后台：Next.js 16（App Router、Turbopack）+ React 19 + Tailwi
 
 ## 改之前先读
 
-- 应用部署、日志：`docs/engineering/application/deploy.md`、`deploy-logs.md`
-- 应用状态和服务控制：`docs/engineering/application/status/service-control.md`
-- 实例详情的数据来源：`docs/engineering/application/instance/data-sources.md`
-- 监控页面的指标：`docs/engineering/monitoring/*/promql-mapping.md`
-- 消息流：`docs/engineering/tools/message-stream.md`
-- 功能当前的行为和验收标准：`docs/prd/current/`
+- 应用部署、日志：`docs/architecture/application/deploy.md`、`deploy-logs.md`
+- 应用状态和服务控制：`docs/architecture/application/status/service-control.md`
+- 实例详情的数据来源：`docs/architecture/application/instance/data-sources.md`
+- 监控页面的指标：`docs/architecture/monitoring/*/promql-mapping.md`
+- 消息流：`docs/architecture/tools/message-stream.md`
+- 功能当前的行为和验收标准：`docs/specs/current/`
+- 术语：`docs/glossary.md`
 
 ## 命令
 

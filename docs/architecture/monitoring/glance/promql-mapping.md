@@ -84,7 +84,7 @@ sum(kube_pod_status_phase{phase="Succeeded"} == 1)
 
 服务实现：`services/cyclops/glance/node-summary.ts` → `services/cyclops/node/list.ts` → `packages/kubernetes/node/list.ts`。
 
-底层 PromQL 与节点监控页一致，详见 [`docs/engineering/monitoring/node/promql-mapping.md`](../node/promql-mapping.md)，关键查询：
+底层 PromQL 与节点监控页一致，详见 [`docs/architecture/monitoring/node/promql-mapping.md`](../node/promql-mapping.md)，关键查询：
 
 ```promql
 # 节点 ↔ 内网 IP 关联

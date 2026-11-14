@@ -24,9 +24,9 @@ flowchart LR
 ## 相关文档
 
 - PromQL 映射：
-  [`docs/engineering/monitoring/storage/promql-mapping.md`](../../../../docs/engineering/monitoring/storage/promql-mapping.md)
+  [`docs/architecture/monitoring/storage/promql-mapping.md`](../../../docs/architecture/monitoring/storage/promql-mapping.md)
 - Test harness API 与 QA 流程：
-  [`docs/engineering/monitoring/storage/test-harness.md`](../../../../docs/engineering/monitoring/storage/test-harness.md)
+  [`docs/architecture/monitoring/storage/test-harness.md`](../../../docs/architecture/monitoring/storage/test-harness.md)
 
 ## 备注
 

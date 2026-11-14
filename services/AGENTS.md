@@ -20,10 +20,12 @@
 
 ## 改之前先读
 
-- 应用部署、runner 任务：`docs/engineering/application/deploy.md`、`deploy-logs.md`
-- Web hook、CI runner API：`docs/engineering/application/web-hook.md`、`ci-runner-api.md`
-- 节点、存储、概览监控：`docs/engineering/monitoring/*/promql-mapping.md`
-- 容器仓库（Harbor）：`docs/engineering/resources/container/`
+- 应用部署、runner 任务：`docs/architecture/application/deploy.md`、`deploy-logs.md`
+- Web hook、CI runner API：`docs/architecture/application/web-hook.md`、`ci-runner-api.md`
+- 节点、存储、概览监控：`docs/architecture/monitoring/*/promql-mapping.md`
+- 容器仓库（Harbor）：`docs/architecture/resources/container/`
+- 应用的领域模型和不变量（配置与部署态分离、并发约束等）：`docs/specs/current/application/product-domain-model/index.md`
+- 术语：`docs/glossary.md`
 
 ## 命令
 

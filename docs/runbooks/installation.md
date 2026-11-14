@@ -555,11 +555,11 @@ KUBERNETES_KUBECONFIG_PATH
 
 ## 相关文档
 
-- [监控概览 PromQL 映射](./engineering/monitoring/glance/promql-mapping.md)
-- [节点监控 PromQL 映射](./engineering/monitoring/node/promql-mapping.md)
-- [存储监控 PromQL 映射](./engineering/monitoring/storage/promql-mapping.md)
-- [Prometheus 报警列表页、详情页开发文档](./engineering/monitoring/prometheus-alert-rules.md)
-- [容器镜像推送功能开发文档](./engineering/resources/container/image-push.md)
-- [应用部署功能开发文档](./engineering/application/deploy.md)
-- [CI Runner 应用配置 API](./engineering/application/ci-runner-api.md)
-- [工具 - 消息流](./engineering/tools/message-stream.md)
+- [监控概览 PromQL 映射](../architecture/monitoring/glance/promql-mapping.md)
+- [节点监控 PromQL 映射](../architecture/monitoring/node/promql-mapping.md)
+- [存储监控 PromQL 映射](../architecture/monitoring/storage/promql-mapping.md)
+- [Prometheus 报警列表页、详情页开发文档](../architecture/monitoring/prometheus-alert-rules.md)
+- [容器镜像推送功能开发文档](../architecture/resources/container/image-push.md)
+- [应用部署功能开发文档](../architecture/application/deploy.md)
+- [CI Runner 应用配置 API](../architecture/application/ci-runner-api.md)
+- [工具 - 消息流](../architecture/tools/message-stream.md)

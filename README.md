@@ -1,10 +1,10 @@
 # Cyclops
 
-基于 [next-forge](https://github.com/haydenbleasel/next-forge) 构建的 pnpm + Turborepo Monorepo 项目。
+Cyclops 运维管理平台。pnpm + Turborepo monorepo，最初基于 [next-forge](https://github.com/haydenbleasel/next-forge) 搭建。
 
 ## 安装部署
 
-准备将 Cyclops 发布到用户 Kubernetes 集群时，请参考 [Cyclops 安装部署指南](./docs/installation.md)。该文档按功能说明外部依赖、Prometheus 指标要求、运行时组件和部署验证步骤。
+准备将 Cyclops 发布到用户 Kubernetes 集群时，请参考 [Cyclops 安装部署指南](./docs/runbooks/installation.md)。该文档按功能说明外部依赖、Prometheus 指标要求、运行时组件和部署验证步骤。
 
 ## 快速开始
 
@@ -88,71 +88,7 @@ pnpm db:studio
 
 ## 项目结构
 
-```text
-.
-├── apps/
-│   ├── admin/              # 管理后台应用（Next.js App Router，端口 3000）
-│   ├── runner/             # 异步任务执行器（BullMQ worker）
-│   ├── mqtt-subscriber/    # MQTT 订阅器，将消息采集写入 Loki
-│   └── mqtt-producer/      # MQTT 生产者，按固定间隔发布心跳消息
-├── packages/
-│   ├── config/             # 环境变量（@repo/config）
-│   ├── db/                 # Prisma schema、Prisma Client 和数据库入口
-│   ├── redis/              # 共享 ioredis 客户端
-│   ├── queue/              # BullMQ 队列封装
-│   ├── prometheus/ loki/ kubernetes/ ceph/ mqtt/  # 外部系统 client
-│   ├── lib/                # 通用工具函数
-│   ├── next-config/        # Next.js 共享配置
-│   ├── typescript-config/  # TypeScript 共享配置
-│   └── ui/                 # UI 组件库（shadcn/ui + Storybook）
-├── services/               # @repo/services 业务层：认证、应用、监控、容器仓库等
-├── infra/                  # docker compose（本地依赖、aio）、k8s RBAC
-├── tools/                  # 仓库脚本：dev、ci、codegen、guild
-├── pnpm-workspace.yaml     # pnpm workspace 配置
-└── turbo.json              # Turborepo task pipeline
-```
-
-## 架构概览
-
-```text
-┌──────────────┐  ┌──────────────┐  ┌──────────────────┐  ┌──────────────────┐
-│  apps/admin  │  │ apps/runner  │  │     apps/mqtt-   │  │     apps/mqtt-   │
-│  Next.js 16  │  │  MQ worker   │  │     subscriber   │  │     producer     │
-└──────┬───────┘  └──────┬───────┘  └────────┬─────────┘  └────────┬─────────┘
-       │                 │                   │                     │
-       ▼                 ▼                   ▼                     ▼
-┌─────────────────────────────────┐  ┌───────────────┐     ┌───────────────────┐
-│            services/            │  │ packages/loki │     │   packages/mqtt   │
-│ auth/*、cyclops/db、mq 等出口     │  │   Loki Push   │     │   MQTT Broker     │
-└──────────┬──────────────┬───────┘  └──────┬────────┘     └───────────────────┘
-           │              │                 │
-           ▼              ▼                 ▼
-   ┌──────────────┐ ┌──────────────┐ ┌──────────────┐
-   │ packages/db  │ │packages/queue│ │     Loki     │
-   │ Prisma       │ │ BullMQ       │ └──────────────┘
-   └──────┬───────┘ └──────┬───────┘
-          ▼                ▼
-   ┌──────────────┐ ┌──────────────┐
-   │  Postgres    │ │    Redis     │
-   └──────────────┘ └──────────────┘
-```
-
-**关键设计原则：**
-
-- 上层应用通过 `@repo/services` 复用认证、数据库和队列能力
-- `@repo/db`、`@repo/queue` 和 `@repo/redis` 作为底层基础设施包，不直接暴露给前端页面使用
-- Runner 通过 `@repo/services/cyclops` 创建 worker，消费 Redis 中的 BullMQ 任务
-- mqtt-subscriber 和 mqtt-producer 通过 `@repo/mqtt` 执行mqtt的推送和订阅操作，其中mqtt-subscriber会将消息通过`@repo/loki`写入loki服务
-- 当前没有独立的内部 API 服务，服务层在工作区内直接复用
-
-## 技术栈
-
-- **框架**: Next.js 16 (App Router)、React 19
-- **包管理与构建**: pnpm 10、Turborepo、tsup
-- **UI**: Tailwind CSS 4、shadcn/ui、Radix UI、Storybook
-- **数据库**: Postgres、Prisma 7
-- **任务队列**: Redis 7、BullMQ、Bull Board
-- **质量工具**: TypeScript、Ultracite、Vitest
+目录、依赖方向、运行时架构和技术栈见 [架构总览](./docs/architecture/overview.md)；文档地图见 [docs/index.md](./docs/index.md)。给 coding agent 的约定在各级 `AGENTS.md`（`CLAUDE.md` 是它的软链）。
 
 ## 数据库与队列
 
@@ -192,6 +128,8 @@ pnpm db:migrate
 
 ## 常用命令
 
+日常操作优先用 `just`（`just --list` 看全部）：`just setup`、`just services-up`、`just dev`、`just check`。`just check` 依次跑 biome、typecheck、依赖方向、文档链接和单元测试，改完代码必须通过。底层的 pnpm 脚本如下：
+
 | 命令              | 说明                          |
 | ----------------- | ----------------------------- |
 | `pnpm dev`        | 启动所有带 `dev` 脚本的工作区 |
@@ -204,6 +142,7 @@ pnpm db:migrate
 | `pnpm storybook`  | 启动 UI Storybook             |
 | `pnpm analyze`    | 运行分析任务                  |
 | `pnpm lint:deps` | 依赖方向检查（dependency-cruiser） |
+| `pnpm lint:docs` | 检查 Markdown 相对链接 |
 
 ## 环境变量
 
