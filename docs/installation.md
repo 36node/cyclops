@@ -237,8 +237,8 @@ stringData:
 下面的步骤需要先使用集群管理员 kubeconfig 执行：
 
 ```bash
-kubectl apply -f scripts/cyclops-deployer.yaml
-bash scripts/cyclops-kubeconfig.sh
+kubectl apply -f infra/k8s/cyclops-deployer.yaml
+bash infra/k8s/cyclops-kubeconfig.sh
 ```
 
 生成的 kubeconfig 文件为 `cyclops-deployer.kubeconfig`。把它写入 Cyclops 所在 namespace 的 Secret：

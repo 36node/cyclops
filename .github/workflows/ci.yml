@@ -235,7 +235,7 @@ jobs:
 
       - name: Compute image fingerprints
         id: image-fingerprints
-        run: bash scripts/docker-image-fingerprint.sh >> "$GITHUB_OUTPUT"
+        run: bash tools/ci/docker-image-fingerprint.sh >> "$GITHUB_OUTPUT"
 
       - name: Retag image cache hits
         id: image-plan

@@ -284,7 +284,7 @@ function generateTypeScriptCode(input: ParsedRoles): string {
 
   const pObject = generatePermissionObject(Array.from(allPermissions));
 
-  return `// 此文件由 scripts/generate-role.ts 自动生成
+  return `// 此文件由 tools/codegen/generate-role.ts 自动生成
 // 请勿手动修改，修改请编辑飞书角色权限表后重新生成
 // 数据源: ${FEISHU_WIKI_URL}
 
@@ -351,7 +351,7 @@ async function generateRoleFile() {
     console.error("");
     console.error("使用方式:");
     console.error(
-      "  FEISHU_APP_ID=xxx FEISHU_APP_SECRET=xxx npx tsx scripts/generate-role.ts"
+      "  FEISHU_APP_ID=xxx FEISHU_APP_SECRET=xxx npx tsx tools/codegen/generate-role.ts"
     );
     console.error("");
     console.error("或将它们写入 .env.local 文件后使用 dotenv 加载");
@@ -362,7 +362,7 @@ async function generateRoleFile() {
     console.error("");
     console.error("使用方式:");
     console.error(
-      "  FEISHU_APP_ID=xxx FEISHU_APP_SECRET=xxx npx tsx scripts/generate-role.ts"
+      "  FEISHU_APP_ID=xxx FEISHU_APP_SECRET=xxx npx tsx tools/codegen/generate-role.ts"
     );
     console.error("");
     console.error("或将它们写入 .env.local 文件后使用 dotenv 加载");
@@ -372,7 +372,7 @@ async function generateRoleFile() {
   const outputPath = path.join(
     __dirname,
     "..",
-    "packages",
+    "..",
     "services",
     "auth",
     "role.ts"

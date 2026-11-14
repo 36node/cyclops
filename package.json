@@ -1,12 +1,7 @@
 {
-  "name": "next-forge",
+  "name": "cyclops",
+  "private": true,
   "version": "5.3.2",
-  "bin": {
-    "next-forge": "dist/index.js"
-  },
-  "files": [
-    "dist/index.js"
-  ],
   "scripts": {
     "build": "turbo build --filter=!aio",
     "build:ci": "turbo build:ci --filter=!aio",
@@ -20,8 +15,8 @@
     "lint:deps:baseline": "depcruise --config .dependency-cruiser.cjs --output-type baseline --output-to .dependency-cruiser-known-violations.json apps services packages",
     "analyze": "turbo analyze",
     "translate": "turbo translate",
-    "guild:pull": "node scripts/pull-guild-tickets.ts",
-    "guild:push-ticket": "node scripts/push-guild-ticket.ts",
+    "guild:pull": "node tools/guild/pull-guild-tickets.ts",
+    "guild:push-ticket": "node tools/guild/push-guild-ticket.ts",
     "bump-deps": "npx npm-check-updates --deep -u -x recharts && pnpm install",
     "bump-ui": "npx shadcn@latest add --all --overwrite -c packages/ui",
     "clean": "git clean -xdf node_modules",
@@ -31,8 +26,8 @@
     "db:studio": "pnpm --filter @repo/db studio",
     "db:seed:applications": "pnpm --filter @repo/services seed:applications",
     "storybook": "pnpm -C packages/ui storybook",
-    "password-rsa:generate": "bash scripts/generate-password-rsa-keys.sh",
-    "postinstall": "scripts/setup-env.sh && scripts/generate-password-rsa-keys.sh",
+    "password-rsa:generate": "bash tools/dev/generate-password-rsa-keys.sh",
+    "postinstall": "tools/dev/setup-env.sh && tools/dev/generate-password-rsa-keys.sh",
     "prepare": "husky"
   },
   "devDependencies": {
@@ -55,10 +50,6 @@
     "node": ">=22.12"
   },
   "packageManager": "pnpm@10.28.1",
-  "dependencies": {
-    "@clack/prompts": "^0.11.0",
-    "commander": "^14.0.3"
-  },
   "pnpm": {
     "overrides": {
       "parse5": "^7.2.1",

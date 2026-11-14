@@ -21,7 +21,8 @@ packages/     内部共享包（private，不发布；db 单独出镜像）
   prometheus/ loki/ kubernetes/ ceph/ mqtt/  外部系统 client
   lib/ ui/ next-*/ typescript-config/
 fixtures/     sample-app-cluster（cluster 镜像，单独发版）
-scripts/      仓库脚本（setup-env、dev-services、fingerprint 等）
+tools/        仓库脚本：dev/（setup-env、dev-services）、ci/（镜像指纹）、codegen/、guild/
+infra/        docker compose（本地依赖、aio）、k8s RBAC
 docs/         prd/ 功能规格，engineering/ 模块设计，plans/ 实施计划
 ```
 

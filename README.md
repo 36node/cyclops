@@ -20,19 +20,19 @@
 pnpm install
 ```
 
-安装完成后会自动执行 `scripts/setup-env.sh`：如果根目录没有 `.env`，
+安装完成后会自动执行 `tools/dev/setup-env.sh`：如果根目录没有 `.env`，
 会从 `.env.example` 复制一份；随后把根目录 `.env` 软链到各个 workspace
 应用目录，方便 Next.js 和其他 app 从自己的工作目录读取同一份环境变量。
 Admin 的 npm scripts 会通过 `dotenv/config` 预加载当前工作目录下的 `.env`；
 因此本地运行 Admin 时实际读取的是 `apps/admin/.env`，也就是指向根目录
 `.env` 的软链接。
-随后会执行 `scripts/generate-password-rsa-keys.sh`，在本地缺少登录密码
+随后会执行 `tools/dev/generate-password-rsa-keys.sh`，在本地缺少登录密码
 RSA 密钥时生成 `.secrets/password-rsa/` 下的 PEM 文件。
 
 ### 2. 启动本地基础服务
 
 ```bash
-scripts/dev-services.sh up
+tools/dev/dev-services.sh up
 ```
 
 该脚本会启动 Postgres、Redis 和 Bull Board，并等待 Postgres/Redis 就绪。
@@ -106,7 +106,8 @@ pnpm db:studio
 │   ├── typescript-config/  # TypeScript 共享配置
 │   └── ui/                 # UI 组件库（shadcn/ui + Storybook）
 ├── services/               # @repo/services 业务层：认证、应用、监控、容器仓库等
-├── docker-compose.yaml     # 本地 Postgres + Redis + Bull Board
+├── infra/                  # docker compose（本地依赖、aio）、k8s RBAC
+├── tools/                  # 仓库脚本：dev、ci、codegen、guild
 ├── pnpm-workspace.yaml     # pnpm workspace 配置
 └── turbo.json              # Turborepo task pipeline
 ```
@@ -174,13 +175,13 @@ pnpm db:migrate
 
 默认数据库地址来自 `DATABASE_URL`，未设置时使用 `postgresql://postgres:123456@localhost:5432/cyclops-local?schema=public`。
 
-本地基础服务通过 `scripts/dev-services.sh` 管理：
+本地基础服务通过 `tools/dev/dev-services.sh` 管理：
 
 | 命令                            | 说明                                            |
 | ------------------------------- | ----------------------------------------------- |
-| `scripts/dev-services.sh up`    | 启动 Postgres、Redis 和 Bull Board              |
-| `scripts/dev-services.sh down`  | 停止本地基础服务                                |
-| `scripts/dev-services.sh reset` | 停止服务、删除 Docker volumes，并重新启动初始化 |
+| `tools/dev/dev-services.sh up`    | 启动 Postgres、Redis 和 Bull Board              |
+| `tools/dev/dev-services.sh down`  | 停止本地基础服务                                |
+| `tools/dev/dev-services.sh reset` | 停止服务、删除 Docker volumes，并重新启动初始化 |
 
 ### 队列开发
 
@@ -250,7 +251,7 @@ PASSWORD_RSA_PRIVATE_KEY_PATH=../../.secrets/password-rsa/password_rsa_private_k
 PASSWORD_RSA_PUBLIC_KEY_PATH=../../.secrets/password-rsa/password_rsa_public_key.pem
 ```
 
-根目录 `.env` 会通过 `scripts/setup-env.sh` 软链到 `apps/*/.env` 和需要的
+根目录 `.env` 会通过 `tools/dev/setup-env.sh` 软链到 `apps/*/.env` 和需要的
 `packages/*/.env`。因此 Admin、Runner、mqtt-subscriber、mqtt-producer 等 workspace app 启动时，会从自己的
 工作目录读取同一份环境变量；上面的 `../../.secrets/...` 路径是从这些
 workspace 目录回到仓库根目录。
@@ -264,7 +265,7 @@ Next.js 内置 env 处理后丢失 `HARBOR_USERNAME` 等服务端变量，同时
 也可以指定输出目录：
 
 ```bash
-bash scripts/generate-password-rsa-keys.sh ./tmp/password-rsa
+bash tools/dev/generate-password-rsa-keys.sh ./tmp/password-rsa
 ```
 
 如果指定了其他输出目录，需要同步调整根目录 `.env` 里的

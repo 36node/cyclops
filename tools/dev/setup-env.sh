@@ -2,7 +2,7 @@
 
 # Setup .env symlinks for all apps and selected packages.
 # Links root .env into each apps/{app}/.env and packages/{pkg}/.env.
-# Usage: scripts/setup-env.sh
+# Usage: tools/dev/setup-env.sh
 
 set -e
 
