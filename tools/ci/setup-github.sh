@@ -12,8 +12,9 @@
 #   2. .github/.secrets 文件（已被 gitignore），每行 KEY=VALUE；多行值请用环境变量传入
 #   3. 交互输入（不回显）；直接回车表示跳过，保留 GitHub 上的现有值
 #
-# 组织级 secret（如 36node 的 HARBOR_USERNAME / HARBOR_PASSWORD）对本仓库可见时，算作已配置；
-# 在仓库级再设置同名 secret 会覆盖组织级的值。
+# 组织级 secret 对本仓库可见时算作已配置；在仓库级再设置同名 secret 会覆盖组织级的值。
+# 注意：组织是 GitHub Free 时，组织级 secret 不会下发给私有仓库（36node/cyclops 就是这种情况），
+# 必须在仓库级配置。
 #
 # 目标仓库默认取 git remote origin，可用 REPO=owner/name 覆盖。
 # 依赖：gh（已 gh auth login，且对仓库有 admin 权限）。
@@ -72,6 +73,14 @@ info "目标仓库：$REPO"
 # 仓库级 secret，以及组织级共享给本仓库的 secret（同名时仓库级优先）
 remote_names="$(gh secret list --repo "$REPO" --json name -q '.[].name')"
 org_names="$(gh api "repos/$REPO/actions/organization-secrets" --paginate -q '.secrets[].name' 2> /dev/null || true)"
+
+# GitHub Free 的组织：组织级 secret 不会下发给私有仓库，workflow 里拿到的是空值
+repo_private="$(gh api "repos/$REPO" -q .private)"
+org_plan="$(gh api "orgs/${REPO%%/*}" -q .plan.name 2> /dev/null || echo unknown)"
+if [ "$repo_private" = "true" ] && [ "$org_plan" = "free" ] && [ -n "$org_names" ]; then
+  warn "组织是 free 套餐、仓库是私有的：组织级 secret 不会传给本仓库的 workflow，下面只按仓库级判断"
+  org_names=""
+fi
 
 has_remote() {
   grep -qx "$1" <<< "$remote_names"
