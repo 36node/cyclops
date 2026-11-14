@@ -7,10 +7,11 @@ set shell := ["bash", "-euo", "pipefail", "-c"]
 default:
     @just --list
 
-# 安装工具链和依赖（新建 worktree 后先跑这个）
+# 安装工具链和依赖，生成 agent 配置（新建 worktree 后先跑这个）
 setup:
     mise install
     pnpm install
+    tools/ai/sync.sh
 
 # 启动 admin + runner
 dev:
@@ -27,6 +28,15 @@ check:
 # 自动修复 biome 能修的问题
 fix:
     pnpm fix
+
+# 格式化指定文件（Claude Code 的 PostToolUse hook 会自动做；其他 agent 改完代码后手动跑）
+fmt +files:
+    pnpm exec biome format --write --no-errors-on-unmatched {{files}}
+
+# 检查 agent 派生文件（CLAUDE.md 软链、.claude/skills、.codex/config.toml）与正本一致
+ai-check:
+    tools/ai/sync.sh
+    test -z "$(git status --porcelain --untracked-files=all -- ':(glob)**/CLAUDE.md' .claude/skills .codex/config.toml)" || (git status --short -- ':(glob)**/CLAUDE.md' .claude/skills .codex/config.toml; echo 'agent 派生文件与正本不一致：执行 just setup 后提交' >&2; exit 1)
 
 # 运行单元测试（services 的 *.integration.test.ts 需要本地数据库）
 test:
