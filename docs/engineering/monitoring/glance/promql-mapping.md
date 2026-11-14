@@ -20,7 +20,7 @@ title: 监控概览 PromQL 映射
 
 ## 警报信息
 
-服务实现：`packages/services/cyclops/glance/alert-summary.ts` → `packages/services/prometheus/alert-rules.ts`。
+服务实现：`packages/services/cyclops/glance/alert-summary.ts` → `packages/prometheus/alert-rules.ts`。
 
 - HTTP：`GET /api/v1/rules`
 - 客户端过滤 `rule.type == "alerting" && rule.labels.severity != "none"`，按 `state` 聚合。
@@ -82,7 +82,7 @@ sum(kube_pod_status_phase{phase="Succeeded"} == 1)
 
 ## 节点状态
 
-服务实现：`packages/services/cyclops/glance/node-summary.ts` → `packages/services/cyclops/node/list.ts` → `packages/services/kubernetes/node/list.ts`。
+服务实现：`packages/services/cyclops/glance/node-summary.ts` → `packages/services/cyclops/node/list.ts` → `packages/kubernetes/node/list.ts`。
 
 底层 PromQL 与节点监控页一致，详见 [`docs/engineering/monitoring/node/promql-mapping.md`](../node/promql-mapping.md)，关键查询：
 

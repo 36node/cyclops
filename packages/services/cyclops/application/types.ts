@@ -1,4 +1,5 @@
-import type { KubernetesApplicationServiceType } from "../../kubernetes";
+import type { KubernetesApplicationServiceType } from "@repo/kubernetes";
+
 import type { TaskStatus } from "../db";
 
 export type ApplicationServiceConfig = {

@@ -1,9 +1,9 @@
 import { readFile, stat } from "node:fs/promises";
 import { isAbsolute, join, resolve } from "node:path";
 
+import { env } from "@repo/config";
 import z from "zod";
 
-import { env } from "../env";
 import type { MessageStreamConfig } from "./types";
 
 const DEFAULT_MESSAGE_STREAM_CONFIG_PATH = "data/message-stream.config.json";

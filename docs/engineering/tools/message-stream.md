@@ -17,19 +17,19 @@
 ```text
 MQTT Broker
   └─ apps/mqtt-subscriber          ← 订阅 MQTT topic，接收消息
-       └─ @repo/services/loki/lokiPush
+       └─ @repo/loki/lokiPush
             └─ Loki               ← 以 stream label {topic, app, ...} 写入日志
 
 apps/admin /tools/message-stream  ← 页面查询
   └─ @repo/services/tools/listMessageStreams
        └─ 读取 message-stream.config.json 的 streams
-       └─ @repo/services/loki/queryRange
+       └─ @repo/loki/queryRange
             └─ Loki               ← 按 topic label 查询最新一条日志
 
 apps/admin /tools/message-stream/<id>  ← 消息详情页查询（路由按配置 id）
   └─ @repo/services/tools/getMessageStreamConfigById   ← 按 id 查配置取 topic
   └─ @repo/services/tools/listMessages
-       └─ @repo/services/loki/queryRange
+       └─ @repo/loki/queryRange
             └─ Loki               ← 按 topic label 查询最近消息列表
 ```
 

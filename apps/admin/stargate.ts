@@ -1,9 +1,9 @@
 "use server";
 
+import { env } from "@repo/config";
 import type { JwtVerifyConfig } from "@repo/next-stargate";
 import { NextLocalAuth, NextStargate } from "@repo/next-stargate";
 import { auth } from "@repo/services/auth/client";
-import { env } from "@repo/services/env";
 
 const pages = {
   login: "/sign-in",

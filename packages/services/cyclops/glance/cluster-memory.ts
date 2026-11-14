@@ -1,4 +1,5 @@
-import { promScalar } from "../../prometheus";
+import { promScalar } from "@repo/prometheus";
+
 import type { ClusterResourceSummary } from "./types";
 
 const CLUSTER_MEMORY_USAGE_QUERY =

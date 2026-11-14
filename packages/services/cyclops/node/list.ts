@@ -1,4 +1,5 @@
-import { listNodes as listKubernetesNodes } from "../../kubernetes";
+import { listNodes as listKubernetesNodes } from "@repo/kubernetes";
+
 import { applyNodeTestHarness } from "./test-harness";
 import type { Node } from "./types";
 

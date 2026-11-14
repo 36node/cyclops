@@ -1,6 +1,6 @@
-import type { CephStorageNode, CephStorageNodeStatus } from "../../ceph";
+import type { CephStorageNode, CephStorageNodeStatus } from "@repo/ceph";
 
-export type { NodeMetricSeries, NodeMetricsRange } from "../../prometheus";
+export type { NodeMetricSeries, NodeMetricsRange } from "@repo/prometheus";
 
 export type StorageNodeStatus = CephStorageNodeStatus;
 

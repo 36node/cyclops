@@ -1,4 +1,5 @@
-import { promScalar } from "../../prometheus";
+import { promScalar } from "@repo/prometheus";
+
 import type { StorageClusterStatus, StorageClusterSummary } from "./types";
 
 const CEPH_HEALTH_STATUS_QUERY = 'max(ceph_health_status{job="rook-ceph-mgr"})';

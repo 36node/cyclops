@@ -1,4 +1,4 @@
-import { env } from "../env";
+import { env } from "@repo/config";
 
 export function buildLokiUrl(
   pathname: string,

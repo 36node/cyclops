@@ -1,5 +1,5 @@
-import type { MqttPublishOptions } from "@repo/services/mqtt";
-import { closeMqttClient, publish } from "@repo/services/mqtt";
+import type { MqttPublishOptions } from "@repo/mqtt";
+import { closeMqttClient, publish } from "@repo/mqtt";
 
 import "dotenv/config";
 

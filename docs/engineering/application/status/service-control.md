@@ -201,7 +201,7 @@ type ApplicationDeployStatus = "DEPLOYED" | "UNDEPLOYED";
 | `apps/admin/app/(authenticated)/applications/[appId]/components/application-service-menu.tsx` | 服务卡片更多操作菜单 |
 | `packages/services/cyclops/application/action.ts` | Cyclops 单服务控制业务入口 |
 | `packages/services/cyclops/application/status.ts` | 服务状态推导，包含 `DISABLED` |
-| `packages/services/kubernetes/application/service-control.ts` | Kubernetes Deployment / StatefulSet / CronJob 控制实现 |
+| `packages/kubernetes/application/service-control.ts` | Kubernetes Deployment / StatefulSet / CronJob 控制实现 |
 
 ---
 

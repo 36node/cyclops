@@ -1,4 +1,5 @@
-import { promScalar } from "../../prometheus";
+import { promScalar } from "@repo/prometheus";
+
 import type { ClusterResourceSummary } from "./types";
 
 // 1 - avg(idle rate) ⇒ fraction of total CPU time spent doing work, summed

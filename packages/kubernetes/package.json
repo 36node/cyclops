@@ -1,5 +1,5 @@
 {
-  "name": "@repo/mq",
+  "name": "@repo/kubernetes",
   "version": "0.0.0",
   "private": true,
   "type": "module",
@@ -13,8 +13,9 @@
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
   "dependencies": {
-    "bullmq": "^5.76.3",
-    "ioredis": "^5.10.1"
+    "@kubernetes/client-node": "^1.4.0",
+    "@repo/config": "workspace:*",
+    "@repo/prometheus": "workspace:*"
   },
   "devDependencies": {
     "@repo/typescript-config": "workspace:*",

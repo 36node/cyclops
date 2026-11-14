@@ -1,1 +1,1 @@
-export * from "@repo/mq";
+export * from "@repo/queue";

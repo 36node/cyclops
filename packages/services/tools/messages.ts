@@ -1,4 +1,5 @@
-import { queryRange } from "../loki";
+import { queryRange } from "@repo/loki";
+
 import { getMessageStreamConfigs } from "./config";
 import type { Message, MessageStream } from "./types";
 

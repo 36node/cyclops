@@ -1,4 +1,5 @@
-import { env } from "../env";
+import { env } from "@repo/config";
+
 import type { PrometheusQueryResult } from "./types";
 
 type PrometheusResponse = {

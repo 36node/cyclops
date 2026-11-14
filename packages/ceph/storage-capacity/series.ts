@@ -1,10 +1,9 @@
-import { promQueryRange } from "../../prometheus";
-import { getNodeMetricsRange } from "../../prometheus/range";
 import type {
   NodeMetricSeries,
   NodeMetricsRange,
   PrometheusQueryResult,
-} from "../../prometheus/types";
+} from "@repo/prometheus";
+import { getNodeMetricsRange, promQueryRange } from "@repo/prometheus";
 
 // rook-ceph 同一个 OSD 容量指标会被 mgr 和 ceph-exporter 各抓一次；这里只取
 // mgr 的权威序列，避免 sum by (hostname) 时容量翻倍。

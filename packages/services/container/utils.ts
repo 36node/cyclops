@@ -1,4 +1,4 @@
-import { env } from "../env";
+import { env } from "@repo/config";
 
 function buildAuthHeaders(headers?: HeadersInit): Headers {
   const result = new Headers(headers);

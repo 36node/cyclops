@@ -1,5 +1,5 @@
 import { db, TaskStatus } from "@repo/db";
-import { addJob } from "@repo/mq";
+import { addJob } from "@repo/queue";
 
 import { normalizePagination } from "../pagination";
 import type {

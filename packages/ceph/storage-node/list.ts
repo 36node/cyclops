@@ -1,4 +1,5 @@
-import { type PrometheusVectorResult, promQuery } from "../../prometheus";
+import { type PrometheusVectorResult, promQuery } from "@repo/prometheus";
+
 import type { CephStorageNode, CephStorageNodeStatus } from "./types";
 
 // rook-ceph 同一个 OSD 指标会被 mgr 和 ceph-exporter 各抓一次；这里统一只取

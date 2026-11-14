@@ -1,10 +1,10 @@
 import type {
   KubernetesNode,
   NodeStatus as KubernetesNodeStatus,
-} from "../../kubernetes";
+} from "@repo/kubernetes";
 
-export type { NodeStatus } from "../../kubernetes";
-export type { NodeMetricSeries, NodeMetricsRange } from "../../prometheus";
+export type { NodeStatus } from "@repo/kubernetes";
+export type { NodeMetricSeries, NodeMetricsRange } from "@repo/prometheus";
 
 export type Node = KubernetesNode & {
   isVirtual?: boolean;

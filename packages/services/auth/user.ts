@@ -4,8 +4,8 @@ import type {
   ListUsersQuery as ApiListUsersQuery,
   User as UserModel,
 } from "@36node/auth-sdk";
+import { env } from "@repo/config";
 
-import { env } from "../env";
 import { auth } from "./client";
 import type {
   CreateUserDto,

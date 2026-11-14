@@ -1,7 +1,8 @@
 import type {
   KubernetesApplicationPod,
   KubernetesApplicationService,
-} from "../../kubernetes";
+} from "@repo/kubernetes";
+
 import type {
   ApplicationService,
   ApplicationServiceConfig,

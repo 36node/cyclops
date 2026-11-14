@@ -7,8 +7,7 @@ import {
   CoreV1Api,
   KubeConfig,
 } from "@kubernetes/client-node";
-
-import { env } from "../../env";
+import { env } from "@repo/config";
 
 let kubeConfig: KubeConfig | undefined;
 let apiClients:

@@ -1,4 +1,5 @@
-import { listCephStorageNodes } from "../../ceph";
+import { listCephStorageNodes } from "@repo/ceph";
+
 import { applyStorageTestHarness } from "./test-harness";
 import type { StorageNode } from "./types";
 

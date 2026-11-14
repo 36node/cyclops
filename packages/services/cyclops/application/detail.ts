@@ -1,7 +1,8 @@
 import {
   getApplicationServiceStatus as getKubernetesApplicationServiceStatus,
   getNamespacePhase,
-} from "../../kubernetes";
+} from "@repo/kubernetes";
+
 import { getApplicationConfig } from "./config";
 import { getCurrentApplicationDeployTask } from "./deploy";
 import { toApplicationService } from "./status";
