@@ -97,6 +97,11 @@ jobs:
       - name: Docs links
         run: pnpm lint:docs
 
+      - name: Agent config in sync
+        run: |
+          bash tools/ai/sync.sh
+          git status --porcelain --untracked-files=all -- ':(glob)**/CLAUDE.md' .claude/skills .codex/config.toml | tee /dev/stderr | (! grep -q .)
+
       # ===========================================
       # 构建 - 期望命中 docker 的 Turbo 远程缓存
       # ===========================================

@@ -21,7 +21,7 @@ packages/     内部共享包（private，不发布；db 单独出镜像）
   db/ redis/ queue/  数据层：Prisma、ioredis、BullMQ
   prometheus/ loki/ kubernetes/ ceph/ mqtt/  外部系统 client
   lib/ ui/ next-*/ typescript-config/
-tools/        仓库脚本：dev/（setup-env、dev-services）、ci/（镜像指纹）、codegen/、guild/
+tools/        仓库脚本：dev/、ci/（镜像指纹）、codegen/、docs/（链接检查）、ai/（agent 配置同步、hooks）、guild/
 infra/        docker compose（本地依赖、aio）、k8s RBAC
 docs/         architecture/ 架构与模块设计，specs/ 产品规格，adr/ 决策记录，plans/ 实施计划，runbooks/ 运维
 ```
@@ -36,7 +36,8 @@ docs/         architecture/ 架构与模块设计，specs/ 产品规格，adr/ �
 - 以上依赖规则由 `pnpm lint:deps`（dependency-cruiser，规则在 `.dependency-cruiser.cjs`）检查。现有违规记在 `.dependency-cruiser-known-violations.json`；不要为了通过检查去改基线，只有清掉违规后才用 `pnpm lint:deps:baseline` 重新生成。
 - 外部输入（HTTP、表单、MQTT、队列、环境变量）在边界用 Zod 校验；禁止 `any`。
 - lint 和格式化用 Biome（ultracite 预设），不要引入 ESLint / Prettier。
-- 不要手改生成产物：`packages/db/generated/`、`.next/`、`dist/`、`packages/ui/components/shadcn/`（用 `pnpm bump-ui` 更新）。
+- 不要手改生成产物：`packages/db/generated/`、`.next/`、`dist/`、`packages/ui/components/shadcn/`（用 `pnpm bump-ui` 更新）、`.codex/config.toml`。
+- agent 配置的正本是各级 `AGENTS.md`、`.agents/skills/`、`.mcp.json`；`CLAUDE.md`、`.claude/skills`、`.codex/config.toml` 由 `tools/ai/sync.sh` 生成。新增单元的 `AGENTS.md` 后执行 `just setup`。
 - 不要读取或输出 `.env`、`.secrets/` 下的内容；需要变量名时看 `.env.example`。
 - 新单元如需使用非 TS 语言，先在 `docs/` 写决策记录。
 - 提交信息用 Conventional Commits（release-please 据此发版）：`feat`/`fix` 会触发发版，纯结构调整用 `refactor`/`chore`。
@@ -44,7 +45,7 @@ docs/         architecture/ 架构与模块设计，specs/ 产品规格，adr/ �
 ## Commands
 
 ```bash
-just setup          # 安装工具链（mise）和依赖；新建 worktree 后先跑这个
+just setup          # 安装工具链（mise）和依赖、生成 agent 配置；新建 worktree 后先跑这个
 just services-up    # 启动本地 Postgres、Redis、Bull Board
 just db-push        # 同步 Prisma schema 到本地库
 just dev            # 启动 admin + runner
@@ -52,12 +53,13 @@ just check          # 改完代码必须通过：biome + typecheck + 依赖方�
 just gen            # prisma generate
 ```
 
-`just --list` 看全部命令。单元内也有 justfile（如 `apps/admin`），在该目录下执行 `just check` 只检查本单元。
+`just --list` 看全部命令。Claude Code 编辑文件后会由 hook 自动用 biome 格式化；没有 hook 的工具（如 Codex）改完代码后执行 `just fmt <文件>` 或 `just fix`。单元内也有 justfile（如 `apps/admin`），在该目录下执行 `just check` 只检查本单元。
 
 ## Where to look
 
 - 当前目录及上级目录的 `AGENTS.md`
 - [README.md](README.md)：本地开发、环境变量
+- `.agents/skills/`：可复用的工作流程（改 schema、做 admin 功能、发版）
 - [docs/index.md](docs/index.md)：文档地图
 - [docs/architecture/overview.md](docs/architecture/overview.md)：目录、依赖方向、运行时架构；各模块设计在 `docs/architecture/<模块>/`
 - `docs/specs/`：产品规格，`docs/specs/current/` 描述系统当前行为
