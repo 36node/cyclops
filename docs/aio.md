@@ -250,7 +250,7 @@ services:
 
 ```bash
 # 启动
-docker compose -f docker-compose.aio.yaml up -d
+docker compose -f infra/docker/compose.aio.yaml up -d
 
 # 查看日志
 docker logs -f cyclops-aio
@@ -280,7 +280,7 @@ docker build -f apps/aio/Dockerfile -t cyclops-aio:test .
 mkdir -p /root/data && chmod 777 /root/data
 
 # 启动
-docker compose -f docker-compose.aio.yaml up -d
+docker compose -f infra/docker/compose.aio.yaml up -d
 ```
 
 ### 验证脚本
@@ -325,7 +325,7 @@ docker exec cyclops-aio psql -U postgres -d cyclops-local -c '\dt'
 
 ```bash
 # 验证 docker 注入优先于 YAML
-docker compose -f docker-compose.aio.yaml up -d
+docker compose -f infra/docker/compose.aio.yaml up -d
 docker exec cyclops-aio bash -c 'source /etc/cyclops/env && echo $LOCAL_PASSWORD'
 # 应输出 docker-compose 设置的值（而非 YAML 中的值）
 

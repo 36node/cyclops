@@ -1,4 +1,5 @@
-# docker compose -f docker-compose.aio.yaml up -d
+# docker compose -f infra/docker/compose.aio.yaml up -d（在仓库根目录执行）
+name: cyclops
 services:
   aio:
     image: harbor.example.com/cyclops/aio:latest
@@ -7,8 +8,8 @@ services:
       - "3000:3000"
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock
-      - ./apps/admin/data/container-registry.config.json:/etc/cyclops/container-registry.config.json:ro
-      - ./apps/aio/mini-config.yaml:/etc/cyclops/cyclops.yaml:ro
+      - ../../apps/admin/data/container-registry.config.json:/etc/cyclops/container-registry.config.json:ro
+      - ../../apps/aio/mini-config.yaml:/etc/cyclops/cyclops.yaml:ro
       - cyclops-aio-data:/var/lib/cyclops/data
     # environment:
     #   - LOCAL_PASSWORD=abcdefg

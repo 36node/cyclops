@@ -41,11 +41,11 @@ build:
 
 # 启动本地 Postgres、Redis、Bull Board
 services-up:
-    scripts/dev-services.sh up
+    tools/dev/dev-services.sh up
 
 # 停止本地基础服务
 services-down:
-    scripts/dev-services.sh down
+    tools/dev/dev-services.sh down
 
 # 同步 Prisma schema 到数据库
 db-push:

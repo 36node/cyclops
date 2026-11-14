@@ -1,7 +1,7 @@
 #!/bin/bash
 
 # Setup GitHub secrets from .secrets YAML file
-# Usage: scripts/setup-github.sh
+# Usage: tools/ci/setup-github.sh
 # Requires: yq (https://github.com/mikefarah/yq)
 
 set -e

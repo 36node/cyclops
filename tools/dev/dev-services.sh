@@ -2,9 +2,9 @@
 
 # Manage local development services.
 # Usage:
-#   scripts/dev-services.sh up
-#   scripts/dev-services.sh down
-#   scripts/dev-services.sh reset
+#   tools/dev/dev-services.sh up
+#   tools/dev/dev-services.sh down
+#   tools/dev/dev-services.sh reset
 
 set -euo pipefail
 
@@ -18,10 +18,10 @@ print_warning() { echo -e "${YELLOW}[WARNING]${NC} $1"; }
 print_error()   { echo -e "${RED}[ERROR]${NC} $1"; }
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-ROOT_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
+ROOT_DIR="$(cd "$SCRIPT_DIR/../.." && pwd)"
 
 compose() {
-  (cd "$ROOT_DIR" && docker compose "$@")
+  (cd "$ROOT_DIR" && docker compose --project-directory "$ROOT_DIR" -f infra/docker/compose.dev.yaml "$@")
 }
 
 require_docker_compose() {
@@ -94,7 +94,7 @@ reset_services() {
 }
 
 usage() {
-  echo "Usage: scripts/dev-services.sh {up|down|reset}"
+  echo "Usage: tools/dev/dev-services.sh {up|down|reset}"
 }
 
 main() {

@@ -102,7 +102,7 @@
 
 **Turbo 构建产物**：先执行 `pnpm turbo build:ci --summarize`，利用远程缓存恢复或生成 `admin`、`runner`、`db` 和 `playground` 所需产物。
 
-**镜像输入指纹**：执行 `scripts/docker-image-fingerprint.sh`，分别计算 `admin`、`runner`、`db`、`cluster`、`playground` 的输入 SHA。指纹包含 Dockerfile、Docker `COPY` 的运行时输入，以及 Dockerfile `FROM` 基础镜像的 registry manifest。
+**镜像输入指纹**：执行 `tools/ci/docker-image-fingerprint.sh`，分别计算 `admin`、`runner`、`db`、`cluster`、`playground` 的输入 SHA。指纹包含 Dockerfile、Docker `COPY` 的运行时输入，以及 Dockerfile `FROM` 基础镜像的 registry manifest。
 
 **远程 retag**：如果 Harbor 中已存在 `input-<sha>` 标签且 TTL 策略未要求重建，使用 `docker buildx imagetools create` 将该 manifest retag 到当前 commit/PR/branch/semver 标签，不重新构建。
 
@@ -302,10 +302,10 @@ TURBO_TEAM: haivivi
 ### 配置 Secrets
 
 1. 编辑 `.github/.secrets` 文件，填入实际值
-2. 运行 `scripts/setup-github.sh` 自动设置到 GitHub
+2. 运行 `tools/ci/setup-github.sh` 自动设置到 GitHub
 
 ```bash
-./scripts/setup-github.sh
+./tools/ci/setup-github.sh
 ```
 
 ---
