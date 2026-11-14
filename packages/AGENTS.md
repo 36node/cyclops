@@ -4,7 +4,7 @@
 
 ## 规则
 
-- 不得依赖 `apps/`。除 `services` 本身外，不得依赖 `@repo/services`：底层包要能脱离业务单独使用。
+- 不得依赖 `apps/` 和 `services/`（`@repo/services`）：底层包要能脱离业务单独使用。
 - 对外只通过 `package.json` 的 `exports` 暴露入口。新增子路径要写进 `exports`，不要让调用方靠 tsconfig 的 `@repo/*` 别名摸到内部文件。
 - 用到的依赖（包括 `@repo/*`）必须写进本包的 `package.json`。
 - 改了导出的名字或签名，要在同一个 PR 里改掉所有调用方（`git grep "@repo/<name>"`），`just check` 通过后再提交。
@@ -14,7 +14,6 @@
 
 | 包 | 说明 | 注意 |
 |---|---|---|
-| `services` | 业务层，见 `services/AGENTS.md` | — |
 | `config` | 环境变量（t3 env + Zod），导出 `env` | 新增变量同时更新根目录 `.env.example` 和本包 README |
 | `prometheus`、`loki`、`kubernetes`、`ceph`、`mqtt` | 外部系统 client，没有业务含义 | `kubernetes`、`ceph` 依赖 `prometheus` |
 | `db` | Prisma schema 与 client | 改 `prisma/schema.prisma` 后跑 `just gen`、`just db-push`；`generated/` 不手改 |

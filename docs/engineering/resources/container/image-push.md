@@ -29,7 +29,7 @@ Admin (Next.js)                   Runner (BullMQ Worker)
 
 ### `@repo/services/task`
 
-路径：`packages/services/task/`，通过 `packages/services/package.json` 中的 `"./task": "./task/index.ts"` 导出。
+路径：`services/task/`，通过 `services/package.json` 中的 `"./task": "./task/index.ts"` 导出。
 
 | 函数         | 签名                                          | 说明                                                              |
 | ------------ | --------------------------------------------- | ----------------------------------------------------------------- |

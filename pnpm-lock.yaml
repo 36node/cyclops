@@ -87,7 +87,7 @@ importers:
         version: link:../../packages/prometheus
       '@repo/services':
         specifier: workspace:*
-        version: link:../../packages/services
+        version: link:../../services
       '@repo/ui':
         specifier: workspace:*
         version: link:../../packages/ui
@@ -299,7 +299,7 @@ importers:
     dependencies:
       '@repo/services':
         specifier: workspace:*
-        version: link:../../packages/services
+        version: link:../../services
       zod:
         specifier: ^4.3.6
         version: 4.3.6
@@ -658,64 +658,6 @@ importers:
         specifier: ^5.9.3
         version: 5.9.3
 
-  packages/services:
-    dependencies:
-      '@36node/auth-sdk':
-        specifier: ^2.25.0
-        version: 2.25.0(typescript@5.9.3)
-      '@repo/ceph':
-        specifier: workspace:*
-        version: link:../ceph
-      '@repo/config':
-        specifier: workspace:*
-        version: link:../config
-      '@repo/db':
-        specifier: workspace:*
-        version: link:../db
-      '@repo/kubernetes':
-        specifier: workspace:*
-        version: link:../kubernetes
-      '@repo/lib':
-        specifier: workspace:*
-        version: link:../lib
-      '@repo/loki':
-        specifier: workspace:*
-        version: link:../loki
-      '@repo/prometheus':
-        specifier: workspace:*
-        version: link:../prometheus
-      '@repo/queue':
-        specifier: workspace:*
-        version: link:../queue
-      '@repo/redis':
-        specifier: workspace:*
-        version: link:../redis
-      bullmq:
-        specifier: ^5.76.3
-        version: 5.76.3
-      nanoid:
-        specifier: ^6.0.1
-        version: 6.0.1
-      zod:
-        specifier: ^4.3.6
-        version: 4.3.6
-    devDependencies:
-      '@repo/typescript-config':
-        specifier: workspace:*
-        version: link:../typescript-config
-      dotenv:
-        specifier: ^17.4.2
-        version: 17.4.2
-      tsx:
-        specifier: ^4.23.12
-        version: 4.23.12
-      typescript:
-        specifier: ^5.9.3
-        version: 5.9.3
-      vitest:
-        specifier: ^4.1.8
-        version: 4.1.8(@opentelemetry/api@1.9.0)(@types/node@26.2.0)(jsdom@27.2.0(bufferutil@4.0.9))(vite@6.2.4(@types/node@26.2.0)(jiti@2.7.0)(lightningcss@1.30.2)(terser@5.48.0)(tsx@4.23.12)(yaml@2.7.0))
-
   packages/typescript-config: {}
 
   packages/ui:
@@ -925,6 +867,64 @@ importers:
       typescript:
         specifier: ^5
         version: 5.9.3
+
+  services:
+    dependencies:
+      '@36node/auth-sdk':
+        specifier: ^2.25.0
+        version: 2.25.0(typescript@5.9.3)
+      '@repo/ceph':
+        specifier: workspace:*
+        version: link:../packages/ceph
+      '@repo/config':
+        specifier: workspace:*
+        version: link:../packages/config
+      '@repo/db':
+        specifier: workspace:*
+        version: link:../packages/db
+      '@repo/kubernetes':
+        specifier: workspace:*
+        version: link:../packages/kubernetes
+      '@repo/lib':
+        specifier: workspace:*
+        version: link:../packages/lib
+      '@repo/loki':
+        specifier: workspace:*
+        version: link:../packages/loki
+      '@repo/prometheus':
+        specifier: workspace:*
+        version: link:../packages/prometheus
+      '@repo/queue':
+        specifier: workspace:*
+        version: link:../packages/queue
+      '@repo/redis':
+        specifier: workspace:*
+        version: link:../packages/redis
+      bullmq:
+        specifier: ^5.76.3
+        version: 5.76.3
+      nanoid:
+        specifier: ^6.0.1
+        version: 6.0.1
+      zod:
+        specifier: ^4.3.6
+        version: 4.3.6
+    devDependencies:
+      '@repo/typescript-config':
+        specifier: workspace:*
+        version: link:../packages/typescript-config
+      dotenv:
+        specifier: ^17.4.2
+        version: 17.4.2
+      tsx:
+        specifier: ^4.23.12
+        version: 4.23.12
+      typescript:
+        specifier: ^5.9.3
+        version: 5.9.3
+      vitest:
+        specifier: ^4.1.8
+        version: 4.1.8(@opentelemetry/api@1.9.0)(@types/node@26.2.0)(jsdom@27.2.0(bufferutil@4.0.9))(vite@6.2.4(@types/node@26.2.0)(jiti@2.7.0)(lightningcss@1.30.2)(terser@5.48.0)(tsx@4.23.12)(yaml@2.7.0))
 
 packages:
 
@@ -14560,7 +14560,7 @@ snapshots:
       defu: 6.1.7
       dotenv: 16.6.1
       giget: 1.2.5
-      jiti: 2.6.1
+      jiti: 2.7.0
       mlly: 1.8.2
       ohash: 1.1.6
       pathe: 1.1.2

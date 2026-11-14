@@ -21,7 +21,7 @@ apps/admin
                   └─ queryRange         → /loki/api/v1/query_range
 ```
 
-facade 入口（[`packages/services/cyclops/application/instance.ts`](../../../../packages/services/cyclops/application/instance.ts)）：
+facade 入口（[`services/cyclops/application/instance.ts`](../../../../services/cyclops/application/instance.ts)）：
 
 | 函数 | 职责 |
 | --- | --- |
@@ -73,7 +73,7 @@ facade 入口（[`packages/services/cyclops/application/instance.ts`](../../../.
 实现：
 - 客户端：[`packages/loki/client.ts`](../../../../packages/loki/client.ts)
 - 查询：[`packages/loki/query.ts`](../../../../packages/loki/query.ts)
-- 优雅退化决策：[`packages/services/cyclops/application/instance.ts`](../../../../packages/services/cyclops/application/instance.ts) → `detectHostnameLabel` / `buildLogQuery`
+- 优雅退化决策：[`services/cyclops/application/instance.ts`](../../../../services/cyclops/application/instance.ts) → `detectHostnameLabel` / `buildLogQuery`
 
 ### 3.1 调用的 Loki 接口
 
