@@ -161,17 +161,17 @@ mqtt_pub_sha="$(
 
 cluster_sha="$(
   fingerprint \
-    "fixtures/sample-app-cluster/Dockerfile" \
-    "fixtures/sample-app-cluster/.dockerignore" \
-    "fixtures/sample-app-cluster/ansible.cfg" \
-    "fixtures/sample-app-cluster/charts" \
-    "fixtures/sample-app-cluster/docker-entrypoint.sh" \
-    "fixtures/sample-app-cluster/inventories/z-haivivi-stage/group_vars/all/main.yaml" \
-    "fixtures/sample-app-cluster/inventories/z-haivivi-stage/hosts" \
-    "fixtures/sample-app-cluster/playbooks" \
-    "fixtures/sample-app-cluster/python-requirements.txt" \
-    "fixtures/sample-app-cluster/requirements.yaml" \
-    "fixtures/sample-app-cluster/roles"
+    "apps/sample-app-cluster/Dockerfile" \
+    "apps/sample-app-cluster/.dockerignore" \
+    "apps/sample-app-cluster/ansible.cfg" \
+    "apps/sample-app-cluster/charts" \
+    "apps/sample-app-cluster/docker-entrypoint.sh" \
+    "apps/sample-app-cluster/inventories/z-haivivi-stage/group_vars/all/main.yaml" \
+    "apps/sample-app-cluster/inventories/z-haivivi-stage/hosts" \
+    "apps/sample-app-cluster/playbooks" \
+    "apps/sample-app-cluster/python-requirements.txt" \
+    "apps/sample-app-cluster/requirements.yaml" \
+    "apps/sample-app-cluster/roles"
 )"
 
 aio_sha="$(

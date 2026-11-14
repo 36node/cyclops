@@ -29,8 +29,9 @@ if [ ! -f "$ROOT_ENV" ]; then
 fi
 
 dirs=()
+# 只给 Node 单元建软链；apps/sample-app-cluster 这类非 Node 单元没有 package.json
 for dir in apps/*/; do
-  [ -d "$dir" ] && dirs+=("${dir%/}")
+  [ -f "${dir}package.json" ] && dirs+=("${dir%/}")
 done
 
 packages=(packages/db services services/scripts)

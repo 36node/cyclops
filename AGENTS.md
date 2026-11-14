@@ -3,7 +3,7 @@
 ## Project
 
 Cyclops 是运维管理平台：为 Prometheus、Alertmanager、Harbor、Kubernetes、Ansible 等基础设施提供一站式管理界面，并通过 runner 执行应用部署。
-pnpm + Turborepo monorepo，主语言 TypeScript（strict、ESM）。唯一的非 TS 单元是 `fixtures/sample-app-cluster`（Python + Ansible + Helm，runner 的部署目标样例）。
+pnpm + Turborepo monorepo，主语言 TypeScript（strict、ESM）。唯一的非 TS 单元是 `apps/sample-app-cluster`（Python + Ansible + Helm，runner 的部署目标样例）。
 
 ## Map
 
@@ -14,13 +14,13 @@ apps/         可部署单元
   aio/          admin + runner 一体化镜像
   mqtt-*/       MQTT 桥：producer 发心跳，subscriber 转写 Loki
   playground/   UI 试验场
+  sample-app-cluster/  runner 的部署目标样例（cluster 镜像，单独发版；Python + Ansible，不走 pnpm）
 services/     @repo/services：业务层（TS only，不发布、不单独部署）
 packages/     内部共享包（private，不发布；db 单独出镜像）
   config/       @repo/config：环境变量
   db/ redis/ queue/  数据层：Prisma、ioredis、BullMQ
   prometheus/ loki/ kubernetes/ ceph/ mqtt/  外部系统 client
   lib/ ui/ next-*/ typescript-config/
-fixtures/     sample-app-cluster（cluster 镜像，单独发版）
 tools/        仓库脚本：dev/（setup-env、dev-services）、ci/（镜像指纹）、codegen/、guild/
 infra/        docker compose（本地依赖、aio）、k8s RBAC
 docs/         prd/ 功能规格，engineering/ 模块设计，plans/ 实施计划

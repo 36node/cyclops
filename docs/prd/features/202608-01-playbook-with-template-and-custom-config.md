@@ -317,7 +317,7 @@ Cyclops 收到后：逐 key 解密 → 校验 secretKeys → **立即 re-encrypt
 
 项目侧密钥在 Git 中的 **at-rest 加密方案由项目自选**（Ansible Vault、SOPS、TS 脚本、密钥不进仓等均可）。Cyclops **不校验**项目仓内 secrets 路径、文件名或 at-rest 密文格式；CI 须将 at-rest 解密结果整理为扁平 `Record<string, string>`，再按 B1 传输层提交 Webhook。
 
-at-rest 层**仅**负责 Git 存储安全；**不替代** CI→Cyclops 传输加密与 Cyclops 落库加密。与 cluster 镜像 inventory `vault_*`（Ansible Vault）**相互独立**——后者仍由 `ansible-playbook -i inventory` 加载；Runner 可选 `RUNNER_ANSIBLE_VAULT_PASSWORD_FILE`（见 [sample-app-cluster：Ansible Vault（cluster inventory）](../../../fixtures/sample-app-cluster/README.md#ansible-vault)）。
+at-rest 层**仅**负责 Git 存储安全；**不替代** CI→Cyclops 传输加密与 Cyclops 落库加密。与 cluster 镜像 inventory `vault_*`（Ansible Vault）**相互独立**——后者仍由 `ansible-playbook -i inventory` 加载；Runner 可选 `RUNNER_ANSIBLE_VAULT_PASSWORD_FILE`（见 [sample-app-cluster：Ansible Vault（cluster inventory）](../../../apps/sample-app-cluster/README.md#ansible-vault)）。
 
 ###### 三层加密职责
 
@@ -398,7 +398,7 @@ node deploy/scripts/secrets-crypto.ts decrypt \
 
 `DEPLOY_SECRETS_LOCAL_KEY` **仅**存在于开发者 shell / CI 环境变量（protected variable）。`secrets.plain.yaml` 应加入 `.gitignore`。
 
-完整可运行示例见 [sample-app-cluster：Template 模式手动模拟](../../../fixtures/sample-app-cluster/README.md)（实现后）。
+完整可运行示例见 [sample-app-cluster：Template 模式手动模拟](../../../apps/sample-app-cluster/README.md)（实现后）。
 
 ###### CI 桥接流程
 
@@ -675,5 +675,5 @@ template 模式不渲染 J2；Cyclops 校验 vars + overrides，Runner staging �
 - [工程文档：应用部署](../../../engineering/application/deploy.md)
 - [工程文档：CI Runner API](../../../engineering/application/ci-runner-api.md)
 - [工程文档：Web Hook](../../../engineering/application/web-hook.md)
-- [sample-app-cluster：Template 模式手动模拟（TS at-rest 参考示例）](../../../fixtures/sample-app-cluster/README.md)
-- [sample-app-cluster：Ansible Vault（cluster inventory）](../../../fixtures/sample-app-cluster/README.md#ansible-vault)
+- [sample-app-cluster：Template 模式手动模拟（TS at-rest 参考示例）](../../../apps/sample-app-cluster/README.md)
+- [sample-app-cluster：Ansible Vault（cluster inventory）](../../../apps/sample-app-cluster/README.md#ansible-vault)
