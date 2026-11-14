@@ -7,7 +7,7 @@
 在执行所有操作之前，先进入 cluster 所在的目录：
 
 ```shell
-cd fixtures/sample-app-cluster
+cd apps/sample-app-cluster
 ```
 
 如果使用宿主机上的 Ansible，先安装 collections。Docker runtime image 已经内置 collections，不需要在宿主机重复安装：
@@ -96,7 +96,7 @@ docker build --platform linux/arm64 \
 
 Dockerfile 使用固定的 `python:3.12-alpine` 作为基础镜像。
 
-也可以通过仓库根目录的 Bake target 构建。若仍在 `fixtures/sample-app-cluster` 目录内，可用子 shell 回到仓库根目录：
+也可以通过仓库根目录的 Bake target 构建。若仍在 `apps/sample-app-cluster` 目录内，可用子 shell 回到仓库根目录：
 
 ```shell
 (cd ../.. && \

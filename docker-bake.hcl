@@ -58,7 +58,7 @@ target "db" {
 }
 
 target "cluster" {
-  context    = "fixtures/sample-app-cluster"
+  context    = "apps/sample-app-cluster"
   dockerfile = "Dockerfile"
   platforms  = split(",", CLUSTER_PLATFORMS)
   tags       = CLUSTER_TAGS != "" ? split("\n", trimspace(CLUSTER_TAGS)) : []

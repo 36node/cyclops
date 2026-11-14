@@ -28,3 +28,5 @@ k3s-certs
 node_modules
 dist
 coverage
+
+.env
