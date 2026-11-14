@@ -292,8 +292,6 @@ TURBO_TEAM: haivivi
 | `FEISHU_APP_ID`              | 飞书应用 App ID                                  |
 | `FEISHU_APP_SECRET`          | 飞书应用 App Secret                              |
 | `FEISHU_CHAT_ID`             | 飞书群聊 ID                                      |
-| `ADVENTURER_BASE_URL`        | Adventurer API 地址                              |
-| `ADVENTURER_API_KEY`         | Adventurer API Key                               |
 
 > `DEPLOY_KEY` / `DEPLOY_HOST` / `DEPLOY_PORT` / `DEPLOY_USERNAME` 等 SSH 部署 secrets 已不再被 `ci.yml` 和 `pr-clean.yml` 使用。
 
@@ -301,12 +299,15 @@ TURBO_TEAM: haivivi
 
 ### 配置 Secrets
 
-1. 编辑 `.github/.secrets` 文件，填入实际值
-2. 运行 `tools/ci/setup-github.sh` 自动设置到 GitHub
+`tools/ci/setup-github.sh` 内置了上表的清单，逐个设置到 GitHub。每个值依次从同名环境变量、`.github/.secrets`（gitignore，每行 `KEY=VALUE`）、交互输入（不回显）中取；直接回车表示跳过、保留现有值。默认不删除 GitHub 上的其他 secret。
 
 ```bash
-./tools/ci/setup-github.sh
+tools/ci/setup-github.sh --check   # 查看哪些已配置、哪些缺失，不做修改
+tools/ci/setup-github.sh           # 逐个设置
+tools/ci/setup-github.sh --prune   # 设置后逐个确认删除清单外的 secret
 ```
+
+新增或删掉 workflow 里的 `secrets.*` 时，同步改脚本里的 `SECRETS` 清单和上表。
 
 ---
 
