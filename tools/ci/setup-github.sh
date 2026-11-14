@@ -12,6 +12,9 @@
 #   2. .github/.secrets 文件（已被 gitignore），每行 KEY=VALUE；多行值请用环境变量传入
 #   3. 交互输入（不回显）；直接回车表示跳过，保留 GitHub 上的现有值
 #
+# 组织级 secret（如 36node 的 HARBOR_USERNAME / HARBOR_PASSWORD）对本仓库可见时，算作已配置；
+# 在仓库级再设置同名 secret 会覆盖组织级的值。
+#
 # 目标仓库默认取 git remote origin，可用 REPO=owner/name 覆盖。
 # 依赖：gh（已 gh auth login，且对仓库有 admin 权限）。
 
@@ -66,10 +69,16 @@ fi
 REPO="${REPO:-$(cd "$ROOT_DIR" && gh repo view --json nameWithOwner -q .nameWithOwner)}"
 info "目标仓库：$REPO"
 
+# 仓库级 secret，以及组织级共享给本仓库的 secret（同名时仓库级优先）
 remote_names="$(gh secret list --repo "$REPO" --json name -q '.[].name')"
+org_names="$(gh api "repos/$REPO/actions/organization-secrets" --paginate -q '.secrets[].name' 2> /dev/null || true)"
 
 has_remote() {
   grep -qx "$1" <<< "$remote_names"
+}
+
+has_org() {
+  grep -qx "$1" <<< "$org_names"
 }
 
 # 从 .github/.secrets 读取 KEY=VALUE，去掉值两端的引号
@@ -93,6 +102,8 @@ if [ "$MODE" = "check" ]; then
     name="${entry%%|*}"
     if has_remote "$name"; then
       echo -e "  ${GREEN}✓${NC} $name"
+    elif has_org "$name"; then
+      echo -e "  ${GREEN}✓${NC} $name（组织级）"
     else
       echo -e "  ${RED}✗${NC} $name  —  ${entry#*|}"
       missing=$((missing + 1))
@@ -132,7 +143,11 @@ for entry in "${SECRETS[@]}"; do
 
   if [ -z "$value" ]; then
     status="未配置"
-    has_remote "$name" && status="已配置，回车保留"
+    if has_remote "$name"; then
+      status="已配置，回车保留"
+    elif has_org "$name"; then
+      status="组织级已配置，回车沿用"
+    fi
     echo
     echo "$name — $desc"
     read -r -s -p "  输入值（$status）：" value < /dev/tty
