@@ -202,7 +202,7 @@ pnpm db:migrate
 | `pnpm test`       | 运行单元测试                  |
 | `pnpm storybook`  | 启动 UI Storybook             |
 | `pnpm analyze`    | 运行分析任务                  |
-| `pnpm boundaries` | 运行工作区边界检查            |
+| `pnpm lint:deps` | 依赖方向检查（dependency-cruiser） |
 
 ## 环境变量
 

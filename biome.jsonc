@@ -32,7 +32,9 @@
       "!packages/collaboration/config.ts",
       "!packages/cms/basehub-types.d.ts",
       // 排除框架自动生成的代码检查
-      "!packages/db/generated"
+      "!packages/db/generated",
+      // dependency-cruiser 生成的已知违规基线
+      "!.dependency-cruiser-known-violations.json"
     ]
   },
   "linter": {

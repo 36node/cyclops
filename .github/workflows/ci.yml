@@ -89,6 +89,12 @@ jobs:
         run: npm run typecheck
 
       # ===========================================
+      # 依赖方向检查（规则见 .dependency-cruiser.cjs）
+      # ===========================================
+      - name: Dependency boundaries
+        run: pnpm lint:deps
+
+      # ===========================================
       # 构建 - 期望命中 docker 的 Turbo 远程缓存
       # ===========================================
       # - name: Build

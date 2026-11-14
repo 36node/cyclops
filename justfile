@@ -16,10 +16,11 @@ setup:
 dev:
     pnpm dev
 
-# 改完代码必须通过：biome + typecheck + test
+# 改完代码必须通过：biome + typecheck + 依赖方向 + test
 check:
     pnpm check
     pnpm typecheck
+    pnpm lint:deps
     pnpm test
 
 # 自动修复 biome 能修的问题

@@ -1,0 +1,1086 @@
+[
+  {
+    "type": "dependency",
+    "from": "apps/admin/app/(authenticated)/(detail)/monitoring/alerts/[ruleId]/components/data-table-columns.tsx",
+    "to": "packages/prometheus/index.ts",
+    "unresolvedTo": "@repo/prometheus",
+    "dependencyTypes": [
+      "undetermined",
+      "type-only",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "apps-no-clients"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "apps/admin/app/(authenticated)/(detail)/monitoring/alerts/[ruleId]/components/data-table-toolbar.tsx",
+    "to": "packages/prometheus/index.ts",
+    "unresolvedTo": "@repo/prometheus",
+    "dependencyTypes": [
+      "undetermined",
+      "type-only",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "apps-no-clients"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "apps/admin/app/(authenticated)/(detail)/monitoring/alerts/[ruleId]/components/data-table.tsx",
+    "to": "packages/prometheus/index.ts",
+    "unresolvedTo": "@repo/prometheus",
+    "dependencyTypes": [
+      "undetermined",
+      "type-only",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "apps-no-clients"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "apps/admin/app/(authenticated)/(detail)/monitoring/alerts/[ruleId]/page.tsx",
+    "to": "packages/prometheus/index.ts",
+    "unresolvedTo": "@repo/prometheus",
+    "dependencyTypes": [
+      "undetermined",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "apps-no-clients"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "apps/admin/app/(authenticated)/monitoring/alerts/components/data-table-columns.tsx",
+    "to": "packages/prometheus/index.ts",
+    "unresolvedTo": "@repo/prometheus",
+    "dependencyTypes": [
+      "undetermined",
+      "type-only",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "apps-no-clients"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "apps/admin/app/(authenticated)/monitoring/alerts/components/data-table-toolbar.tsx",
+    "to": "packages/prometheus/index.ts",
+    "unresolvedTo": "@repo/prometheus",
+    "dependencyTypes": [
+      "undetermined",
+      "type-only",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "apps-no-clients"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "apps/admin/app/(authenticated)/monitoring/alerts/components/data-table.tsx",
+    "to": "packages/prometheus/index.ts",
+    "unresolvedTo": "@repo/prometheus",
+    "dependencyTypes": [
+      "undetermined",
+      "type-only",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "apps-no-clients"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "apps/admin/app/(authenticated)/monitoring/alerts/components/status-filter.tsx",
+    "to": "packages/prometheus/index.ts",
+    "unresolvedTo": "@repo/prometheus",
+    "dependencyTypes": [
+      "undetermined",
+      "type-only",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "apps-no-clients"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "apps/admin/app/(authenticated)/monitoring/alerts/page.tsx",
+    "to": "packages/prometheus/index.ts",
+    "unresolvedTo": "@repo/prometheus",
+    "dependencyTypes": [
+      "undetermined",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "apps-no-clients"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "apps/admin/features/application/logs/sse.ts",
+    "to": "packages/loki/index.ts",
+    "unresolvedTo": "@repo/loki",
+    "dependencyTypes": [
+      "undetermined",
+      "type-only",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "apps-no-clients"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "services/container/push-task-logs.ts",
+    "to": "services/cyclops/application-hook/index.ts",
+    "unresolvedTo": "../cyclops/application-hook",
+    "dependencyTypes": [
+      "local",
+      "type-only",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "domain-via-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "services/container/push-task-logs.ts",
+    "to": "services/cyclops/db.ts",
+    "unresolvedTo": "../cyclops/db",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "domain-via-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "services/container/push-task-logs.ts",
+    "to": "services/task/task-logs-common.ts",
+    "unresolvedTo": "../task/task-logs-common",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "domain-via-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "services/cyclops/application/task-logs.ts",
+    "to": "services/task/task-logs-common.ts",
+    "unresolvedTo": "../../task/task-logs-common",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "domain-via-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "services/task/task-logs-common.ts",
+    "to": "services/cyclops/application-hook/index.ts",
+    "unresolvedTo": "../cyclops/application-hook",
+    "dependencyTypes": [
+      "local",
+      "type-only",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "domain-via-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "services/task/task-logs-common.ts",
+    "to": "services/cyclops/db.ts",
+    "unresolvedTo": "../cyclops/db",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "domain-via-index"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "services/task/task-logs-common.ts",
+    "to": "services/cyclops/mq.ts",
+    "unresolvedTo": "../cyclops/mq",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "domain-via-index"
+    }
+  },
+  {
+    "type": "cycle",
+    "from": "services/cyclops/application-hook/deploy.ts",
+    "to": "services/cyclops/application-hook/token.ts",
+    "unresolvedTo": "./token",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-circular"
+    },
+    "cycle": [
+      {
+        "name": "services/cyclops/application-hook/token.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "services/cyclops/application/index.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "services/cyclops/application/deploy.ts",
+        "dependencyTypes": [
+          "local",
+          "export"
+        ]
+      },
+      {
+        "name": "services/task/index.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "services/task/task-logs-common.ts",
+        "dependencyTypes": [
+          "local",
+          "export"
+        ]
+      },
+      {
+        "name": "services/cyclops/application-hook/index.ts",
+        "dependencyTypes": [
+          "local",
+          "type-only",
+          "import"
+        ]
+      },
+      {
+        "name": "services/cyclops/application-hook/deploy.ts",
+        "dependencyTypes": [
+          "local",
+          "export"
+        ]
+      }
+    ]
+  },
+  {
+    "type": "cycle",
+    "from": "services/cyclops/application-hook/deploy.ts",
+    "to": "services/cyclops/application-hook/types.ts",
+    "unresolvedTo": "./types",
+    "dependencyTypes": [
+      "local",
+      "type-only",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-circular"
+    },
+    "cycle": [
+      {
+        "name": "services/cyclops/application-hook/types.ts",
+        "dependencyTypes": [
+          "local",
+          "type-only",
+          "import"
+        ]
+      },
+      {
+        "name": "services/cyclops/application/index.ts",
+        "dependencyTypes": [
+          "local",
+          "type-only",
+          "import"
+        ]
+      },
+      {
+        "name": "services/cyclops/application/deploy.ts",
+        "dependencyTypes": [
+          "local",
+          "export"
+        ]
+      },
+      {
+        "name": "services/task/index.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "services/task/task-logs-common.ts",
+        "dependencyTypes": [
+          "local",
+          "export"
+        ]
+      },
+      {
+        "name": "services/cyclops/application-hook/index.ts",
+        "dependencyTypes": [
+          "local",
+          "type-only",
+          "import"
+        ]
+      },
+      {
+        "name": "services/cyclops/application-hook/deploy.ts",
+        "dependencyTypes": [
+          "local",
+          "export"
+        ]
+      }
+    ]
+  },
+  {
+    "type": "cycle",
+    "from": "services/cyclops/application-hook/deploy.ts",
+    "to": "services/cyclops/application-hook/url.ts",
+    "unresolvedTo": "./url",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-circular"
+    },
+    "cycle": [
+      {
+        "name": "services/cyclops/application-hook/url.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "services/cyclops/application/index.ts",
+        "dependencyTypes": [
+          "local",
+          "type-only",
+          "import"
+        ]
+      },
+      {
+        "name": "services/cyclops/application/deploy.ts",
+        "dependencyTypes": [
+          "local",
+          "export"
+        ]
+      },
+      {
+        "name": "services/task/index.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "services/task/task-logs-common.ts",
+        "dependencyTypes": [
+          "local",
+          "export"
+        ]
+      },
+      {
+        "name": "services/cyclops/application-hook/index.ts",
+        "dependencyTypes": [
+          "local",
+          "type-only",
+          "import"
+        ]
+      },
+      {
+        "name": "services/cyclops/application-hook/deploy.ts",
+        "dependencyTypes": [
+          "local",
+          "export"
+        ]
+      }
+    ]
+  },
+  {
+    "type": "cycle",
+    "from": "services/cyclops/application-hook/deploy.ts",
+    "to": "services/cyclops/application/deploy.ts",
+    "unresolvedTo": "../application/deploy",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-circular"
+    },
+    "cycle": [
+      {
+        "name": "services/cyclops/application/deploy.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "services/task/index.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "services/task/task-logs-common.ts",
+        "dependencyTypes": [
+          "local",
+          "export"
+        ]
+      },
+      {
+        "name": "services/cyclops/application-hook/index.ts",
+        "dependencyTypes": [
+          "local",
+          "type-only",
+          "import"
+        ]
+      },
+      {
+        "name": "services/cyclops/application-hook/deploy.ts",
+        "dependencyTypes": [
+          "local",
+          "export"
+        ]
+      }
+    ]
+  },
+  {
+    "type": "cycle",
+    "from": "services/cyclops/application-hook/index.ts",
+    "to": "services/cyclops/application-hook/task.ts",
+    "unresolvedTo": "./task",
+    "dependencyTypes": [
+      "local",
+      "export"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-circular"
+    },
+    "cycle": [
+      {
+        "name": "services/cyclops/application-hook/task.ts",
+        "dependencyTypes": [
+          "local",
+          "export"
+        ]
+      },
+      {
+        "name": "services/cyclops/application-hook/token.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "services/cyclops/application/index.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "services/cyclops/application/deploy.ts",
+        "dependencyTypes": [
+          "local",
+          "export"
+        ]
+      },
+      {
+        "name": "services/task/index.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "services/task/task-logs-common.ts",
+        "dependencyTypes": [
+          "local",
+          "export"
+        ]
+      },
+      {
+        "name": "services/cyclops/application-hook/index.ts",
+        "dependencyTypes": [
+          "local",
+          "type-only",
+          "import"
+        ]
+      }
+    ]
+  },
+  {
+    "type": "cycle",
+    "from": "services/cyclops/application-hook/index.ts",
+    "to": "services/cyclops/application-hook/token.ts",
+    "unresolvedTo": "./token",
+    "dependencyTypes": [
+      "local",
+      "export"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-circular"
+    },
+    "cycle": [
+      {
+        "name": "services/cyclops/application-hook/token.ts",
+        "dependencyTypes": [
+          "local",
+          "export"
+        ]
+      },
+      {
+        "name": "services/cyclops/application/index.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "services/cyclops/application/deploy.ts",
+        "dependencyTypes": [
+          "local",
+          "export"
+        ]
+      },
+      {
+        "name": "services/task/index.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "services/task/task-logs-common.ts",
+        "dependencyTypes": [
+          "local",
+          "export"
+        ]
+      },
+      {
+        "name": "services/cyclops/application-hook/index.ts",
+        "dependencyTypes": [
+          "local",
+          "type-only",
+          "import"
+        ]
+      }
+    ]
+  },
+  {
+    "type": "cycle",
+    "from": "services/cyclops/application-hook/index.ts",
+    "to": "services/cyclops/application-hook/types.ts",
+    "unresolvedTo": "./types",
+    "dependencyTypes": [
+      "local",
+      "export"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-circular"
+    },
+    "cycle": [
+      {
+        "name": "services/cyclops/application-hook/types.ts",
+        "dependencyTypes": [
+          "local",
+          "export"
+        ]
+      },
+      {
+        "name": "services/cyclops/application/index.ts",
+        "dependencyTypes": [
+          "local",
+          "type-only",
+          "import"
+        ]
+      },
+      {
+        "name": "services/cyclops/application/deploy.ts",
+        "dependencyTypes": [
+          "local",
+          "export"
+        ]
+      },
+      {
+        "name": "services/task/index.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "services/task/task-logs-common.ts",
+        "dependencyTypes": [
+          "local",
+          "export"
+        ]
+      },
+      {
+        "name": "services/cyclops/application-hook/index.ts",
+        "dependencyTypes": [
+          "local",
+          "type-only",
+          "import"
+        ]
+      }
+    ]
+  },
+  {
+    "type": "cycle",
+    "from": "services/cyclops/application-hook/index.ts",
+    "to": "services/cyclops/application-hook/url.ts",
+    "unresolvedTo": "./url",
+    "dependencyTypes": [
+      "local",
+      "export"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-circular"
+    },
+    "cycle": [
+      {
+        "name": "services/cyclops/application-hook/url.ts",
+        "dependencyTypes": [
+          "local",
+          "export"
+        ]
+      },
+      {
+        "name": "services/cyclops/application/index.ts",
+        "dependencyTypes": [
+          "local",
+          "type-only",
+          "import"
+        ]
+      },
+      {
+        "name": "services/cyclops/application/deploy.ts",
+        "dependencyTypes": [
+          "local",
+          "export"
+        ]
+      },
+      {
+        "name": "services/task/index.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "services/task/task-logs-common.ts",
+        "dependencyTypes": [
+          "local",
+          "export"
+        ]
+      },
+      {
+        "name": "services/cyclops/application-hook/index.ts",
+        "dependencyTypes": [
+          "local",
+          "type-only",
+          "import"
+        ]
+      }
+    ]
+  },
+  {
+    "type": "cycle",
+    "from": "services/cyclops/application-hook/token.ts",
+    "to": "services/cyclops/application-hook/types.ts",
+    "unresolvedTo": "./types",
+    "dependencyTypes": [
+      "local",
+      "type-only",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-circular"
+    },
+    "cycle": [
+      {
+        "name": "services/cyclops/application-hook/types.ts",
+        "dependencyTypes": [
+          "local",
+          "type-only",
+          "import"
+        ]
+      },
+      {
+        "name": "services/cyclops/application/index.ts",
+        "dependencyTypes": [
+          "local",
+          "type-only",
+          "import"
+        ]
+      },
+      {
+        "name": "services/cyclops/application/deploy.ts",
+        "dependencyTypes": [
+          "local",
+          "export"
+        ]
+      },
+      {
+        "name": "services/task/index.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "services/task/task-logs-common.ts",
+        "dependencyTypes": [
+          "local",
+          "export"
+        ]
+      },
+      {
+        "name": "services/cyclops/application-hook/index.ts",
+        "dependencyTypes": [
+          "local",
+          "type-only",
+          "import"
+        ]
+      },
+      {
+        "name": "services/cyclops/application-hook/token.ts",
+        "dependencyTypes": [
+          "local",
+          "export"
+        ]
+      }
+    ]
+  },
+  {
+    "type": "cycle",
+    "from": "services/cyclops/application-hook/url.ts",
+    "to": "services/cyclops/application-hook/types.ts",
+    "unresolvedTo": "./types",
+    "dependencyTypes": [
+      "local",
+      "type-only",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-circular"
+    },
+    "cycle": [
+      {
+        "name": "services/cyclops/application-hook/types.ts",
+        "dependencyTypes": [
+          "local",
+          "type-only",
+          "import"
+        ]
+      },
+      {
+        "name": "services/cyclops/application/index.ts",
+        "dependencyTypes": [
+          "local",
+          "type-only",
+          "import"
+        ]
+      },
+      {
+        "name": "services/cyclops/application/deploy.ts",
+        "dependencyTypes": [
+          "local",
+          "export"
+        ]
+      },
+      {
+        "name": "services/task/index.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "services/task/task-logs-common.ts",
+        "dependencyTypes": [
+          "local",
+          "export"
+        ]
+      },
+      {
+        "name": "services/cyclops/application-hook/index.ts",
+        "dependencyTypes": [
+          "local",
+          "type-only",
+          "import"
+        ]
+      },
+      {
+        "name": "services/cyclops/application-hook/url.ts",
+        "dependencyTypes": [
+          "local",
+          "export"
+        ]
+      }
+    ]
+  },
+  {
+    "type": "cycle",
+    "from": "services/cyclops/application/detail.ts",
+    "to": "services/cyclops/application/deploy.ts",
+    "unresolvedTo": "./deploy",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-circular"
+    },
+    "cycle": [
+      {
+        "name": "services/cyclops/application/deploy.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "services/task/index.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "services/task/task-logs-common.ts",
+        "dependencyTypes": [
+          "local",
+          "export"
+        ]
+      },
+      {
+        "name": "services/cyclops/application-hook/index.ts",
+        "dependencyTypes": [
+          "local",
+          "type-only",
+          "import"
+        ]
+      },
+      {
+        "name": "services/cyclops/application-hook/deploy.ts",
+        "dependencyTypes": [
+          "local",
+          "export"
+        ]
+      },
+      {
+        "name": "services/cyclops/application-hook/token.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "services/cyclops/application/index.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "services/cyclops/application/detail.ts",
+        "dependencyTypes": [
+          "local",
+          "export"
+        ]
+      }
+    ]
+  },
+  {
+    "type": "cycle",
+    "from": "services/cyclops/application/index.ts",
+    "to": "services/cyclops/application/task-logs.ts",
+    "unresolvedTo": "./task-logs",
+    "dependencyTypes": [
+      "local",
+      "export"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-circular"
+    },
+    "cycle": [
+      {
+        "name": "services/cyclops/application/task-logs.ts",
+        "dependencyTypes": [
+          "local",
+          "export"
+        ]
+      },
+      {
+        "name": "services/task/index.ts",
+        "dependencyTypes": [
+          "local",
+          "type-only",
+          "import"
+        ]
+      },
+      {
+        "name": "services/task/task-logs-common.ts",
+        "dependencyTypes": [
+          "local",
+          "export"
+        ]
+      },
+      {
+        "name": "services/cyclops/application-hook/index.ts",
+        "dependencyTypes": [
+          "local",
+          "type-only",
+          "import"
+        ]
+      },
+      {
+        "name": "services/cyclops/application-hook/deploy.ts",
+        "dependencyTypes": [
+          "local",
+          "export"
+        ]
+      },
+      {
+        "name": "services/cyclops/application-hook/token.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "services/cyclops/application/index.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      }
+    ]
+  },
+  {
+    "type": "cycle",
+    "from": "services/cyclops/application/task-logs.ts",
+    "to": "services/task/task-logs-common.ts",
+    "unresolvedTo": "../../task/task-logs-common",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-circular"
+    },
+    "cycle": [
+      {
+        "name": "services/task/task-logs-common.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "services/cyclops/application-hook/index.ts",
+        "dependencyTypes": [
+          "local",
+          "type-only",
+          "import"
+        ]
+      },
+      {
+        "name": "services/cyclops/application-hook/deploy.ts",
+        "dependencyTypes": [
+          "local",
+          "export"
+        ]
+      },
+      {
+        "name": "services/cyclops/application-hook/token.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "services/cyclops/application/index.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "services/cyclops/application/task-logs.ts",
+        "dependencyTypes": [
+          "local",
+          "export"
+        ]
+      }
+    ]
+  }
+]
