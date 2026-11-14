@@ -275,11 +275,11 @@ notify job 独立于构建和部署逻辑：
 # 以下环境变量在 self-hosted runner 中已预设
 # arc-runners-36node 需预设这些环境变量
 TURBO_API: http://turborepo-remote-cache:3000
-TURBO_TOKEN: <从 k8s secret arc-runners-36node-turbo 读取>
+TURBO_TOKEN: <从 k8s secret turborepo-remote-cache-token 读取>
 TURBO_TEAM: 36node
 ```
 
-runner 的定义在 [infra/k8s/arc-runners-36node](../../infra/k8s/arc-runners-36node/values.yaml)，部署在 z-aliyun-stage 集群的 `arc-runners` 命名空间，用 `infra/k8s/arc-runners-36node/install.sh` 安装或升级。
+runner 由 [36node/cluster](https://github.com/36node/cluster) 仓库管理：values 在 `inventories/z-aliyun-stage/group_vars/all/arc.yaml`，playbook 是 `playbooks/sites/arc/deploy-36node.yaml`，部署在 z-aliyun-stage 集群的 `arc-runners` 命名空间。
 
 ---
 
@@ -344,7 +344,7 @@ main 部署为 `uat`，PR 部署为 `pr-<number>`，通知链接统一使用 HTT
 
 ## 新集群迁移前置条件
 
-- CI、Release 镜像构建、PR 清理及飞书线程任务使用 `arc-runners-36node`（见 `infra/k8s/arc-runners-36node/`），提供 Docker（dind）和 Turbo 缓存环境；Release Please 仍使用 `ubuntu-latest`。
+- CI、Release 镜像构建、PR 清理及飞书线程任务使用 `arc-runners-36node`（由 36node/cluster 仓库的 `playbooks/sites/arc/deploy-36node.yaml` 部署），提供 Docker（dind）和 Turbo 缓存环境；Release Please 仍使用 `ubuntu-latest`。
 - 构建镜像推送至 `harbor.36node.com/cyclops`。Secret 名称保持不变，`HARBOR_USERNAME` / `HARBOR_PASSWORD` 需具备新 Harbor 的相应权限。
 - 应用配置模板使用外部 playbook 镜像 `harbor.36node.com/36node/cluster:main`、inventory `z-aliyun-stage`、site `cyclops`，Helm registry 为 `harbor.36node.com`。外部镜像须包含该 inventory，并配置新镜像仓库、上述 Ingress 域名及 TLS；控制端需具备镜像拉取和新集群部署权限。
 - 部署和 PR 清理共用 `CYCLOPS_BASE_URL` 及 `CYCLOPS_CI_RUNNER_API_TOKEN`，应配置为负责新集群的控制端及匹配的 token，不能直接把 UAT 访问域名当作控制端地址。
