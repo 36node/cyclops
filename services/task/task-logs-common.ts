@@ -1,7 +1,12 @@
-import type { SseChunk } from "../cyclops/application-hook";
-import { type Task, TaskStatus } from "../cyclops/db";
-import { getJobLogs } from "../cyclops/mq";
+import { type Task, TaskStatus } from "@repo/db";
+import { getJobLogs } from "@repo/queue";
+
 import { getTaskLog } from "./service";
+
+/** Server-Sent Events 的一段输出：事件或注释（保活） */
+export type SseChunk =
+  | { kind: "event"; event: string; data: string }
+  | { kind: "comment"; comment: string };
 
 export const POLL_INTERVAL_MS = 1000;
 export const LOG_PAGE_SIZE = 100;

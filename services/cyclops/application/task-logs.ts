@@ -1,6 +1,4 @@
-import type { DeployTask } from "../../task";
-import { streamTaskLogs } from "../../task/task-logs-common";
-import type { SseChunk } from "../application-hook";
+import { type DeployTask, type SseChunk, streamTaskLogs } from "../../task";
 import { db, TaskType } from "../db";
 import { ApplicationTaskNotFoundError } from "./errors";
 
