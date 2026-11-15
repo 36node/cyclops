@@ -1,5 +1,5 @@
 /**
- * 依赖方向规则，见 AGENTS.md 和 docs/plans/2026-11-03-monorepo-restructure.md 阶段 2d。
+ * 依赖方向规则，见 AGENTS.md 和 docs/plans/archive/2026-11-03-monorepo-restructure.md 阶段 2d。
  *
  * 现有违规记在 .dependency-cruiser-known-violations.json，`pnpm lint:deps`
  * 只对新增违规报错。清掉一项违规后，用 `pnpm lint:deps:baseline` 重新生成基线。

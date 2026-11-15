@@ -31,9 +31,9 @@ docs/         architecture/ 架构与模块设计，specs/ 产品规格，adr/ �
 ## Rules
 
 - 依赖方向：`apps → @repo/services → @repo/{db,redis,queue,prometheus,loki,kubernetes,ceph,mqtt} → @repo/config`。`packages/` 下的包不得依赖 `services/` 和 `apps/`。
-- apps 不写业务逻辑，数据和外部系统都经由 `@repo/services`，代码里不直接 import 数据层（`@repo/db`、`@repo/redis`、`@repo/queue`）和外部系统 client。例外：mqtt-producer / mqtt-subscriber 是 MQTT 桥，可以直接用 `@repo/mqtt`、`@repo/loki`；admin 现有的 `@repo/prometheus`、`@repo/loki` 引用是已知违规，不要新增。
+- apps 不写业务逻辑，数据和外部系统都经由 `@repo/services`，代码里不直接 import 数据层（`@repo/db`、`@repo/redis`、`@repo/queue`）和外部系统 client。例外：mqtt-producer / mqtt-subscriber 是 MQTT 桥，可以直接用 `@repo/mqtt`、`@repo/loki`。admin 需要的告警、日志类型和函数从 `@repo/services/cyclops` 转出。
 - services 的业务域之间通过对方的 `index.ts` 调用，不新增循环依赖。
-- 以上依赖规则由 `pnpm lint:deps`（dependency-cruiser，规则在 `.dependency-cruiser.cjs`）检查。现有违规记在 `.dependency-cruiser-known-violations.json`；不要为了通过检查去改基线，只有清掉违规后才用 `pnpm lint:deps:baseline` 重新生成。
+- 以上依赖规则由 `pnpm lint:deps`（dependency-cruiser，规则在 `.dependency-cruiser.cjs`）检查。违规基线 `.dependency-cruiser-known-violations.json` 已清空；不要往里加条目来绕过检查，新违规要在代码里解决。
 - 外部输入（HTTP、表单、MQTT、队列、环境变量）在边界用 Zod 校验；禁止 `any`。
 - lint 和格式化用 Biome（ultracite 预设），不要引入 ESLint / Prettier。
 - 不要手改生成产物：`packages/db/generated/`、`.next/`、`dist/`、`packages/ui/components/shadcn/`（用 `pnpm bump-ui` 更新）、`.codex/config.toml`。
