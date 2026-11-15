@@ -11,7 +11,7 @@ export const env = createEnv({
     CYCLOPS_AUTH_MODE: z.enum(["stargate", "local"]).default("stargate"),
     LOCAL_USERNAME: z.string().default("admin"),
     LOCAL_PASSWORD: z.string().default("cyclops@36node"),
-    STARGATE_ENDPOINT: z.url().default("https://auth.cyclops-uat.36node.com"),
+    STARGATE_ENDPOINT: z.url().default("https://cyclops-uat-auth.36node.com"),
     STARGATE_API_KEY: z.string().default("abcdefg"),
     STARGATE_JWT_PUBLIC_KEY: z.string().optional(),
     STARGATE_JWT_SECRET: z.string().default("abcdefg"),

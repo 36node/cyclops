@@ -157,7 +157,7 @@ pnpm db:migrate
 | `MQTT_TOPICS`                   | -                                                                         | 以 `;` 分隔的订阅模式列表，仅 subscriber 必填；admin 改用消息流配置文件     |
 | `CYCLOPS_MESSAGE_STREAM_CONFIG_PATH` | `data/message-stream.config.json`                                    | 消息详情独立配置文件路径；admin 消息流列表/详情均以此为准                    |
 | `MQTT_TOPIC`                    | `cyclops-test/heartbeat/<ns>/<svc>/<inst>`                                | producer 发布的目标 topic                                                   |
-| `STARGATE_ENDPOINT`             | `https://auth.cyclops-uat.36node.com`                                     | Stargate 认证服务端点                                                       |
+| `STARGATE_ENDPOINT`             | `https://cyclops-uat-auth.36node.com`                                     | Stargate 认证服务端点                                                       |
 | `STARGATE_API_KEY`              | `abcdefg`                                                                 | Stargate API Key                                                            |
 | `STARGATE_JWT_SECRET`           | `abcdefg`                                                                 | Stargate JWT 签名密钥                                                       |
 | `PASSWORD_RSA_PRIVATE_KEY_PATH` | -                                                                         | 登录密码传输私钥文件路径；配置后优先于 `PASSWORD_RSA_PRIVATE_KEY`           |
