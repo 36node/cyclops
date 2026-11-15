@@ -1,3 +1,4 @@
+import type { SseChunk } from "../../task";
 import { db, type Task, TaskStatus, TaskType } from "../db";
 import { getJobLogs } from "../mq";
 import {
@@ -14,9 +15,7 @@ const TERMINAL_STATUSES = new Set<TaskStatus>([
   TaskStatus.ERROR,
 ]);
 
-export type SseChunk =
-  | { kind: "event"; event: string; data: string }
-  | { kind: "comment"; comment: string };
+export type { SseChunk } from "../../task";
 
 async function resolveApplicationIdOrThrow(hookToken: string): Promise<string> {
   const applicationId = await findApplicationIdByHookToken(hookToken);
