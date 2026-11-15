@@ -177,7 +177,7 @@ sum(ceph_cluster_total_used_bytes{job="rook-ceph-mgr"})
 
 | 指标 | 实测值（量级） | 备注 |
 | --- | --- | --- |
-| 告警 firing | 个位数 | 与 [stage Grafana 告警列表](https://grafana.stage2.example.com/alerting/list?search=state:firing) 数字对账，已剔除 `severity=none`（如 `Watchdog` / `InfoInhibitor`） |
+| 告警 firing | 个位数 | 与 [stage Grafana 告警列表](https://grafana.stage.example.com/alerting/list?search=state:firing) 数字对账，已剔除 `severity=none`（如 `Watchdog` / `InfoInhibitor`） |
 | 容器 · 失败 | 个位数 | `kube_pod_status_phase{phase="Failed"}`，对应 CronJob 失败历史保留 + 直接 Failed Pod；与 `kubectl get pods -A --field-selector=status.phase=Failed \| wc -l` 一致。CrashLoopBackOff 仍在 `phase=Running`，由告警卡兜底，不在此处计数 |
 | 容器 · 运行中 | 数百 | 与 `kubectl get pods -A --field-selector=status.phase=Running \| wc -l` 一致；长期 Pending 的 minio Pod（已知 3 个）不计入 |
 | 容器 · 运行成功 | 视 Job 而定 | `kube_pod_status_phase{phase="Succeeded"}`，对应 CronJob 成功历史保留与已完成的 Job |
