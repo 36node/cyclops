@@ -1,6 +1,5 @@
 "use server";
 
-import { TaskType } from "@repo/db";
 import type { Query } from "@repo/services";
 import {
   deleteArtifact,
@@ -15,7 +14,7 @@ import {
   listUntaggedDigests,
 } from "@repo/services/container";
 import { getPlaybookImageTagRefCounts } from "@repo/services/cyclops";
-import { createTask, getTask } from "@repo/services/task";
+import { createTask, getTask, TaskType } from "@repo/services/task";
 
 import { createAction } from "@/lib/action";
 import type { PushImageInput } from "./schema";
@@ -128,7 +127,7 @@ export async function listTagsAction(
     return [];
   }
 
-  const image = `${process.env.HARBOR_HOST ?? "harbor-sh.haivivi.cn"}/${projectName}/${repoName}`;
+  const image = `${process.env.HARBOR_HOST ?? "harbor.36node.com"}/${projectName}/${repoName}`;
   const refCounts = await getPlaybookImageTagRefCounts({
     image,
     tags: tags.map((tag) => tag.name),

@@ -1,5 +1,5 @@
-import type { AlertRuleStatus } from "@repo/services/prometheus";
-import { listAlertRules } from "@repo/services/prometheus";
+import type { AlertRuleStatus } from "@repo/services/cyclops";
+import { listAlertRules } from "@repo/services/cyclops";
 import type { Metadata } from "next";
 
 import { PageHeader } from "@/components/page-header";

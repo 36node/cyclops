@@ -4,7 +4,7 @@
 # 基于 packages/prisma-tools 基础镜像，构建需在仓库根目录执行，且已执行过 pnpm install
 # ===========================================
 
-FROM harbor-sh.haivivi.cn/36node/prisma-tools:latest AS runner
+FROM harbor.36node.com/36node/prisma-tools:latest AS runner
 
 WORKDIR /app
 

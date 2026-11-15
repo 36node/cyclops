@@ -1,10 +1,27 @@
 # Cyclops 文档
 
-Cyclops 文档按功能分为监控、资源、应用和工具四类。部署 Cyclops 到 Kubernetes 集群时，请先阅读 [安装部署指南](./installation.md)。
+| 目录 | 内容 | 什么时候读 |
+| --- | --- | --- |
+| [architecture/](./architecture/overview.md) | 系统全景、目录与依赖方向、各模块设计（数据源、PromQL 映射、API） | 改某个模块之前 |
+| [specs/](./specs/index.md) | 产品规格：`current/` 描述当前行为与验收标准，`YYYYMM-NN-slug/spec.md` 是单个功能的规格 | 做功能、判断“应该是什么行为”时 |
+| [adr/](./adr/) | 架构决策记录：为什么这么做、否掉了什么 | 想调整结构或推翻既有做法之前 |
+| [plans/](./plans/) | 进行中的实施计划；完成的放进 `plans/archive/` | 接手进行中的工作时 |
+| [runbooks/](./runbooks/) | 部署、AIO、CI、发版 | 部署和运维时 |
+| [glossary.md](./glossary.md) | 领域术语 | 碰到不确定的名词时 |
 
-## 功能文档
+## 常用入口
 
-- [监控](./engineering/monitoring/glance/promql-mapping.md)：监控概览、节点监控、存储监控和 Prometheus 报警。
-- [资源 - 容器](./engineering/resources/container/harbor-projects.md)：Harbor 仓库、镜像 artifact 和容器镜像推送。
-- [应用](./engineering/application/deploy.md)：应用部署、状态、服务控制、实例详情和变量配置。
-- [工具](./engineering/tools/message-stream.md)：消息流采集和查询。
+- 部署到 Kubernetes：[runbooks/installation.md](./runbooks/installation.md)
+- AIO 一体化镜像：[runbooks/aio.md](./runbooks/aio.md)
+- CI 流程与镜像构建：[runbooks/ci.md](./runbooks/ci.md)
+- 发版（release-please）：[runbooks/release.md](./runbooks/release.md)
+- 应用模块的当前规格：[specs/current/application/](./specs/current/application/index.md)
+- 应用部署设计：[architecture/application/deploy.md](./architecture/application/deploy.md)
+- 结构决策：[adr/0001-monorepo-structure.md](./adr/0001-monorepo-structure.md)
+
+## 写文档的约定
+
+- 功能先写 spec（`specs/<YYYYMM-NN-slug>/spec.md`），再写 plan（`plans/`），审过再实现；plan 完成后挪到 `plans/archive/`。
+- spec 里引用设计稿时写带 `node-id` 的 Figma frame 链接，不写“见设计稿”。
+- 文档间用相对链接；`just check` 会跑 `tools/docs/check-links.ts` 检查链接是否有效。
+- Notion、飞书里做出的决策要沉淀成 `adr/` 下的一篇记录。

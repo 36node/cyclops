@@ -1,0 +1,5 @@
+# 工具链版本。node 主版本与 Dockerfile 基础镜像（node:22）一致。
+[tools]
+node = "22"
+pnpm = "10.28.1"
+just = "latest"

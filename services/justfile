@@ -1,0 +1,22 @@
+set shell := ["bash", "-euo", "pipefail", "-c"]
+
+# 列出命令
+default:
+    @just --list
+
+# services 没有常驻进程，开发时跑 admin 或 runner
+dev:
+    @echo "run 'just dev' at the repo root"
+
+# 单元测试（*.integration.test.ts 需要本地数据库）
+test:
+    pnpm --filter @repo/services test
+
+# biome 检查本目录
+lint:
+    pnpm exec biome check .
+
+# 本单元的检查：lint + typecheck + test
+check: lint
+    pnpm --filter @repo/services typecheck
+    pnpm --filter @repo/services test

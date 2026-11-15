@@ -1,0 +1,32 @@
+# docker compose -f infra/docker/compose.aio.yaml up -d（在仓库根目录执行）
+name: cyclops
+services:
+  aio:
+    image: harbor.36node.com/cyclops/aio:latest
+    container_name: cyclops-aio
+    ports:
+      - "3000:3000"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - ../../apps/admin/data/container-registry.config.json:/etc/cyclops/container-registry.config.json:ro
+      - ../../apps/aio/mini-config.yaml:/etc/cyclops/cyclops.yaml:ro
+      - cyclops-aio-data:/var/lib/cyclops/data
+    # environment:
+    #   - LOCAL_PASSWORD=abcdefg
+    deploy:
+      resources:
+        limits:
+          cpus: "4"
+          memory: "4g"
+        reservations:
+          cpus: "2"
+          memory: "2g"
+    restart: unless-stopped
+
+volumes:
+  cyclops-aio-data:
+    # driver: local
+    # driver_opts:
+    #   type: none
+    #   device: /root/data
+    #   o: bind

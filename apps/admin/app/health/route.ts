@@ -1,20 +1,18 @@
-import { checkRedisHealth } from "@repo/redis";
-import { checkDbHealth } from "@repo/services/cyclops/db";
+import { checkHealth } from "@repo/services/health";
 import { NextResponse } from "next/server";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
 
 export async function GET() {
-  const [redis, db] = await Promise.all([checkRedisHealth(), checkDbHealth()]);
-  const ok = redis.ok && db.ok;
+  const { ok, checks } = await checkHealth();
 
   return NextResponse.json(
     {
       status: ok ? "ok" : "degraded",
       service: "admin",
       timestamp: new Date().toISOString(),
-      checks: { redis, db },
+      checks,
     },
     {
       headers: { "Cache-Control": "no-store" },

@@ -5,7 +5,7 @@ import {
   DataTableResetButton,
   DataTableViewOptions,
 } from "@repo/next-table";
-import type { AlertRule } from "@repo/services/prometheus";
+import type { AlertRule } from "@repo/services/cyclops";
 import { SearchInput } from "@repo/ui";
 import type { Table } from "@tanstack/react-table";
 import { useState } from "react";

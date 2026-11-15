@@ -1,4 +1,4 @@
-import { listAlerts } from "@repo/services/prometheus";
+import { listAlerts } from "@repo/services/cyclops";
 
 import { PageHeader } from "@/components/page-header";
 import { AlertInstanceTable } from "./components/data-table";

@@ -1,5 +1,5 @@
-import { env } from "@repo/services/env";
-import type { LogEntry } from "@repo/services/loki";
+import { env } from "@repo/config";
+import type { LogEntry } from "@repo/services/cyclops";
 
 const LINE_BREAK_PATTERN = /\r?\n/;
 const encoder = new TextEncoder();

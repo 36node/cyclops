@@ -15,7 +15,7 @@ const AuthLayout = ({ children }: AuthLayoutProps) => (
     </div>
     <div className="relative hidden h-full flex-col overflow-hidden bg-muted lg:flex dark:border-r">
       <Image
-        alt="Haivivi"
+        alt="Cyclops"
         className="object-cover"
         fill
         priority

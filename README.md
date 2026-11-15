@@ -1,10 +1,10 @@
 # Cyclops
 
-基于 [next-forge](https://github.com/haydenbleasel/next-forge) 构建的 pnpm + Turborepo Monorepo 项目。
+Cyclops 运维管理平台。pnpm + Turborepo monorepo，最初基于 [next-forge](https://github.com/haydenbleasel/next-forge) 搭建。
 
 ## 安装部署
 
-准备将 Cyclops 发布到用户 Kubernetes 集群时，请参考 [Cyclops 安装部署指南](./docs/installation.md)。该文档按功能说明外部依赖、Prometheus 指标要求、运行时组件和部署验证步骤。
+准备将 Cyclops 发布到用户 Kubernetes 集群时，请参考 [Cyclops 安装部署指南](./docs/runbooks/installation.md)。该文档按功能说明外部依赖、Prometheus 指标要求、运行时组件和部署验证步骤。
 
 ## 快速开始
 
@@ -20,19 +20,19 @@
 pnpm install
 ```
 
-安装完成后会自动执行 `scripts/setup-env.sh`：如果根目录没有 `.env`，
+安装完成后会自动执行 `tools/dev/setup-env.sh`：如果根目录没有 `.env`，
 会从 `.env.example` 复制一份；随后把根目录 `.env` 软链到各个 workspace
 应用目录，方便 Next.js 和其他 app 从自己的工作目录读取同一份环境变量。
 Admin 的 npm scripts 会通过 `dotenv/config` 预加载当前工作目录下的 `.env`；
 因此本地运行 Admin 时实际读取的是 `apps/admin/.env`，也就是指向根目录
 `.env` 的软链接。
-随后会执行 `scripts/generate-password-rsa-keys.sh`，在本地缺少登录密码
+随后会执行 `tools/dev/generate-password-rsa-keys.sh`，在本地缺少登录密码
 RSA 密钥时生成 `.secrets/password-rsa/` 下的 PEM 文件。
 
 ### 2. 启动本地基础服务
 
 ```bash
-scripts/dev-services.sh up
+tools/dev/dev-services.sh up
 ```
 
 该脚本会启动 Postgres、Redis 和 Bull Board，并等待 Postgres/Redis 就绪。
@@ -88,67 +88,7 @@ pnpm db:studio
 
 ## 项目结构
 
-```text
-.
-├── apps/
-│   ├── admin/              # 管理后台应用（Next.js App Router，端口 3000）
-│   ├── runner/             # 异步任务执行器（BullMQ worker）
-│   ├── mqtt-subscriber/    # MQTT 订阅器，将消息采集写入 Loki
-│   └── mqtt-producer/      # MQTT 生产者，按固定间隔发布心跳消息
-├── packages/
-│   ├── db/                 # Prisma schema、Prisma Client 和数据库入口
-│   ├── lib/                # 通用工具函数
-│   ├── mq/                 # BullMQ 队列封装
-│   ├── next-config/        # Next.js 共享配置
-│   ├── services/           # 业务服务层、认证封装和 Cyclops 服务出口
-│   ├── typescript-config/  # TypeScript 共享配置
-│   └── ui/                 # UI 组件库（shadcn/ui + Storybook）
-├── docker-compose.yaml     # 本地 Postgres + Redis + Bull Board
-├── pnpm-workspace.yaml     # pnpm workspace 配置
-└── turbo.json              # Turborepo task pipeline
-```
-
-## 架构概览
-
-```text
-┌──────────────┐  ┌──────────────┐  ┌──────────────────┐  ┌──────────────────┐
-│  apps/admin  │  │ apps/runner  │  │     apps/mqtt-   │  │     apps/mqtt-   │
-│  Next.js 16  │  │  MQ worker   │  │     subscriber   │  │     producer     │
-└──────┬───────┘  └──────┬───────┘  └────────┬─────────┘  └────────┬─────────┘
-       │                 │                   │                     │
-       ▼                 ▼                   ▼                     ▼
-┌─────────────────────────────────┐  ┌───────────────┐     ┌───────────────────┐
-│        packages/services        │  │ services/loki │     │   services/mqtt   │
-│ auth/*、cyclops/db、mq 等出口     │  │   Loki Push   │     │   MQTT Broker     │
-└──────────┬──────────────┬───────┘  └──────┬────────┘     └───────────────────┘
-           │              │                 │
-           ▼              ▼                 ▼
-   ┌──────────────┐ ┌──────────────┐ ┌──────────────┐
-   │ packages/db  │ │ packages/mq  │ │     Loki     │
-   │ Prisma       │ │ BullMQ       │ └──────────────┘
-   └──────┬───────┘ └──────┬───────┘
-          ▼                ▼
-   ┌──────────────┐ ┌──────────────┐
-   │  Postgres    │ │    Redis     │
-   └──────────────┘ └──────────────┘
-```
-
-**关键设计原则：**
-
-- 上层应用通过 `@repo/services` 复用认证、数据库和队列能力
-- `@repo/db`、`@repo/mq` 和 `@repo/redis` 作为底层基础设施包，不直接暴露给前端页面使用
-- Runner 通过 `@repo/services/cyclops` 创建 worker，消费 Redis 中的 BullMQ 任务
-- mqtt-subscriber 和 mqtt-producer 通过 `@repo/services/mqtt` 执行mqtt的推送和订阅操作，其中mqtt-subscriber会将消息通过`@repo/services/loki`写入loki服务
-- 当前没有独立的内部 API 服务，服务层在工作区内直接复用
-
-## 技术栈
-
-- **框架**: Next.js 16 (App Router)、React 19
-- **包管理与构建**: pnpm 10、Turborepo、tsup
-- **UI**: Tailwind CSS 4、shadcn/ui、Radix UI、Storybook
-- **数据库**: Postgres、Prisma 7
-- **任务队列**: Redis 7、BullMQ、Bull Board
-- **质量工具**: TypeScript、Ultracite、Vitest
+目录、依赖方向、运行时架构和技术栈见 [架构总览](./docs/architecture/overview.md)；文档地图见 [docs/index.md](./docs/index.md)。给 coding agent 的约定在各级 `AGENTS.md`（`CLAUDE.md` 是它的软链）。
 
 ## 数据库与队列
 
@@ -171,22 +111,24 @@ pnpm db:migrate
 
 默认数据库地址来自 `DATABASE_URL`，未设置时使用 `postgresql://postgres:123456@localhost:5432/cyclops-local?schema=public`。
 
-本地基础服务通过 `scripts/dev-services.sh` 管理：
+本地基础服务通过 `tools/dev/dev-services.sh` 管理：
 
 | 命令                            | 说明                                            |
 | ------------------------------- | ----------------------------------------------- |
-| `scripts/dev-services.sh up`    | 启动 Postgres、Redis 和 Bull Board              |
-| `scripts/dev-services.sh down`  | 停止本地基础服务                                |
-| `scripts/dev-services.sh reset` | 停止服务、删除 Docker volumes，并重新启动初始化 |
+| `tools/dev/dev-services.sh up`    | 启动 Postgres、Redis 和 Bull Board              |
+| `tools/dev/dev-services.sh down`  | 停止本地基础服务                                |
+| `tools/dev/dev-services.sh reset` | 停止服务、删除 Docker volumes，并重新启动初始化 |
 
 ### 队列开发
 
-`packages/mq` 封装 BullMQ 队列能力，默认使用：
+`packages/queue` 封装 BullMQ 队列能力，默认使用：
 
 - `REDIS_URL=redis://localhost:6379`
 - `BULL_QUEUE_NAME=cyclops`
 
 ## 常用命令
+
+日常操作优先用 `just`（`just --list` 看全部）：`just setup`、`just services-up`、`just dev`、`just check`。`just check` 依次跑 biome、typecheck、依赖方向、文档链接和单元测试，改完代码必须通过。底层的 pnpm 脚本如下：
 
 | 命令              | 说明                          |
 | ----------------- | ----------------------------- |
@@ -199,7 +141,8 @@ pnpm db:migrate
 | `pnpm test`       | 运行单元测试                  |
 | `pnpm storybook`  | 启动 UI Storybook             |
 | `pnpm analyze`    | 运行分析任务                  |
-| `pnpm boundaries` | 运行工作区边界检查            |
+| `pnpm lint:deps` | 依赖方向检查（dependency-cruiser） |
+| `pnpm lint:docs` | 检查 Markdown 相对链接 |
 
 ## 环境变量
 
@@ -247,7 +190,7 @@ PASSWORD_RSA_PRIVATE_KEY_PATH=../../.secrets/password-rsa/password_rsa_private_k
 PASSWORD_RSA_PUBLIC_KEY_PATH=../../.secrets/password-rsa/password_rsa_public_key.pem
 ```
 
-根目录 `.env` 会通过 `scripts/setup-env.sh` 软链到 `apps/*/.env` 和需要的
+根目录 `.env` 会通过 `tools/dev/setup-env.sh` 软链到 `apps/*/.env` 和需要的
 `packages/*/.env`。因此 Admin、Runner、mqtt-subscriber、mqtt-producer 等 workspace app 启动时，会从自己的
 工作目录读取同一份环境变量；上面的 `../../.secrets/...` 路径是从这些
 workspace 目录回到仓库根目录。
@@ -261,7 +204,7 @@ Next.js 内置 env 处理后丢失 `HARBOR_USERNAME` 等服务端变量，同时
 也可以指定输出目录：
 
 ```bash
-bash scripts/generate-password-rsa-keys.sh ./tmp/password-rsa
+bash tools/dev/generate-password-rsa-keys.sh ./tmp/password-rsa
 ```
 
 如果指定了其他输出目录，需要同步调整根目录 `.env` 里的
