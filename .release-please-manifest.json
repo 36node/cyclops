@@ -5,5 +5,5 @@
   "apps/mqtt-subscriber": "1.0.0",
   "apps/mqtt-producer": "1.0.0",
   "packages/db": "1.1.0",
-  "fixtures/sample-app-cluster": "1.0.0"
+  "apps/sample-app-cluster": "1.0.0"
 }

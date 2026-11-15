@@ -1,7 +1,7 @@
 import "dotenv/config";
 
-import { lokiPush } from "@repo/services/loki";
-import { subscribe } from "@repo/services/mqtt";
+import { lokiPush } from "@repo/loki";
+import { subscribe } from "@repo/mqtt";
 
 const NAMESPACE = process.env.KUBE_NAMESPACE ?? "cyclops";
 const SERVICE = process.env.KUBE_SERVICE ?? "mqtt-subcriber";

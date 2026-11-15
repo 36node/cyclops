@@ -14,10 +14,11 @@
   },
   "dependencies": {
     "@36node/next-form": "workspace:*",
+    "@repo/config": "workspace:*",
+    "@repo/lib": "workspace:*",
     "@repo/next-config": "workspace:*",
     "@repo/next-stargate": "workspace:*",
     "@repo/next-table": "workspace:*",
-    "@repo/redis": "workspace:*",
     "@repo/services": "workspace:*",
     "@repo/ui": "workspace:*",
     "@t3-oss/env-nextjs": "^0.13.11",

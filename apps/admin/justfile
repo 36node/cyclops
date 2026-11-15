@@ -1,0 +1,25 @@
+set shell := ["bash", "-euo", "pipefail", "-c"]
+
+# 列出命令
+default:
+    @just --list
+
+# 启动开发服务（http://localhost:3000）
+dev:
+    pnpm --filter admin dev
+
+# admin 目前没有单元测试
+test:
+    @echo "admin has no tests"
+
+# biome 检查本目录
+lint:
+    pnpm exec biome check .
+
+# 本单元的检查：lint + typecheck
+check: lint
+    pnpm --filter admin typecheck
+
+# standalone 构建（与镜像一致）
+build:
+    BUILD_STANDALONE=true pnpm --filter admin build

@@ -11,7 +11,7 @@ permissions:
   pull-requests: write
 
 env:
-  HARBOR_DOMAIN: harbor.example.com
+  HARBOR_DOMAIN: harbor.36node.com
   HARBOR_PROJECT: cyclops
 
 jobs:
@@ -29,8 +29,8 @@ jobs:
       mqtt_pub_tag: ${{ steps.release.outputs['apps/mqtt-producer--tag_name'] }}
       db_released: ${{ steps.release.outputs['packages/db--release_created'] }}
       db_tag: ${{ steps.release.outputs['packages/db--tag_name'] }}
-      cluster_released: ${{ steps.release.outputs['fixtures/sample-app-cluster--release_created'] }}
-      cluster_tag: ${{ steps.release.outputs['fixtures/sample-app-cluster--tag_name'] }}
+      cluster_released: ${{ steps.release.outputs['apps/sample-app-cluster--release_created'] }}
+      cluster_tag: ${{ steps.release.outputs['apps/sample-app-cluster--tag_name'] }}
       aio_released: ${{ steps.release.outputs['apps/aio--release_created'] }}
       aio_tag: ${{ steps.release.outputs['apps/aio--tag_name'] }}
     steps:
@@ -53,8 +53,8 @@ jobs:
           echo "mqtt-producer tag: ${{ steps.release.outputs['apps/mqtt-producer--tag_name'] }}"
           echo "db released: ${{ steps.release.outputs['packages/db--release_created'] }}"
           echo "db tag: ${{ steps.release.outputs['packages/db--tag_name'] }}"
-          echo "cluster released: ${{ steps.release.outputs['fixtures/sample-app-cluster--release_created'] }}"
-          echo "cluster tag: ${{ steps.release.outputs['fixtures/sample-app-cluster--tag_name'] }}"
+          echo "cluster released: ${{ steps.release.outputs['apps/sample-app-cluster--release_created'] }}"
+          echo "cluster tag: ${{ steps.release.outputs['apps/sample-app-cluster--tag_name'] }}"
           echo "aio released: ${{ steps.release.outputs['apps/aio--release_created'] }}"
           echo "aio tag: ${{ steps.release.outputs['apps/aio--tag_name'] }}"
 
@@ -64,7 +64,7 @@ jobs:
   docker:
     needs: release-please
     if: ${{ needs.release-please.outputs.releases_created == 'true' }}
-    runs-on: arc-runners-haivivi-nb
+    runs-on: arc-runners-36node
     timeout-minutes: 30
     steps:
       - name: Checkout

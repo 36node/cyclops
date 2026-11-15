@@ -29,7 +29,7 @@
       "package-name": "db",
       "release-type": "node"
     },
-    "fixtures/sample-app-cluster": {
+    "apps/sample-app-cluster": {
       "package-name": "cluster",
       "release-type": "simple"
     }

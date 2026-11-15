@@ -1,0 +1,2 @@
+# 由 tools/ai/sync.sh 从 .mcp.json 生成，不要手改。
+# 修改 MCP server 请改 .mcp.json，然后执行 just setup（或 bash tools/ai/sync.sh）。
