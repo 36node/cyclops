@@ -66,9 +66,6 @@ importers:
       '@repo/lib':
         specifier: workspace:*
         version: link:../../packages/lib
-      '@repo/loki':
-        specifier: workspace:*
-        version: link:../../packages/loki
       '@repo/next-config':
         specifier: workspace:*
         version: link:../../packages/next-config
@@ -78,9 +75,6 @@ importers:
       '@repo/next-table':
         specifier: workspace:*
         version: link:../../packages/next-table
-      '@repo/prometheus':
-        specifier: workspace:*
-        version: link:../../packages/prometheus
       '@repo/services':
         specifier: workspace:*
         version: link:../../services

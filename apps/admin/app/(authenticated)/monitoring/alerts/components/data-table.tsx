@@ -1,7 +1,7 @@
 "use client";
 
 import { DataTable } from "@repo/next-table";
-import type { AlertRule, AlertRuleStatus } from "@repo/prometheus";
+import type { AlertRule, AlertRuleStatus } from "@repo/services/cyclops";
 import { useRouter } from "next/navigation";
 import { useTransition } from "react";
 

@@ -1,5 +1,6 @@
 export type { LogEntry, LogQueryMode } from "@repo/loki";
 
+export * from "./alert";
 export type {
   ApplicationConfig,
   ApplicationConfigOperator,

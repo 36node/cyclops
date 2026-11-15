@@ -1,7 +1,7 @@
 "use client";
 
 import { DataTableFacetedFilter } from "@repo/next-table";
-import type { AlertRule, AlertRuleStatus } from "@repo/prometheus";
+import type { AlertRule, AlertRuleStatus } from "@repo/services/cyclops";
 import { cn } from "@repo/ui/lib/utils";
 import type { Column } from "@tanstack/react-table";
 
