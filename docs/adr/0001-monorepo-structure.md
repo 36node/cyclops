@@ -1,7 +1,7 @@
 # ADR-0001：Monorepo 结构
 
 - 状态：已采纳（2026-11）
-- 实施计划：[plans/2026-11-03-monorepo-restructure.md](../plans/2026-11-03-monorepo-restructure.md)
+- 实施计划：[plans/archive/2026-11-03-monorepo-restructure.md](../plans/archive/2026-11-03-monorepo-restructure.md)
 
 ## 背景
 
@@ -12,7 +12,7 @@
 1. **三层目录**：`apps/` 放可部署单元，顶层 `services/` 放业务层（`@repo/services`），`packages/` 放可复用的底层包。
 2. **基础设施和外部系统 client 是 `packages/` 下的独立包**：`config`、`db`、`redis`、`queue`、`prometheus`、`loki`、`kubernetes`、`ceph`、`mqtt`。包之间不嵌套。
 3. **`@repo/services` 保持一个 package**，内部按业务域分目录（auth、container、cyclops、health、task、tools），域边界由 dependency-cruiser 检查，不拆成每个域一个包。
-4. **依赖方向由机器检查**：`pnpm lint:deps`（dependency-cruiser）在 `just check` 和 CI 里运行；现有违规记成基线，只拦新增违规。
+4. **依赖方向由机器检查**：`pnpm lint:deps`（dependency-cruiser）在 `just check` 和 CI 里运行；上线时把现有违规记成基线，之后已逐项清空。
 5. **agent 指令按目录放 `AGENTS.md`**，同目录 `CLAUDE.md` 是软链；统一命令入口是 `just`，工具链版本由 `mise.toml` 锁定。
 6. **`apps/sample-app-cluster` 放在 `apps/`**：它是 runner 的部署目标样例，单独构建、单独发版（`cluster` 镜像）。
 7. **文档按用途分目录**：`architecture/`、`specs/`、`adr/`、`plans/`、`runbooks/`，加 `glossary.md`；链接由 `tools/docs/check-links.ts` 检查。
@@ -24,7 +24,7 @@
 | 规范的做法 | 这里的做法 | 原因 |
 | --- | --- | --- |
 | 底层基础设施放 `services/platform/{db,config,redis,queue,…}` | 放 `packages/` 下，各自是独立包 | 和 haivivi-next 的布局一致；避免 `services/` 包里再嵌套包；`db` 要单独发版、出镜像，放 `packages/` 更自然 |
-| `services/<domain>/` 每个域一个单元 | `services/` 是一个 package，域是目录 | `cyclops ↔ task` 还有循环依赖，拆包前要先解开；单包内的域边界 dependency-cruiser 已经能管 |
+| `services/<domain>/` 每个域一个单元 | `services/` 是一个 package，域是目录 | 单包内的域边界 dependency-cruiser 已经能管 |
 | 域内统一 `service.ts / repo.ts / types.ts / errors.ts` | 保留现有按功能命名（`list.ts`、`client.ts` …） | 批量改名是纯机械改动，和结构调整混在一起不好审，留到逐域清理违规时做 |
 | `infra/` 放所有部署相关文件 | `sample-app-cluster` 放 `apps/` | `infra/` 是 cyclops 自己的部署配置；样例集群是被部署的目标，放进去会被误认为 cyclops 的部署文件 |
 | `docker-bake.hcl` 放 `infra/docker/` | 留在仓库根目录 | bake 的 context 相对路径要随之调整，CI 恢复前无法验证，风险大于收益 |
@@ -39,5 +39,5 @@
 ## 后果
 
 - 新增外部系统 client 时，在 `packages/` 下新建一个包，不要放进 `services/`。
-- apps 现有的 `@repo/prometheus`、`@repo/loki` 直连和 `cyclops ↔ task` 循环依赖记在基线里，需要逐项清理，每清一项单独提交并更新基线。
+- 基线里的违规（admin 直连 `@repo/prometheus`、`@repo/loki`，`cyclops ↔ task` 循环依赖，跨域引用内部文件）已经清掉，基线为空。`task` 不再依赖 `cyclops`，`SseChunk` 归 `task` 所有。
 - `@repo/config` 目前只是原样搬过来的 `env.ts`；admin 自己的 `env.ts` 和 db、redis、queue 直接读 `process.env` 的做法还没有统一。

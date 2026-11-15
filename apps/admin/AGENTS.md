@@ -17,7 +17,7 @@ Cyclops 管理后台：Next.js 16（App Router、Turbopack）+ React 19 + Tailwi
 - server action 文件以 `"use server"` 开头，用 `@/lib/action` 的 `createAction` 包装，返回 `ActionResult`；错误码到提示文案的映射在 `error-map.ts`。
 - 从 services 拿当前用户、权限：`@repo/services/auth`；会话：`@/stargate` 的 `loadSession`，或 `@/lib/require-session`。
 - 写操作完成后只 `revalidatePath` 受影响的页面，不要整站刷新。
-- 不要直接 import `@repo/db`、`@repo/redis`、`@repo/queue` 和外部系统 client；现有的 `@repo/prometheus`、`@repo/loki` 引用是已知违规，不要新增，需要的类型和函数从 `@repo/services/cyclops` 转出。
+- 不要直接 import `@repo/db`、`@repo/redis`、`@repo/queue` 和外部系统 client；需要的类型和函数（告警、日志等）从 `@repo/services/cyclops` 转出。
 - 样式用 Tailwind 和 `@repo/ui` 的组件，不要在页面里重写已有组件。
 - 环境变量从 `@/env` 读；新增变量同时更新 `env.ts` 和根目录 `.env.example`。
 

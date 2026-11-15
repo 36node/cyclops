@@ -26,7 +26,7 @@ description: 在 Cyclops 管理后台（apps/admin）新增或修改一个功能
 ## 不要做
 
 - 不要在 admin 里直接 import `@repo/db`、`@repo/redis`、`@repo/queue` 或外部系统 client；`pnpm lint:deps` 会报错。
-- 不要为了让 lint 通过去改 `.dependency-cruiser-known-violations.json`。
+- 不要往 `.dependency-cruiser-known-violations.json` 里加条目来让 lint 通过（基线已清空）。
 
 ## 验证
 

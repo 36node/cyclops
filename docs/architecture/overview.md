@@ -40,7 +40,7 @@ apps/*  ──>  @repo/services  ──>  @repo/{db, redis, queue, prometheus, l
 - `packages/` 下的包不依赖 `services/` 和 `apps/`。
 - apps 不直接使用数据层和外部系统 client，例外是 MQTT 桥：mqtt-producer 用 `@repo/mqtt`，mqtt-subscriber 用 `@repo/mqtt`、`@repo/loki`。
 - services 的业务域之间只通过对方的 `index.ts` 调用。
-- 这些规则由 `pnpm lint:deps`（dependency-cruiser）检查，现有违规记在 `.dependency-cruiser-known-violations.json`。
+- 这些规则由 `pnpm lint:deps`（dependency-cruiser）检查，违规基线 `.dependency-cruiser-known-violations.json` 已清空，现在没有已知违规。
 
 ## 运行时
 
