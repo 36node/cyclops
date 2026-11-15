@@ -339,8 +339,8 @@ main 部署为 `uat`，PR 部署为 `pr-<number>`，通知链接统一使用 HTT
 | 服务 | UAT | PR（以 #12 为例） |
 | --- | --- | --- |
 | Admin | `https://cyclops-uat.36node.com` | `https://cyclops-pr-12.36node.com` |
-| DB | `https://db-cyclops-uat.36node.com` | `https://db-cyclops-pr-12.36node.com` |
-| Playground | `https://playground-cyclops-uat.36node.com` | `https://playground-cyclops-pr-12.36node.com` |
+| DB | `https://cyclops-uat-db.36node.com` | `https://cyclops-pr-12-db.36node.com` |
+| Playground | `https://cyclops-uat-playground.36node.com` | `https://cyclops-pr-12-playground.36node.com` |
 
 ## 新集群迁移前置条件
 
