@@ -1,6 +1,6 @@
 # Cyclops 工程结构重组实施计划
 
-> 状态：已完成（2026-11）。阶段 1、2a–2f、3、5 在 [36node/cyclops#16](https://github.com/36node/cyclops/pull/16) 实施，基线里的 30 条依赖违规也已清空；阶段 4、6 按计划不做；阶段 7（按需补 `AGENTS.md`）、可选阶段 8（CI 按受影响单元运行）和 `.mcp.json` 的 server 选型不再跟踪，需要时另开计划
+> 状态：已完成（2026-11）。阶段 1、2a–2f、3、5 在 [36node/cyclops#16](https://github.com/36node/cyclops/pull/16) 实施，基线里的 30 条依赖违规也已清空；阶段 4、6 按计划不做；可选阶段 8（CI 按受影响单元运行）后来单独实施，见 [CI runbook](../../runbooks/ci.md#8-pr-上-typecheck--test-只跑受影响的包)；阶段 7（按需补 `AGENTS.md`）和 `.mcp.json` 的 server 选型不再跟踪，需要时另开计划
 > 依据：《AI-native Monorepo 结构规范》（下称“规范”），布局参考 haivivi-next
 > 范围：目录结构、agent 指令、统一命令、依赖方向 lint、文档归位。不改业务逻辑。
 > 不在范围：仓库迁移到 36node 后遗留的 CI 问题（自托管 runner `arc-runners-haivivi-nb`、新仓库 secrets）。本计划只说明每一步对 CI 的影响，不负责修复 CI。

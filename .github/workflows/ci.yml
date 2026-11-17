@@ -83,10 +83,20 @@ jobs:
         run: npm run check
 
       # ===========================================
+      # turbo 范围：PR 只跑受影响的包，push 和全局文件改动跑全量
+      # ===========================================
+      - name: Turbo scope
+        id: turbo-scope
+        run: bash tools/ci/turbo-affected.sh ${{ github.event.pull_request.base.sha }} ${{ github.event.pull_request.head.sha }} >> "$GITHUB_OUTPUT"
+
+      # ===========================================
       # 类型检查
       # ===========================================
       - name: Typecheck
-        run: npm run typecheck
+        run: pnpm turbo run typecheck ${{ steps.turbo-scope.outputs.turbo_args }}
+        env:
+          TURBO_SCM_BASE: ${{ steps.turbo-scope.outputs.scm_base }}
+          TURBO_SCM_HEAD: ${{ steps.turbo-scope.outputs.scm_head }}
 
       # ===========================================
       # 依赖方向检查（规则见 .dependency-cruiser.cjs）
@@ -115,9 +125,11 @@ jobs:
       # 单元测试
       # ===========================================
       - name: Test
-        run: pnpm turbo test
+        run: pnpm turbo run test ${{ steps.turbo-scope.outputs.turbo_args }}
         env:
           NODE_ENV: test
+          TURBO_SCM_BASE: ${{ steps.turbo-scope.outputs.scm_base }}
+          TURBO_SCM_HEAD: ${{ steps.turbo-scope.outputs.scm_head }}
           DATABASE_URL: postgresql://postgres:postgres@localhost:5432/cyclops-test
 
   # ===========================================
