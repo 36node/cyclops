@@ -34,7 +34,7 @@
 │  │          ↓                                              ││
 │  │ Code check (Biome + typecheck + lint:deps + lint:docs)  ││
 │  │          ↓                                              ││
-│  │ turbo test (单元测试)                                   ││
+│  │ turbo test (单元测试，PR 上 --affected)                 ││
 │  └─────────────────────────────────────────────────────────┘│
 │  [services: Postgres 16 + Redis 7]                            │
 └─────────────────────────────────────────────────────────────┘
@@ -90,7 +90,7 @@
 
 #### test
 
-执行数据库迁移、代码检查、类型检查和单元测试。
+执行数据库迁移、代码检查、类型检查和单元测试。PR 上类型检查和单元测试只跑受影响的包（见[关键设计决策 8](#8-pr-上-typecheck--test-只跑受影响的包)）。
 
 **Postgres Service**：Job 中启动 Postgres 16 容器，供数据库迁移和测试使用。
 
@@ -264,6 +264,22 @@ notify job 独立于构建和部署逻辑：
 
 - 构建、部署完成后统一汇总状态
 - 部署失败不影响通知逻辑
+
+### 8. PR 上 typecheck / test 只跑受影响的包
+
+`tools/ci/turbo-affected.sh` 决定 turbo 的运行范围，结果写到 `Turbo scope` 步骤的 output：
+
+- PR：`turbo run typecheck|test --affected`，`TURBO_SCM_BASE` 是 PR 分支和目标分支的 merge-base。turbo 按依赖图选出改动的包及其下游；被选中包的上游任务（`dependsOn: ^typecheck`）照常排进来，通常命中远程缓存
+- push 到 main 等分支：全量
+- PR 改了全局文件时也全量：根 `package.json`（typescript、vitest、pnpm overrides 都在这里）、`pnpm-lock.yaml`、`pnpm-workspace.yaml`、`mise.toml`、`turbo.json`、`ci.yml` 和脚本自身。turbo 只把 `turbo.json` 当全局输入，其余这些改了只会标记根包 `//`，不处理的话各包检查会被跳过
+
+新增会影响所有包的根目录文件时，记得加进脚本的 `GLOBAL_FILES`。Biome、`lint:deps`、`lint:docs` 本来就很快，仍然跑全量。
+
+本地预览某个分支会跑哪些包：
+
+```bash
+TURBO_SCM_BASE=$(git merge-base origin/main HEAD) pnpm turbo run typecheck test --affected --dry
+```
 
 ---
 
