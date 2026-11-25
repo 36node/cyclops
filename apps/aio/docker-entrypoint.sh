@@ -5,8 +5,7 @@
 # 1. Load configuration → generate /etc/cyclops/env
 # 2. Start PostgreSQL, wait until ready
 # 3. Run database migrations
-# 4. Optionally seed applications
-# 5. Launch runit to start all services
+# 4. Launch runit to start all services
 # ===========================================
 
 set -e
@@ -122,40 +121,6 @@ runuser -u postgres -- ${PG_BIN}/createdb "$DB_NAME" 2>/dev/null || true
 DATABASE_URL="$DATABASE_URL" prisma db push
 
 log "Database schema synchronized."
-
-# ── Seed applications (optional) ─────────────────────────────────────────────
-
-if [ "${SEED_APPLICATIONS_ENABLED:-false}" = "true" ]; then
-  SEED_CONFIG="${SEED_APPLICATIONS_CONFIG_PATH:-/etc/cyclops/app.config.json}"
-
-  if [ -f "$SEED_CONFIG" ]; then
-    log "Seeding applications from $SEED_CONFIG..."
-
-    cd /app/packages/db
-    DATABASE_URL="$DATABASE_URL" node -e "
-      const fs = require('fs');
-      const apps = JSON.parse(fs.readFileSync('$SEED_CONFIG', 'utf8'));
-      // Run seed via Prisma
-      const { PrismaClient } = require('./generated/client');
-      const db = new PrismaClient();
-      (async () => {
-        for (const app of Array.isArray(apps) ? apps : apps.applications || []) {
-          await db.application.upsert({
-            where: { id: app.id },
-            create: app,
-            update: app,
-          });
-          console.log('[seed] Upserted application:', app.id);
-        }
-        await db.\$disconnect();
-      })().catch(e => { console.error(e); process.exit(1); });
-    "
-
-    log "Seed complete."
-  else
-    log "Seed config not found at $SEED_CONFIG, skipping."
-  fi
-fi
 
 # ── Stop the standalone PG so runit can take over ────────────────────────────
 

@@ -4,7 +4,7 @@ Cyclops 管理后台：Next.js 16（App Router、Turbopack）+ React 19 + Tailwi
 
 ## 目录
 
-- `app/`：路由。`(authenticated)/` 需要登录，`(unauthenticated)/` 是登录页；`@detail/` 是拦截路由实现的详情抽屉；`api/` 是 Route Handler（SSE、上传、webhook、CI runner API）；`health/` 是健康检查
+- `app/`：路由。`(authenticated)/` 需要登录，`(unauthenticated)/` 是登录页；`@detail/` 是拦截路由实现的详情抽屉；`api/` 是 Route Handler（SSE、上传、部署 API `api/deploy`、EMQX 认证回调 `api/mqtt`）；`health/` 是健康检查
 - `features/<模块>/`：各业务模块的页面组件、hooks、server action 的共用部分，从模块的 `index.ts` 导出
 - `components/`：跨模块的通用组件
 - `lib/`：`createAction`（server action 包装）、revalidate 工具等
@@ -23,9 +23,7 @@ Cyclops 管理后台：Next.js 16（App Router、Turbopack）+ React 19 + Tailwi
 
 ## 改之前先读
 
-- 应用部署、日志：`docs/architecture/application/deploy.md`、`deploy-logs.md`
-- 应用状态和服务控制：`docs/architecture/application/status/service-control.md`
-- 实例详情的数据来源：`docs/architecture/application/instance/data-sources.md`
+- 应用部署（环境、版本、agent、部署 API）：`docs/architecture/deploy/overview.md`、`docs/adr/0002-declarative-deploy-with-agents.md`
 - 监控页面的指标：`docs/architecture/monitoring/*/promql-mapping.md`
 - 消息流：`docs/architecture/tools/message-stream.md`
 - 功能当前的行为和验收标准：`docs/specs/current/`

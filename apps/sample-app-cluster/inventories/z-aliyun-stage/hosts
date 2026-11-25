@@ -1,4 +1,0 @@
-# sample-app 的 playbook 都在 localhost 上执行：通过 kubectl / helm 操作集群，
-# 不 SSH 到集群节点。
-[local]
-localhost ansible_connection=local

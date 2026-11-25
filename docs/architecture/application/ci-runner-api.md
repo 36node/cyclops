@@ -1,5 +1,7 @@
 # CI Runner 应用配置 API
 
+> **已下线（2026-11）**：本文描述的是旧的部署链路（runner + Ansible playbook + webhook），相关代码已删除，仅作历史参考。现在的做法见 [应用部署](../deploy/overview.md)。
+
 CI Runner 应用配置 API 面向 GitHub Runner 等自动化发布流程开放，用于在 CI/CD 中同步 Cyclops 应用配置。Runner 可以新增、更新、删除应用配置，并获取对应应用的 web-hook 地址和 token。
 
 ## 认证

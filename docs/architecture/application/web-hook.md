@@ -1,5 +1,7 @@
 # 应用 web-hook
 
+> **已下线（2026-11）**：本文描述的是旧的部署链路（runner + Ansible playbook + webhook），相关代码已删除，仅作历史参考。现在的做法见 [应用部署](../deploy/overview.md)。
+
 应用 web-hook 为每个应用生成一对公开 Post 地址（部署与卸载），共用同一 token。持有 token 的外部系统可以触发对应应用部署（初次部署或重新部署）或卸载，并通过返回的任务地址查询状态和 SSE 日志。
 
 ## 数据模型

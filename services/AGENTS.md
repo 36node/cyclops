@@ -4,7 +4,7 @@
 
 ## 结构
 
-- 业务域：`auth/`、`container/`、`cyclops/`（下有 alert、application、application-hook、config-audit、glance、node、storage）、`task/`、`tools/`、`deploy/`（声明式部署：环境、版本、部署，经 MQTT 与各环境的 agent 通信，见 ADR-0002）
+- 业务域：`auth/`、`container/`、`cyclops/`（监控和审计：alert、config-audit、glance、node、storage）、`task/`、`tools/`、`deploy/`（声明式部署：环境、版本、部署，经 MQTT 与各环境的 agent 通信，见 ADR-0002）
 - `health/`：汇总 db、redis 的健康检查
 - 本包位于仓库顶层 `services/`，包名仍是 `@repo/services`。外部系统 client 和环境变量都在 `packages/` 下：`@repo/prometheus`、`@repo/kubernetes`、`@repo/loki`、`@repo/ceph`、`@repo/config`
 - `scripts/`：seed / reset 脚本，用 `pnpm --filter @repo/services <脚本名>` 运行
@@ -20,11 +20,9 @@
 
 ## 改之前先读
 
-- 应用部署、runner 任务：`docs/architecture/application/deploy.md`、`deploy-logs.md`
-- Web hook、CI runner API：`docs/architecture/application/web-hook.md`、`ci-runner-api.md`
+- 应用部署（`deploy/`）：`docs/architecture/deploy/overview.md`、`docs/adr/0002-declarative-deploy-with-agents.md`
 - 节点、存储、概览监控：`docs/architecture/monitoring/*/promql-mapping.md`
 - 容器仓库（Harbor）：`docs/architecture/resources/container/`
-- 应用的领域模型和不变量（配置与部署态分离、并发约束等）：`docs/specs/current/application/product-domain-model/index.md`
 - 术语：`docs/glossary.md`
 
 ## 命令

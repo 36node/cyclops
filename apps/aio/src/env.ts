@@ -112,27 +112,8 @@ export function configToEnvLines(config: CyclopsConfig): string[] {
     lines.push(`export KUBERNETES_CONTEXT=${config.kubernetes.context}`);
   }
 
-  // Seed
-  lines.push(
-    "",
-    "# ── Seed ──",
-    `export SEED_APPLICATIONS_ENABLED=${config.seed.applications.enabled}`,
-    `export SEED_APPLICATIONS_CONFIG_PATH=${config.seed.applications.configPath}`,
-    `export SEED_APPLICATIONS_MODE=${config.seed.applications.mode}`
-  );
-
-  // Runner
-  lines.push(
-    "",
-    "# ── Runner ──",
-    `export RUNNER_PLAYBOOK_EXECUTOR=${config.runner.ansible.executor}`,
-    `export RUNNER_ANSIBLE_VAULT_PASSWORD_FILE=${config.runner.ansible.vaultPasswordFile}`
-  );
-  if (config.runner.ansible.playbookRoot) {
-    lines.push(
-      `export RUNNER_PLAYBOOK_ROOT=${config.runner.ansible.playbookRoot}`
-    );
-  }
+  // aio 里没有 MQTT broker，也没有 agent：应用部署功能关闭（见 ADR-0002，aio 的去留待定）
+  lines.push("", "# ── Deploy ──", "export CYCLOPS_DEPLOY_ENABLED=false");
 
   // Admin
   lines.push(

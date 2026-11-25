@@ -1,4 +1,5 @@
-import { db } from "../db";
+import { db } from "@repo/db";
+
 import type { CreateConfigAuditLogInput } from "./types";
 
 type ConfigAuditLogClient = Pick<typeof db, "configAuditLog">;

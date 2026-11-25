@@ -2,22 +2,21 @@
 
 ## Project
 
-Cyclops 是运维管理平台：为 Prometheus、Alertmanager、Harbor、Kubernetes、Ansible 等基础设施提供一站式管理界面，并通过 runner 执行应用部署。
-pnpm + Turborepo monorepo，主语言 TypeScript（strict、ESM）。唯一的非 TS 单元是 `apps/sample-app-cluster`（Python + Ansible + Helm，runner 的部署目标样例）。
+Cyclops 是运维管理平台：为 Prometheus、Alertmanager、Harbor、Kubernetes 等基础设施提供一站式管理界面，并通过各环境里的 agent 部署应用。
+pnpm + Turborepo monorepo，主语言 TypeScript（strict、ESM）。应用部署见 [ADR-0002](docs/adr/0002-declarative-deploy-with-agents.md)：应用仓库用 `.cyclops/` 声明，cyclops 经 MQTT 下发给目标环境里的 agent。
 
 ## Map
 
 ```text
 apps/         可部署单元
   admin/        Next.js 16 管理后台（App Router，端口 3000）
-  runner/       BullMQ worker，执行部署任务
+  runner/       BullMQ worker，执行镜像推送任务（应用部署已改由 agent 执行）
   aio/          admin + runner 一体化镜像
   mqtt-*/       MQTT 桥：producer 发心跳，subscriber 转写 Loki
   agent/        环境 agent：跑在目标集群 / docker 主机里，执行 cyclops 下发的部署指令（ADR-0002）
   cli/          cyclops CLI：把应用仓库的 .cyclops/ 发布到 cyclops 并部署
   sample-app*/  用 .cyclops/ 声明部署的样例应用（helm、compose）
   playground/   UI 试验场
-  sample-app-cluster/  runner 的部署目标样例（cluster 镜像，单独发版；Python + Ansible，不走 pnpm）
 services/     @repo/services：业务层（TS only，不发布、不单独部署）
 packages/     内部共享包（private，不发布；db 单独出镜像）
   config/       @repo/config：环境变量
@@ -25,7 +24,7 @@ packages/     内部共享包（private，不发布；db 单独出镜像）
   prometheus/ loki/ kubernetes/ ceph/ mqtt/  外部系统 client
   lib/ ui/ next-*/ typescript-config/
 tools/        仓库脚本：dev/、ci/（镜像指纹）、codegen/、docs/（链接检查）、ai/（agent 配置同步、hooks）、guild/
-infra/        docker compose（本地依赖、aio）、k8s RBAC
+infra/        docker compose（本地依赖、aio）、helm（cyclops 自己的 chart）
 docs/         architecture/ 架构与模块设计，specs/ 产品规格，adr/ 决策记录，plans/ 实施计划，runbooks/ 运维
 ```
 

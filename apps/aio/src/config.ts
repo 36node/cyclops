@@ -104,8 +104,6 @@ const DEFAULTS: Record<string, unknown> = {
   queue: {},
   harbor: {},
   kubernetes: {},
-  seed: { applications: {} },
-  runner: { ansible: {} },
   admin: {},
   observability: { prometheus: {}, loki: {} },
   security: { passwordRsa: {} },

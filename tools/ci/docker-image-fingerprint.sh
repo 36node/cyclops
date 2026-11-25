@@ -173,21 +173,6 @@ cli_sha="$(
     "apps/cli/dist"
 )"
 
-cluster_sha="$(
-  fingerprint \
-    "apps/sample-app-cluster/Dockerfile" \
-    "apps/sample-app-cluster/.dockerignore" \
-    "apps/sample-app-cluster/ansible.cfg" \
-    "apps/sample-app-cluster/charts" \
-    "apps/sample-app-cluster/docker-entrypoint.sh" \
-    "apps/sample-app-cluster/inventories/z-aliyun-stage/group_vars/all/main.yaml" \
-    "apps/sample-app-cluster/inventories/z-aliyun-stage/hosts" \
-    "apps/sample-app-cluster/playbooks" \
-    "apps/sample-app-cluster/python-requirements.txt" \
-    "apps/sample-app-cluster/requirements.yaml" \
-    "apps/sample-app-cluster/roles"
-)"
-
 aio_sha="$(
   fingerprint \
     "apps/aio/Dockerfile" \
@@ -208,7 +193,6 @@ cat <<EOF
 admin_sha=$admin_sha
 runner_sha=$runner_sha
 db_sha=$db_sha
-cluster_sha=$cluster_sha
 mqtt_sub_sha=$mqtt_sub_sha
 mqtt_pub_sha=$mqtt_pub_sha
 agent_sha=$agent_sha

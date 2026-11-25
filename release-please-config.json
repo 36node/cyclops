@@ -36,10 +36,6 @@
     "packages/db": {
       "package-name": "db",
       "release-type": "node"
-    },
-    "apps/sample-app-cluster": {
-      "package-name": "cluster",
-      "release-type": "simple"
     }
   },
   "changelog-sections": [

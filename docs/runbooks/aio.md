@@ -1,5 +1,7 @@
 # AIO (All-in-One) 容器
 
+> **注意（2026-11）**：应用部署已改为「`.cyclops/` 声明 + 环境 agent」（[ADR-0002](../adr/0002-declarative-deploy-with-agents.md)、[应用部署](../architecture/deploy/overview.md)、[agent 手册](./agent.md)）。本文里关于 runner 执行 playbook、cluster 镜像、kubeconfig / vault、应用配置和 webhook 的内容描述的是已删除的旧链路，尚未改写。
+
 ## 概述
 
 AIO 将 Cyclops 平台所需的核心服务打包进**单一 Docker 镜像**，通过 runit 管理多进程，实现开箱即用的一键部署。

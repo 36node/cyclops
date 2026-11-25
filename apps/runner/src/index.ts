@@ -1,11 +1,14 @@
 import "dotenv/config";
 
-import { createWorker } from "@repo/services/cyclops";
-import { TaskStatus, TaskType, updateTask } from "@repo/services/task";
+import {
+  createWorker,
+  persistTaskLog,
+  TaskStatus,
+  TaskType,
+  updateTask,
+} from "@repo/services/task";
 
-import { handleAnsiblePlaybookApply } from "./ansible-playbook-apply";
 import { handleContainerImagePush } from "./push-image";
-import { persistTaskLog } from "./task-logs";
 
 type JobPayload = {
   type: string;
@@ -70,16 +73,6 @@ const main = () => {
         data.taskId,
         jobId,
         () => handleContainerImagePush(data.parameters, log),
-        log
-      );
-      return;
-    }
-
-    if (type === TaskType.ANSIBLE_PLAYBOOK_APPLY) {
-      await runTask(
-        data.taskId,
-        jobId,
-        () => handleAnsiblePlaybookApply(data.parameters, log),
         log
       );
       return;
