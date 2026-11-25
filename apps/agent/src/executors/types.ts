@@ -53,6 +53,15 @@ export type Executor = {
   ): Promise<void>;
 };
 
+export class ForeignReleaseError extends Error {
+  constructor(release: string, namespace: string) {
+    super(
+      `release ${release}（namespace ${namespace}）已经存在，但不是 cyclops 部署的，拒绝接管`
+    );
+    this.name = "ForeignReleaseError";
+  }
+}
+
 export class NotInTargetError extends Error {
   constructor(kind: string, name: string) {
     super(`${kind} ${name} 不属于这个应用`);
