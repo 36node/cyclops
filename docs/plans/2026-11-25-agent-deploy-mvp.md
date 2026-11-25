@@ -123,3 +123,7 @@ agent 持有 `docker.sock` / 集群权限，指令里又带 compose 内容，bro
   - 一次部署从下发到 `helm upgrade` / `compose up` 返回约 2 秒（旧链路要拉 cluster 镜像、冷启动 Ansible）。
   - 本地开发：`just dev-web` 用 e2e 的配置启动 web；`.claude/launch.json` 里也配了同一个入口。
   - `services` 的集成测试需要 `DATABASE_URL` 指向 `cyclops` 库（compose.dev 建的库名），默认的 `cyclops-local` 不存在。
+- 阶段 3：
+  - 根目录 `.cyclops/` 直接引用 `infra/helm/cyclops`；镜像仓库和 tag 在发布时用 `cyclops release --set` 注入，profile 文件里不写镜像。
+  - 经 cyclops 部署出的实例是 release `cyclops-uat`、namespace `cyclops-uat`（阶段 0 手工装的 release `cyclops` 已清掉）。
+  - 修了一个阶段 1 的 bug：agent 的日志行号没有递增，cyclops 按 (requestId, seq) 去重后只存下第一行；补了单元测试，`2-deploy.sh` 也加了日志完整性检查。

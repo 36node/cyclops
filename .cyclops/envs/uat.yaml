@@ -1,0 +1,6 @@
+# UAT：release 和 namespace 默认都是 cyclops-uat；postgres / redis / emqx 随 chart 单实例部署
+values:
+  web:
+    replicas: 1
+  postgres:
+    storage: 2Gi
