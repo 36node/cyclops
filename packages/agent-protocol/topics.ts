@@ -5,6 +5,7 @@
  *   cyclops/env/<envId>/cmd                 cyclops → agent 指令
  *   cyclops/env/<envId>/log/<requestId>     agent → cyclops 执行输出
  *   cyclops/env/<envId>/result/<requestId>  agent → cyclops 最终结果，retained，cyclops 处理后清除
+ *   cyclops/env/<envId>/state/<targetKey>   agent → cyclops 目标的工作负载快照，agent 主动定期上报，retained
  */
 
 const ROOT = "cyclops/env";
@@ -16,6 +17,8 @@ export const topics = {
     `${ROOT}/${envId}/log/${requestId}`,
   result: (envId: string, requestId: string) =>
     `${ROOT}/${envId}/result/${requestId}`,
+  state: (envId: string, key: string) => `${ROOT}/${envId}/state/${key}`,
+  allStates: `${ROOT}/+/state/+`,
   allPresence: `${ROOT}/+/presence`,
   allLogs: `${ROOT}/+/log/+`,
   allResults: `${ROOT}/+/result/+`,

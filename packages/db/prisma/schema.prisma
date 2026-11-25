@@ -184,3 +184,14 @@ model DeploymentLog {
 
   @@id([deploymentId, seq])
 }
+
+/// agent 主动上报的目标状态（工作负载快照），每个「环境 × 目标」一行，界面直接读这里
+model TargetState {
+  environmentId String   @map("environment_id")
+  key           String /// 目标标识，如 helm.<namespace>.<release>、compose.<project>
+  target        Json
+  snapshot      Json
+  reportedAt    DateTime @map("reported_at") @db.Timestamptz /// cyclops 收到上报的时间
+
+  @@id([environmentId, key])
+}

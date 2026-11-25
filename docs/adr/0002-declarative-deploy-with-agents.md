@@ -70,10 +70,11 @@ admin → BullMQ(Redis) → runner → docker login → docker pull cluster:<tag
 
    ```text
    cyclops-web ──publish──▶ cyclops/env/<envId>/cmd ──▶ agent（只订阅自己环境）
-   cyclops-web ◀─subscribe─ cyclops/env/<envId>/{result,status,log/<reqId>} ◀── agent
+   cyclops-web ◀─subscribe─ cyclops/env/<envId>/{presence,state/<target>,log/<reqId>,result/<reqId>} ◀── agent
    agent ──MQTT over WSS（443，出站）──▶ EMQX（管理集群）
    ```
 
+   - **目标状态由 agent 主动上报**：agent 自己发现本环境里由 cyclops 部署的目标，状态变化时和定期把工作负载快照发布到 `state/<target>`（retained）；cyclops 存库，界面只读库，不为了展示向 agent 发请求。
    - **在线状态**：agent 连接时设遗嘱消息（LWT），掉线由 broker 发布离线；在线状态用 retained 消息保存在 `cyclops/env/<envId>/presence`。
    - **身份与权限**：EMQX 的认证和 ACL 委托给 cyclops 的 HTTP 接口，cyclops 是 agent 身份的唯一来源，吊销即时生效；ACL 限定 agent 只能读写 `cyclops/env/<自己>/#`。
    - **请求 / 响应**：用 MQTT 5 的 response topic + correlation data（或消息内 `requestId`），cyclops 侧设超时。

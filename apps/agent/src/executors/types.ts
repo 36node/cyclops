@@ -20,4 +20,6 @@ export type Executor = {
   ): Promise<void>;
   uninstall(target: Target, log: LogFn): Promise<void>;
   status(target: Target): Promise<Snapshot>;
+  /** 本环境里由 cyclops 部署的所有目标，用于主动上报状态 */
+  list(): Promise<Target[]>;
 };

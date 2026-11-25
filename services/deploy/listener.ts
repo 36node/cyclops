@@ -3,14 +3,18 @@ import {
   parseTopic,
   presenceSchema,
   resultSchema,
+  stateEventSchema,
   topics,
 } from "@repo/agent-protocol";
 import type { MqttConnection } from "@repo/mqtt/connection";
 
 import { getDeployConnection } from "./connection";
-import { recordDeploymentLog, recordDeploymentResult } from "./deployment";
+import {
+  recordDeploymentLog,
+  recordDeploymentResult,
+  recordTargetState,
+} from "./deployment";
 import { recordPresence } from "./environment";
-import { resolveStatusQuery } from "./status";
 
 const LISTENER_WAIT_MS = 2000;
 
@@ -40,6 +44,13 @@ async function onLog(payload: string) {
   }
 }
 
+async function onState(payload: string) {
+  const event = stateEventSchema.safeParse(parseJson(payload));
+  if (event.success) {
+    await recordTargetState(event.data);
+  }
+}
+
 async function onResult(
   connection: MqttConnection,
   topic: string,
@@ -50,10 +61,11 @@ async function onResult(
     return;
   }
 
-  const handled =
-    result.data.action === "status"
-      ? resolveStatusQuery(result.data)
-      : await recordDeploymentResult(result.data);
+  // status 是别的客户端（如验收脚本）主动查询的结果，cyclops 不处理
+  if (result.data.action === "status") {
+    return;
+  }
+  const handled = await recordDeploymentResult(result.data);
 
   // 结果是 retained 消息：处理完清掉，否则每次重连都会再收到一遍。
   // 不是本实例发起的请求（handled=false）不动它。
@@ -70,6 +82,11 @@ async function subscribeAll(): Promise<void> {
       await onPresence(message.payload);
     }
   });
+  await connection.subscribe(topics.allStates, async (message) => {
+    if (message.payload) {
+      await onState(message.payload);
+    }
+  });
   await connection.subscribe(topics.allLogs, (message) =>
     onLog(message.payload)
   );
@@ -83,7 +100,7 @@ async function subscribeAll(): Promise<void> {
 }
 
 /**
- * 启动对 agent 的监听（presence、日志、结果）。幂等：进程里只订阅一次，
+ * 启动对 agent 的监听（presence、状态上报、日志、结果）。幂等：进程里只订阅一次，
  * 在 instrumentation 里启动，业务入口也可以再调用一次兜底。
  */
 export async function ensureDeployListener(): Promise<void> {

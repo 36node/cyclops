@@ -1,4 +1,4 @@
-import { mkdir, rm, writeFile } from "node:fs/promises";
+import { mkdir, readdir, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
 import type { Snapshot, Workload } from "@repo/agent-protocol";
@@ -90,6 +90,16 @@ export function createComposeExecutor(
         { onLine: log }
       );
       await rm(projectDir(target.project), { recursive: true, force: true });
+    },
+
+    /** cyclops 部署的 project 在工作目录下各有一个目录，卸载时删除 */
+    async list() {
+      const entries = await readdir(join(options.workdir, "projects"), {
+        withFileTypes: true,
+      }).catch(() => []);
+      return entries
+        .filter((entry) => entry.isDirectory())
+        .map((entry) => ({ type: "compose" as const, project: entry.name }));
     },
 
     async status(target): Promise<Snapshot> {
