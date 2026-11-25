@@ -166,6 +166,7 @@ model Deployment {
   snapshot      Json? /// agent 回传的工作负载快照
   operator      String? /// 发起人
   expiresAt     DateTime         @map("expires_at") @db.Timestamptz
+  acceptedAt    DateTime?        @map("accepted_at") @db.Timestamptz /// agent 确认收到指令的时间；一直为空说明指令没送达
   finishedAt    DateTime?        @map("finished_at") @db.Timestamptz
   createdAt     DateTime         @default(now()) @map("created_at") @db.Timestamptz
   updatedAt     DateTime         @updatedAt @map("updated_at") @db.Timestamptz
@@ -194,4 +195,16 @@ model TargetState {
   reportedAt    DateTime @map("reported_at") @db.Timestamptz /// cyclops 收到上报的时间
 
   @@id([environmentId, key])
+}
+
+/// 「应用 × 环境 × profile」上由界面设置的变量覆盖，部署时合并进 values / env
+model TargetConfig {
+  appId         String   @map("app_id")
+  environmentId String   @map("environment_id")
+  profile       String
+  overrides     Json /// { <变量名>: 值 }，变量名必须是 cyclops.yaml 里标了 overridable 的
+  updatedBy     String?  @map("updated_by")
+  updatedAt     DateTime @updatedAt @map("updated_at") @db.Timestamptz
+
+  @@id([appId, environmentId, profile])
 }

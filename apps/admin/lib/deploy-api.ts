@@ -1,6 +1,8 @@
 import "server-only";
 
 import {
+  AgentRequestError,
+  AgentTimeoutError,
   BrokerUnavailableError,
   DeploymentInProgressError,
   DeploymentNotFoundError,
@@ -11,6 +13,8 @@ import {
   ProfileNotFoundError,
   ReleaseInvalidError,
   ReleaseNotFoundError,
+  TargetNotDeployedError,
+  VariableInvalidError,
 } from "@repo/services/deploy";
 import { NextResponse } from "next/server";
 
@@ -27,7 +31,11 @@ const STATUS_BY_ERROR: [new () => CodedError, number][] = [
   [DeploymentNotFoundError, 404],
   [DeploymentInProgressError, 409],
   [EnvironmentOfflineError, 409],
+  [VariableInvalidError, 400],
+  [TargetNotDeployedError, 409],
+  [AgentRequestError, 502],
   [BrokerUnavailableError, 503],
+  [AgentTimeoutError, 504],
 ];
 
 function mapDeployError(error: unknown): NextResponse {

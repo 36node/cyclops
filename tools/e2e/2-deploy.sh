@@ -12,9 +12,15 @@ echo "$envs" | grep -q "^local-k8s.*online" || fail "环境 local-k8s 不在线�
 echo "$envs" | grep -q "^local-docker.*online" || fail "环境 local-docker 不在线：$envs"
 info "ok: 两个环境在线"
 
+api() { curl -s -H "authorization: Bearer $CYCLOPS_TOKEN" -H "content-type: application/json" "$@"; }
+REF='"appId":"sample-app","environmentId":"local-k8s","profile":"uat"'
+QS='appId=sample-app&environmentId=local-k8s&profile=uat'
+
 # ── helm 应用 → local-k8s ──────────────────────────────────────────────────
 cyclops release --dir "$ROOT_DIR/apps/sample-app" --version "$VERSION" \
   --registry "$CYCLOPS_REGISTRY" --pull-registry "$CYCLOPS_REGISTRY_PULL" --plain-http
+# 上一次运行中途失败时可能留下变量覆盖，先清掉
+api -X PUT "$CYCLOPS_URL/api/deploy/targets/variables" -d "{$REF,\"values\":{}}" >/dev/null
 out="$(cyclops deploy --app sample-app --env local-k8s --profile uat --version "$VERSION")"
 echo "$out"
 echo "$out" | grep -q "STATUS: deployed" || fail "部署日志不完整（没有 helm 的输出）"
@@ -35,6 +41,38 @@ ok = bool(live) and live["installed"] and any(w["ready"] == 2 and w["desired"] =
 sys.exit(0 if ok else 1)'
 }
 wait_for "agent 上报的状态变成 2/2" 60 target_ready
+
+# ── 功能对齐：变量覆盖、服务操作、日志、回滚（都经 cyclops 的 API）──────────────
+
+# 变量覆盖：replicas 改成 3，重新部署后生效（优先级高于 profile 里的 2）
+api -X PUT "$CYCLOPS_URL/api/deploy/targets/variables" -d "{$REF,\"values\":{\"replicas\":\"3\"}}" |
+  grep -q '"value":3' || fail "保存变量覆盖失败"
+api -X PUT "$CYCLOPS_URL/api/deploy/targets/variables" -d "{$REF,\"values\":{\"message\":\"x\"}}" |
+  grep -q "VARIABLE_INVALID" || fail "不允许覆盖的变量被接受了"
+api -X PUT "$CYCLOPS_URL/api/deploy/targets/variables" -d "{$REF,\"values\":{\"replicas\":\"3\"}}" >/dev/null
+cyclops deploy --app sample-app --env local-k8s --profile uat --version "$VERSION" >/dev/null
+[ "$(k -n sample-app-uat get deploy sample-app-uat -o jsonpath='{.spec.replicas}')" = "3" ] ||
+  fail "变量覆盖没有生效"
+info "ok: 变量覆盖生效（replicas=3），不可覆盖的变量被拒绝"
+
+# 服务操作
+api -X POST "$CYCLOPS_URL/api/deploy/targets/actions" -d "{$REF,\"action\":\"scale\",\"service\":\"sample-app-uat\",\"replicas\":1}" |
+  grep -q '"ok":true' || fail "扩缩容失败"
+[ "$(k -n sample-app-uat get deploy sample-app-uat -o jsonpath='{.spec.replicas}')" = "1" ] || fail "扩缩容没有生效"
+api -X POST "$CYCLOPS_URL/api/deploy/targets/actions" -d "{$REF,\"action\":\"restart\",\"service\":\"sample-app-uat\"}" |
+  grep -q '"ok":true' || fail "重启失败"
+api -X POST "$CYCLOPS_URL/api/deploy/targets/actions" -d "{$REF,\"action\":\"restart\",\"service\":\"coredns\"}" |
+  grep -q "AGENT_REQUEST_FAILED" || fail "不属于应用的服务没有被拒绝"
+info "ok: 扩缩容、重启；不属于应用的服务被拒绝"
+
+# 日志
+wait_for "有就绪的实例" 60 k -n sample-app-uat wait --for=condition=Available deploy/sample-app-uat --timeout=1s
+api "$CYCLOPS_URL/api/deploy/targets/logs?$QS&service=sample-app-uat&tail=50" >"${TMPDIR:-/tmp}/cyclops-e2e-logs.json"
+grep -q "sample-app-uat-" "${TMPDIR:-/tmp}/cyclops-e2e-logs.json" || fail "日志接口没有返回实例的日志: $(head -c 300 "${TMPDIR:-/tmp}/cyclops-e2e-logs.json")"
+info "ok: 日志"
+
+# 清掉变量覆盖，后面的检查不受影响
+api -X PUT "$CYCLOPS_URL/api/deploy/targets/variables" -d "{$REF,\"values\":{}}" >/dev/null
 
 # 类型不匹配、profile 不存在都要被 cyclops 拒绝
 if cyclops deploy --app sample-app --env local-docker --profile uat >/dev/null 2>&1; then

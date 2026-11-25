@@ -40,12 +40,16 @@ import type {
   DeploymentStatusValue,
   DeploymentSummary,
   DeploymentTarget,
+  VariableValue,
 } from "./types";
+import { applicableOverrides, getOverrides, setValuePath } from "./variables";
 
 /** 指令的有效期：agent 在这之后收到就不再执行 */
 const COMMAND_TTL_MS = 5 * 60_000;
 /** 指令过期后再等这么久还没有结果，就把部署记为超时 */
 const RESULT_GRACE_MS = 10 * 60_000;
+/** 下发后这么久没有收到 agent 的接收确认，就判定指令没送达 */
+const ACCEPT_TIMEOUT_MS = 30_000;
 /** agent 状态没变化时每 30 秒重发一次；超过这个时间没收到就不再当作当前状态 */
 const STATE_STALE_MS = 90_000;
 
@@ -80,7 +84,8 @@ function toSummary(deployment: DeploymentWithRelease): DeploymentSummary {
 /** 版本 + profile → 下发给 agent 的目标。名字默认 <appId>-<profile>。 */
 export function buildDeployTarget(
   release: Release,
-  profileName: string
+  profileName: string,
+  overrides: Record<string, VariableValue> = {}
 ): Extract<Command, { action: "deploy" }>["target"] {
   const profile = releaseProfiles(release)[profileName];
   if (!profile) {
@@ -94,15 +99,20 @@ export function buildDeployTarget(
     if (!(release.chartRef && release.chartVersion)) {
       throw new ReleaseInvalidError("helm 版本缺少 chart 引用");
     }
+    // 优先级：界面上的变量覆盖 > profile > 基础 values
+    const values = mergeValues(
+      (release.values ?? {}) as Record<string, unknown>,
+      profile.values ?? {}
+    );
+    for (const [path, value] of Object.entries(overrides)) {
+      setValuePath(values, path, value);
+    }
     return {
       type: "helm",
       release: profile.release ?? defaultName,
       namespace: profile.namespace ?? defaultName,
       chart: { ref: release.chartRef, version: release.chartVersion },
-      values: mergeValues(
-        (release.values ?? {}) as Record<string, unknown>,
-        profile.values ?? {}
-      ),
+      values,
     };
   }
 
@@ -113,7 +123,12 @@ export function buildDeployTarget(
     type: "compose",
     project: profile.project ?? defaultName,
     compose: release.compose,
-    env: profile.env ?? {},
+    env: {
+      ...(profile.env ?? {}),
+      ...Object.fromEntries(
+        Object.entries(overrides).map(([name, value]) => [name, String(value)])
+      ),
+    },
   };
 }
 
@@ -125,6 +140,19 @@ function toTargetRef(target: ReturnType<typeof buildDeployTarget>): Target {
 
 /** 把等了太久还没有结果的部署记为超时，避免一直卡在 pending 挡住后续操作 */
 async function expireStaleDeployments(): Promise<void> {
+  // agent 收到指令会立刻回一行确认；一直没有确认说明指令没送达（比如下发瞬间 agent 在重启）
+  await db.deployment.updateMany({
+    where: {
+      status: DeploymentStatus.PENDING,
+      acceptedAt: null,
+      createdAt: { lt: new Date(Date.now() - ACCEPT_TIMEOUT_MS) },
+    },
+    data: {
+      status: DeploymentStatus.FAILED,
+      error: "指令没有送达 agent，请重试",
+      finishedAt: new Date(),
+    },
+  });
   await db.deployment.updateMany({
     where: {
       status: DeploymentStatus.PENDING,
@@ -155,7 +183,15 @@ export async function createDeployment(
     throw new EnvironmentOfflineError(`环境 ${environment.id} 的 agent 不在线`);
   }
 
-  const deployTarget = buildDeployTarget(release, input.profile);
+  const overrides = applicableOverrides(
+    release,
+    await getOverrides({
+      appId: release.appId,
+      environmentId: environment.id,
+      profile: input.profile,
+    })
+  );
+  const deployTarget = buildDeployTarget(release, input.profile, overrides);
   const targetRef = toTargetRef(deployTarget);
   // 先确认能下发，再建记录，避免留下一条发不出去的 pending
   assertBrokerConnected();
@@ -235,7 +271,7 @@ export async function getDeployment(id: string): Promise<DeploymentDetail> {
 }
 
 export async function listDeployments(
-  filter: { appId?: string; environmentId?: string } = {}
+  filter: { appId?: string; environmentId?: string; profile?: string } = {}
 ): Promise<DeploymentSummary[]> {
   await expireStaleDeployments();
   const deployments = await db.deployment.findMany({
@@ -252,17 +288,25 @@ export async function listDeployments(
  * 状态来自 TargetState 表（agent 主动推送），这里不向 agent 发请求。
  */
 export async function listDeploymentTargets(
-  filter: { environmentId?: string } = {}
+  filter: { environmentId?: string; appId?: string; profile?: string } = {}
 ): Promise<DeploymentTarget[]> {
   await expireStaleDeployments();
   const [deployments, states, environments] = await Promise.all([
     db.deployment.findMany({
-      where: filter,
+      where: {
+        appId: filter.appId,
+        environmentId: filter.environmentId,
+        profile: filter.profile,
+      },
       include: { release: true },
       orderBy: { createdAt: "desc" },
       distinct: ["appId", "environmentId", "profile"],
     }),
-    db.targetState.findMany({ where: filter }),
+    db.targetState.findMany({
+      where: filter.environmentId
+        ? { environmentId: filter.environmentId }
+        : undefined,
+    }),
     db.environment.findMany(),
   ]);
 
@@ -324,6 +368,10 @@ export async function recordDeploymentLog(event: LogEvent): Promise<void> {
   if (exists === 0) {
     return;
   }
+  await db.deployment.updateMany({
+    where: { id: event.requestId, acceptedAt: null },
+    data: { acceptedAt: new Date() },
+  });
   await db.deploymentLog.createMany({
     data: [
       {
@@ -349,6 +397,7 @@ export async function recordDeploymentResult(result: Result): Promise<boolean> {
   await db.deployment.updateMany({
     where: {
       id: result.requestId,
+      // 被判为超时或未送达之后结果才到的，以实际结果为准
       status: { in: [DeploymentStatus.PENDING, DeploymentStatus.TIMEOUT] },
     },
     data: {
@@ -362,4 +411,27 @@ export async function recordDeploymentResult(result: Result): Promise<boolean> {
     },
   });
   return true;
+}
+
+/** 上一个成功部署过、且和当前不同的版本，用于回滚；没有时返回 null */
+export async function getRollbackVersion(key: {
+  appId: string;
+  environmentId: string;
+  profile: string;
+}): Promise<string | null> {
+  const succeeded = await db.deployment.findMany({
+    where: {
+      ...key,
+      action: DeploymentAction.DEPLOY,
+      status: DeploymentStatus.SUCCEEDED,
+    },
+    include: { release: true },
+    orderBy: { createdAt: "desc" },
+    take: 20,
+  });
+  const current = succeeded[0]?.release.version;
+  return (
+    succeeded.find((deployment) => deployment.release.version !== current)
+      ?.release.version ?? null
+  );
 }
