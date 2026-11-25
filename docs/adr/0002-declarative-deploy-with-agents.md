@@ -1,6 +1,6 @@
 # ADR-0002：应用声明式部署与环境 agent
 
-- 状态：已采纳（2026-11）；MVP 的实施情况和与本文的差异见 [实施计划](../plans/2026-11-25-agent-deploy-mvp.md)
+- 状态：已采纳（2026-11）。实施情况和与本文的差异见 [MVP 计划](../plans/2026-11-25-agent-deploy-mvp.md) 和 [迁移计划](../plans/2026-11-25-migrate-and-retire-runner.md)；现在的设计见 [应用部署](../architecture/deploy/overview.md)
 - 部分取代：[ADR-0001](./0001-monorepo-structure.md) 第 6 条（`apps/sample-app-cluster` 作为 runner 的部署目标）
 
 ## 背景
