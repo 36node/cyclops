@@ -1,6 +1,6 @@
 # 迁移现有应用并下线旧部署链路：实施计划
 
-> 状态：待评审（2026-11-25 起草）
+> 状态：代码部分已在分支上完成（2026-11-25），本机验收通过（`just e2e 0`–`4`）。**线上应用的盘点和迁移（M0、M5）没有做，CI 改动（M1、M4）没有在 CI 上跑过**。在真实应用迁完之前，这个分支不能合并：旧的部署链路已经删除。详见文末「实施记录」。
 > 依据：[ADR-0002](../adr/0002-declarative-deploy-with-agents.md)；前一步：[MVP 实施计划](./2026-11-25-agent-deploy-mvp.md)（新链路已在本机跑通，与旧链路并存）
 > 目标：所有应用改用 `.cyclops/` + agent 部署，然后删除旧链路（runner、Ansible playbook 部署、cluster 镜像里的应用、相关代码和配置）。仓库净减少代码是本计划的完成标志之一。
 
@@ -171,8 +171,8 @@ cyclops 的 CI 现在用旧链路给每个 PR 部署预览环境（应用 id `cy
 
 | 应用 | 环境（集群 / namespace） | 触发方式 | 特殊点（vault 变量、前置任务、外部 chart） | 迁移顺序 | 状态 |
 | --- | --- | --- | --- | --- | --- |
-| cyclops（PR 预览） | stage / `cyclops-<deploy>` | CI webhook | 镜像 tag 覆盖；动态实例名 | 1（M4 试点） | 待迁移 |
-| sample-app | stage / `sample-app-uat` | 界面 | 无 | 2 | 待迁移 |
+| cyclops（PR 预览、UAT） | stage / `cyclops-<deploy>` | CI（CLI） | 镜像 tag 覆盖；动态 profile；chart 还缺 runner、mqtt 桥、playground | 1 | CI 已改，未在 CI 和 stage 上验证 |
+| sample-app | 本机 / `sample-app-uat` | CLI、界面 | 无 | 2 | 新写的样例，已在本机验证 |
 | （其余待 M0 盘点） | | | | | |
 
 ## 实施记录
@@ -209,4 +209,51 @@ cyclops 的 CI 现在用旧链路给每个 PR 部署预览环境（应用 id `cy
 - `just services-up` 现在也启动 EMQX 和 registry，`just local-up` 已删除，验收脚本和它用同一个 compose 项目。
 - 新增 [agent 安装手册](../runbooks/agent.md)，README 加了本地验证的步骤。
 - **没做**：`.env.example`（本会话没有权限读写，需要补 `MQTT_USERNAME`、`MQTT_PASSWORD`、`MQTT_AUTH_HOOK_TOKEN`、`CYCLOPS_DEPLOY_ENABLED`）；cyclops chart 的资源限制和 EMQX 多节点配置；推分支后的 release-please dry-run。
+
+### M4 cyclops 自己的 CI（已写完，**没有在 CI 上跑过**）
+
+- `ci.yml` 的部署步骤改为用 CLI 镜像执行 `cyclops release` + `cyclops deploy`，`pr-clean.yml` 改为调部署 API 卸载。旧的 upsert 应用配置 + webhook 步骤和 `cyclops-app-settings.json` 已删除。
+- PR 预览的动态命名：`cyclops release --alias pr-<编号>=preview` 把 `envs/preview.yaml` 复制成每个 PR 自己的 profile（已有同名 profile 文件时不覆盖，如 main 分支的 `uat`）。没有改数据模型。
+- 需要先配置：仓库变量 `CYCLOPS_DEPLOY_ENV`（目标环境 id）、secret `CYCLOPS_DEPLOY_TOKEN`（应用 `cyclops` 的 token）。**没配时部署步骤会跳过并给出警告，也就是说合并后在配好之前 PR 预览和 UAT 不会自动部署。**
+- **和计划不同**：没有「新旧并行两周」。旧链路在同一个分支里删掉了，无法并行对比。
+- cyclops 的 chart 目前只部署 web、postgres、redis、emqx。旧 playbook 还部署 runner、mqtt-subscriber、mqtt-producer、playground，这些还没有加进 chart。
+
+### M5 迁移应用（只做了本仓库里的）
+
+- `cyclops` 自己：根目录 `.cyclops/`（profile `uat`、`preview`），本机用它部署出了 `cyclops-uat`。
+- 样例应用：`apps/sample-app`（helm）、`apps/sample-app-compose`（compose）是新写的，不是从旧样例迁移的。
+- **线上的真实应用一个都没有迁。**
+
+### M0 盘点（没有做）
+
+- 线上的 `Application` 表和各应用的 playbook 我这里看不到。`docs/runbooks/ci.md` 里提到 cyclops 自己的部署 playbook 在 [36node/cluster](https://github.com/36node/cluster) 仓库（镜像 `harbor.36node.com/36node/cluster`，inventory `z-aliyun-stage`），真实应用的 playbook 应该也在那里。
+- 下面「应用清单」里除了前两行都还是空的。
+
+### M6 下线旧链路（部分完成）
+
+已删除（单独一个提交 `refactor!: remove the runner playbook deploy chain`）：
+
+- admin 的旧「应用」「应用设置」页面，`/api/hooks/*`、`/api/settings/applications/*`、`/api/applications/*`。
+- `services/cyclops/application`、`application-hook`；`packages/kubernetes` 的 application client；runner 的 `ansible-playbook-apply`。
+- `apps/sample-app-cluster` 和 cluster 镜像（bake、release-please、指纹、workflow）；`infra/k8s` 的 deployer RBAC。
+- aio 里的应用种子和 Ansible 配置。
+- 顺带完成了最初讨论的一项简化：`services/cyclops` 不再转出整个 `@repo/db` 和 `@repo/queue`，runner 改用 `@repo/services/task`。
+
+**没有做的：**
+
+- **runner、`packages/queue`、Redis、`Task` / `TaskLog` 表、任务日志接口都还在**：镜像推送还依赖 runner 和 Docker。要去掉它们得先把镜像推送改成直接调 registry API，这次没有做。
+- **数据库表没有删**：`Application`、`ApplicationHook` 表和 `ANSIBLE_PLAYBOOK_APPLY` 枚举值保留（已经没有代码读写），按改 schema 的约定下一个版本再删。
+- `docs/runbooks/installation.md`、`ci.md`、`aio.md`、`release.md` 里关于旧链路的内容只在开头加了提示，没有改写。`docs/architecture/application/`、`docs/specs/current/application/` 标注为已下线，保留作历史参考。
+- `apps/playground` 里还是旧「应用」页面的 mock。
+- aio 的去留没有定：现在的 aio 关闭了应用部署功能（它没有 broker 和 agent）。
+- `.env.example` 没有更新（本会话没有权限读写）：要删旧变量（`RUNNER_ANSIBLE_VAULT_PASSWORD_FILE` 等），加 `MQTT_USERNAME`、`MQTT_PASSWORD`、`MQTT_AUTH_HOOK_TOKEN`、`CYCLOPS_DEPLOY_ENABLED`。
+- `infra/docker/emqx/bootstrap-users.csv` 是用不到的遗留文件，可以删。
+
+代码量（不含文档和锁文件，相对开始做 agent 之前的提交）：新增 9782 行，删除 13501 行，净减 3719 行。
+
+### 这次复核出的已知限制
+
+- **应用 token 管的是 cyclops 里的记录，不是集群里的权限。** 它只能发布和部署自己的应用，也不能把目标指到别的应用上；但 chart 的内容不受限，而 helm agent 是 `cluster-admin`，能发布应用的人事实上能在那个集群里做任何事。
+- **EMQX 的授权不缓存**，agent 每发一条消息 EMQX 都回调一次 cyclops。界面每 3 秒取 300 行日志时，每个查看的人会带来约 300 次回调。量大了要开缓存或改成流式日志。
+- cyclops 重启或不可用时，agent 连不上 broker、上报也会被拒绝（认证和授权都依赖它）。
 
