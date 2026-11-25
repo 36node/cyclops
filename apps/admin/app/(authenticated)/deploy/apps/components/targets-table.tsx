@@ -26,7 +26,7 @@ import {
   createDeploymentAction,
   getDeploymentAction,
 } from "@/features/deploy/action";
-import type { TargetRow } from "../page";
+import type { TargetRow } from "../types";
 
 type BadgeVariant = "default" | "secondary" | "destructive" | "outline";
 
