@@ -25,7 +25,6 @@
     "db:push:force": "pnpm --filter @repo/db push:force",
     "db:migrate": "pnpm --filter @repo/db migrate:deploy",
     "db:studio": "pnpm --filter @repo/db studio",
-    "db:seed:applications": "pnpm --filter @repo/services seed:applications",
     "storybook": "pnpm -C packages/ui storybook",
     "password-rsa:generate": "bash tools/dev/generate-password-rsa-keys.sh",
     "postinstall": "tools/dev/setup-env.sh && tools/dev/generate-password-rsa-keys.sh",

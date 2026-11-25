@@ -15,18 +15,10 @@ export const env = createEnv({
     STARGATE_API_KEY: z.string().default("abcdefg"),
     STARGATE_JWT_PUBLIC_KEY: z.string().optional(),
     STARGATE_JWT_SECRET: z.string().default("abcdefg"),
-    WEBHOOK_TOKEN_ENCRYPTION_KEY: z
-      .string()
-      .min(32)
-      .default("dev-only-webhook-token-encryption-key-do-not-use-in-prod"),
     HARBOR_ENDPOINT: z.url().default("https://harbor.36node.com/api/v2.0"),
     HARBOR_HOST: z.string().default("harbor.36node.com"),
     HARBOR_USERNAME: z.string().min(1).default("robot$cyclops-test-deployer"),
     HARBOR_PASSWORD: z.string().optional(),
-    KUBERNETES_CONTEXT: z.string().optional(),
-    KUBERNETES_KUBECONFIG_PATH: z
-      .string()
-      .default("data/kube_config.placeholder"),
     LOKI_ENDPOINT: z.url().default("http://loki-gateway.loki"),
     LOKI_TIMEOUT_MS: z.coerce.number().int().positive().default(15_000),
     LOKI_BASIC_AUTH: z.string().optional(),
@@ -40,9 +32,6 @@ export const env = createEnv({
       .int()
       .positive()
       .default(30 * 60 * 1000),
-    CYCLOPS_APP_CONFIG_PATH: z
-      .string()
-      .default("apps/admin/data/app.config.json"),
     CYCLOPS_CONTAINER_REGISTRY_CONFIG_PATH: z
       .string()
       .default("data/container-registry.config.json"),
@@ -69,19 +58,15 @@ export const env = createEnv({
     STARGATE_API_KEY: process.env.STARGATE_API_KEY,
     STARGATE_JWT_PUBLIC_KEY: process.env.STARGATE_JWT_PUBLIC_KEY,
     STARGATE_JWT_SECRET: process.env.STARGATE_JWT_SECRET,
-    WEBHOOK_TOKEN_ENCRYPTION_KEY: process.env.WEBHOOK_TOKEN_ENCRYPTION_KEY,
     HARBOR_ENDPOINT: process.env.HARBOR_ENDPOINT,
     HARBOR_HOST: process.env.HARBOR_HOST,
     HARBOR_USERNAME: process.env.HARBOR_USERNAME,
     HARBOR_PASSWORD: process.env.HARBOR_PASSWORD,
-    KUBERNETES_CONTEXT: process.env.KUBERNETES_CONTEXT,
-    KUBERNETES_KUBECONFIG_PATH: process.env.KUBERNETES_KUBECONFIG_PATH,
     LOKI_ENDPOINT: process.env.LOKI_ENDPOINT,
     LOKI_TIMEOUT_MS: process.env.LOKI_TIMEOUT_MS,
     LOKI_BASIC_AUTH: process.env.LOKI_BASIC_AUTH,
     LOKI_TAIL_SSE_HEARTBEAT_MS: process.env.LOKI_TAIL_SSE_HEARTBEAT_MS,
     LOKI_TAIL_SSE_MAX_AGE_MS: process.env.LOKI_TAIL_SSE_MAX_AGE_MS,
-    CYCLOPS_APP_CONFIG_PATH: process.env.CYCLOPS_APP_CONFIG_PATH,
     CYCLOPS_CONTAINER_REGISTRY_CONFIG_PATH:
       process.env.CYCLOPS_CONTAINER_REGISTRY_CONFIG_PATH,
     CYCLOPS_MESSAGE_STREAM_CONFIG_PATH:
