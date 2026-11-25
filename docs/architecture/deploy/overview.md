@@ -61,7 +61,7 @@ values 的优先级：界面上的变量覆盖 > profile > 基础 values。只�
 - **环境**：先在 cyclops 登记拿到凭证，agent 才能连接；凭证可重新签发、吊销。
 - **部署 API**：全局 token（`CI_RUNNER_API_TOKEN`）可以做所有事；按应用签发的 token 只能发布、部署、操作这一个应用。
 - **目标归属**：一个环境里的一个目标只能属于一个应用，profile 里指定别的应用的 release / namespace 会被拒绝。
-- **agent**：不能部署到系统 namespace 和它自己所在的 namespace。
+- **agent**：不能部署到系统 namespace 和它自己所在的 namespace。同名的 helm release 已经存在、但不是 cyclops 部署的（没有管理标签），部署和卸载都拒绝，不接管别的工具装的东西。
 - **边界**：应用 token 限制的是它能动 cyclops 里的哪些记录。chart 的内容不受限，而 helm agent 是 `cluster-admin`，所以能发布应用的人事实上能在那个集群里做任何事；需要更强的隔离时要收紧 agent 的 RBAC。
 
 ## 失败处理

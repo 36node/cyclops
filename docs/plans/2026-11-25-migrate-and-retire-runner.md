@@ -259,10 +259,11 @@ cyclops 的 CI 现在用旧链路给每个 PR 部署预览环境（应用 id `cy
   - agent：同名 release 已经存在、但不是 cyclops 部署的（没有 `cyclops.36node.com/managed=true` 标签），部署和卸载都拒绝执行（`just e2e 4` 覆盖）。旧链路给还开着的 PR 部署的 `cyclops-pr-<编号>` 也受这条保护。
   - 这条保护只认 helm release。如果旧链路不是用 helm 装的（直接 apply 清单），同一个 namespace 里资源不重名的部分会并存，重名的部分 helm 会因为归属不对而失败。切换前要先看一眼。
 - **切换 UAT**（要有人在场做，会丢旧 UAT 的数据，除非先迁数据）：
-  1. 在 UAT 所在集群装好 agent，在 cyclops 里登记环境。
+  0. 先确认 CI 调用的是哪个 cyclops（secret `CYCLOPS_BASE_URL`）。它必须已经跑着新代码（有 `/api/deploy/*`），PR 预览也依赖这一点。如果它指向的就是现有 UAT，那么 CI 没法让它把自己换掉：要么先另外装一个新版 cyclops 作为控制端并把 `CYCLOPS_BASE_URL` 指过去，要么第一次由人用 `helm install` 装新 chart，之后才能交给 CI。
+  1. 在 UAT 所在集群装好 agent，在控制端 cyclops 里登记环境。
   2. `helm list -n cyclops-uat`、`kubectl get all,ingress,pvc -n cyclops-uat` 确认旧 UAT 是怎么装的；需要保留的数据先导出。
   3. 把 `.cyclops/envs/uat.yaml` 补齐到和旧 UAT 对等（登录方式、ingress、外部数据库或数据导入）。
-  4. 卸载旧 UAT，或换一个 profile 名先并行跑一段时间。
+  4. 卸载旧 UAT。想先并行跑一段时间的话，手动执行 `cyclops deploy --profile <别的名字>`（CI 里 main 的部署名固定是 `uat`，做不了并行）。
   5. 把仓库变量 `CYCLOPS_DEPLOY_UAT` 设为 `true`，重跑 main 的 CI。
 - **CI 的部署步骤没有在真实 runner 上验证过**：它用 `docker run -v "$PWD:/work"` 跑 CLI 镜像，在 ARC 的 runner 上工作目录能不能挂进容器需要实际跑一次确认。
 - PR 预览的地址现在由 `--set ingress.webHost=cyclops-<部署名>.36node.com` 设置，通知里只保留 Admin 的链接（DB 和 Playground 的链接已去掉，chart 不部署它们）。ingress 的 class 和证书没有配置，要按集群情况补到 `.cyclops/envs/preview.yaml`。
