@@ -1,0 +1,11 @@
+# Cyclops 用自己部署自己：chart 与 infra 安装用的是同一个（infra/helm/cyclops）。
+# 发布：cyclops release --version <v> --registry <harbor>；部署：cyclops deploy --app cyclops --env <环境> --profile uat
+type: helm
+id: cyclops
+name: Cyclops
+chart: infra/helm/cyclops
+services:
+  - { name: web, type: deployment }
+  - { name: postgres, type: statefulset }
+  - { name: redis, type: deployment }
+  - { name: emqx, type: deployment }
