@@ -78,3 +78,39 @@ export class BrokerUnavailableError extends Error {
     this.name = "BrokerUnavailableError";
   }
 }
+
+export class AgentTimeoutError extends Error {
+  readonly code = "AGENT_TIMEOUT";
+
+  constructor(message = "agent 没有在限定时间内响应") {
+    super(message);
+    this.name = "AgentTimeoutError";
+  }
+}
+
+export class AgentRequestError extends Error {
+  readonly code = "AGENT_REQUEST_FAILED";
+
+  constructor(message = "agent 执行失败") {
+    super(message);
+    this.name = "AgentRequestError";
+  }
+}
+
+export class TargetNotDeployedError extends Error {
+  readonly code = "TARGET_NOT_DEPLOYED";
+
+  constructor(message = "应用还没有部署到这个环境") {
+    super(message);
+    this.name = "TargetNotDeployedError";
+  }
+}
+
+export class VariableInvalidError extends Error {
+  readonly code = "VARIABLE_INVALID";
+
+  constructor(message = "变量不合法") {
+    super(message);
+    this.name = "VariableInvalidError";
+  }
+}

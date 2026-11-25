@@ -61,3 +61,36 @@ export type CreateDeploymentInput = {
   action?: "deploy" | "uninstall";
   operator?: string;
 };
+
+export type VariableValue = string | number | boolean;
+
+export type TargetVariable = {
+  /** helm：values 路径；compose：环境变量名 */
+  name: string;
+  label: string;
+  default: VariableValue;
+  overridable: boolean;
+  /** 当前的覆盖值；没有覆盖时为 null */
+  value: VariableValue | null;
+};
+
+export type TargetRef = {
+  appId: string;
+  environmentId: string;
+  profile: string;
+};
+
+export type ServiceActionInput = TargetRef &
+  (
+    | { action: "restart"; service: string }
+    | { action: "scale"; service: string; replicas: number }
+    | { action: "suspend"; service: string; suspended: boolean }
+  );
+
+export type LogsInput = TargetRef & {
+  service?: string;
+  instance?: string;
+  tail?: number;
+  sinceTime?: string;
+  followSeconds?: number;
+};

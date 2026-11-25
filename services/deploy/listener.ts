@@ -15,6 +15,7 @@ import {
   recordTargetState,
 } from "./deployment";
 import { recordPresence } from "./environment";
+import { deliverRequestLog, deliverRequestResult } from "./request";
 
 const LISTENER_WAIT_MS = 2000;
 
@@ -39,7 +40,8 @@ async function onPresence(payload: string) {
 
 async function onLog(payload: string) {
   const event = logEventSchema.safeParse(parseJson(payload));
-  if (event.success) {
+  // 即时请求（日志、describe 等）的输出交给等待的调用方，其余是部署的执行输出，入库
+  if (event.success && !deliverRequestLog(event.data)) {
     await recordDeploymentLog(event.data);
   }
 }
@@ -61,11 +63,10 @@ async function onResult(
     return;
   }
 
-  // status 是别的客户端（如验收脚本）主动查询的结果，cyclops 不处理
-  if (result.data.action === "status") {
-    return;
-  }
-  const handled = await recordDeploymentResult(result.data);
+  const handled =
+    deliverRequestResult(result.data) ||
+    ((result.data.action === "deploy" || result.data.action === "uninstall") &&
+      (await recordDeploymentResult(result.data)));
 
   // 结果是 retained 消息：处理完清掉，否则每次重连都会再收到一遍。
   // 不是本实例发起的请求（handled=false）不动它。
