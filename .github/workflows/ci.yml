@@ -531,6 +531,7 @@ jobs:
           CYCLOPS_URL: ${{ env.CYCLOPS_BASE_URL }}
           CYCLOPS_TOKEN: ${{ secrets.CYCLOPS_DEPLOY_TOKEN }}
           CYCLOPS_DEPLOY_ENV: ${{ vars.CYCLOPS_DEPLOY_ENV }}
+          CYCLOPS_DEPLOY_UAT: ${{ vars.CYCLOPS_DEPLOY_UAT }}
           CYCLOPS_REGISTRY: ${{ env.HARBOR_DOMAIN }}/${{ env.HARBOR_PROJECT }}
           CYCLOPS_REGISTRY_USERNAME: ${{ secrets.HARBOR_USERNAME }}
           CYCLOPS_REGISTRY_PASSWORD: ${{ secrets.HARBOR_PASSWORD }}
@@ -542,6 +543,14 @@ jobs:
 
           if [ -z "$CYCLOPS_DEPLOY_ENV" ]; then
             echo "::warning::仓库变量 CYCLOPS_DEPLOY_ENV 未设置，跳过部署"
+            echo "outcome=skipped" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          # 现有的 UAT 是旧链路部署的，release 和 namespace 也叫 cyclops-uat。
+          # 切换是一次有准备的操作（迁移计划「切换 UAT」），做完后把仓库变量 CYCLOPS_DEPLOY_UAT 设为 true。
+          if [ "$DEPLOY_NAME" = "uat" ] && [ "$CYCLOPS_DEPLOY_UAT" != "true" ]; then
+            echo "::warning::仓库变量 CYCLOPS_DEPLOY_UAT 不是 true，跳过 UAT 部署"
             echo "outcome=skipped" >> "$GITHUB_OUTPUT"
             exit 0
           fi

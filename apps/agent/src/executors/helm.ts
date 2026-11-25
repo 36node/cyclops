@@ -14,6 +14,7 @@ import { parseAllDocuments } from "yaml";
 import { run, runOrThrow } from "../exec";
 import {
   type Executor,
+  ForeignReleaseError,
   type LogsOptions,
   NotInTargetError,
   UnsupportedError,
@@ -267,6 +268,31 @@ export function createHelmExecutor(options: HelmExecutorOptions): Executor {
     return args;
   }
 
+  /**
+   * 同名 release 已经存在、但不是 cyclops 部署的（没有管理标签）时拒绝操作：
+   * 不接管、也不卸载别的工具装的 release。要接管，由人给它打上标签（见 agent 手册）。
+   */
+  async function assertNotForeign(target: HelmTarget | HelmDeployTarget) {
+    const find = async (selector: string[]) => {
+      const { stdout } = await runOrThrow("helm", [
+        ...helmContext,
+        "list",
+        "-n",
+        target.namespace,
+        "--all",
+        "--filter",
+        `^${target.release.replaceAll(".", "\\.")}$`,
+        ...selector,
+        "-o",
+        "json",
+      ]);
+      return (JSON.parse(stdout) as unknown[]).length > 0;
+    };
+    if ((await find([])) && !(await find(["--selector", MANAGED_LABEL]))) {
+      throw new ForeignReleaseError(target.release, target.namespace);
+    }
+  }
+
   async function installChart(
     target: HelmDeployTarget,
     log: (line: string) => void
@@ -311,11 +337,13 @@ export function createHelmExecutor(options: HelmExecutorOptions): Executor {
       if (target.type !== "helm") {
         throw new UnsupportedError("helm 执行器只能部署 helm 目标");
       }
+      await assertNotForeign(target);
       await installChart(target, log);
     },
 
     async uninstall(target, log) {
       assertHelm(target);
+      await assertNotForeign(target);
       log(`helm uninstall ${target.release} -n ${target.namespace}`);
       await runOrThrow(
         "helm",

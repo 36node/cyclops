@@ -40,6 +40,7 @@ CYCLOPS_ENV_ID=dengbao-01 MQTT_BROKER_URL=wss://<mqtt 域名>/mqtt MQTT_PASSWORD
 - 只执行固定的几种指令：部署、卸载、查状态、日志、describe、重启、扩缩容、暂停 CronJob。没有执行任意命令的入口。
 - 日志、重启这类操作只能针对 cyclops 部署的应用里的服务和实例。
 - helm 模式下不能部署到 `kube-system`、`kube-public`、`kube-node-lease` 和 agent 自己所在的 namespace（`CYCLOPS_PROTECTED_NAMESPACES` 可以加更多）。
+- helm 模式下不接管别的工具装的 release：同名 release 已经存在、但没有 `cyclops.36node.com/managed=true` 标签时，部署和卸载都会被拒绝。确实要接管时，由人给这个 release 最新一版的 Secret 打上标签：`kubectl -n <namespace> label secret -l owner=helm,name=<release>,status=deployed cyclops.36node.com/managed=true`。
 - broker 按环境限制 topic：一个环境的 agent 收不到、也发不出别的环境的消息。
 - helm 模式的 agent 目前绑定 `cluster-admin`（要能在任意 namespace 装任意 chart）。
 

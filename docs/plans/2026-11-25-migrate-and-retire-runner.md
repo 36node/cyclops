@@ -254,7 +254,16 @@ cyclops 的 CI 现在用旧链路给每个 PR 部署预览环境（应用 id `cy
 
 ### 合并和启用之前必须先确认的事
 
-- **第一次在 main 上跑 CI 部署可能覆盖现有的 UAT。** main 分支的部署名是 `uat`，新链路会对 release `cyclops-uat`、namespace `cyclops-uat` 执行 `helm upgrade --install`，用的是 `infra/helm/cyclops` 这个新 chart：认证方式是本地账号（`web.authMode: local`），数据库是 chart 自带的 Postgres。如果现在由 playbook 部署的 UAT 用的也是这个 release 名和 namespace，第一次运行就会把它换掉（登录方式和数据都变了）。**在设置仓库变量 `CYCLOPS_DEPLOY_ENV` 之前，先确认现有 UAT 的 release 名和 namespace，并对比两边渲染出来的资源。** 没设这个变量时部署步骤会跳过。
+- **现有的 UAT 和新链路的目标重名（2026-11-26 确认）。** 现在由 playbook 部署的 UAT，release 和 namespace 就是 `cyclops-uat`；main 分支的部署名是 `uat`，新链路的目标也是它。新 chart（`infra/helm/cyclops`）用本地账号登录、自带 Postgres，直接覆盖会把登录方式和数据都换掉。为此加了两道保护：
+  - CI：main 的 UAT 部署要仓库变量 `CYCLOPS_DEPLOY_UAT=true` 才执行，否则跳过。PR 预览只看 `CYCLOPS_DEPLOY_ENV`。
+  - agent：同名 release 已经存在、但不是 cyclops 部署的（没有 `cyclops.36node.com/managed=true` 标签），部署和卸载都拒绝执行（`just e2e 4` 覆盖）。旧链路给还开着的 PR 部署的 `cyclops-pr-<编号>` 也受这条保护。
+  - 这条保护只认 helm release。如果旧链路不是用 helm 装的（直接 apply 清单），同一个 namespace 里资源不重名的部分会并存，重名的部分 helm 会因为归属不对而失败。切换前要先看一眼。
+- **切换 UAT**（要有人在场做，会丢旧 UAT 的数据，除非先迁数据）：
+  1. 在 UAT 所在集群装好 agent，在 cyclops 里登记环境。
+  2. `helm list -n cyclops-uat`、`kubectl get all,ingress,pvc -n cyclops-uat` 确认旧 UAT 是怎么装的；需要保留的数据先导出。
+  3. 把 `.cyclops/envs/uat.yaml` 补齐到和旧 UAT 对等（登录方式、ingress、外部数据库或数据导入）。
+  4. 卸载旧 UAT，或换一个 profile 名先并行跑一段时间。
+  5. 把仓库变量 `CYCLOPS_DEPLOY_UAT` 设为 `true`，重跑 main 的 CI。
 - **CI 的部署步骤没有在真实 runner 上验证过**：它用 `docker run -v "$PWD:/work"` 跑 CLI 镜像，在 ARC 的 runner 上工作目录能不能挂进容器需要实际跑一次确认。
 - PR 预览的地址现在由 `--set ingress.webHost=cyclops-<部署名>.36node.com` 设置，通知里只保留 Admin 的链接（DB 和 Playground 的链接已去掉，chart 不部署它们）。ingress 的 class 和证书没有配置，要按集群情况补到 `.cyclops/envs/preview.yaml`。
 - 合并时 release-please 会按提交记录发版：有多个 `feat`，还有一个带 `BREAKING CHANGE` 的 `refactor!`，它改动到的组件（admin、runner、aio 等）会升主版本号。

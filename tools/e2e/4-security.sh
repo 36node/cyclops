@@ -94,4 +94,26 @@ grep -q "受保护" "$TMP/out.json" || fail "部署到 kube-system 没有以受�
 if h status e2e-evil -n kube-system >/dev/null 2>&1; then fail "kube-system 里出现了 release"; fi
 info "ok: 系统 namespace 不能部署"
 
+# ── 不接管别的工具装的 release ──────────────────────────────────────────────
+h uninstall e2e-foreign -n e2e-foreign --ignore-not-found >/dev/null 2>&1 || true
+h install e2e-foreign "$ROOT_DIR/apps/sample-app/chart" -n e2e-foreign --create-namespace >/dev/null
+BEFORE="$(h status e2e-foreign -n e2e-foreign -o json | python3 -c 'import json,sys; print(json.load(sys.stdin)["version"])')"
+cat >"$TMP/foreign.json" <<JSON
+{"type":"helm","release":"e2e-foreign","namespace":"e2e-foreign",
+ "chart":{"ref":"oci://$CYCLOPS_REGISTRY_PULL/charts/hello","version":"0.1.0"}}
+JSON
+if client send local-k8s deploy "$TMP/foreign.json" >"$TMP/out.json" 2>/dev/null; then
+  fail "agent 接管了不是 cyclops 部署的 release"
+fi
+grep -q "拒绝接管" "$TMP/out.json" || fail "部署到已有 release 没有以拒绝接管为由失败: $(cat "$TMP/out.json")"
+printf '{"type":"helm","release":"e2e-foreign","namespace":"e2e-foreign"}' >"$TMP/foreign-target.json"
+if client send local-k8s uninstall "$TMP/foreign-target.json" >"$TMP/out.json" 2>/dev/null; then
+  fail "agent 卸载了不是 cyclops 部署的 release"
+fi
+AFTER="$(h status e2e-foreign -n e2e-foreign -o json | python3 -c 'import json,sys; print(json.load(sys.stdin)["version"])')"
+[ "$BEFORE" = "$AFTER" ] || fail "不是 cyclops 部署的 release 被改动了（revision $BEFORE -> $AFTER）"
+h uninstall e2e-foreign -n e2e-foreign >/dev/null
+k delete ns e2e-foreign --wait=false >/dev/null
+info "ok: 不接管、不卸载别的工具装的 release"
+
 info "阶段 4（安全）通过"
