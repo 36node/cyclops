@@ -42,5 +42,11 @@ health="$(k -n cyclops-uat exec deploy/cyclops-uat-web -c web -- node -e \
 echo "$health" | grep -q '^200 ' || fail "/health 不是 200: $health"
 info "ok: cyclops-uat /health → $health"
 
+# 卸载再部署：postgres 的 PVC 会保留，密码必须沿用（chart 里 Secret 标了 keep），否则新实例连不上旧库
+cyclops deploy --app cyclops --env local-k8s --profile uat --uninstall >/dev/null
+cyclops deploy --app cyclops --env local-k8s --profile uat --version "$VERSION" >/dev/null
+wait_for "卸载后重新部署，web 再次就绪" 300 \
+  k -n cyclops-uat wait --for=condition=Available deploy/cyclops-uat-web --timeout=1s
+
 info "阶段 3 通过：cyclops 已由 cyclops 部署到 local-k8s 的 cyclops-uat"
 info "访问：kubectl --context $KUBE_CONTEXT -n cyclops-uat port-forward svc/cyclops-uat-web 3100:3000"

@@ -7,6 +7,7 @@ import {
   WrenchIcon,
 } from "lucide-react";
 
+import { env } from "@/env";
 import { listApplications } from "@/features/application";
 import { checkMessageStreams } from "@/features/tools";
 import type { RouteItem } from "@/types/route";
@@ -77,6 +78,9 @@ export async function getRoutes(): Promise<RouteItem[]> {
     .filter((route) => {
       if (route.title === "应用") {
         return applications.length > 0;
+      }
+      if (route.title === "部署") {
+        return env.CYCLOPS_DEPLOY_ENABLED === "true";
       }
       if (route.title === "工具") {
         return showTools;

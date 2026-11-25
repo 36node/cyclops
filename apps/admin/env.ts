@@ -58,6 +58,8 @@ export const env = createEnv({
     SHARE_PATH: z.string().default("/var/lib/cyclops/shared"),
     UPLOAD_SIZE_LIMIT: z.string().default("100mb"),
     WEBHOOK_PUBLIC_BASE_URL: z.url().optional(),
+    /** 是否启用声明式部署（ADR-0002）：导航里的「部署」和启动时的 agent 监听 */
+    CYCLOPS_DEPLOY_ENABLED: z.enum(["true", "false"]).default("false"),
     NAMESPACE: z.string().default("cyclops"),
   },
   client: {},
@@ -85,6 +87,7 @@ export const env = createEnv({
     SHARE_PATH: process.env.SHARE_PATH,
     UPLOAD_SIZE_LIMIT: process.env.UPLOAD_SIZE_LIMIT,
     WEBHOOK_PUBLIC_BASE_URL: process.env.WEBHOOK_PUBLIC_BASE_URL,
+    CYCLOPS_DEPLOY_ENABLED: process.env.CYCLOPS_DEPLOY_ENABLED,
     NAMESPACE: process.env.KUBE_NAMESPACE,
   },
 });

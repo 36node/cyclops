@@ -2,6 +2,7 @@ import "server-only";
 
 import {
   AgentTimeoutError,
+  BrokerUnavailableError,
   DeploymentInProgressError,
   DeploymentNotFoundError,
   EnvironmentNotFoundError,
@@ -27,6 +28,7 @@ const STATUS_BY_ERROR: [new () => CodedError, number][] = [
   [DeploymentNotFoundError, 404],
   [DeploymentInProgressError, 409],
   [EnvironmentOfflineError, 409],
+  [BrokerUnavailableError, 503],
   [AgentTimeoutError, 504],
 ];
 

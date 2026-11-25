@@ -132,3 +132,29 @@ agent 持有 `docker.sock` / 集群权限，指令里又带 compose 内容，bro
   - 环境切换器只在应用部署页显示，当前环境放在 URL 的 `?env=` 参数里（计划里设想的是路径前缀 `/e/<envId>/`；监控页面多环境化时再统一）。
   - 应用部署页的「工作负载」是每次刷新时向 agent 实时查询的（`status` 指令），不是部署时的快照。
   - 在内置浏览器里验证过：从界面部署 sample-app 到 local-k8s（约 10 秒后显示运行中 2/2）、查看执行日志、按环境过滤、环境列表。
+- 收尾（复核后补的）：
+  - cyclops chart 的 Secret 加了 `helm.sh/resource-policy: keep`：卸载不删 postgres 的 PVC，密码若重新生成会连不上旧库。`3-self.sh` 增加了「卸载后重新部署」的检查。
+  - broker 连不上时，下发指令立刻报 `BROKER_UNAVAILABLE`（HTTP 503），只读接口不受影响；之前会一直挂住。
+  - 声明式部署改为显式开启：`CYCLOPS_DEPLOY_ENABLED=true` 才显示导航里的「部署」并在启动时连 MQTT。现有部署不设这个变量，行为不变。
+  - 已确认自举出来的 UAT 实例里 MQTT 监听正常启动、登录页可访问。
+
+## 已知问题和后续
+
+和 ADR-0002 的差异：
+
+- **状态是轮询的，不是 agent 推送的**：应用部署页每次刷新给每一行发一条 `status` 指令（agent 上是 3 次进程调用），并且和同一目标上的部署 / 卸载排队，卸载等待期间页面可能卡到 10 秒。ADR 的设想是 agent 定期上报快照。
+- **环境不需要注册 token**，agent 上线即出现；所有 agent 和 cyclops 共用一个 MQTT 账号，任何一个 agent 的凭证都能给其他环境发指令。上生产前必须做 EMQX 的按环境 ACL。
+- compose 应用的内容存在数据库里随指令下发，没有打成 OCI 制品。
+
+没有覆盖到的情况：
+
+- 指令没有送达 agent（如下发瞬间 agent 重启）时，这个目标会被 `DeploymentInProgressError` 锁住约 15 分钟，目前没有取消操作。
+- 环境是否在线用的是 agent 上报的时间，agent 与 cyclops 的时钟相差超过 100 秒会被显示为离线。
+- web 重启期间的执行日志会丢（结果不会丢）。
+
+还不能离开本机使用：
+
+- `apps/agent`、`apps/cli` 没有接入 `docker-bake.hcl`、release-please 和 CI；agent 的 chart 和 `compose.yaml` 默认引用的 `harbor.36node.com/cyclops/agent` 镜像还不存在。
+- 根目录 `.env.example`、README 的本地开发说明没有更新：本地 EMQX 现在需要 `MQTT_USERNAME` / `MQTT_PASSWORD`（mqtt-producer、mqtt-subscriber 也受影响），新增变量 `CYCLOPS_DEPLOY_ENABLED`。
+- `just local-up`（compose 项目名 `cyclops-dev`）和原有的 `just services-up`（项目名是目录名）用的是同一份 compose 文件，同时启动会端口冲突，需要统一。
+

@@ -17,7 +17,7 @@ import {
   type Release,
 } from "@repo/db";
 
-import { publishCommand } from "./connection";
+import { assertBrokerConnected, publishCommand } from "./connection";
 import {
   fromDeployType,
   getEnvironmentOrThrow,
@@ -152,6 +152,8 @@ export async function createDeployment(
 
   const deployTarget = buildDeployTarget(release, input.profile);
   const targetRef = toTargetRef(deployTarget);
+  // 先确认能下发，再建记录，避免留下一条发不出去的 pending
+  assertBrokerConnected();
 
   await expireStaleDeployments();
   const pending = await db.deployment.findFirst({

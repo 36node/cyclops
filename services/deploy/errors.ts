@@ -70,6 +70,15 @@ export class DeploymentNotFoundError extends Error {
   }
 }
 
+export class BrokerUnavailableError extends Error {
+  readonly code = "BROKER_UNAVAILABLE";
+
+  constructor(message = "MQTT broker 未连接，暂时无法给 agent 下发指令") {
+    super(message);
+    this.name = "BrokerUnavailableError";
+  }
+}
+
 export class AgentTimeoutError extends Error {
   readonly code = "AGENT_TIMEOUT";
 

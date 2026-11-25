@@ -6,7 +6,8 @@ export async function register() {
   if (process.env.NEXT_RUNTIME !== "nodejs") {
     return;
   }
-  if (process.env.CYCLOPS_DEPLOY_LISTENER === "false") {
+  // 默认不启用：没有配 agent 用的 MQTT broker 的部署不应该一直重连
+  if (process.env.CYCLOPS_DEPLOY_ENABLED !== "true") {
     return;
   }
 

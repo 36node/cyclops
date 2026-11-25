@@ -12,6 +12,9 @@ Cyclops 是运维管理平台：为 Prometheus、Alertmanager、Harbor、Kuberne
 │   ├── aio/                 # admin + runner + Postgres + Redis 一体化镜像
 │   ├── mqtt-subscriber/     # MQTT 订阅器，把消息写入 Loki
 │   ├── mqtt-producer/       # MQTT 生产者，按固定间隔发布心跳消息
+│   ├── agent/               # 环境 agent：在目标集群 / docker 主机里执行 cyclops 下发的部署指令（ADR-0002）
+│   ├── cli/                 # cyclops CLI：把应用仓库的 .cyclops/ 发布到 cyclops 并部署
+│   ├── sample-app/          # 用 .cyclops/ 声明部署的样例应用（helm）；sample-app-compose 是 compose 版本
 │   ├── playground/          # UI 试验场（mock 数据）
 │   └── sample-app-cluster/  # runner 的部署目标样例（Python + Ansible + Helm，cluster 镜像）
 ├── services/                # @repo/services：业务层，不发布、不单独部署
@@ -71,6 +74,7 @@ apps/*  ──>  @repo/services  ──>  @repo/{db, redis, queue, prometheus, l
 - admin 写入部署任务，runner 通过 `@repo/services/cyclops` 创建 worker，消费 Redis 中的 BullMQ 任务，在 cluster 镜像里执行 Ansible playbook。
 - mqtt-subscriber 订阅 MQTT topic，把消息通过 `@repo/loki` 写入 Loki；admin 的消息流页面从 Loki 查询。
 - 没有独立的内部 API 服务，业务层在工作区内直接复用。
+- 新的声明式部署链路（[ADR-0002](../adr/0002-declarative-deploy-with-agents.md)，与上面的 runner 链路并存，由 `CYCLOPS_DEPLOY_ENABLED=true` 开启）：应用仓库的 `.cyclops/` 经 `apps/cli` 发布成版本；admin 通过 `@repo/services/deploy` 把部署指令经 MQTT（EMQX）下发给目标环境里的 `apps/agent`，agent 执行 `helm upgrade --install` 或 `docker compose up -d` 并回传结果。协议在 `packages/agent-protocol`。
 
 ## 技术栈
 
