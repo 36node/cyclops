@@ -24,7 +24,8 @@ k() { kubectl --context "$KUBE_CONTEXT" "$@"; }
 h() { helm --kube-context "$KUBE_CONTEXT" "$@"; }
 
 compose_dev() {
-  (cd "$ROOT_DIR" && docker compose --project-directory "$ROOT_DIR" -p cyclops-dev -f infra/docker/compose.dev.yaml "$@")
+  # 和 tools/dev/dev-services.sh（just services-up）用同一个 compose 项目，不会重复起一套
+  (cd "$ROOT_DIR" && docker compose --project-directory "$ROOT_DIR" -f infra/docker/compose.dev.yaml "$@")
 }
 
 require_local_cluster() {

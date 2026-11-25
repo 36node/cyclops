@@ -50,7 +50,7 @@ gen:
 build:
     pnpm build
 
-# 启动本地 Postgres、Redis、Bull Board
+# 启动本地 Postgres、Redis、Bull Board、EMQX、OCI registry
 services-up:
     tools/dev/dev-services.sh up
 
@@ -65,14 +65,6 @@ db-push:
 # 启动 Prisma Studio（http://localhost:5555）
 db-studio:
     pnpm db:studio
-
-# 启动本地 agent 部署链路依赖：Postgres、Redis、EMQX（带认证）、OCI registry
-local-up:
-    docker --context orbstack compose --project-directory . -p cyclops-dev -f infra/docker/compose.dev.yaml up -d postgres redis emqx registry
-
-# 停止本地 agent 部署链路依赖
-local-down:
-    docker --context orbstack compose --project-directory . -p cyclops-dev -f infra/docker/compose.dev.yaml down
 
 # 跑阶段验收脚本（tools/e2e/<stage>-*.sh），只在本机 OrbStack 上执行
 e2e stage:

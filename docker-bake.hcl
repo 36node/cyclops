@@ -26,6 +26,14 @@ variable "MQTT_PUB_TAGS" {
   default = ""
 }
 
+variable "AGENT_TAGS" {
+  default = ""
+}
+
+variable "CLI_TAGS" {
+  default = ""
+}
+
 variable "AIO_TAGS" {
   default = ""
 }
@@ -36,7 +44,7 @@ variable "PLAYGROUND_TAGS" {
 
 # 默认构建所有目标（AIO 镜像体积大，仅 release 时构建，不加入 default）
 group "default" {
-  targets = ["admin", "runner", "db", "cluster", "mqtt-subscriber", "mqtt-producer", "playground"]
+  targets = ["admin", "runner", "db", "cluster", "mqtt-subscriber", "mqtt-producer", "agent", "cli", "playground"]
 }
 
 target "admin" {
@@ -77,6 +85,18 @@ target "mqtt-producer" {
   context    = "."
   dockerfile = "apps/mqtt-producer/Dockerfile"
   tags       = MQTT_PUB_TAGS != "" ? split("\n", trimspace(MQTT_PUB_TAGS)) : []
+}
+
+target "agent" {
+  context    = "."
+  dockerfile = "apps/agent/Dockerfile"
+  tags       = AGENT_TAGS != "" ? split("\n", trimspace(AGENT_TAGS)) : []
+}
+
+target "cli" {
+  context    = "."
+  dockerfile = "apps/cli/Dockerfile"
+  tags       = CLI_TAGS != "" ? split("\n", trimspace(CLI_TAGS)) : []
 }
 
 target "aio" {

@@ -86,6 +86,26 @@ pnpm db:studio
 - Prisma Studio 默认地址为 http://localhost:5555
 - Bull Board 默认地址为 http://localhost:5566
 
+### 5. 声明式部署链路（agent）
+
+应用用仓库里的 `.cyclops/` 声明部署，cyclops 通过 MQTT 把指令下发给目标环境里的 agent（见 [ADR-0002](docs/adr/0002-declarative-deploy-with-agents.md)）。本地用 OrbStack 的 K8s 和 docker 验证：
+
+```bash
+just services-up    # 也会启动 EMQX 和本地 OCI registry
+just dev-web        # 用本地 agent 链路的配置启动 cyclops（端口 3000）
+just e2e 1          # 登记两个本地环境并安装 agent（K8s 一个、docker 一个）
+just e2e 2          # 用样例应用验收发布、部署、变量、日志、服务操作
+just e2e 3          # 用根目录的 .cyclops/ 把 cyclops 自己部署成 UAT
+just e2e 4          # 安全验收：凭证、ACL、应用 token
+```
+
+要点：
+
+- 本地 EMQX 的认证和授权委托给 cyclops（`/api/mqtt/auth`、`/api/mqtt/acl`），所以要先 `just dev-web`，agent 和其他 MQTT 客户端才连得上。
+- cyclops 自己连 EMQX 用 `MQTT_USERNAME` / `MQTT_PASSWORD`；EMQX 回调 cyclops 时带 `MQTT_AUTH_HOOK_TOKEN`；`CYCLOPS_DEPLOY_ENABLED=true` 才显示导航里的「部署」。本地默认值见 `tools/e2e/lib.sh`。
+- 验收脚本只在 kube context `orbstack` 上执行，遇到其他 context 会拒绝。
+- 在真实环境安装 agent 见 [docs/runbooks/agent.md](docs/runbooks/agent.md)。
+
 ## 项目结构
 
 目录、依赖方向、运行时架构和技术栈见 [架构总览](./docs/architecture/overview.md)；文档地图见 [docs/index.md](./docs/index.md)。给 coding agent 的约定在各级 `AGENTS.md`（`CLAUDE.md` 是它的软链）。

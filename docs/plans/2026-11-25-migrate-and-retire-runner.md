@@ -174,3 +174,39 @@ cyclops 的 CI 现在用旧链路给每个 PR 部署预览环境（应用 id `cy
 | cyclops（PR 预览） | stage / `cyclops-<deploy>` | CI webhook | 镜像 tag 覆盖；动态实例名 | 1（M4 试点） | 待迁移 |
 | sample-app | stage / `sample-app-uat` | 界面 | 无 | 2 | 待迁移 |
 | （其余待 M0 盘点） | | | | | |
+
+## 实施记录
+
+### M3 功能对齐（已完成，本机验证）
+
+- agent 的状态上报带实例明细（Pod / 容器）和 CronJob；新增指令 `logs`、`describe`、`restart`、`scale`、`suspend`。按名字操作前都会确认服务 / 实例属于该应用。
+- 只读指令（状态、日志、describe）不排队，不会被同一目标上的部署或卸载挡住。
+- 变量覆盖存在 `TargetConfig`（应用 × 环境 × profile），优先级：界面覆盖 > profile > 基础 values。只有 `cyclops.yaml` 里标了 `overridable` 的变量能改。
+- 指令未送达：agent 收到会改变目标的指令后先回一行确认，30 秒没有确认就判为未送达并失败，不再锁 15 分钟。没有做「取消进行中的部署」：helm / compose 的执行本身是秒级的。
+- 回滚：详情页的「回滚到 <版本>」= 部署上一个成功过的不同版本。
+- 界面：`/deploy/apps/<应用>/<环境>/<profile>` 详情页（服务与实例、日志、详情、重启 / 停止 / 启动、CronJob 暂停 / 恢复、变量、操作记录）。
+- **日志是每 3 秒重新取最近 300 行，不是长连接流式**：协议和 agent 支持 `followSeconds` 持续跟随，界面还没用上。
+- 没做：把旧的「应用」导航和新的「部署」合并成一个入口。M6 删除旧页面后自然只剩一个。
+- webhook 不再保留，由 CLI + token 取代（M2）。
+
+### M2 安全（已完成，本机验证，`just e2e 4`）
+
+- EMQX 的认证和授权委托给 cyclops 的 HTTP 接口，授权结果不缓存。每个环境一份 agent 凭证（用户名 `agent:<环境 id>`），只能订阅自己的 `cmd`、发布自己的 `presence / state / log / result`。
+- 环境必须先登记才能连接，不再「上线即出现」。凭证可以重新签发和吊销。
+- **和计划不同**：没有做「一次性注册 token 换长期凭证」这一步，登记时直接签发长期凭证（只显示一次）。少一次交换，helm 模式的 agent 也不需要持久化换来的凭证。
+- **吊销的限制**：对新连接立即生效；已经连着的 agent 不会被主动踢下线（需要调 EMQX 的管理 API，没做），cyclops 侧会立刻停止向它下发指令。
+- 部署 API 支持按应用签发的 token（只能发布、部署、操作这一个应用）；全局 `CI_RUNNER_API_TOKEN` 保留，用于登记环境、签发 token。
+- agent 拒绝部署到受保护的 namespace（系统 namespace 和它自己所在的）。**没有收紧 RBAC**，helm agent 仍是 `cluster-admin`。
+- 审计：部署、服务操作、变量、凭证、token 的变更写入 `ConfigAuditLog`。
+- cyclops chart：自带的 EMQX 改为 HTTP 认证，新增可选的 ingress（web 和 MQTT over WebSocket）。**WSS / TLS 没有在本机验证**，本机验证的是明文 WebSocket。
+- 顺带修复：MQTT 首次连接失败时发出的订阅会丢（自举出来的实例里 web 比 EMQX 的认证回调先启动时必现）。
+
+### M1 接入 CI（已写完，**没有在 CI 上跑过**）
+
+- `apps/agent`、`apps/cli` 加入 `docker-bake.hcl`、release-please 配置、`ci.yml` / `release.yml` 的镜像构建和指纹脚本（照 mqtt-producer 的接法）。本地 `docker buildx bake --print agent cli` 正常，两个镜像本地能构建和运行。
+- 发版时把 agent 的 chart 和 cyclops 的 chart 推到 `oci://harbor.36node.com/cyclops/charts`（`release.yml` 的 Publish helm charts）。
+- agent / CLI 镜像基于官方 `node:22-alpine`，helm / kubectl / docker CLI 从官方工具镜像复制；CI 需要能拉 Docker Hub。
+- `just services-up` 现在也启动 EMQX 和 registry，`just local-up` 已删除，验收脚本和它用同一个 compose 项目。
+- 新增 [agent 安装手册](../runbooks/agent.md)，README 加了本地验证的步骤。
+- **没做**：`.env.example`（本会话没有权限读写，需要补 `MQTT_USERNAME`、`MQTT_PASSWORD`、`MQTT_AUTH_HOOK_TOKEN`、`CYCLOPS_DEPLOY_ENABLED`）；cyclops chart 的资源限制和 EMQX 多节点配置；推分支后的 release-please dry-run。
+
