@@ -94,11 +94,88 @@ export const statusCommandSchema = z.object({
   target: targetSchema,
 });
 
+/** 工作负载名（Deployment / StatefulSet / CronJob / compose service）或实例名（Pod / 容器） */
+const resourceNameSchema = z
+  .string()
+  .regex(/^[A-Za-z0-9]([A-Za-z0-9._-]{0,251}[A-Za-z0-9])?$/, "名称不合法");
+
+/**
+ * 读取日志。service 和 instance 二选一：service 取该工作负载下所有实例的日志。
+ * followSeconds > 0 时持续回传这么多秒后结束；要继续看由调用方再发一条（带 sinceTime）。
+ */
+export const logsCommandSchema = z.object({
+  ...commandBase,
+  action: z.literal("logs"),
+  target: targetSchema,
+  service: resourceNameSchema.optional(),
+  instance: resourceNameSchema.optional(),
+  tail: z.number().int().min(1).max(5000).default(200),
+  sinceTime: z.iso.datetime().optional(),
+  followSeconds: z.number().int().min(0).max(120).default(0),
+});
+
+export const describeCommandSchema = z.object({
+  ...commandBase,
+  action: z.literal("describe"),
+  target: targetSchema,
+  instance: resourceNameSchema,
+});
+
+export const restartCommandSchema = z.object({
+  ...commandBase,
+  action: z.literal("restart"),
+  target: targetSchema,
+  service: resourceNameSchema,
+});
+
+/** 调整副本数。0 即停止；compose 只支持 0（stop）和 1（start） */
+export const scaleCommandSchema = z.object({
+  ...commandBase,
+  action: z.literal("scale"),
+  target: targetSchema,
+  service: resourceNameSchema,
+  replicas: z.number().int().min(0).max(100),
+});
+
+/** 暂停 / 恢复 CronJob */
+export const suspendCommandSchema = z.object({
+  ...commandBase,
+  action: z.literal("suspend"),
+  target: targetSchema,
+  service: resourceNameSchema,
+  suspended: z.boolean(),
+});
+
 export const commandSchema = z.discriminatedUnion("action", [
   deployCommandSchema,
   uninstallCommandSchema,
   statusCommandSchema,
+  logsCommandSchema,
+  describeCommandSchema,
+  restartCommandSchema,
+  scaleCommandSchema,
+  suspendCommandSchema,
 ]);
+export const ACTIONS = [
+  "deploy",
+  "uninstall",
+  "status",
+  "logs",
+  "describe",
+  "restart",
+  "scale",
+  "suspend",
+] as const;
+export type Action = (typeof ACTIONS)[number];
+/** 会改变目标的指令：agent 对它们去重，执行后立刻上报状态 */
+export const MUTATING_ACTIONS: readonly Action[] = [
+  "deploy",
+  "uninstall",
+  "restart",
+  "scale",
+  "suspend",
+];
+export type LogsCommand = z.infer<typeof logsCommandSchema>;
 export type Command = z.infer<typeof commandSchema>;
 export type DeployCommand = z.infer<typeof deployCommandSchema>;
 export type HelmDeployTarget = z.infer<typeof helmDeploySchema>;
@@ -114,12 +191,28 @@ export const logEventSchema = z.object({
 });
 export type LogEvent = z.infer<typeof logEventSchema>;
 
-/** 目标里一个工作负载（deployment / statefulset / compose service）的就绪情况 */
+/** 工作负载的一个实例：Pod（helm）或容器（compose） */
+export const instanceSchema = z.object({
+  name: z.string(),
+  /** Running / Pending / CrashLoopBackOff / exited …… 给人看的状态 */
+  status: z.string(),
+  ready: z.boolean(),
+  restarts: z.number().int().default(0),
+  image: z.string().optional(),
+  startedAt: z.string().optional(),
+});
+export type Instance = z.infer<typeof instanceSchema>;
+
+/** 目标里一个工作负载（Deployment / StatefulSet / DaemonSet / CronJob / compose Service）的情况 */
 export const workloadSchema = z.object({
   name: z.string(),
   kind: z.string(),
   ready: z.number().int(),
   desired: z.number().int(),
+  instances: z.array(instanceSchema).default([]),
+  /** CronJob 专有 */
+  schedule: z.string().optional(),
+  suspended: z.boolean().optional(),
 });
 export type Workload = z.infer<typeof workloadSchema>;
 
@@ -152,8 +245,10 @@ export type StateEvent = z.infer<typeof stateEventSchema>;
 export const resultSchema = z.object({
   protocol: z.number().int(),
   requestId: z.string(),
-  action: z.enum(["deploy", "uninstall", "status"]),
+  action: z.enum(ACTIONS),
   status: z.enum(["succeeded", "failed"]),
+  /** describe 的输出 */
+  output: z.string().optional(),
   /** failed 时的原因；rejected 表示指令没有被执行（过期、不支持、校验失败） */
   error: z.string().optional(),
   rejected: z.boolean().optional(),
@@ -166,6 +261,8 @@ export function isReady(snapshot: Snapshot): boolean {
   return (
     snapshot.installed &&
     snapshot.workloads.length > 0 &&
-    snapshot.workloads.every((w) => w.ready >= w.desired)
+    snapshot.workloads.every(
+      (w) => w.kind === "CronJob" || w.ready >= w.desired
+    )
   );
 }

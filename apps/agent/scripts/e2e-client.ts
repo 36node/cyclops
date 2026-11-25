@@ -2,7 +2,8 @@
  * e2e 用的最小 cyclops 侧客户端：直接通过 MQTT 和 agent 交互，不经过 cyclops-web。
  *
  *   tsx scripts/e2e-client.ts presence <envId> <online|offline> [timeoutSeconds]
- *   tsx scripts/e2e-client.ts send <envId> <deploy|uninstall|status> <target.json>
+ *   tsx scripts/e2e-client.ts send <envId> <action> <target.json | command.json>
+ *     command.json 形如 { "target": {...}, "service": "web" }，用于 logs / restart 等带参数的指令
  */
 import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
@@ -70,13 +71,18 @@ async function send(action: string, targetFile: string) {
     console.error(`  | ${(JSON.parse(message.payload) as LogEvent).line}`);
   });
 
+  const body = JSON.parse(readFileSync(targetFile, "utf8")) as Record<
+    string,
+    unknown
+  >;
   const command = {
     protocol: PROTOCOL_VERSION,
     requestId,
     issuedAt: new Date().toISOString(),
     expiresAt: new Date(Date.now() + 120_000).toISOString(),
     action,
-    target: JSON.parse(readFileSync(targetFile, "utf8")),
+    // 文件可以只是目标，也可以是 { target, ...指令的其他字段 }
+    ...("target" in body ? body : { target: body }),
   } as Command;
   await connection.publish(topics.cmd(env), JSON.stringify(command), {
     expirySeconds: 120,

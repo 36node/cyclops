@@ -2,16 +2,35 @@ import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import type { Snapshot, Workload } from "@repo/agent-protocol";
+import type {
+  HelmDeployTarget,
+  Instance,
+  Snapshot,
+  Target,
+  Workload,
+} from "@repo/agent-protocol";
 import { parseAllDocuments } from "yaml";
 
 import { run, runOrThrow } from "../exec";
-import type { Executor } from "./types";
+import {
+  type Executor,
+  type LogsOptions,
+  NotInTargetError,
+  UnsupportedError,
+} from "./types";
 
 /** cyclops 部署的 release 都带这个标签，agent 据此发现自己管理的目标（不需要本地状态） */
 const MANAGED_LABEL = "cyclops.36node.com/managed=true";
 
-const WORKLOAD_KINDS = new Set(["Deployment", "StatefulSet", "DaemonSet"]);
+const WORKLOAD_KINDS = new Set([
+  "Deployment",
+  "StatefulSet",
+  "DaemonSet",
+  "CronJob",
+]);
+const SCALABLE_KINDS = new Set(["Deployment", "StatefulSet"]);
+const RESTARTABLE_KINDS = new Set(["Deployment", "StatefulSet", "DaemonSet"]);
+const MAX_DESCRIBE_CHARS = 200_000;
 
 type HelmExecutorOptions = {
   /** 不在集群内运行时使用的 kube context；集群内留空，用 ServiceAccount */
@@ -19,10 +38,17 @@ type HelmExecutorOptions = {
   plainHttp: boolean;
 };
 
+type HelmTarget = Extract<Target, { type: "helm" }>;
+
 type KubeWorkload = {
   kind: string;
   metadata: { name: string };
-  spec?: { replicas?: number };
+  spec?: {
+    replicas?: number;
+    schedule?: string;
+    suspend?: boolean;
+    selector?: { matchLabels?: Record<string, string> };
+  };
   status?: {
     readyReplicas?: number;
     numberReady?: number;
@@ -30,21 +56,108 @@ type KubeWorkload = {
   };
 };
 
-function toWorkload(item: KubeWorkload): Workload {
+type KubeContainerStatus = {
+  ready?: boolean;
+  restartCount?: number;
+  state?: {
+    waiting?: { reason?: string };
+    terminated?: { reason?: string };
+  };
+};
+
+type KubePod = {
+  metadata: {
+    name: string;
+    labels?: Record<string, string>;
+    deletionTimestamp?: string;
+  };
+  spec?: { containers?: { image?: string }[] };
+  status?: {
+    phase?: string;
+    startTime?: string;
+    containerStatuses?: KubeContainerStatus[];
+  };
+};
+
+function podStatus(pod: KubePod): string {
+  if (pod.metadata.deletionTimestamp) {
+    return "Terminating";
+  }
+  for (const container of pod.status?.containerStatuses ?? []) {
+    const reason =
+      container.state?.waiting?.reason ?? container.state?.terminated?.reason;
+    if (reason && reason !== "Completed") {
+      return reason;
+    }
+  }
+  return pod.status?.phase ?? "Unknown";
+}
+
+function toInstance(pod: KubePod): Instance {
+  const statuses = pod.status?.containerStatuses ?? [];
+  return {
+    name: pod.metadata.name,
+    status: podStatus(pod),
+    ready:
+      pod.status?.phase === "Running" &&
+      statuses.length > 0 &&
+      statuses.every((container) => container.ready),
+    restarts: statuses.reduce(
+      (sum, container) => sum + (container.restartCount ?? 0),
+      0
+    ),
+    image: pod.spec?.containers?.[0]?.image,
+    startedAt: pod.status?.startTime,
+  };
+}
+
+/** Pod 是否属于这个工作负载：按 selector 匹配；CronJob 按它创建的 Job 名前缀匹配 */
+function belongsTo(pod: KubePod, workload: KubeWorkload): boolean {
+  const labels = pod.metadata.labels ?? {};
+  if (workload.kind === "CronJob") {
+    const job = labels["batch.kubernetes.io/job-name"] ?? labels["job-name"];
+    return job?.startsWith(`${workload.metadata.name}-`) ?? false;
+  }
+  const selector = workload.spec?.selector?.matchLabels;
+  if (!selector || Object.keys(selector).length === 0) {
+    return false;
+  }
+  return Object.entries(selector).every(
+    ([key, value]) => labels[key] === value
+  );
+}
+
+function toWorkload(item: KubeWorkload, pods: KubePod[]): Workload {
+  const instances = pods.filter((pod) => belongsTo(pod, item)).map(toInstance);
+  const base = { name: item.metadata.name, kind: item.kind, instances };
+
+  if (item.kind === "CronJob") {
+    return {
+      ...base,
+      ready: 0,
+      desired: 0,
+      schedule: item.spec?.schedule,
+      suspended: item.spec?.suspend ?? false,
+    };
+  }
   if (item.kind === "DaemonSet") {
     return {
-      name: item.metadata.name,
-      kind: item.kind,
+      ...base,
       ready: item.status?.numberReady ?? 0,
       desired: item.status?.desiredNumberScheduled ?? 0,
     };
   }
   return {
-    name: item.metadata.name,
-    kind: item.kind,
+    ...base,
     ready: item.status?.readyReplicas ?? 0,
     desired: item.spec?.replicas ?? 1,
   };
+}
+
+function assertHelm(target: Target): asserts target is HelmTarget {
+  if (target.type !== "helm") {
+    throw new UnsupportedError("helm 执行器只能处理 helm 目标");
+  }
 }
 
 export function createHelmExecutor(options: HelmExecutorOptions): Executor {
@@ -54,19 +167,22 @@ export function createHelmExecutor(options: HelmExecutorOptions): Executor {
   const kubectlContext = options.kubeContext
     ? ["--context", options.kubeContext]
     : [];
+  const kubectl = (namespace: string, args: string[]) => [
+    ...kubectlContext,
+    ...args,
+    "-n",
+    namespace,
+  ];
 
-  /** release 渲染出的工作负载（kind/name），从 helm manifest 解析 */
-  async function listManifestWorkloads(
-    release: string,
-    namespace: string
-  ): Promise<string[]> {
+  /** release 渲染出的工作负载引用（kind/name），从 helm manifest 解析 */
+  async function manifestRefs(target: HelmTarget): Promise<string[]> {
     const { stdout } = await runOrThrow("helm", [
       ...helmContext,
       "get",
       "manifest",
-      release,
+      target.release,
       "-n",
-      namespace,
+      target.namespace,
     ]);
     const refs: string[] = [];
     for (const doc of parseAllDocuments(stdout)) {
@@ -85,50 +201,121 @@ export function createHelmExecutor(options: HelmExecutorOptions): Executor {
     return refs;
   }
 
+  /** 目标当前的工作负载和它们的 Pod，都限定在 release 的 manifest 范围内 */
+  async function loadWorkloads(
+    target: HelmTarget
+  ): Promise<{ items: KubeWorkload[]; pods: KubePod[] }> {
+    const refs = await manifestRefs(target);
+    if (refs.length === 0) {
+      return { items: [], pods: [] };
+    }
+    const [workloads, pods] = await Promise.all([
+      runOrThrow(
+        "kubectl",
+        kubectl(target.namespace, ["get", ...refs, "-o", "json"])
+      ),
+      runOrThrow(
+        "kubectl",
+        kubectl(target.namespace, ["get", "pods", "-o", "json"])
+      ),
+    ]);
+    const parsed = JSON.parse(workloads.stdout) as
+      | KubeWorkload
+      | { items: KubeWorkload[] };
+    return {
+      items: "items" in parsed ? parsed.items : [parsed],
+      pods: (JSON.parse(pods.stdout) as { items: KubePod[] }).items,
+    };
+  }
+
+  async function findWorkload(
+    target: HelmTarget,
+    service: string
+  ): Promise<{ workload: KubeWorkload; pods: KubePod[] }> {
+    const { items, pods } = await loadWorkloads(target);
+    const workload = items.find((item) => item.metadata.name === service);
+    if (!workload) {
+      throw new NotInTargetError("服务", service);
+    }
+    return { workload, pods: pods.filter((pod) => belongsTo(pod, workload)) };
+  }
+
+  async function assertInstance(target: HelmTarget, instance: string) {
+    const { items, pods } = await loadWorkloads(target);
+    const owned = pods.some(
+      (pod) =>
+        pod.metadata.name === instance &&
+        items.some((item) => belongsTo(pod, item))
+    );
+    if (!owned) {
+      throw new NotInTargetError("实例", instance);
+    }
+  }
+
+  function logArgs(logOptions: LogsOptions): string[] {
+    const args = [
+      "--all-containers",
+      "--timestamps",
+      `--tail=${logOptions.tail}`,
+    ];
+    if (logOptions.sinceTime) {
+      args.push(`--since-time=${logOptions.sinceTime}`);
+    }
+    if (logOptions.followSeconds > 0) {
+      args.push("--follow");
+    }
+    return args;
+  }
+
+  async function installChart(
+    target: HelmDeployTarget,
+    log: (line: string) => void
+  ) {
+    const dir = await mkdtemp(join(tmpdir(), "cyclops-helm-"));
+    try {
+      const valuesFile = join(dir, "values.json");
+      await writeFile(valuesFile, JSON.stringify(target.values));
+
+      const args = [
+        ...helmContext,
+        "upgrade",
+        "--install",
+        target.release,
+        target.chart.ref,
+        "--version",
+        target.chart.version,
+        "-n",
+        target.namespace,
+        "--create-namespace",
+        "--labels",
+        MANAGED_LABEL,
+        "-f",
+        valuesFile,
+      ];
+      if (options.plainHttp) {
+        args.push("--plain-http");
+      }
+      log(
+        `helm upgrade --install ${target.release} ${target.chart.ref}@${target.chart.version} -n ${target.namespace}`
+      );
+      await runOrThrow("helm", args, { onLine: log });
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  }
+
   return {
     type: "helm",
 
     async deploy(target, log) {
       if (target.type !== "helm") {
-        throw new Error("helm 执行器只能部署 helm 目标");
+        throw new UnsupportedError("helm 执行器只能部署 helm 目标");
       }
-      const dir = await mkdtemp(join(tmpdir(), "cyclops-helm-"));
-      try {
-        const valuesFile = join(dir, "values.json");
-        await writeFile(valuesFile, JSON.stringify(target.values));
-
-        const args = [
-          ...helmContext,
-          "upgrade",
-          "--install",
-          target.release,
-          target.chart.ref,
-          "--version",
-          target.chart.version,
-          "-n",
-          target.namespace,
-          "--create-namespace",
-          "--labels",
-          MANAGED_LABEL,
-          "-f",
-          valuesFile,
-        ];
-        if (options.plainHttp) {
-          args.push("--plain-http");
-        }
-        log(
-          `helm upgrade --install ${target.release} ${target.chart.ref}@${target.chart.version} -n ${target.namespace}`
-        );
-        await runOrThrow("helm", args, { onLine: log });
-      } finally {
-        await rm(dir, { recursive: true, force: true });
-      }
+      await installChart(target, log);
     },
 
     async uninstall(target, log) {
-      if (target.type !== "helm") {
-        throw new Error("helm 执行器只能卸载 helm 目标");
-      }
+      assertHelm(target);
       log(`helm uninstall ${target.release} -n ${target.namespace}`);
       await runOrThrow(
         "helm",
@@ -167,9 +354,7 @@ export function createHelmExecutor(options: HelmExecutorOptions): Executor {
     },
 
     async status(target): Promise<Snapshot> {
-      if (target.type !== "helm") {
-        throw new Error("helm 执行器只能查询 helm 目标");
-      }
+      assertHelm(target);
       const status = await run("helm", [
         ...helmContext,
         "status",
@@ -188,29 +373,128 @@ export function createHelmExecutor(options: HelmExecutorOptions): Executor {
       const revision = (JSON.parse(status.stdout) as { version?: number })
         .version;
 
-      const refs = await listManifestWorkloads(
-        target.release,
-        target.namespace
-      );
-      if (refs.length === 0) {
-        return { installed: true, revision, workloads: [] };
+      const { items, pods } = await loadWorkloads(target);
+      return {
+        installed: true,
+        revision,
+        workloads: items.map((item) => toWorkload(item, pods)),
+      };
+    },
+
+    async logs(target, logOptions, onLine) {
+      assertHelm(target);
+      const runOptions = {
+        onLine,
+        discardOutput: true,
+        stopAfterMs:
+          logOptions.followSeconds > 0
+            ? logOptions.followSeconds * 1000
+            : undefined,
+      };
+
+      if (logOptions.instance) {
+        await assertInstance(target, logOptions.instance);
+        await runOrThrow(
+          "kubectl",
+          kubectl(target.namespace, [
+            "logs",
+            logOptions.instance,
+            ...logArgs(logOptions),
+          ]),
+          runOptions
+        );
+        return;
       }
 
-      const { stdout } = await runOrThrow("kubectl", [
-        ...kubectlContext,
-        "get",
-        ...refs,
-        "-n",
-        target.namespace,
-        "-o",
-        "json",
-      ]);
-      const parsed = JSON.parse(stdout) as
-        | KubeWorkload
-        | { items: KubeWorkload[] };
-      const items = "items" in parsed ? parsed.items : [parsed];
+      // 整个服务（或整个应用）的日志：逐个 Pod 取，行首带上 Pod 名
+      const { items, pods } = await loadWorkloads(target);
+      const workloads = logOptions.service
+        ? items.filter((item) => item.metadata.name === logOptions.service)
+        : items;
+      if (logOptions.service && workloads.length === 0) {
+        throw new NotInTargetError("服务", logOptions.service);
+      }
+      const names = pods
+        .filter((pod) => workloads.some((item) => belongsTo(pod, item)))
+        .map((pod) => pod.metadata.name);
 
-      return { installed: true, revision, workloads: items.map(toWorkload) };
+      await Promise.all(
+        names.map((name) =>
+          runOrThrow(
+            "kubectl",
+            kubectl(target.namespace, ["logs", name, ...logArgs(logOptions)]),
+            { ...runOptions, onLine: (line) => onLine(`[${name}] ${line}`) }
+          ).catch((error: unknown) => {
+            onLine(
+              `[${name}] 读取日志失败: ${error instanceof Error ? error.message : String(error)}`
+            );
+          })
+        )
+      );
+    },
+
+    async describe(target, instance) {
+      assertHelm(target);
+      await assertInstance(target, instance);
+      const { stdout } = await runOrThrow(
+        "kubectl",
+        kubectl(target.namespace, ["describe", "pod", instance])
+      );
+      return stdout.slice(0, MAX_DESCRIBE_CHARS);
+    },
+
+    async restart(target, service, log) {
+      assertHelm(target);
+      const { workload } = await findWorkload(target, service);
+      if (!RESTARTABLE_KINDS.has(workload.kind)) {
+        throw new UnsupportedError(`${workload.kind} 不支持重启`);
+      }
+      await runOrThrow(
+        "kubectl",
+        kubectl(target.namespace, [
+          "rollout",
+          "restart",
+          `${workload.kind.toLowerCase()}/${service}`,
+        ]),
+        { onLine: log }
+      );
+    },
+
+    async scale(target, service, replicas, log) {
+      assertHelm(target);
+      const { workload } = await findWorkload(target, service);
+      if (!SCALABLE_KINDS.has(workload.kind)) {
+        throw new UnsupportedError(`${workload.kind} 不支持调整副本数`);
+      }
+      await runOrThrow(
+        "kubectl",
+        kubectl(target.namespace, [
+          "scale",
+          `${workload.kind.toLowerCase()}/${service}`,
+          `--replicas=${replicas}`,
+        ]),
+        { onLine: log }
+      );
+    },
+
+    async suspend(target, service, suspended, log) {
+      assertHelm(target);
+      const { workload } = await findWorkload(target, service);
+      if (workload.kind !== "CronJob") {
+        throw new UnsupportedError("只有 CronJob 可以暂停 / 恢复");
+      }
+      await runOrThrow(
+        "kubectl",
+        kubectl(target.namespace, [
+          "patch",
+          "cronjob",
+          service,
+          "--type=merge",
+          "-p",
+          JSON.stringify({ spec: { suspend: suspended } }),
+        ]),
+        { onLine: log }
+      );
     },
   };
 }

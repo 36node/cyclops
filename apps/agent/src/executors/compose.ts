@@ -1,17 +1,50 @@
 import { mkdir, readdir, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
-import type { Snapshot, Workload } from "@repo/agent-protocol";
+import type { Snapshot, Target, Workload } from "@repo/agent-protocol";
 
 import { run, runOrThrow } from "../exec";
-import type { Executor } from "./types";
+import {
+  type Executor,
+  type LogsOptions,
+  NotInTargetError,
+  UnsupportedError,
+} from "./types";
 
 type ComposeExecutorOptions = {
   /** 项目文件目录。agent 在容器里运行时，宿主上必须是同一路径（bind mount 由宿主 daemon 解析） */
   workdir: string;
 };
 
-type ComposeContainer = { Service: string; State: string; Health?: string };
+type ComposeTarget = Extract<Target, { type: "compose" }>;
+
+type ComposeContainer = {
+  Name: string;
+  Service: string;
+  State: string;
+  Health?: string;
+  Image?: string;
+  Status?: string;
+};
+
+type DockerInspect = {
+  Name?: string;
+  RestartCount?: number;
+  Config?: { Image?: string; Labels?: Record<string, string> };
+  State?: {
+    Status?: string;
+    StartedAt?: string;
+    FinishedAt?: string;
+    ExitCode?: number;
+    Error?: string;
+    Health?: {
+      Status?: string;
+      Log?: { ExitCode?: number; Output?: string }[];
+    };
+  };
+  Mounts?: { Type?: string; Source?: string; Destination?: string }[];
+  NetworkSettings?: { Ports?: Record<string, unknown> };
+};
 
 function formatEnvFile(env: Record<string, string>): string {
   return Object.entries(env)
@@ -38,18 +71,112 @@ function isContainerReady(container: ComposeContainer): boolean {
   );
 }
 
+function assertCompose(target: Target): asserts target is ComposeTarget {
+  if (target.type !== "compose") {
+    throw new UnsupportedError("compose 执行器只能处理 compose 目标");
+  }
+}
+
+const LEADING_SLASH = /^\//;
+
+function healthLines(health: NonNullable<DockerInspect["State"]>["Health"]) {
+  if (!health) {
+    return [];
+  }
+  const lines = [`Health:    ${health.Status ?? ""}`];
+  const last = health.Log?.at(-1);
+  if (last?.Output) {
+    lines.push(`  last check (exit ${last.ExitCode}): ${last.Output.trim()}`);
+  }
+  return lines;
+}
+
+function exitLines(state: DockerInspect["State"]) {
+  const lines: string[] = [];
+  if (state?.Status !== "running") {
+    lines.push(
+      `Finished:  ${state?.FinishedAt ?? ""}`,
+      `ExitCode:  ${state?.ExitCode ?? ""}`
+    );
+  }
+  if (state?.Error) {
+    lines.push(`Error:     ${state.Error}`);
+  }
+  return lines;
+}
+
+/** 给人看的容器摘要。不输出环境变量：里面可能有密钥 */
+function summarize(info: DockerInspect): string {
+  const ports = Object.keys(info.NetworkSettings?.Ports ?? {});
+  return [
+    `Name:      ${info.Name?.replace(LEADING_SLASH, "") ?? ""}`,
+    `Image:     ${info.Config?.Image ?? ""}`,
+    `Status:    ${info.State?.Status ?? ""}`,
+    `Started:   ${info.State?.StartedAt ?? ""}`,
+    `Restarts:  ${info.RestartCount ?? 0}`,
+    ...exitLines(info.State),
+    ...healthLines(info.State?.Health),
+    ...(ports.length > 0 ? [`Ports:     ${ports.join(", ")}`] : []),
+    ...(info.Mounts ?? []).map(
+      (mount) =>
+        `Mount:     ${mount.Source ?? ""} → ${mount.Destination ?? ""} (${mount.Type ?? ""})`
+    ),
+  ].join("\n");
+}
+
 export function createComposeExecutor(
   options: ComposeExecutorOptions
 ): Executor {
   const projectDir = (project: string) =>
     join(options.workdir, "projects", project);
 
+  async function ps(target: ComposeTarget): Promise<ComposeContainer[]> {
+    const result = await run("docker", [
+      "compose",
+      "-p",
+      target.project,
+      "ps",
+      "--all",
+      "--format",
+      "json",
+    ]);
+    if (result.code !== 0) {
+      throw new Error(`docker compose ps 失败: ${result.stderr.trim()}`);
+    }
+    return parsePs(result.stdout);
+  }
+
+  async function assertService(target: ComposeTarget, service: string) {
+    const containers = await ps(target);
+    if (!containers.some((container) => container.Service === service)) {
+      throw new NotInTargetError("服务", service);
+    }
+  }
+
+  async function assertInstance(target: ComposeTarget, instance: string) {
+    const containers = await ps(target);
+    if (!containers.some((container) => container.Name === instance)) {
+      throw new NotInTargetError("实例", instance);
+    }
+  }
+
+  function logArgs(logOptions: LogsOptions): string[] {
+    const args = ["--timestamps", "--tail", String(logOptions.tail)];
+    if (logOptions.sinceTime) {
+      args.push("--since", logOptions.sinceTime);
+    }
+    if (logOptions.followSeconds > 0) {
+      args.push("--follow");
+    }
+    return args;
+  }
+
   return {
     type: "compose",
 
     async deploy(target, log) {
       if (target.type !== "compose") {
-        throw new Error("compose 执行器只能部署 compose 目标");
+        throw new UnsupportedError("compose 执行器只能部署 compose 目标");
       }
       const dir = projectDir(target.project);
       await mkdir(dir, { recursive: true });
@@ -80,9 +207,7 @@ export function createComposeExecutor(
     },
 
     async uninstall(target, log) {
-      if (target.type !== "compose") {
-        throw new Error("compose 执行器只能卸载 compose 目标");
-      }
+      assertCompose(target);
       log(`docker compose -p ${target.project} down`);
       await runOrThrow(
         "docker",
@@ -103,39 +228,118 @@ export function createComposeExecutor(
     },
 
     async status(target): Promise<Snapshot> {
-      if (target.type !== "compose") {
-        throw new Error("compose 执行器只能查询 compose 目标");
-      }
-      const ps = await run("docker", [
-        "compose",
-        "-p",
-        target.project,
-        "ps",
-        "--all",
-        "--format",
-        "json",
-      ]);
-      if (ps.code !== 0) {
-        throw new Error(`docker compose ps 失败: ${ps.stderr.trim()}`);
-      }
-
+      assertCompose(target);
       const byService = new Map<string, Workload>();
-      for (const container of parsePs(ps.stdout)) {
+      for (const container of await ps(target)) {
         const workload = byService.get(container.Service) ?? {
           name: container.Service,
           kind: "Service",
           ready: 0,
           desired: 0,
+          instances: [],
         };
+        const ready = isContainerReady(container);
         workload.desired += 1;
-        if (isContainerReady(container)) {
+        if (ready) {
           workload.ready += 1;
         }
+        workload.instances.push({
+          name: container.Name,
+          status: container.Health
+            ? `${container.State} (${container.Health})`
+            : container.State,
+          ready,
+          restarts: 0,
+          image: container.Image,
+          startedAt: container.Status,
+        });
         byService.set(container.Service, workload);
       }
 
       const workloads = [...byService.values()];
       return { installed: workloads.length > 0, workloads };
+    },
+
+    async logs(target, logOptions, onLine) {
+      assertCompose(target);
+      const runOptions = {
+        onLine,
+        discardOutput: true,
+        stopAfterMs:
+          logOptions.followSeconds > 0
+            ? logOptions.followSeconds * 1000
+            : undefined,
+      };
+
+      if (logOptions.instance) {
+        await assertInstance(target, logOptions.instance);
+        await runOrThrow(
+          "docker",
+          ["logs", ...logArgs(logOptions), logOptions.instance],
+          runOptions
+        );
+        return;
+      }
+
+      if (logOptions.service) {
+        await assertService(target, logOptions.service);
+      }
+      await runOrThrow(
+        "docker",
+        [
+          "compose",
+          "-p",
+          target.project,
+          "logs",
+          "--no-color",
+          ...logArgs(logOptions),
+          ...(logOptions.service ? [logOptions.service] : []),
+        ],
+        runOptions
+      );
+    },
+
+    async describe(target, instance) {
+      assertCompose(target);
+      await assertInstance(target, instance);
+      const { stdout } = await runOrThrow("docker", ["inspect", instance]);
+      const [info] = JSON.parse(stdout) as DockerInspect[];
+      return info ? summarize(info) : "";
+    },
+
+    async restart(target, service, log) {
+      assertCompose(target);
+      await assertService(target, service);
+      await runOrThrow(
+        "docker",
+        ["compose", "-p", target.project, "restart", service],
+        { onLine: log }
+      );
+    },
+
+    async scale(target, service, replicas, log) {
+      assertCompose(target);
+      await assertService(target, service);
+      if (replicas > 1) {
+        throw new UnsupportedError("compose 服务只支持停止（0）和启动（1）");
+      }
+      await runOrThrow(
+        "docker",
+        [
+          "compose",
+          "-p",
+          target.project,
+          replicas === 0 ? "stop" : "start",
+          service,
+        ],
+        { onLine: log }
+      );
+    },
+
+    suspend() {
+      return Promise.reject(
+        new UnsupportedError("compose 应用没有 CronJob，不支持暂停 / 恢复")
+      );
     },
   };
 }
