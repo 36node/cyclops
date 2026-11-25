@@ -5,7 +5,9 @@ import {
   PROTOCOL_VERSION,
   type Result,
   type Snapshot,
+  type StateEvent,
   type Target,
+  targetKey,
 } from "@repo/agent-protocol";
 import {
   type Deployment,
@@ -37,12 +39,15 @@ import type {
   DeploymentDetail,
   DeploymentStatusValue,
   DeploymentSummary,
+  DeploymentTarget,
 } from "./types";
 
 /** 指令的有效期：agent 在这之后收到就不再执行 */
 const COMMAND_TTL_MS = 5 * 60_000;
 /** 指令过期后再等这么久还没有结果，就把部署记为超时 */
 const RESULT_GRACE_MS = 10 * 60_000;
+/** agent 状态没变化时每 30 秒重发一次；超过这个时间没收到就不再当作当前状态 */
+const STATE_STALE_MS = 90_000;
 
 const STATUS_VALUES: Record<DeploymentStatus, DeploymentStatusValue> = {
   [DeploymentStatus.PENDING]: "pending",
@@ -242,21 +247,76 @@ export async function listDeployments(
   return deployments.map(toSummary);
 }
 
-/** 每个「应用 × 环境 × profile」最近一次操作，用来展示当前部署情况 */
+/**
+ * 每个「应用 × 环境 × profile」最近一次操作，加上 agent 上报的当前状态。
+ * 状态来自 TargetState 表（agent 主动推送），这里不向 agent 发请求。
+ */
 export async function listDeploymentTargets(
   filter: { environmentId?: string } = {}
-): Promise<DeploymentSummary[]> {
+): Promise<DeploymentTarget[]> {
   await expireStaleDeployments();
-  const deployments = await db.deployment.findMany({
-    where: filter,
-    include: { release: true },
-    orderBy: { createdAt: "desc" },
-    distinct: ["appId", "environmentId", "profile"],
+  const [deployments, states, environments] = await Promise.all([
+    db.deployment.findMany({
+      where: filter,
+      include: { release: true },
+      orderBy: { createdAt: "desc" },
+      distinct: ["appId", "environmentId", "profile"],
+    }),
+    db.targetState.findMany({ where: filter }),
+    db.environment.findMany(),
+  ]);
+
+  const online = new Set(
+    environments
+      .filter(isEnvironmentOnline)
+      .map((environment) => environment.id)
+  );
+  const stateByKey = new Map(
+    states.map((state) => [`${state.environmentId}/${state.key}`, state])
+  );
+  const freshAfter = Date.now() - STATE_STALE_MS;
+
+  return deployments.map((deployment) => {
+    const summary = toSummary(deployment);
+    const state = stateByKey.get(
+      `${summary.environmentId}/${targetKey(summary.target)}`
+    );
+    const usable =
+      state &&
+      online.has(summary.environmentId) &&
+      state.reportedAt.getTime() > freshAfter;
+    return {
+      ...summary,
+      live: usable ? (state.snapshot as Snapshot) : null,
+      liveAt: usable ? state.reportedAt.toISOString() : null,
+    };
   });
-  return deployments.map(toSummary);
 }
 
 // ─── agent 回传 ─────────────────────────────────────────────────────────────
+
+/** 记录 agent 主动上报的目标状态。时间用 cyclops 收到的时间，不依赖 agent 的时钟。 */
+export async function recordTargetState(event: StateEvent): Promise<void> {
+  const data = {
+    target: event.target as Prisma.InputJsonValue,
+    snapshot: event.snapshot as Prisma.InputJsonValue,
+    reportedAt: new Date(),
+  };
+  await db.targetState.upsert({
+    where: {
+      environmentId_key: {
+        environmentId: event.envId,
+        key: targetKey(event.target),
+      },
+    },
+    create: {
+      environmentId: event.envId,
+      key: targetKey(event.target),
+      ...data,
+    },
+    update: data,
+  });
+}
 
 /** 记录执行输出。按 (deploymentId, seq) 幂等，重复投递不会产生重复行。 */
 export async function recordDeploymentLog(event: LogEvent): Promise<void> {

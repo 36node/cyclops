@@ -137,19 +137,24 @@ agent 持有 `docker.sock` / 集群权限，指令里又带 compose 内容，bro
   - broker 连不上时，下发指令立刻报 `BROKER_UNAVAILABLE`（HTTP 503），只读接口不受影响；之前会一直挂住。
   - 声明式部署改为显式开启：`CYCLOPS_DEPLOY_ENABLED=true` 才显示导航里的「部署」并在启动时连 MQTT。现有部署不设这个变量，行为不变。
   - 已确认自举出来的 UAT 实例里 MQTT 监听正常启动、登录页可访问。
+- 状态改为 agent 主动上报（纠正阶段 4 的做法，与 ADR-0002 一致）：
+  - 原来应用部署页每次刷新都给 agent 发 `status` 指令，这是错的；已删除（`services/deploy/status.ts`）。
+  - agent 每 5 秒检查一次自己管理的目标，状态有变化、或距上次上报超过 30 秒时，发布到 `cyclops/env/<envId>/state/<targetKey>`（retained）；部署 / 卸载结束后立刻上报一次；目标消失时上报「未安装」并清掉 retained。
+  - agent 不保存「管理了哪些目标」：helm 模式给 release 打标签 `cyclops.36node.com/managed=true` 后用 `helm list` 发现，compose 模式看工作目录下的 project 目录。agent 重启、换 Pod 都不影响。
+  - cyclops 把上报存进 `TargetState` 表（时间用收到的时间），页面和 `GET /api/deploy/targets` 只读库；环境离线或超过 90 秒没有上报时显示为状态未知。
+  - `status` 指令保留在协议里，只有验收脚本直接查询 agent 时用。
 
 ## 已知问题和后续
 
 和 ADR-0002 的差异：
 
-- **状态是轮询的，不是 agent 推送的**：应用部署页每次刷新给每一行发一条 `status` 指令（agent 上是 3 次进程调用），并且和同一目标上的部署 / 卸载排队，卸载等待期间页面可能卡到 10 秒。ADR 的设想是 agent 定期上报快照。
 - **环境不需要注册 token**，agent 上线即出现；所有 agent 和 cyclops 共用一个 MQTT 账号，任何一个 agent 的凭证都能给其他环境发指令。上生产前必须做 EMQX 的按环境 ACL。
 - compose 应用的内容存在数据库里随指令下发，没有打成 OCI 制品。
 
 没有覆盖到的情况：
 
 - 指令没有送达 agent（如下发瞬间 agent 重启）时，这个目标会被 `DeploymentInProgressError` 锁住约 15 分钟，目前没有取消操作。
-- 环境是否在线用的是 agent 上报的时间，agent 与 cyclops 的时钟相差超过 100 秒会被显示为离线。
+- 环境是否在线用的是 agent 心跳里的时间，agent 与 cyclops 的时钟相差超过 100 秒会被显示为离线（目标状态已改用 cyclops 收到的时间，不受影响）。
 - web 重启期间的执行日志会丢（结果不会丢）。
 
 还不能离开本机使用：

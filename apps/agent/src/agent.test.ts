@@ -21,6 +21,7 @@ function setup(type: Executor["type"] = "compose") {
       return Promise.resolve();
     }),
     uninstall: vi.fn(() => Promise.resolve()),
+    list: vi.fn(() => Promise.resolve([])),
     status: vi.fn(() =>
       Promise.resolve({
         installed: true,

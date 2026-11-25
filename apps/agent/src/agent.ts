@@ -5,6 +5,7 @@ import {
   type LogEvent,
   PROTOCOL_VERSION,
   type Result,
+  targetKey,
   topics,
 } from "@repo/agent-protocol";
 
@@ -27,17 +28,13 @@ export type CommandHandlerDeps = {
   executor: Executor;
   store: ResultStore;
   publish: PublishFn;
+  /** 部署 / 卸载结束后调用，用来立刻上报一次状态 */
+  onChanged?: () => void;
   now?: () => Date;
 };
 
 function describeError(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
-}
-
-function targetKey(command: Command): string {
-  return command.target.type === "helm"
-    ? `helm/${command.target.namespace}/${command.target.release}`
-    : `compose/${command.target.project}`;
 }
 
 /**
@@ -110,6 +107,9 @@ export function createCommandHandler(deps: CommandHandlerDeps) {
       }
       const snapshot = await deps.executor.status(command.target);
       await finish(command, { status: "succeeded", snapshot });
+      if (command.action !== "status") {
+        deps.onChanged?.();
+      }
     } catch (error) {
       const message = describeError(error);
       log(`Error: ${message}`);
@@ -183,7 +183,7 @@ export function createCommandHandler(deps: CommandHandlerDeps) {
       return;
     }
 
-    const key = targetKey(command);
+    const key = targetKey(command.target);
     const run = (queues.get(key) ?? Promise.resolve()).then(() =>
       execute(command)
     );

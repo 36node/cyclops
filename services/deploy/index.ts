@@ -18,5 +18,4 @@ export { listEnvironments } from "./environment";
 export * from "./errors";
 export { ensureDeployListener } from "./listener";
 export { createRelease, listReleases } from "./release";
-export { queryTargetStatus } from "./status";
 export type * from "./types";

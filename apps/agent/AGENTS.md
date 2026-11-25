@@ -5,6 +5,7 @@ Cyclops agent：跑在目标环境里（K8s 集群内，或 docker 主机上）�
 ## 结构
 
 - `src/agent.ts`：指令处理（校验、去重、过期、类型检查、按目标串行），不依赖 MQTT 和具体执行器，有单元测试。
+- `src/reporter.ts`：主动上报各目标的工作负载状态（变化时和每 30 秒），cyclops 不轮询 agent。
 - `src/executors/`：`helm.ts`（`helm upgrade --install`）、`compose.ts`（`docker compose up -d`）。
 - `src/index.ts`：装配：读配置、连 MQTT、遗嘱消息和心跳。
 - `chart/`：helm 模式的安装包；`compose.yaml`：compose 模式的安装文件。

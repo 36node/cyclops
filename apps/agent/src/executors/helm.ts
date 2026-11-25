@@ -8,6 +8,9 @@ import { parseAllDocuments } from "yaml";
 import { run, runOrThrow } from "../exec";
 import type { Executor } from "./types";
 
+/** cyclops 部署的 release 都带这个标签，agent 据此发现自己管理的目标（不需要本地状态） */
+const MANAGED_LABEL = "cyclops.36node.com/managed=true";
+
 const WORKLOAD_KINDS = new Set(["Deployment", "StatefulSet", "DaemonSet"]);
 
 type HelmExecutorOptions = {
@@ -105,6 +108,8 @@ export function createHelmExecutor(options: HelmExecutorOptions): Executor {
           "-n",
           target.namespace,
           "--create-namespace",
+          "--labels",
+          MANAGED_LABEL,
           "-f",
           valuesFile,
         ];
@@ -138,6 +143,27 @@ export function createHelmExecutor(options: HelmExecutorOptions): Executor {
         ],
         { onLine: log }
       );
+    },
+
+    async list() {
+      const { stdout } = await runOrThrow("helm", [
+        ...helmContext,
+        "list",
+        "--all-namespaces",
+        "--selector",
+        MANAGED_LABEL,
+        "-o",
+        "json",
+      ]);
+      const releases = JSON.parse(stdout) as {
+        name: string;
+        namespace: string;
+      }[];
+      return releases.map((release) => ({
+        type: "helm" as const,
+        release: release.name,
+        namespace: release.namespace,
+      }));
     },
 
     async status(target): Promise<Snapshot> {

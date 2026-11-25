@@ -132,6 +132,23 @@ export const snapshotSchema = z.object({
 });
 export type Snapshot = z.infer<typeof snapshotSchema>;
 
+/** 目标在一个环境内的唯一标识，同时用作 state topic 的最后一段（名字里没有 `.` 和 `/`） */
+export function targetKey(target: Target): string {
+  return target.type === "helm"
+    ? `helm.${target.namespace}.${target.release}`
+    : `compose.${target.project}`;
+}
+
+/** agent 主动上报的目标状态。不需要 cyclops 请求，变化时和定期都会发 */
+export const stateEventSchema = z.object({
+  protocol: z.number().int(),
+  envId: nameSchema,
+  target: targetSchema,
+  snapshot: snapshotSchema,
+  at: z.iso.datetime(),
+});
+export type StateEvent = z.infer<typeof stateEventSchema>;
+
 export const resultSchema = z.object({
   protocol: z.number().int(),
   requestId: z.string(),

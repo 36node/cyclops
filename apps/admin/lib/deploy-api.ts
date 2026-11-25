@@ -1,7 +1,6 @@
 import "server-only";
 
 import {
-  AgentTimeoutError,
   BrokerUnavailableError,
   DeploymentInProgressError,
   DeploymentNotFoundError,
@@ -29,7 +28,6 @@ const STATUS_BY_ERROR: [new () => CodedError, number][] = [
   [DeploymentInProgressError, 409],
   [EnvironmentOfflineError, 409],
   [BrokerUnavailableError, 503],
-  [AgentTimeoutError, 504],
 ];
 
 function mapDeployError(error: unknown): NextResponse {

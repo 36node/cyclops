@@ -78,12 +78,3 @@ export class BrokerUnavailableError extends Error {
     this.name = "BrokerUnavailableError";
   }
 }
-
-export class AgentTimeoutError extends Error {
-  readonly code = "AGENT_TIMEOUT";
-
-  constructor(message = "agent 没有在限定时间内响应") {
-    super(message);
-    this.name = "AgentTimeoutError";
-  }
-}

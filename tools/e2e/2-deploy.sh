@@ -24,6 +24,18 @@ wait_for "sample-app-uat 2 个副本就绪" 120 \
   fail "profile uat 的 replicas 覆盖没有生效"
 info "ok: profile 的 values 覆盖生效（replicas=2）"
 
+# 状态由 agent 主动上报、cyclops 存库：不发任何查询，等上报的快照变成 2/2
+target_ready() {
+  curl -s -H "authorization: Bearer $CYCLOPS_TOKEN" "$CYCLOPS_URL/api/deploy/targets?environmentId=local-k8s" |
+    python3 -c '
+import json, sys
+rows = [t for t in json.load(sys.stdin)["targets"] if t["appId"] == "sample-app" and t["profile"] == "uat"]
+live = rows[0]["live"] if rows else None
+ok = bool(live) and live["installed"] and any(w["ready"] == 2 and w["desired"] == 2 for w in live["workloads"])
+sys.exit(0 if ok else 1)'
+}
+wait_for "agent 上报的状态变成 2/2" 60 target_ready
+
 # 类型不匹配、profile 不存在都要被 cyclops 拒绝
 if cyclops deploy --app sample-app --env local-docker --profile uat >/dev/null 2>&1; then
   fail "helm 应用被允许部署到 compose 环境"

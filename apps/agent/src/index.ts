@@ -7,10 +7,13 @@ import { createCommandHandler } from "./agent";
 import { loadConfig } from "./config";
 import { createComposeExecutor } from "./executors/compose";
 import { createHelmExecutor } from "./executors/helm";
+import { createReporter } from "./reporter";
 import { createFileStore } from "./store";
 
 const AGENT_VERSION = "0.1.0";
 const HEARTBEAT_MS = 30_000;
+/** 状态上报的轮询间隔：发现变化的最大延迟 */
+const REPORT_MS = 5000;
 
 /** 心跳和退出时的 presence 发布失败不需要处理：broker 的遗嘱消息会兜底 */
 function ignoreOffline(error: unknown) {
@@ -64,12 +67,21 @@ async function main() {
     },
   });
 
+  const publish = (
+    topic: string,
+    payload: string,
+    options?: { retain?: boolean; expirySeconds?: number }
+  ) => connection.publish(topic, payload, options);
+
+  const reporter = createReporter({ envId, executor, publish });
   const handle = createCommandHandler({
     envId,
     executor,
     store,
-    publish: (topic, payload, options) =>
-      connection.publish(topic, payload, options),
+    publish,
+    onChanged: () => {
+      reporter.run();
+    },
   });
 
   await connection.subscribe(topics.cmd(envId), (message) =>
@@ -84,8 +96,15 @@ async function main() {
     }
   }, HEARTBEAT_MS);
 
+  const reporting = setInterval(() => {
+    if (connection.connected) {
+      reporter.run();
+    }
+  }, REPORT_MS);
+
   const shutdown = async () => {
     clearInterval(heartbeat);
+    clearInterval(reporting);
     // 正常退出不会触发遗嘱消息，主动标记离线
     await connection
       .publish(topics.presence(envId), presence("offline"), { retain: true })

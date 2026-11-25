@@ -1,6 +1,10 @@
 "use client";
 
-import type { DeploymentDetail, ReleaseSummary } from "@repo/services/deploy";
+import type {
+  DeploymentDetail,
+  DeploymentTarget,
+  ReleaseSummary,
+} from "@repo/services/deploy";
 import {
   Badge,
   Button,
@@ -26,12 +30,11 @@ import {
   createDeploymentAction,
   getDeploymentAction,
 } from "@/features/deploy/action";
-import type { TargetRow } from "../types";
 
 type BadgeVariant = "default" | "secondary" | "destructive" | "outline";
 
-/** 一行的状态：最近一次操作的结果，加上 agent 实时返回的工作负载 */
-function describeState(row: TargetRow): {
+/** 一行的状态：最近一次操作的结果，加上 agent 上报的工作负载 */
+function describeState(row: DeploymentTarget): {
   label: string;
   variant: BadgeVariant;
 } {
@@ -117,7 +120,10 @@ function LogsDialog({
   );
 }
 
-type TargetsTableProps = { rows: TargetRow[]; releases: ReleaseSummary[] };
+type TargetsTableProps = {
+  rows: DeploymentTarget[];
+  releases: ReleaseSummary[];
+};
 
 export function TargetsTable({ rows, releases }: TargetsTableProps) {
   const router = useRouter();
@@ -127,7 +133,7 @@ export function TargetsTable({ rows, releases }: TargetsTableProps) {
   const latestVersion = (appId: string) =>
     releases.find((release) => release.appId === appId)?.version;
 
-  const run = (row: TargetRow, action: "deploy" | "uninstall") => {
+  const run = (row: DeploymentTarget, action: "deploy" | "uninstall") => {
     const version =
       action === "deploy" ? latestVersion(row.appId) : row.version;
     startTransition(async () => {
