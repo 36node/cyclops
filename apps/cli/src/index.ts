@@ -7,13 +7,21 @@ import { parseArgs } from "node:util";
 import { isReady, type Snapshot } from "@repo/agent-protocol";
 
 import { type ApiConfig, api, loadApiConfig } from "./api";
-import { readBundle, setValue, toChartVersion } from "./bundle";
+import {
+  addProfileAlias,
+  readBundle,
+  setValue,
+  toChartVersion,
+} from "./bundle";
 
 const USAGE = `cyclops：把应用仓库的 .cyclops/ 发布到 cyclops 并部署
 
   cyclops release --version <v> [--dir .] [--set key=value ...]
+                  [--alias <新 profile>=<已有 profile> ...]
                   [--registry <host>] [--pull-registry <host>] [--plain-http]
-      读取 .cyclops/，helm 应用会打包 chart 推到 OCI registry，然后登记版本
+      读取 .cyclops/，helm 应用会打包 chart 推到 OCI registry，然后登记版本。
+      --alias 把一个 profile 复制成另一个名字，用于按 PR 动态生成的预览环境：
+      --alias pr-123=preview 之后可以 deploy --profile pr-123（release / namespace 是 <id>-pr-123）
 
   cyclops deploy --app <id> --env <环境> --profile <profile>
                  [--version <v>] [--uninstall] [--no-wait]
@@ -22,7 +30,8 @@ const USAGE = `cyclops：把应用仓库的 .cyclops/ 发布到 cyclops 并部�
   cyclops envs
       列出环境和 agent 在线状态
 
-环境变量：CYCLOPS_URL、CYCLOPS_TOKEN；CYCLOPS_REGISTRY 可代替 --registry`;
+环境变量：CYCLOPS_URL、CYCLOPS_TOKEN；CYCLOPS_REGISTRY 可代替 --registry；
+设置 CYCLOPS_REGISTRY_USERNAME / CYCLOPS_REGISTRY_PASSWORD 时会先登录 registry`;
 
 type Deployment = {
   id: string;
@@ -41,6 +50,28 @@ function helm(args: string[]) {
   execFileSync("helm", args, { stdio: ["ignore", "inherit", "inherit"] });
 }
 
+/** CI 里没有现成的 registry 登录状态时，用环境变量里的账号登录（密码走 stdin，不出现在参数里） */
+function registryLogin(registry: string, plainHttp: boolean) {
+  const username = process.env.CYCLOPS_REGISTRY_USERNAME;
+  const password = process.env.CYCLOPS_REGISTRY_PASSWORD;
+  if (!(username && password)) {
+    return;
+  }
+  execFileSync(
+    "helm",
+    [
+      "registry",
+      "login",
+      registry.split("/")[0] ?? registry,
+      "--username",
+      username,
+      "--password-stdin",
+      ...(plainHttp ? ["--plain-http"] : []),
+    ],
+    { input: password, stdio: ["pipe", "inherit", "inherit"] }
+  );
+}
+
 /** 打包 chart 并推到 OCI registry，返回 agent 拉取时用的引用 */
 function pushChart(options: {
   chartDir: string;
@@ -50,6 +81,7 @@ function pushChart(options: {
   plainHttp: boolean;
 }): { ref: string; version: string } {
   const chartVersion = toChartVersion(options.appVersion);
+  registryLogin(options.registry, options.plainHttp);
   const out = mkdtempSync(join(tmpdir(), "cyclops-chart-"));
   try {
     helm([
@@ -89,6 +121,7 @@ async function release(config: ApiConfig, argv: string[]) {
       dir: { type: "string", default: "." },
       version: { type: "string" },
       set: { type: "string", multiple: true, default: [] },
+      alias: { type: "string", multiple: true, default: [] },
       registry: { type: "string", default: process.env.CYCLOPS_REGISTRY },
       "pull-registry": {
         type: "string",
@@ -105,6 +138,9 @@ async function release(config: ApiConfig, argv: string[]) {
   const bundle = readBundle(repoDir);
   for (const assignment of flags.set) {
     setValue(bundle.values, assignment);
+  }
+  for (const alias of flags.alias) {
+    addProfileAlias(bundle.profiles, alias);
   }
 
   let chart: { ref: string; version: string } | undefined;

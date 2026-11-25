@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { setValue, toChartVersion } from "./bundle";
+import { addProfileAlias, setValue, toChartVersion } from "./bundle";
 
 describe("setValue", () => {
   it("creates nested paths", () => {
@@ -20,5 +20,20 @@ describe("toChartVersion", () => {
     expect(toChartVersion("1.2.3-rc.1")).toBe("1.2.3-rc.1");
     expect(toChartVersion("abc123")).toBe("0.0.0-abc123");
     expect(toChartVersion("main_2026")).toBe("0.0.0-main-2026");
+  });
+});
+
+describe("addProfileAlias", () => {
+  it("copies a profile under a new name", () => {
+    const profiles = { preview: { values: { replicas: 1 }, env: {} } };
+    addProfileAlias(profiles, "pr-123=preview");
+    expect(Object.keys(profiles)).toEqual(["preview", "pr-123"]);
+  });
+
+  it("rejects unknown sources and invalid names", () => {
+    const profiles = { preview: { values: {}, env: {} } };
+    expect(() => addProfileAlias(profiles, "pr-1=nope")).toThrow();
+    expect(() => addProfileAlias(profiles, "PR_1=preview")).toThrow();
+    expect(() => addProfileAlias(profiles, "broken")).toThrow();
   });
 });

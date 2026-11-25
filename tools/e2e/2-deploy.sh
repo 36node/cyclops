@@ -88,6 +88,16 @@ if h status sample-app-uat -n sample-app-uat >/dev/null 2>&1; then fail "卸载�
 k delete ns sample-app-uat --wait=false >/dev/null 2>&1 || true
 info "ok: helm 应用已卸载"
 
+# ── 动态 profile（PR 预览环境的做法）──────────────────────────────────────────
+cyclops release --dir "$ROOT_DIR/apps/sample-app" --version "$VERSION-pr" \
+  --registry "$CYCLOPS_REGISTRY" --pull-registry "$CYCLOPS_REGISTRY_PULL" --plain-http \
+  --alias pr-1=uat >/dev/null
+cyclops deploy --app sample-app --env local-k8s --profile pr-1 --version "$VERSION-pr" >/dev/null
+h status sample-app-pr-1 -n sample-app-pr-1 >/dev/null 2>&1 || fail "别名 profile 没有部署成 sample-app-pr-1"
+cyclops deploy --app sample-app --env local-k8s --profile pr-1 --version "$VERSION-pr" --uninstall >/dev/null
+k delete ns sample-app-pr-1 --wait=false >/dev/null 2>&1 || true
+info "ok: --alias 生成的 profile 部署成独立实例（sample-app-pr-1）并卸载"
+
 # ── compose 应用 → local-docker ────────────────────────────────────────────
 cyclops release --dir "$ROOT_DIR/apps/sample-app-compose" --version "$VERSION"
 cyclops deploy --app sample-app-compose --env local-docker --profile uat
