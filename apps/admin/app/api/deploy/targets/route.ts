@@ -7,9 +7,10 @@ export const runtime = "nodejs";
 export function GET(request: Request) {
   const environmentId =
     new URL(request.url).searchParams.get("environmentId") ?? undefined;
-  return deployApi(request, async () => ({
-    targets: await listDeploymentTargets(
-      environmentId ? { environmentId } : {}
-    ),
+  return deployApi(request, async (scope) => ({
+    targets: await listDeploymentTargets({
+      environmentId,
+      appId: scope.kind === "app" ? scope.appId : undefined,
+    }),
   }));
 }

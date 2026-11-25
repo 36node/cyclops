@@ -6,8 +6,16 @@ const configSchema = z.object({
   CYCLOPS_ENV_ID: nameSchema,
   CYCLOPS_AGENT_MODE: agentTypeSchema,
   MQTT_BROKER_URL: z.string().min(1),
-  MQTT_USERNAME: z.string().min(1),
+  /** 默认是 agent:<环境 id>，和 cyclops 签发凭证时的用户名一致 */
+  MQTT_USERNAME: z.string().min(1).optional(),
+  /** 在 cyclops 里登记环境时签发的凭证 */
   MQTT_PASSWORD: z.string().min(1),
+  /** 不允许部署到的 namespace（逗号分隔），防止应用装进系统 namespace */
+  CYCLOPS_PROTECTED_NAMESPACES: z
+    .string()
+    .default("kube-system,kube-public,kube-node-lease"),
+  /** agent 自己所在的 namespace（chart 通过 downward API 注入），同样不允许部署 */
+  POD_NAMESPACE: z.string().optional(),
   /** 保存已处理指令和 compose 项目文件。compose 模式下宿主和容器内必须是同一路径 */
   CYCLOPS_AGENT_WORKDIR: z.string().default("/var/lib/cyclops-agent"),
   /** 拉取 chart 的 registry 是否是明文 HTTP（仅本地开发） */

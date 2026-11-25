@@ -1,5 +1,6 @@
 import type { Target } from "@repo/agent-protocol";
 
+import { audit } from "./audit";
 import { listDeploymentTargets } from "./deployment";
 import { TargetNotDeployedError } from "./errors";
 import { requestAgent } from "./request";
@@ -25,7 +26,8 @@ async function resolveTarget(ref: TargetRef): Promise<Target> {
 }
 
 export async function runServiceAction(
-  input: ServiceActionInput
+  input: ServiceActionInput,
+  operator?: string
 ): Promise<void> {
   const target = await resolveTarget(input);
   const { appId: _appId, environmentId, profile: _profile, ...command } = input;
@@ -33,6 +35,12 @@ export async function runServiceAction(
     environmentId,
     { ...command, target },
     { timeoutMs: 60_000 }
+  );
+  await audit(
+    "deployment-service",
+    `${input.appId}/${environmentId}/${input.profile}/${input.service}:${input.action}`,
+    "update",
+    operator
   );
 }
 

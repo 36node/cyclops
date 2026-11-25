@@ -1,0 +1,48 @@
+{{- if .Values.ingress.enabled }}
+{{- $name := include "cyclops.name" . }}
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: {{ $name }}
+  labels: {{- include "cyclops.labels" . | nindent 4 }}
+  {{- with .Values.ingress.annotations }}
+  annotations: {{- toYaml . | nindent 4 }}
+  {{- end }}
+spec:
+  {{- with .Values.ingress.className }}
+  ingressClassName: {{ . }}
+  {{- end }}
+  {{- if .Values.ingress.tlsSecretName }}
+  tls:
+    - secretName: {{ .Values.ingress.tlsSecretName }}
+      hosts:
+        - {{ required "ingress.webHost is required" .Values.ingress.webHost }}
+        {{- if and .Values.emqx.enabled .Values.ingress.mqttHost }}
+        - {{ .Values.ingress.mqttHost }}
+        {{- end }}
+  {{- end }}
+  rules:
+    - host: {{ required "ingress.webHost is required" .Values.ingress.webHost }}
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: {{ $name }}-web
+                port:
+                  name: http
+    {{- if and .Values.emqx.enabled .Values.ingress.mqttHost }}
+    # agent 经这里用 MQTT over WebSocket 接入（wss://<mqttHost>/mqtt）
+    - host: {{ .Values.ingress.mqttHost }}
+      http:
+        paths:
+          - path: /mqtt
+            pathType: Prefix
+            backend:
+              service:
+                name: {{ $name }}-emqx
+                port:
+                  name: ws
+    {{- end }}
+{{- end }}

@@ -11,6 +11,10 @@ export const nameSchema = z
     "只能包含小写字母、数字和 -，且不能以 - 开头或结尾"
   );
 
+/** agent 连接 MQTT 的用户名：每个环境一个账号，broker 按它限制能收发的 topic */
+export const AGENT_USER_PREFIX = "agent:";
+export const agentUsername = (envId: string) => AGENT_USER_PREFIX + envId;
+
 export const agentTypeSchema = z.enum(["helm", "compose"]);
 export type AgentType = z.infer<typeof agentTypeSchema>;
 

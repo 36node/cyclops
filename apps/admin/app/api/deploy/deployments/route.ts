@@ -1,8 +1,12 @@
 import { nameSchema } from "@repo/services/deploy";
 import z from "zod";
 
-import { createDeployment, listDeployments } from "@/features/deploy";
-import { deployApi, readJsonBody } from "@/lib/deploy-api";
+import {
+  assertScope,
+  createDeployment,
+  listDeployments,
+} from "@/features/deploy";
+import { deployApi, readJsonBody, scopeOperator } from "@/lib/deploy-api";
 import { parseOrThrow } from "@/lib/deploy-target-ref";
 
 export const runtime = "nodejs";
@@ -17,9 +21,10 @@ const createSchema = z.object({
 
 export function GET(request: Request) {
   const params = new URL(request.url).searchParams;
-  return deployApi(request, async () => ({
+  return deployApi(request, async (scope) => ({
     deployments: await listDeployments({
-      appId: params.get("appId") ?? undefined,
+      appId:
+        scope.kind === "app" ? scope.appId : (params.get("appId") ?? undefined),
       environmentId: params.get("environmentId") ?? undefined,
     }),
   }));
@@ -28,10 +33,14 @@ export function GET(request: Request) {
 export function POST(request: Request) {
   return deployApi(
     request,
-    async () => {
+    async (scope) => {
       const input = parseOrThrow(createSchema, await readJsonBody(request));
+      assertScope(scope, input.appId);
       return {
-        deployment: await createDeployment({ ...input, operator: "api" }),
+        deployment: await createDeployment({
+          ...input,
+          operator: scopeOperator(scope),
+        }),
       };
     },
     201

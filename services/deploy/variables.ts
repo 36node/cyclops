@@ -1,6 +1,7 @@
 import type { Manifest } from "@repo/agent-protocol";
 import { db, type Prisma, type Release } from "@repo/db";
 
+import { audit } from "./audit";
 import { VariableInvalidError } from "./errors";
 import { getReleaseOrThrow } from "./release";
 import type { TargetVariable, VariableValue } from "./types";
@@ -108,6 +109,12 @@ export async function setTargetVariables(
     create: { ...key, ...data },
     update: data,
   });
+  await audit(
+    "deployment-variables",
+    `${key.appId}/${key.environmentId}/${key.profile}`,
+    "update",
+    operator
+  );
   return await listTargetVariables(key);
 }
 

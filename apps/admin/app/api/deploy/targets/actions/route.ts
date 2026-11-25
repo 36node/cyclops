@@ -1,7 +1,7 @@
 import z from "zod";
 
-import { runServiceAction } from "@/features/deploy";
-import { deployApi, readJsonBody } from "@/lib/deploy-api";
+import { assertScope, runServiceAction } from "@/features/deploy";
+import { deployApi, readJsonBody, scopeOperator } from "@/lib/deploy-api";
 import { parseOrThrow, targetRefSchema } from "@/lib/deploy-target-ref";
 
 export const runtime = "nodejs";
@@ -24,10 +24,10 @@ const actionSchema = z.discriminatedUnion("action", [
 
 /** 对已部署应用的某个服务执行重启、扩缩容、CronJob 暂停 / 恢复 */
 export function POST(request: Request) {
-  return deployApi(request, async () => {
-    await runServiceAction(
-      parseOrThrow(actionSchema, await readJsonBody(request))
-    );
+  return deployApi(request, async (scope) => {
+    const input = parseOrThrow(actionSchema, await readJsonBody(request));
+    assertScope(scope, input.appId);
+    await runServiceAction(input, scopeOperator(scope));
     return { ok: true };
   });
 }

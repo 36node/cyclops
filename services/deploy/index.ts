@@ -10,6 +10,20 @@ export type {
 export { isReady, nameSchema } from "@repo/agent-protocol";
 
 export {
+  assertScope,
+  checkMqttAcl,
+  createEnvironment,
+  type DeployScope,
+  type IssuedCredential,
+  issueAppToken,
+  listAppTokens,
+  resolveDeployScope,
+  revokeAppToken,
+  revokeEnvironment,
+  rotateEnvironmentCredential,
+  verifyMqttLogin,
+} from "./access";
+export {
   createDeployment,
   getDeployment,
   getRollbackVersion,

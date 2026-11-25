@@ -1,6 +1,11 @@
 import { join } from "node:path";
 
-import { PROTOCOL_VERSION, type Presence, topics } from "@repo/agent-protocol";
+import {
+  agentUsername,
+  PROTOCOL_VERSION,
+  type Presence,
+  topics,
+} from "@repo/agent-protocol";
 import { MqttConnection } from "@repo/mqtt/connection";
 
 import { createCommandHandler } from "./agent";
@@ -51,7 +56,7 @@ async function main() {
 
   const connection = new MqttConnection({
     url: config.MQTT_BROKER_URL,
-    username: config.MQTT_USERNAME,
+    username: config.MQTT_USERNAME ?? agentUsername(envId),
     password: config.MQTT_PASSWORD,
     clientId: `cyclops-agent-${envId}`,
     will: {
@@ -79,6 +84,12 @@ async function main() {
     executor,
     store,
     publish,
+    protectedNamespaces: [
+      ...config.CYCLOPS_PROTECTED_NAMESPACES.split(","),
+      config.POD_NAMESPACE ?? "",
+    ]
+      .map((namespace) => namespace.trim())
+      .filter(Boolean),
     onChanged: () => {
       reporter.run();
     },

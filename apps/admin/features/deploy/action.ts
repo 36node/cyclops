@@ -2,11 +2,16 @@
 
 import {
   createDeployment,
+  createEnvironment,
   describeInstance,
   ensureDeployListener,
   getDeployment,
+  issueAppToken,
   type LogsInput,
   readLogs,
+  revokeAppToken,
+  revokeEnvironment,
+  rotateEnvironmentCredential,
   runServiceAction,
   type ServiceActionInput,
   setTargetVariables,
@@ -63,8 +68,7 @@ const targetPath = (ref: TargetRef) =>
 
 /** 重启、扩缩容、CronJob 暂停 / 恢复 */
 export const serviceAction = createAction(async (input: ServiceActionInput) => {
-  await requireOperator();
-  await runServiceAction(input);
+  await runServiceAction(input, await requireOperator());
   revalidatePath(targetPath(input));
 });
 
@@ -92,3 +96,37 @@ export const saveVariablesAction = createAction(
     return variables;
   }
 );
+
+// ─── 接入管理：环境凭证、应用 token ────────────────────────────────────────
+
+export const createEnvironmentAction = createAction(
+  async (input: { id: string; type: "helm" | "compose" }) => {
+    const operator = await requireOperator();
+    const credential = await createEnvironment(input, operator);
+    revalidatePath("/deploy/environments");
+    return credential;
+  }
+);
+
+export const rotateEnvironmentAction = createAction(async (id: string) => {
+  const operator = await requireOperator();
+  const credential = await rotateEnvironmentCredential(id, operator);
+  revalidatePath("/deploy/environments");
+  return credential;
+});
+
+export const revokeEnvironmentAction = createAction(async (id: string) => {
+  await revokeEnvironment(id, await requireOperator());
+  revalidatePath("/deploy/environments");
+});
+
+export const issueAppTokenAction = createAction(async (appId: string) => {
+  const token = await issueAppToken(appId, await requireOperator());
+  revalidatePath("/deploy/environments");
+  return token;
+});
+
+export const revokeAppTokenAction = createAction(async (appId: string) => {
+  await revokeAppToken(appId, await requireOperator());
+  revalidatePath("/deploy/environments");
+});

@@ -15,6 +15,7 @@ export const fromDeployType = (type: DeployType): DeployTypeValue =>
 
 export function isEnvironmentOnline(environment: Environment): boolean {
   return (
+    environment.revokedAt === null &&
     environment.status === EnvironmentStatus.ONLINE &&
     environment.lastSeenAt !== null &&
     Date.now() - environment.lastSeenAt.getTime() < ONLINE_GRACE_MS
@@ -28,24 +29,26 @@ function toSummary(environment: Environment): EnvironmentSummary {
     type: fromDeployType(environment.type),
     online: isEnvironmentOnline(environment),
     agentVersion: environment.agentVersion,
+    revoked: environment.revokedAt !== null,
+    credentialIssuedAt: environment.credentialIssuedAt?.toISOString() ?? null,
     lastSeenAt: environment.lastSeenAt?.toISOString() ?? null,
   };
 }
 
-/** 处理 agent 的 presence 消息。环境不需要预先登记，agent 上线即出现。 */
+/**
+ * 处理 agent 的 presence 消息。环境必须先在 cyclops 里登记（见 access.ts），
+ * 这里只更新已登记环境的在线状态；broker 的 ACL 保证了 envId 就是发送方自己。
+ */
 export async function recordPresence(presence: Presence): Promise<void> {
   const online = presence.status === "online";
-  const data = {
-    type: toDeployType(presence.type),
-    status: online ? EnvironmentStatus.ONLINE : EnvironmentStatus.OFFLINE,
-    agentVersion: presence.agentVersion,
-    ...(online && { lastSeenAt: new Date(presence.at) }),
-  };
-
-  await db.environment.upsert({
-    where: { id: presence.envId },
-    create: { id: presence.envId, name: presence.envId, ...data },
-    update: data,
+  await db.environment.updateMany({
+    where: { id: presence.envId, revokedAt: null },
+    data: {
+      status: online ? EnvironmentStatus.ONLINE : EnvironmentStatus.OFFLINE,
+      agentVersion: presence.agentVersion,
+      // 用 cyclops 收到的时间，不依赖 agent 的时钟
+      ...(online && { lastSeenAt: new Date() }),
+    },
   });
 }
 

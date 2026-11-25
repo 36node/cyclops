@@ -37,9 +37,20 @@ redis:
 emqx:
   enabled: true
   image: emqx/emqx:5.8
+  # cyclops-web 连 broker 用的服务账号；agent 用各自环境的凭证（agent:<环境 id>）
   username: cyclops
   externalUrl: ""
   service:
     type: ClusterIP
+
+# 对外入口。agent 只出站连接：web 是界面和部署 API，mqtt 是 MQTT over WebSocket（agent 用 wss://<mqttHost>/mqtt）
+ingress:
+  enabled: false
+  className: ""
+  annotations: {}
+  webHost: ""
+  mqttHost: ""
+  # 两个域名共用的证书 Secret；留空则不配置 TLS（由上游负载均衡终结）
+  tlsSecretName: ""
 
 imagePullSecrets: []

@@ -7,6 +7,7 @@ const apiRoutePrefixes = [
   "/api/hooks",
   "/api/settings/applications",
   "/api/deploy",
+  "/api/mqtt",
 ];
 
 function matchesRoutePrefix(pathname: string, prefix: string): boolean {

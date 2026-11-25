@@ -9,7 +9,9 @@ image:
 mqtt:
   # 如 wss://cyclops.example.com/mqtt 或 mqtt://emqx:1883
   url: ""
-  username: cyclops
+  # 默认 agent:<envId>，一般不用改
+  username: ""
+  # 在 cyclops 里登记环境时签发的凭证
   password: ""
   # 使用已有 Secret（key: MQTT_PASSWORD）时填这里，password 留空
   existingSecret: ""

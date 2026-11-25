@@ -1,12 +1,14 @@
-import { createRelease, listReleases } from "@/features/deploy";
+import { assertScope, createRelease, listReleases } from "@/features/deploy";
 import { deployApi, readJsonBody } from "@/lib/deploy-api";
 
 export const runtime = "nodejs";
 
 export function GET(request: Request) {
-  const appId = new URL(request.url).searchParams.get("appId") ?? undefined;
-  return deployApi(request, async () => ({
-    releases: await listReleases(appId),
+  const requested = new URL(request.url).searchParams.get("appId") ?? undefined;
+  return deployApi(request, async (scope) => ({
+    releases: await listReleases(
+      scope.kind === "app" ? scope.appId : requested
+    ),
   }));
 }
 
@@ -14,7 +16,13 @@ export function GET(request: Request) {
 export function POST(request: Request) {
   return deployApi(
     request,
-    async () => ({ release: await createRelease(await readJsonBody(request)) }),
+    async (scope) => {
+      const body = await readJsonBody(request);
+      const appId = (body as { manifest?: { id?: unknown } } | undefined)
+        ?.manifest?.id;
+      assertScope(scope, typeof appId === "string" ? appId : undefined);
+      return { release: await createRelease(body) };
+    },
     201
   );
 }

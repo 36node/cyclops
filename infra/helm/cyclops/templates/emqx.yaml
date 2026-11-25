@@ -1,5 +1,6 @@
 {{- if .Values.emqx.enabled }}
 {{- $name := printf "%s-emqx" (include "cyclops.name" .) }}
+{{- $web := printf "http://%s-web:%v" (include "cyclops.name" .) .Values.web.service.port }}
 apiVersion: v1
 kind: Service
 metadata:
@@ -33,17 +34,30 @@ spec:
         - name: emqx
           image: {{ .Values.emqx.image }}
           env:
-            # 不允许匿名：agent 持有集群 / docker 权限
-            - name: EMQX_AUTHENTICATION__1__MECHANISM
-              value: password_based
-            - name: EMQX_AUTHENTICATION__1__BACKEND
-              value: built_in_database
-            - name: EMQX_AUTHENTICATION__1__USER_ID_TYPE
-              value: username
-            - name: EMQX_AUTHENTICATION__1__BOOTSTRAP_FILE
-              value: /opt/emqx/etc/bootstrap/users.csv
-            - name: EMQX_AUTHENTICATION__1__BOOTSTRAP_TYPE
-              value: plain
+            - name: MQTT_AUTH_HOOK_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "cyclops.name" . }}-secrets
+                  key: MQTT_AUTH_HOOK_TOKEN
+            # 认证和授权都委托给 cyclops-web：每个环境的 agent 有自己的凭证，
+            # 只能收发自己环境的 topic；吊销在下一次连接时生效。
+            # $(MQTT_AUTH_HOOK_TOKEN) 由 K8s 展开；${username} 等是 EMQX 的占位符。
+            - name: EMQX_AUTHENTICATION
+              value: >-
+                [{mechanism = password_based, backend = http, method = post,
+                url = "{{ $web }}/api/mqtt/auth",
+                headers {"content-type" = "application/json", authorization = "Bearer $(MQTT_AUTH_HOOK_TOKEN)"},
+                body {username = "${username}", password = "${password}"}}]
+            - name: EMQX_AUTHORIZATION__NO_MATCH
+              value: deny
+            - name: EMQX_AUTHORIZATION__SOURCES
+              value: >-
+                [{type = http, method = post,
+                url = "{{ $web }}/api/mqtt/acl",
+                headers {"content-type" = "application/json", authorization = "Bearer $(MQTT_AUTH_HOOK_TOKEN)"},
+                body {username = "${username}", topic = "${topic}", action = "${action}"}}]
+            - name: EMQX_AUTHORIZATION__CACHE__ENABLE
+              value: "false"
           ports:
             - containerPort: 1883
             - containerPort: 8083
@@ -51,15 +65,4 @@ spec:
             tcpSocket:
               port: 1883
             periodSeconds: 3
-          volumeMounts:
-            - name: bootstrap
-              mountPath: /opt/emqx/etc/bootstrap
-              readOnly: true
-      volumes:
-        - name: bootstrap
-          secret:
-            secretName: {{ include "cyclops.name" . }}-secrets
-            items:
-              - key: emqx-bootstrap-users.csv
-                path: users.csv
 {{- end }}

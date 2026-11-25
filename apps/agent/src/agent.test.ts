@@ -261,4 +261,33 @@ describe("createCommandHandler", () => {
     expect(executor.restart).not.toHaveBeenCalled();
     expect(results()[0]).toMatchObject({ rejected: true });
   });
+
+  it("refuses to touch protected namespaces", async () => {
+    const executor = setup("helm").executor;
+    const published: string[] = [];
+    const handle = createCommandHandler({
+      envId: "local-k8s",
+      executor,
+      store: createMemoryStore(),
+      protectedNamespaces: ["kube-system"],
+      publish: (_topic, payload) => {
+        published.push(payload);
+        return Promise.resolve();
+      },
+      now: () => NOW,
+    });
+    await handle(
+      deployCommand({
+        target: {
+          type: "helm",
+          release: "evil",
+          namespace: "kube-system",
+          chart: { ref: "oci://example.com/charts/evil", version: "1.0.0" },
+        },
+      } as never)
+    );
+
+    expect(executor.deploy).not.toHaveBeenCalled();
+    expect(published.join(" ")).toContain("受保护");
+  });
 });
