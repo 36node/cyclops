@@ -2,6 +2,7 @@ import {
   BookOpenIcon,
   BotIcon,
   CctvIcon,
+  RocketIcon,
   SettingsIcon,
   WrenchIcon,
 } from "lucide-react";
@@ -37,6 +38,14 @@ const staticRoutes: RouteItem[] = [
     title: "应用",
     icon: <BotIcon />,
     detailPrefixes: ["/applications/"],
+  },
+  {
+    title: "部署",
+    icon: <RocketIcon />,
+    children: [
+      { title: "应用部署", href: "/deploy/apps" },
+      { title: "环境", href: "/deploy/environments" },
+    ],
   },
   {
     title: "工具",

@@ -14,12 +14,17 @@ import { usePathname } from "next/navigation";
 
 import { findBreadcrumb } from "@/app/(authenticated)/breadcrumb";
 import type { RouteItem } from "@/types/route";
+import {
+  type EnvironmentOption,
+  EnvironmentSwitcher,
+} from "./environment-switcher";
 
 type HeaderProps = {
   routes: RouteItem[];
+  environments: EnvironmentOption[];
 };
 
-export function Header({ routes }: HeaderProps) {
+export function Header({ routes, environments }: HeaderProps) {
   const pathname = usePathname();
   const breadcrumb = findBreadcrumb(pathname, routes);
 
@@ -48,6 +53,9 @@ export function Header({ routes }: HeaderProps) {
         </Breadcrumb>
       </div>
       <div className="flex items-center gap-2">
+        {pathname.startsWith("/deploy/apps") && (
+          <EnvironmentSwitcher environments={environments} />
+        )}
         <ModeToggle />
       </div>
     </header>

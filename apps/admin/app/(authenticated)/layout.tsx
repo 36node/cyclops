@@ -1,4 +1,5 @@
 import { getUserSafe } from "@repo/services/auth";
+import { listEnvironments } from "@repo/services/deploy";
 import { SidebarInset, SidebarProvider } from "@repo/ui";
 import { redirect } from "next/navigation";
 import type { ReactNode } from "react";
@@ -25,12 +26,18 @@ const AppLayout = async ({ children, detail }: AppLayoutProperties) => {
     redirect("/sign-in");
   }
   const routes = await getRoutes();
+  const environments = (await listEnvironments()).map(({ id, online }) => ({
+    id,
+    online,
+  }));
 
   return (
     <SidebarProvider>
       <AppSidebar routes={routes} user={user} />
       <SidebarInset className="h-svh min-w-0 overflow-hidden">
-        <Header routes={routes} />
+        <Suspense>
+          <Header environments={environments} routes={routes} />
+        </Suspense>
         <div className="relative flex-1 overflow-hidden">
           <main className="scrollbar-custom h-full overflow-y-auto p-6">
             <Suspense>{children}</Suspense>
