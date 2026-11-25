@@ -91,3 +91,96 @@ model TaskLog {
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
   updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz
 }
+
+// ============================================
+// 声明式部署（ADR-0002）
+// ============================================
+
+enum DeployType {
+  HELM    @map("helm")
+  COMPOSE @map("compose")
+}
+
+enum EnvironmentStatus {
+  ONLINE  @map("online")
+  OFFLINE @map("offline")
+}
+
+/// 部署目标：一个 K8s 集群或一台 docker 主机，对应一个 agent
+model Environment {
+  id           String            @id /// 环境 id（slug），与 agent 的 CYCLOPS_ENV_ID 一致
+  name         String /// 展示名称
+  type         DeployType /// agent 的模式，决定能部署哪种应用
+  status       EnvironmentStatus @default(OFFLINE)
+  agentVersion String?           @map("agent_version")
+  lastSeenAt   DateTime?         @map("last_seen_at") @db.Timestamptz
+  createdAt    DateTime          @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt    DateTime          @updatedAt @map("updated_at") @db.Timestamptz
+  deployments  Deployment[]
+}
+
+/// 应用的一个版本：由应用仓库的 .cyclops/ 发布而来，内容不可变
+model Release {
+  id           String       @id @default(cuid())
+  appId        String       @map("app_id") /// .cyclops/cyclops.yaml 里的 id
+  version      String
+  type         DeployType
+  name         String /// 应用展示名称
+  manifest     Json /// cyclops.yaml 全文（services、variables 等）
+  chartRef     String?      @map("chart_ref") /// helm：oci:// 引用
+  chartVersion String?      @map("chart_version")
+  values       Json? /// helm：基础 values
+  compose      String? /// compose：compose 文件内容
+  profiles     Json /// { <profile>: envs/<profile>.yaml 的内容 }
+  createdAt    DateTime     @default(now()) @map("created_at") @db.Timestamptz
+  deployments  Deployment[]
+
+  @@unique([appId, version])
+}
+
+enum DeploymentAction {
+  DEPLOY    @map("deploy")
+  UNINSTALL @map("uninstall")
+}
+
+enum DeploymentStatus {
+  PENDING   @map("pending")
+  SUCCEEDED @map("succeeded")
+  FAILED    @map("failed")
+  TIMEOUT   @map("timeout")
+}
+
+/// 一次部署 / 卸载操作：应用 × 版本 × 环境 × profile。id 同时是下发给 agent 的 requestId
+model Deployment {
+  id            String           @id @default(cuid())
+  appId         String           @map("app_id")
+  releaseId     String           @map("release_id")
+  release       Release          @relation(fields: [releaseId], references: [id])
+  environmentId String           @map("environment_id")
+  environment   Environment      @relation(fields: [environmentId], references: [id])
+  profile       String
+  action        DeploymentAction
+  status        DeploymentStatus @default(PENDING)
+  target        Json /// 下发给 agent 的目标标识（release/namespace 或 project）
+  error         String?
+  snapshot      Json? /// agent 回传的工作负载快照
+  operator      String? /// 发起人
+  expiresAt     DateTime         @map("expires_at") @db.Timestamptz
+  finishedAt    DateTime?        @map("finished_at") @db.Timestamptz
+  createdAt     DateTime         @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt     DateTime         @updatedAt @map("updated_at") @db.Timestamptz
+  logs          DeploymentLog[]
+
+  @@index([appId, environmentId, profile, createdAt])
+}
+
+/// 部署执行输出，按 (deploymentId, seq) 幂等写入
+model DeploymentLog {
+  deploymentId String     @map("deployment_id")
+  deployment   Deployment @relation(fields: [deploymentId], references: [id], onDelete: Cascade)
+  seq          Int
+  line         String
+  at           DateTime   @db.Timestamptz
+
+  @@id([deploymentId, seq])
+}

@@ -1,0 +1,6 @@
+apiVersion: v2
+name: cyclops-agent
+description: Cyclops agent（helm 模式）：在集群内执行 cyclops 下发的部署指令
+type: application
+version: 0.1.0
+appVersion: "0.1.0"

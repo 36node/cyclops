@@ -53,3 +53,39 @@ wait_for() {
 }
 
 http_ok() { [ "$(curl -s -o /dev/null -w '%{http_code}' "$1")" = "200" ]; }
+
+# ── agent ──────────────────────────────────────────────────────────────────
+# 集群和容器里访问宿主机上的 EMQX / registry 用的地址
+export AGENT_MQTT_URL="${AGENT_MQTT_URL:-mqtt://host.docker.internal:1883}"
+export CYCLOPS_REGISTRY_PULL="${CYCLOPS_REGISTRY_PULL:-host.docker.internal:5001}"
+export AGENT_IMAGE="${AGENT_IMAGE:-cyclops/agent:dev}"
+
+agent_compose() {
+  CYCLOPS_AGENT_IMAGE="$AGENT_IMAGE" CYCLOPS_ENV_ID=local-docker \
+    MQTT_BROKER_URL="$AGENT_MQTT_URL" \
+    docker compose -f "$ROOT_DIR/apps/agent/compose.yaml" "$@"
+}
+
+build_agent_image() {
+  (cd "$ROOT_DIR" && pnpm -s --filter agent build >/dev/null &&
+    docker build -q -f apps/agent/Dockerfile -t "$AGENT_IMAGE" . >/dev/null)
+  info "ok: agent 镜像 $AGENT_IMAGE"
+}
+
+# 在本地 K8s（环境 local-k8s）和本地 docker（环境 local-docker）各装一个 agent
+install_agents() {
+  build_agent_image
+  h upgrade --install cyclops-agent "$ROOT_DIR/apps/agent/chart" \
+    -n cyclops-agent --create-namespace \
+    --set envId=local-k8s \
+    --set image.repository="${AGENT_IMAGE%:*}" --set image.tag="${AGENT_IMAGE##*:}" \
+    --set image.pullPolicy=Never \
+    --set mqtt.url="$AGENT_MQTT_URL" \
+    --set mqtt.username="$MQTT_USERNAME" --set mqtt.password="$MQTT_PASSWORD" \
+    --set registry.plainHttp=true >/dev/null
+  # 镜像 tag 不变时也要用上新构建的镜像
+  k -n cyclops-agent rollout restart deploy/cyclops-agent >/dev/null
+  k -n cyclops-agent rollout status deploy/cyclops-agent --timeout=120s >/dev/null
+  agent_compose up -d --force-recreate >/dev/null 2>&1
+  info "ok: 两个 agent 已安装"
+}
