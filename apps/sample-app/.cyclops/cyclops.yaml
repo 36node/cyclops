@@ -1,0 +1,9 @@
+# 样例应用（helm）：演示应用仓库如何用 .cyclops/ 声明部署，见 ADR-0002
+type: helm
+id: sample-app
+name: Sample App
+chart: chart
+services:
+  - { name: sample-app, type: deployment }
+variables:
+  replicas: { default: 1, overridable: true, label: 副本数 }

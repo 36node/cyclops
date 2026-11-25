@@ -1,0 +1,11 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "cyclops-web",
+      "runtimeExecutable": "bash",
+      "runtimeArgs": ["tools/e2e/dev-web.sh"],
+      "port": 3000
+    }
+  ]
+}

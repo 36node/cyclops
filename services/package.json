@@ -14,7 +14,8 @@
     "./cyclops/*": "./cyclops/*.ts",
     "./health": "./health/index.ts",
     "./task": "./task/index.ts",
-    "./tools": "./tools/index.ts"
+    "./tools": "./tools/index.ts",
+    "./deploy": "./deploy/index.ts"
   },
   "scripts": {
     "clean": "git clean -xdf .cache .turbo node_modules",
@@ -25,12 +26,14 @@
   },
   "dependencies": {
     "@36node/auth-sdk": "^2.25.0",
+    "@repo/agent-protocol": "workspace:*",
     "@repo/ceph": "workspace:*",
     "@repo/config": "workspace:*",
     "@repo/db": "workspace:*",
     "@repo/kubernetes": "workspace:*",
     "@repo/lib": "workspace:*",
     "@repo/loki": "workspace:*",
+    "@repo/mqtt": "workspace:*",
     "@repo/prometheus": "workspace:*",
     "@repo/queue": "workspace:*",
     "@repo/redis": "workspace:*",

@@ -1,0 +1,80 @@
+export class EnvironmentNotFoundError extends Error {
+  readonly code = "ENVIRONMENT_NOT_FOUND";
+
+  constructor(message = "环境不存在") {
+    super(message);
+    this.name = "EnvironmentNotFoundError";
+  }
+}
+
+export class EnvironmentOfflineError extends Error {
+  readonly code = "ENVIRONMENT_OFFLINE";
+
+  constructor(message = "环境的 agent 不在线") {
+    super(message);
+    this.name = "EnvironmentOfflineError";
+  }
+}
+
+export class EnvironmentTypeMismatchError extends Error {
+  readonly code = "ENVIRONMENT_TYPE_MISMATCH";
+
+  constructor(message = "环境的 agent 类型不支持这个应用") {
+    super(message);
+    this.name = "EnvironmentTypeMismatchError";
+  }
+}
+
+export class ReleaseNotFoundError extends Error {
+  readonly code = "RELEASE_NOT_FOUND";
+
+  constructor(message = "版本不存在") {
+    super(message);
+    this.name = "ReleaseNotFoundError";
+  }
+}
+
+export class ReleaseInvalidError extends Error {
+  readonly code = "RELEASE_INVALID";
+
+  constructor(message = "版本内容不合法") {
+    super(message);
+    this.name = "ReleaseInvalidError";
+  }
+}
+
+export class ProfileNotFoundError extends Error {
+  readonly code = "PROFILE_NOT_FOUND";
+
+  constructor(message = "版本里没有这个 profile") {
+    super(message);
+    this.name = "ProfileNotFoundError";
+  }
+}
+
+export class DeploymentInProgressError extends Error {
+  readonly code = "DEPLOYMENT_IN_PROGRESS";
+
+  constructor(message = "该应用在这个环境正在部署或卸载中，请稍候") {
+    super(message);
+    this.name = "DeploymentInProgressError";
+  }
+}
+
+export class DeploymentNotFoundError extends Error {
+  readonly code = "DEPLOYMENT_NOT_FOUND";
+
+  constructor(message = "部署记录不存在") {
+    super(message);
+    this.name = "DeploymentNotFoundError";
+  }
+}
+
+export class AgentTimeoutError extends Error {
+  readonly code = "AGENT_TIMEOUT";
+
+  constructor(message = "agent 没有在限定时间内响应") {
+    super(message);
+    this.name = "AgentTimeoutError";
+  }
+}

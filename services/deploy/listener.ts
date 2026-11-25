@@ -1,0 +1,95 @@
+import {
+  logEventSchema,
+  parseTopic,
+  presenceSchema,
+  resultSchema,
+  topics,
+} from "@repo/agent-protocol";
+import type { MqttConnection } from "@repo/mqtt/connection";
+
+import { getDeployConnection } from "./connection";
+import { recordDeploymentLog, recordDeploymentResult } from "./deployment";
+import { recordPresence } from "./environment";
+import { resolveStatusQuery } from "./status";
+
+const globalState = globalThis as unknown as {
+  __cyclopsDeployListener?: Promise<void>;
+};
+
+function parseJson(payload: string): unknown {
+  try {
+    return JSON.parse(payload);
+  } catch {
+    return;
+  }
+}
+
+async function onPresence(payload: string) {
+  const presence = presenceSchema.safeParse(parseJson(payload));
+  if (presence.success) {
+    await recordPresence(presence.data);
+  }
+}
+
+async function onLog(payload: string) {
+  const event = logEventSchema.safeParse(parseJson(payload));
+  if (event.success) {
+    await recordDeploymentLog(event.data);
+  }
+}
+
+async function onResult(
+  connection: MqttConnection,
+  topic: string,
+  payload: string
+) {
+  const result = resultSchema.safeParse(parseJson(payload));
+  if (!result.success) {
+    return;
+  }
+
+  const handled =
+    result.data.action === "status"
+      ? resolveStatusQuery(result.data)
+      : await recordDeploymentResult(result.data);
+
+  // 结果是 retained 消息：处理完清掉，否则每次重连都会再收到一遍。
+  // 不是本实例发起的请求（handled=false）不动它。
+  if (handled) {
+    await connection.publish(topic, "", { retain: true });
+  }
+}
+
+async function subscribeAll(): Promise<void> {
+  const connection = getDeployConnection();
+
+  await connection.subscribe(topics.allPresence, async (message) => {
+    if (message.payload) {
+      await onPresence(message.payload);
+    }
+  });
+  await connection.subscribe(topics.allLogs, (message) =>
+    onLog(message.payload)
+  );
+  await connection.subscribe(topics.allResults, async (message) => {
+    if (message.payload && parseTopic(message.topic)?.kind === "result") {
+      await onResult(connection, message.topic, message.payload);
+    }
+  });
+
+  console.log("[deploy] MQTT listener started");
+}
+
+/**
+ * 启动对 agent 的监听（presence、日志、结果）。幂等：进程里只订阅一次，
+ * 在 instrumentation 里启动，业务入口也可以再调用一次兜底。
+ */
+export async function ensureDeployListener(): Promise<void> {
+  globalState.__cyclopsDeployListener ??= subscribeAll().catch(
+    (error: unknown) => {
+      globalState.__cyclopsDeployListener = undefined;
+      throw error;
+    }
+  );
+  await globalState.__cyclopsDeployListener;
+}
