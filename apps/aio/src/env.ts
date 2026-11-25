@@ -101,17 +101,6 @@ export function configToEnvLines(config: CyclopsConfig): string[] {
     emitIf("HARBOR_PASSWORD", config.harbor.password)
   );
 
-  // Kubernetes
-  pushAll(
-    lines,
-    "",
-    "# ── Kubernetes ──",
-    emitIf("KUBERNETES_KUBECONFIG_PATH", config.kubernetes.kubeconfigPath)
-  );
-  if (config.kubernetes.context) {
-    lines.push(`export KUBERNETES_CONTEXT=${config.kubernetes.context}`);
-  }
-
   // aio 里没有 MQTT broker，也没有 agent：应用部署功能关闭（见 ADR-0002，aio 的去留待定）
   lines.push("", "# ── Deploy ──", "export CYCLOPS_DEPLOY_ENABLED=false");
 

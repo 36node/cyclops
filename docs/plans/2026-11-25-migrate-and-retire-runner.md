@@ -248,8 +248,16 @@ cyclops 的 CI 现在用旧链路给每个 PR 部署预览环境（应用 id `cy
 - aio 的去留没有定：现在的 aio 关闭了应用部署功能（它没有 broker 和 agent）。
 - `.env.example` 没有更新（本会话没有权限读写）：要删旧变量（`RUNNER_ANSIBLE_VAULT_PASSWORD_FILE` 等），加 `MQTT_USERNAME`、`MQTT_PASSWORD`、`MQTT_AUTH_HOOK_TOKEN`、`CYCLOPS_DEPLOY_ENABLED`。
 - `infra/docker/emqx/bootstrap-users.csv` 是用不到的遗留文件，可以删。
+- 根目录 README 里「数据库与队列」「构建与部署」等章节还有旧链路的描述，只新增了 agent 链路一节，没有通读改写。
 
 代码量（不含文档和锁文件，相对开始做 agent 之前的提交）：新增 9782 行，删除 13501 行，净减 3719 行。
+
+### 合并和启用之前必须先确认的事
+
+- **第一次在 main 上跑 CI 部署可能覆盖现有的 UAT。** main 分支的部署名是 `uat`，新链路会对 release `cyclops-uat`、namespace `cyclops-uat` 执行 `helm upgrade --install`，用的是 `infra/helm/cyclops` 这个新 chart：认证方式是本地账号（`web.authMode: local`），数据库是 chart 自带的 Postgres。如果现在由 playbook 部署的 UAT 用的也是这个 release 名和 namespace，第一次运行就会把它换掉（登录方式和数据都变了）。**在设置仓库变量 `CYCLOPS_DEPLOY_ENV` 之前，先确认现有 UAT 的 release 名和 namespace，并对比两边渲染出来的资源。** 没设这个变量时部署步骤会跳过。
+- **CI 的部署步骤没有在真实 runner 上验证过**：它用 `docker run -v "$PWD:/work"` 跑 CLI 镜像，在 ARC 的 runner 上工作目录能不能挂进容器需要实际跑一次确认。
+- PR 预览的地址现在由 `--set ingress.webHost=cyclops-<部署名>.36node.com` 设置，通知里只保留 Admin 的链接（DB 和 Playground 的链接已去掉，chart 不部署它们）。ingress 的 class 和证书没有配置，要按集群情况补到 `.cyclops/envs/preview.yaml`。
+- 合并时 release-please 会按提交记录发版：有多个 `feat`，还有一个带 `BREAKING CHANGE` 的 `refactor!`，它改动到的组件（admin、runner、aio 等）会升主版本号。
 
 ### 这次复核出的已知限制
 

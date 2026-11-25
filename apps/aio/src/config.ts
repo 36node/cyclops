@@ -103,7 +103,6 @@ const DEFAULTS: Record<string, unknown> = {
   redis: {},
   queue: {},
   harbor: {},
-  kubernetes: {},
   admin: {},
   observability: { prometheus: {}, loki: {} },
   security: { passwordRsa: {} },

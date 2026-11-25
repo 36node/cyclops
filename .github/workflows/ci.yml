@@ -479,8 +479,6 @@ jobs:
       deploy_outcome: ${{ steps.deploy.outputs.outcome }}
       deploy_name: ${{ steps.deploy-name.outputs.deploy_name }}
       admin_url: ${{ steps.deploy-urls.outputs.admin_url }}
-      db_url: ${{ steps.deploy-urls.outputs.db_url }}
-      playground_url: ${{ steps.deploy-urls.outputs.playground_url }}
 
     steps:
       - name: Checkout
@@ -513,6 +511,14 @@ jobs:
           DEPLOY_NAME="$(echo "$DEPLOY_NAME" | tr '[:upper:]' '[:lower:]' | sed -E 's/[^a-z0-9]+/-/g; s/^-+//; s/-+$//' | cut -c1-40 | sed -E 's/-+$//')"
 
           echo "deploy_name=$DEPLOY_NAME" >> $GITHUB_OUTPUT
+
+      # 部署步骤要从 Harbor 拉 CLI 镜像
+      - name: Login to Harbor
+        uses: docker/login-action@v3
+        with:
+          registry: ${{ env.HARBOR_DOMAIN }}
+          username: ${{ secrets.HARBOR_USERNAME }}
+          password: ${{ secrets.HARBOR_PASSWORD }}
 
       # 用 cyclops 自己部署自己（ADR-0002）：把仓库根目录的 .cyclops/ 发布成一个版本，
       # 再让目标环境里的 agent 部署。每个 PR / 分支一个 profile（由 preview 复制而来），
@@ -552,6 +558,8 @@ jobs:
           if cyclops release --version "$VERSION" \
               --alias "${DEPLOY_NAME}=preview" \
               --set "web.image.tag=${ADMIN_IMAGE_TAG}" \
+              --set "ingress.enabled=true" \
+              --set "ingress.webHost=cyclops-${DEPLOY_NAME}.36node.com" \
               --set "db.image.tag=${DB_IMAGE_TAG}" &&
             cyclops deploy --app cyclops --env "$CYCLOPS_DEPLOY_ENV" \
               --profile "$DEPLOY_NAME" --version "$VERSION"; then
@@ -567,8 +575,6 @@ jobs:
         run: |
           DEPLOY_NAME="${{ steps.deploy-name.outputs.deploy_name }}"
           echo "admin_url=https://cyclops-${DEPLOY_NAME}.36node.com" >> $GITHUB_OUTPUT
-          echo "db_url=https://cyclops-${DEPLOY_NAME}-db.36node.com" >> $GITHUB_OUTPUT
-          echo "playground_url=https://cyclops-${DEPLOY_NAME}-playground.36node.com" >> $GITHUB_OUTPUT
 
   # ===========================================
   # 通知 (飞书 + PR comment)
@@ -594,9 +600,7 @@ jobs:
           deploy_result: ${{ needs.deploy.result }}
           deploy_urls: >-
             [
-              {"name": "Admin", "url": "${{ needs.deploy.outputs.admin_url }}"},
-              {"name": "DB", "url": "${{ needs.deploy.outputs.db_url }}"},
-              {"name": "Playground", "url": "${{ needs.deploy.outputs.playground_url }}"}
+              {"name": "Admin", "url": "${{ needs.deploy.outputs.admin_url }}"}
             ]
           run_url: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
 

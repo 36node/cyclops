@@ -53,13 +53,6 @@ const harborSchema = z.object({
   password: z.string().default(""),
 });
 
-// ── Kubernetes ──────────────────────────────────────────────────────────────
-
-const kubernetesSchema = z.object({
-  kubeconfigPath: z.string().default(""),
-  context: z.string().optional(),
-});
-
 // ── Admin ───────────────────────────────────────────────────────────────────
 
 const adminSchema = z.object({
@@ -116,7 +109,6 @@ export const cyclopsConfigSchema = z.object({
   redis: redisSchema,
   queue: queueSchema,
   harbor: harborSchema,
-  kubernetes: kubernetesSchema,
   admin: adminSchema,
   observability: observabilitySchema,
   security: securitySchema,

@@ -1,32 +1,21 @@
 # Cyclops Runner
 
-Runner consumes BullMQ tasks and executes long-running operations such as image push and application playbook apply.
+Runner 消费 BullMQ 任务，执行耗时操作。目前只有一种任务：镜像推送（`CONTAINER_IMAGE_PUSH`），用 Docker 把上传的镜像推到 Harbor。
 
-## Ansible Playbook Apply
+应用部署不经过 runner：由各环境里的 agent 执行，见 [ADR-0002](../../docs/adr/0002-declarative-deploy-with-agents.md)。
 
-`ANSIBLE_PLAYBOOK_APPLY` tasks run the configured cluster playbook image through Docker-in-Docker.
-
-Runtime configuration:
+## 配置
 
 ```env
+REDIS_URL=redis://localhost:6379
+DATABASE_URL=postgresql://...
 HARBOR_HOST=harbor.36node.com
 HARBOR_USERNAME=robot$example
 HARBOR_PASSWORD=...
 CYCLOPS_CONTAINER_REGISTRY_CONFIG_PATH=data/container-registry.config.json
+SHARE_PATH=/var/lib/cyclops/shared
 ```
 
-The runner uses its own `data/container-registry.config.json` to validate image push tasks before running Docker commands. This file should include only projects that the runner is allowed to push to; for example, the runner config excludes proxy/cache projects such as `docker-io`.
+Runner 用自己的 `data/container-registry.config.json` 在执行 Docker 命令前校验镜像推送任务，文件里只列它被允许推送的项目（比如不包含 `docker-io` 这类代理 / 缓存项目）。
 
-By default, the runner reads the kubeconfig from `KUBERNETES_KUBECONFIG_PATH`, falling back to `data/kube_config.placeholder`. Mount a real kubeconfig into the runner container and set `KUBERNETES_KUBECONFIG_PATH` when playbook deployment needs cluster access.
-
-The runner copies the kubeconfig into the cluster playbook container at `/tmp/cyclops-kubeconfig` and sets `KUBECONFIG=/tmp/cyclops-kubeconfig`. This avoids depending on Docker-in-Docker host bind mount paths being visible from both the runner and dind containers.
-
-If an application playbook config includes `externalHelmChart.registry`, the runner passes that value into the playbook container as `EXTERNAL_HELM_CHART_REGISTRY` and runs `helm registry login` before `ansible-playbook`. This uses the same `HARBOR_USERNAME` and `HARBOR_PASSWORD` credentials that the runner uses for Docker registry login.
-
-Vault configuration:
-
-```env
-RUNNER_ANSIBLE_VAULT_PASSWORD_FILE=/run/secrets/ansible-vault-pass
-```
-
-The runner defaults to `data/vault_pass.placeholder`, so the cluster playbook container always receives a vault password file. Override `RUNNER_ANSIBLE_VAULT_PASSWORD_FILE` when a playbook needs the real vault password. The runner copies the selected file into the cluster playbook container and sets `ANSIBLE_VAULT_PASSWORD_FILE=/tmp/cyclops-ansible-vault-password`.
+需要能访问 Docker daemon（`DOCKER_HOST` 或挂载 docker.sock / DinD sidecar）。

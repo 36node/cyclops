@@ -19,8 +19,6 @@
   },
   "scripts": {
     "clean": "git clean -xdf .cache .turbo node_modules",
-    "reset:application-hooks": "tsx scripts/reset-application-hooks.ts",
-    "seed:applications": "tsx scripts/seed-applications.ts",
     "test": "vitest run",
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
