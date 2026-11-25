@@ -4,6 +4,7 @@ import { basename, join } from "node:path";
 import {
   type Manifest,
   manifestSchema,
+  nameSchema,
   type Profile,
   profileSchema,
 } from "@repo/agent-protocol";
@@ -95,4 +96,20 @@ export function toChartVersion(version: string): string {
     return version;
   }
   return `0.0.0-${version.replace(/[^0-9A-Za-z-]/g, "-")}`;
+}
+
+/** `新名字=已有 profile`：复制一个 profile，用于动态命名的实例（如每个 PR 一个预览环境） */
+export function addProfileAlias(
+  profiles: Record<string, Profile>,
+  alias: string
+): void {
+  const [name, source, ...rest] = alias.split("=");
+  if (!(name && source) || rest.length > 0) {
+    throw new Error(`--alias 需要 <新 profile>=<已有 profile> 形式: ${alias}`);
+  }
+  const profile = profiles[source];
+  if (!profile) {
+    throw new Error(`--alias 引用的 profile ${source} 不存在`);
+  }
+  profiles[nameSchema.parse(name)] = structuredClone(profile);
 }

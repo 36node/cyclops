@@ -1,0 +1,7 @@
+# PR 预览环境的模板。CI 里用 --alias pr-<编号>=preview 复制成每个 PR 自己的 profile，
+# release 和 namespace 就是 cyclops-pr-<编号>；合并到 main 后用 --alias uat=preview 之外的 uat.yaml
+values:
+  web:
+    replicas: 1
+  postgres:
+    storage: 1Gi
