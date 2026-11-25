@@ -1,6 +1,6 @@
 # 声明式部署与 agent：MVP 实施计划
 
-> 状态：进行中（2026-11-25）
+> 状态：阶段 0–4 已完成（2026-11-25），验收脚本 `just e2e 0|1|2|3` 均通过；「本次不做」的部分另开计划
 > 依据：[ADR-0002](../adr/0002-declarative-deploy-with-agents.md)
 > 目标：在本机 OrbStack 上跑通「`.cyclops/` 声明 → 发布版本 → cyclops 下发 → agent 执行」，K8s（helm）和 docker（compose）两种环境都能部署成功；最后用仓库根目录的 `.cyclops/` 把 cyclops 自己部署成一个 UAT 实例。
 
@@ -127,3 +127,8 @@ agent 持有 `docker.sock` / 集群权限，指令里又带 compose 内容，bro
   - 根目录 `.cyclops/` 直接引用 `infra/helm/cyclops`；镜像仓库和 tag 在发布时用 `cyclops release --set` 注入，profile 文件里不写镜像。
   - 经 cyclops 部署出的实例是 release `cyclops-uat`、namespace `cyclops-uat`（阶段 0 手工装的 release `cyclops` 已清掉）。
   - 修了一个阶段 1 的 bug：agent 的日志行号没有递增，cyclops 按 (requestId, seq) 去重后只存下第一行；补了单元测试，`2-deploy.sh` 也加了日志完整性检查。
+- 阶段 4：
+  - 导航新增「部署」分组：应用部署（`/deploy/apps`）、环境（`/deploy/environments`）。旧的「应用」页面属于旧链路，没有改动。
+  - 环境切换器只在应用部署页显示，当前环境放在 URL 的 `?env=` 参数里（计划里设想的是路径前缀 `/e/<envId>/`；监控页面多环境化时再统一）。
+  - 应用部署页的「工作负载」是每次刷新时向 agent 实时查询的（`status` 指令），不是部署时的快照。
+  - 在内置浏览器里验证过：从界面部署 sample-app 到 local-k8s（约 10 秒后显示运行中 2/2）、查看执行日志、按环境过滤、环境列表。
