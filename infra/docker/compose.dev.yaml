@@ -28,14 +28,28 @@ services:
     depends_on:
       - redis
 
+  # agent 控制通道（ADR-0002）。agent 持有 docker.sock / 集群权限，broker 不能匿名、
+  # 端口只绑本机；Pod 和容器经 host.docker.internal 访问。
   emqx:
     image: emqx/emqx:5.8
     ports:
-      - 1883:1883 # MQTT
-      - 8083:8083 # MQTT over WebSocket
-      - 8084:8084 # MQTT over WSS
-      - 8883:8883 # MQTT over TLS
-      - 18083:18083 # Dashboard
+      - 127.0.0.1:1883:1883 # MQTT
+      - 127.0.0.1:8083:8083 # MQTT over WebSocket
+      - 127.0.0.1:18083:18083 # Dashboard
+    environment:
+      EMQX_AUTHENTICATION__1__MECHANISM: password_based
+      EMQX_AUTHENTICATION__1__BACKEND: built_in_database
+      EMQX_AUTHENTICATION__1__USER_ID_TYPE: username
+      EMQX_AUTHENTICATION__1__BOOTSTRAP_FILE: /opt/emqx/etc/bootstrap-users.csv
+      EMQX_AUTHENTICATION__1__BOOTSTRAP_TYPE: plain
+    volumes:
+      - ./infra/docker/emqx/bootstrap-users.csv:/opt/emqx/etc/bootstrap-users.csv:ro
+
+  # 本地 OCI registry，替代 Harbor 存放 helm chart（本机 5000 被 macOS 占用）
+  registry:
+    image: registry:2
+    ports:
+      - 127.0.0.1:5001:5000
 
 volumes:
   cyclops_redis_data:

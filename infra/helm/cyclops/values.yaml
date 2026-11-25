@@ -1,0 +1,45 @@
+# Cyclops 控制面。postgres / redis / emqx 默认随 chart 部署（单实例，适合 UAT）；
+# 生产环境把对应的 enabled 关掉并填 external 地址。
+
+web:
+  image:
+    repository: harbor.36node.com/cyclops/admin
+    tag: ""            # 默认用 Chart.appVersion
+    pullPolicy: IfNotPresent
+  replicas: 1
+  # local：内置管理员账号；stargate：接 Stargate 认证
+  authMode: local
+  localUsername: admin
+  service:
+    type: ClusterIP
+    port: 3000
+  extraEnv: {}
+  resources: {}
+
+# 数据库迁移，作为 web 的 initContainer 执行 prisma db push
+db:
+  image:
+    repository: harbor.36node.com/cyclops/db
+    tag: ""
+    pullPolicy: IfNotPresent
+
+postgres:
+  enabled: true
+  image: postgres:17
+  storage: 2Gi
+  externalUrl: ""      # enabled=false 时必填
+
+redis:
+  enabled: true
+  image: redis:7-alpine
+  externalUrl: ""
+
+emqx:
+  enabled: true
+  image: emqx/emqx:5.8
+  username: cyclops
+  externalUrl: ""
+  service:
+    type: ClusterIP
+
+imagePullSecrets: []

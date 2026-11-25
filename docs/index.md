@@ -18,6 +18,7 @@
 - 应用模块的当前规格：[specs/current/application/](./specs/current/application/index.md)
 - 应用部署设计：[architecture/application/deploy.md](./architecture/application/deploy.md)
 - 结构决策：[adr/0001-monorepo-structure.md](./adr/0001-monorepo-structure.md)
+- 部署架构决策（提议中）：[adr/0002-declarative-deploy-with-agents.md](./adr/0002-declarative-deploy-with-agents.md)
 
 ## 写文档的约定
 
