@@ -1,0 +1,24 @@
+# Cyclops agent（compose 模式）：在 docker 主机上执行 cyclops 下发的部署指令。
+#
+#   CYCLOPS_ENV_ID=dengbao-01 MQTT_BROKER_URL=wss://... MQTT_PASSWORD=... \
+#     docker compose -f compose.yaml up -d
+#
+# 工作目录在宿主和容器里必须是同一路径：agent 通过 docker.sock 调宿主 daemon，
+# 应用 compose 文件里的相对路径、bind mount 都按宿主解析。
+name: cyclops-agent
+
+services:
+  agent:
+    image: ${CYCLOPS_AGENT_IMAGE:-harbor.36node.com/cyclops/agent:0.1.0}
+    restart: unless-stopped
+    user: "0:0"
+    environment:
+      CYCLOPS_ENV_ID: ${CYCLOPS_ENV_ID:?}
+      CYCLOPS_AGENT_MODE: compose
+      CYCLOPS_AGENT_WORKDIR: ${CYCLOPS_AGENT_WORKDIR:-/var/lib/cyclops-agent}
+      MQTT_BROKER_URL: ${MQTT_BROKER_URL:?}
+      MQTT_USERNAME: ${MQTT_USERNAME:-cyclops}
+      MQTT_PASSWORD: ${MQTT_PASSWORD:?}
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - ${CYCLOPS_AGENT_WORKDIR:-/var/lib/cyclops-agent}:${CYCLOPS_AGENT_WORKDIR:-/var/lib/cyclops-agent}

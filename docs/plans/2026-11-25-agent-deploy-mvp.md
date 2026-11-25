@@ -107,3 +107,10 @@ agent 持有 `docker.sock` / 集群权限，指令里又带 compose 内容，bro
   - `harbor.36node.com/36node/prisma-tools` 只有 amd64，本机经 Rosetta 运行，可用。
   - worktree 需要先 `pnpm install`，否则 `prisma generate` 失败。
   - 本地依赖用 compose 项目名 `cyclops-dev`（`just local-up`）；EMQX 开启账号密码后，本地跑 mqtt-producer / subscriber 需要设置 `MQTT_USERNAME`、`MQTT_PASSWORD`。
+- 阶段 1：
+  - 协议包还放了 `.cyclops/` 清单的 schema（`manifest.ts`），CLI 和 cyclops 共用。
+  - `@repo/mqtt` 新增 `@repo/mqtt/connection`（MQTT 5、遗嘱消息、自定义 clientId），不读 `@repo/config`，原有单例 API 不变。
+  - agent 的最终结果用 retained 消息发布在 `cyclops/env/<envId>/result/<requestId>`，cyclops 处理后清除；这同时解决了 web 重启期间结果丢失的问题，不需要单独的 `deployment/<id>` topic。
+  - agent 镜像基于官方多架构 `node:22-alpine`，helm / kubectl / docker CLI 从官方工具镜像复制。原因：harbor 的 `common/node` 只有 amd64；本机容器内下载极慢（apk 装包超过 10 分钟）。
+  - 环境不需要预先登记：agent 上线发 presence，cyclops 自动建环境记录（MVP 用共享账号，注册 token 流程留到做 ACL 时）。
+  - helm agent 绑定 `cluster-admin`；`helm upgrade` 不带 `--wait`，就绪情况由 `status` 快照（解析 release manifest 里的工作负载）给出。

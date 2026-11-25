@@ -1,0 +1,82 @@
+{{- $name := .Release.Name }}
+{{- $secret := .Values.mqtt.existingSecret | default (printf "%s-mqtt" $name) }}
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: {{ $name }}
+---
+# agent 要能在任意 namespace 安装任意 chart，因此绑定 cluster-admin。
+# 收紧权限需要按应用声明所需资源，留到后续（见 ADR-0002 待定）。
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: {{ $name }}-{{ .Release.Namespace }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: cluster-admin
+subjects:
+  - kind: ServiceAccount
+    name: {{ $name }}
+    namespace: {{ .Release.Namespace }}
+---
+{{- if not .Values.mqtt.existingSecret }}
+apiVersion: v1
+kind: Secret
+metadata:
+  name: {{ $secret }}
+type: Opaque
+stringData:
+  MQTT_PASSWORD: {{ required "mqtt.password is required" .Values.mqtt.password | quote }}
+---
+{{- end }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $name }}
+spec:
+  replicas: 1
+  # 同一环境只能有一个 agent 在线（同一个 MQTT clientId）
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: cyclops-agent
+      app.kubernetes.io/instance: {{ $name }}
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: cyclops-agent
+        app.kubernetes.io/instance: {{ $name }}
+    spec:
+      serviceAccountName: {{ $name }}
+      containers:
+        - name: agent
+          image: "{{ .Values.image.repository }}:{{ .Values.image.tag | default .Chart.AppVersion }}"
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          env:
+            - name: CYCLOPS_ENV_ID
+              value: {{ required "envId is required" .Values.envId | quote }}
+            - name: CYCLOPS_AGENT_MODE
+              value: helm
+            - name: MQTT_BROKER_URL
+              value: {{ required "mqtt.url is required" .Values.mqtt.url | quote }}
+            - name: MQTT_USERNAME
+              value: {{ .Values.mqtt.username | quote }}
+            - name: MQTT_PASSWORD
+              valueFrom:
+                secretKeyRef: { name: {{ $secret }}, key: MQTT_PASSWORD }
+            - name: CYCLOPS_REGISTRY_PLAIN_HTTP
+              value: {{ .Values.registry.plainHttp | quote }}
+            - name: HOME
+              value: /tmp
+          volumeMounts:
+            - name: state
+              mountPath: /var/lib/cyclops-agent
+          {{- with .Values.resources }}
+          resources: {{- toYaml . | nindent 12 }}
+          {{- end }}
+      volumes:
+        # 只存去重用的已处理结果；丢失后靠指令过期时间兜底
+        - name: state
+          emptyDir: {}
