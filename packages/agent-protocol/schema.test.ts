@@ -78,7 +78,15 @@ describe("isReady", () => {
     expect(
       isReady({
         installed: true,
-        workloads: [{ name: "web", kind: "Deployment", ready: 1, desired: 1 }],
+        workloads: [
+          {
+            name: "web",
+            kind: "Deployment",
+            ready: 1,
+            desired: 1,
+            instances: [],
+          },
+        ],
       })
     ).toBe(true);
   });

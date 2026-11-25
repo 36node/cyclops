@@ -1,8 +1,11 @@
 import {
+  ACTIONS,
+  type Action,
   type AgentType,
   type Command,
   commandSchema,
   type LogEvent,
+  MUTATING_ACTIONS,
   PROTOCOL_VERSION,
   type Result,
   targetKey,
@@ -14,7 +17,7 @@ import type { ResultStore } from "./store";
 
 /** 最终结果保留的时间：cyclops 处理后会清除，这里兜底避免 retained 消息无限堆积 */
 const RESULT_RETAIN_SECONDS = 7 * 24 * 3600;
-const STATUS_RETAIN_SECONDS = 120;
+const REPLY_RETAIN_SECONDS = 120;
 const REQUEST_ID_PATTERN = /^[A-Za-z0-9_-]{8,64}$/;
 
 export type PublishFn = (
@@ -46,23 +49,29 @@ export function createCommandHandler(deps: CommandHandlerDeps) {
   const agentType: AgentType = deps.executor.type;
   const queues = new Map<string, Promise<void>>();
 
+  const isMutating = (action: Action) => MUTATING_ACTIONS.includes(action);
+
   async function publishResult(result: Result) {
     await deps.publish(
       topics.result(deps.envId, result.requestId),
       JSON.stringify(result),
       {
         retain: true,
+        // 部署 / 卸载的结果要等 cyclops 确认（它可能正在重启）；其余是即时请求
         expirySeconds:
-          result.action === "status"
-            ? STATUS_RETAIN_SECONDS
-            : RESULT_RETAIN_SECONDS,
+          result.action === "deploy" || result.action === "uninstall"
+            ? RESULT_RETAIN_SECONDS
+            : REPLY_RETAIN_SECONDS,
       }
     );
   }
 
   async function finish(
     command: Pick<Command, "requestId" | "action">,
-    outcome: Pick<Result, "status" | "error" | "rejected" | "snapshot">
+    outcome: Pick<
+      Result,
+      "status" | "error" | "rejected" | "snapshot" | "output"
+    >
   ) {
     const result: Result = {
       protocol: PROTOCOL_VERSION,
@@ -71,43 +80,94 @@ export function createCommandHandler(deps: CommandHandlerDeps) {
       finishedAt: now().toISOString(),
       ...outcome,
     };
-    // status 查询不改变目标，不需要去重
-    if (command.action !== "status") {
+    // 只读指令不改变目标，不需要去重
+    if (isMutating(command.action)) {
       await deps.store.save(result);
     }
     await publishResult(result);
   }
 
-  async function execute(command: Command) {
+  /** 这条指令的输出通道。cyclops 按 (requestId, seq) 去重，seq 必须逐行递增 */
+  function createLog(requestId: string) {
     let seq = 0;
-    const log = (line: string) => {
+    return (line: string) => {
       const event: LogEvent = {
-        requestId: command.requestId,
+        requestId,
         seq,
         line,
         at: now().toISOString(),
       };
-      // cyclops 按 (requestId, seq) 去重，seq 必须逐行递增
       seq += 1;
       deps
-        .publish(
-          topics.log(deps.envId, command.requestId),
-          JSON.stringify(event)
-        )
+        .publish(topics.log(deps.envId, requestId), JSON.stringify(event))
         .catch((error: unknown) => {
           console.error("[agent] publish log failed", describeError(error));
         });
     };
+  }
 
+  /** 执行指令本身，返回要放进结果里的输出（只有 describe 有） */
+  async function perform(
+    command: Command,
+    log: (line: string) => void
+  ): Promise<string | undefined> {
+    const { executor } = deps;
+    switch (command.action) {
+      case "deploy":
+        await executor.deploy(command.target, log);
+        return;
+      case "uninstall":
+        await executor.uninstall(command.target, log);
+        return;
+      case "logs":
+        await executor.logs(
+          command.target,
+          {
+            service: command.service,
+            instance: command.instance,
+            tail: command.tail,
+            sinceTime: command.sinceTime,
+            followSeconds: command.followSeconds,
+          },
+          log
+        );
+        return;
+      case "describe":
+        return await executor.describe(command.target, command.instance);
+      case "restart":
+        await executor.restart(command.target, command.service, log);
+        return;
+      case "scale":
+        await executor.scale(
+          command.target,
+          command.service,
+          command.replicas,
+          log
+        );
+        return;
+      case "suspend":
+        await executor.suspend(
+          command.target,
+          command.service,
+          command.suspended,
+          log
+        );
+        return;
+      default:
+        return;
+    }
+  }
+
+  async function execute(command: Command, log: (line: string) => void) {
     try {
-      if (command.action === "deploy") {
-        await deps.executor.deploy(command.target, log);
-      } else if (command.action === "uninstall") {
-        await deps.executor.uninstall(command.target, log);
-      }
-      const snapshot = await deps.executor.status(command.target);
-      await finish(command, { status: "succeeded", snapshot });
-      if (command.action !== "status") {
+      const output = await perform(command, log);
+      // 日志和 describe 不需要再查一遍状态
+      const snapshot =
+        command.action === "logs" || command.action === "describe"
+          ? undefined
+          : await deps.executor.status(command.target);
+      await finish(command, { status: "succeeded", snapshot, output });
+      if (isMutating(command.action)) {
         deps.onChanged?.();
       }
     } catch (error) {
@@ -137,10 +197,10 @@ export function createCommandHandler(deps: CommandHandlerDeps) {
     if (
       typeof requestId === "string" &&
       REQUEST_ID_PATTERN.test(requestId) &&
-      (action === "deploy" || action === "uninstall" || action === "status")
+      ACTIONS.includes(action as Action)
     ) {
       await finish(
-        { requestId, action },
+        { requestId, action: action as Action },
         {
           status: "failed",
           rejected: true,
@@ -183,9 +243,20 @@ export function createCommandHandler(deps: CommandHandlerDeps) {
       return;
     }
 
+    const log = createLog(command.requestId);
+
+    // 只读指令不排队：不能让看日志、查状态被同一目标上的部署或卸载挡住
+    if (!isMutating(command.action)) {
+      await execute(command, log);
+      return;
+    }
+
+    // 先回一行，cyclops 据此知道指令已送达（没有这一行就是没送到）
+    log(`agent 已接收：${command.action}`);
+
     const key = targetKey(command.target);
     const run = (queues.get(key) ?? Promise.resolve()).then(() =>
-      execute(command)
+      execute(command, log)
     );
     const settled = run.catch((error: unknown) => {
       console.error("[agent] 执行指令失败", describeError(error));

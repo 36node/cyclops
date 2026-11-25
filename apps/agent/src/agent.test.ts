@@ -22,10 +22,21 @@ function setup(type: Executor["type"] = "compose") {
     }),
     uninstall: vi.fn(() => Promise.resolve()),
     list: vi.fn(() => Promise.resolve([])),
+    logs: vi.fn((_target, _options, onLine) => {
+      onLine("line 1");
+      onLine("line 2");
+      return Promise.resolve();
+    }),
+    describe: vi.fn(() => Promise.resolve("described")),
+    restart: vi.fn(() => Promise.resolve()),
+    scale: vi.fn(() => Promise.resolve()),
+    suspend: vi.fn(() => Promise.resolve()),
     status: vi.fn(() =>
       Promise.resolve({
         installed: true,
-        workloads: [{ name: "web", kind: "Service", ready: 1, desired: 1 }],
+        workloads: [
+          { name: "web", kind: "Service", ready: 1, desired: 1, instances: [] },
+        ],
       })
     ),
   };
@@ -88,7 +99,8 @@ describe("createCommandHandler", () => {
     const seqs = published
       .filter((m) => m.topic.includes("/log/"))
       .map((m) => (JSON.parse(m.payload) as { seq: number }).seq);
-    expect(seqs).toEqual([0, 1]);
+    // 第 0 行是 agent 的接收确认
+    expect(seqs).toEqual([0, 1, 2]);
   });
 
   it("runs a redelivered command only once and replays the result", async () => {
@@ -143,5 +155,110 @@ describe("createCommandHandler", () => {
     await handle(deployCommand());
 
     expect(results()).toMatchObject([{ status: "failed", error: "boom" }]);
+  });
+
+  const ref = { type: "compose", project: "demo-uat" };
+
+  it("acknowledges mutating commands before running them", async () => {
+    const { handle, published } = setup();
+    await handle(deployCommand());
+
+    const first = published.find((m) => m.topic.includes("/log/"));
+    expect(JSON.parse(first?.payload ?? "{}")).toMatchObject({ seq: 0 });
+    expect(first?.payload).toContain("已接收");
+  });
+
+  it("streams logs without storing the result for dedupe", async () => {
+    const { executor, handle, published, results } = setup();
+    const logs = deployCommand({ action: "logs", target: ref } as never);
+    await handle(logs);
+    await handle(logs);
+
+    expect(executor.logs).toHaveBeenCalledTimes(2);
+    expect(executor.status).not.toHaveBeenCalled();
+    expect(results()[0]).toMatchObject({ action: "logs", status: "succeeded" });
+    expect(
+      published.filter((m) => m.topic.includes("/log/")).map((m) => m.payload)
+    ).toEqual(expect.arrayContaining([expect.stringContaining("line 2")]));
+  });
+
+  it("returns describe output in the result", async () => {
+    const { handle, results } = setup();
+    await handle(
+      deployCommand({
+        action: "describe",
+        target: ref,
+        instance: "demo-uat-web-1",
+      } as never)
+    );
+
+    expect(results()[0]).toMatchObject({ output: "described" });
+  });
+
+  it("runs restart, scale and suspend once each", async () => {
+    const { executor, handle, results } = setup();
+    await handle(
+      deployCommand({
+        requestId: "req_restart1",
+        action: "restart",
+        target: ref,
+        service: "web",
+      } as never)
+    );
+    await handle(
+      deployCommand({
+        requestId: "req_scale001",
+        action: "scale",
+        target: ref,
+        service: "web",
+        replicas: 0,
+      } as never)
+    );
+    await handle(
+      deployCommand({
+        requestId: "req_suspend1",
+        action: "suspend",
+        target: ref,
+        service: "job",
+        suspended: true,
+      } as never)
+    );
+
+    expect(executor.restart).toHaveBeenCalledWith(
+      ref,
+      "web",
+      expect.anything()
+    );
+    expect(executor.scale).toHaveBeenCalledWith(
+      ref,
+      "web",
+      0,
+      expect.anything()
+    );
+    expect(executor.suspend).toHaveBeenCalledWith(
+      ref,
+      "job",
+      true,
+      expect.anything()
+    );
+    expect(results().map((r) => r.status)).toEqual([
+      "succeeded",
+      "succeeded",
+      "succeeded",
+    ]);
+  });
+
+  it("rejects service names that could be flags or paths", async () => {
+    const { executor, handle, results } = setup();
+    await handle(
+      deployCommand({
+        action: "restart",
+        target: ref,
+        service: "--all",
+      } as never)
+    );
+
+    expect(executor.restart).not.toHaveBeenCalled();
+    expect(results()[0]).toMatchObject({ rejected: true });
   });
 });

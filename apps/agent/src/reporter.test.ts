@@ -16,10 +16,17 @@ function setup() {
     deploy: vi.fn(() => Promise.resolve()),
     uninstall: vi.fn(() => Promise.resolve()),
     list: vi.fn(() => Promise.resolve(targets)),
+    logs: vi.fn(() => Promise.resolve()),
+    describe: vi.fn(() => Promise.resolve("")),
+    restart: vi.fn(() => Promise.resolve()),
+    scale: vi.fn(() => Promise.resolve()),
+    suspend: vi.fn(() => Promise.resolve()),
     status: vi.fn(() =>
       Promise.resolve({
         installed: true,
-        workloads: [{ name: "web", kind: "Service", ready, desired: 1 }],
+        workloads: [
+          { name: "web", kind: "Service", ready, desired: 1, instances: [] },
+        ],
       })
     ),
   };
