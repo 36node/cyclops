@@ -259,9 +259,7 @@ cyclops 的 CI 现在用旧链路给每个 PR 部署预览环境（应用 id `cy
   - agent：同名 release 已经存在、但不是 cyclops 部署的（没有 `cyclops.36node.com/managed=true` 标签），部署和卸载都拒绝执行（`just e2e 4` 覆盖）。旧链路给还开着的 PR 部署的 `cyclops-pr-<编号>` 也受这条保护。
   - 这条保护只认 helm release。如果旧链路不是用 helm 装的（直接 apply 清单），同一个 namespace 里资源不重名的部分会并存，重名的部分 helm 会因为归属不对而失败。切换前要先看一眼。
 - **切换 UAT**（要有人在场做，会丢旧 UAT 的数据，除非先迁数据）：
-  0. CI 调用的 cyclops（secret `CYCLOPS_BASE_URL`）现在就是这个 UAT（2026-11-26 确认），它跑的是旧代码，没有 `/api/deploy/*`。所以在切换之前，设置 `CYCLOPS_DEPLOY_ENV` 只会让 PR 预览失败；CI 也没法让 UAT 把自己换掉。先要有一个跑新代码的控制端，两种做法：
-     - **单独装一个控制端 cyclops（建议）**：在管理集群用 `infra/helm/cyclops` 手动装一次，`CYCLOPS_BASE_URL` 指过去，UAT 和 PR 预览都只是它的部署目标。这和 ADR-0002 的「中心 cyclops + 各环境 agent」一致，控制端不会在部署过程中被自己重启。
-     - **UAT 自己管自己**：第一次由人卸载旧 UAT、用 `helm install` 装新 chart，之后交给 CI。问题是每次部署 UAT 都会重启正在下发指令的 web 和 EMQX，部署记录可能停在「进行中」；这条路径没有验证过。
+  0. CI 调用的 cyclops（secret `CYCLOPS_BASE_URL`）现在就是这个 UAT（2026-11-26 确认），它跑的是旧代码，没有 `/api/deploy/*`。所以在切换之前，设置 `CYCLOPS_DEPLOY_ENV` 只会让 PR 预览失败；CI 也没法让 UAT 把自己换掉。**决定（2026-11-26）：单独装一个控制端 cyclops。** 在管理集群用 `infra/helm/cyclops` 手动安装，`CYCLOPS_BASE_URL` 指过去，UAT 和 PR 预览都只是它的部署目标；控制端由人用 helm 升级，不经自己部署自己。步骤见[控制端安装手册](../runbooks/control-plane.md)，本机 OrbStack 上按手册装过一遍（web 就绪、连上自带的 EMQX、登记环境和签发应用 token 可用）；ingress 和证书只验证了能渲染，没有经真实入口访问过。没有选「UAT 自己管自己」：每次部署 UAT 都会重启正在下发指令的 web 和 EMQX。
   1. 在 UAT 所在集群装好 agent，在控制端 cyclops 里登记环境。
   2. `helm list -n cyclops-uat`、`kubectl get all,ingress,pvc -n cyclops-uat` 确认旧 UAT 是怎么装的；需要保留的数据先导出。
   3. 把 `.cyclops/envs/uat.yaml` 补齐到和旧 UAT 对等（登录方式、ingress、外部数据库或数据导入）。

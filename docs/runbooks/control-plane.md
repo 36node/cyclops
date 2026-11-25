@@ -1,0 +1,75 @@
+# 安装控制端 cyclops
+
+控制端是下发部署指令的那一个 cyclops：CI 和 CLI 调它的部署 API，各环境的 agent 连它的 MQTT 入口。它由人用 helm 安装和升级，不经自己部署自己（否则每次部署都会重启正在下发指令的 web 和 EMQX）。UAT、PR 预览都是它的部署目标。设计见 [ADR-0002](../adr/0002-declarative-deploy-with-agents.md)，切换背景见[迁移计划](../plans/2026-11-25-migrate-and-retire-runner.md)。
+
+## 1. 准备
+
+- 管理集群里的一个 namespace（下面用 `cyclops`）。**不要用 `cyclops-uat`**，那是 UAT 的部署目标。
+- 两个域名：界面和部署 API 一个（下面用 `cyclops.example.com`），MQTT over WebSocket 一个（`cyclops-mqtt.example.com`）。agent 从别的集群和 docker 主机连进来，MQTT 域名要能从那些环境访问到。
+- admin 和 db 镜像、chart 都由发版流程推到 Harbor（`harbor.36node.com/cyclops/charts/cyclops`）。还没发版时用仓库里的 `infra/helm/cyclops` 目录代替 chart 地址，并用 `--set web.image.tag`、`--set db.image.tag` 指定镜像。
+
+## 2. 安装
+
+`values-control.yaml`：
+
+```yaml
+web:
+  authMode: local # 内置管理员账号，密码在 Secret 里
+postgres:
+  storage: 10Gi
+ingress:
+  enabled: true
+  className: nginx # 按集群实际情况
+  webHost: cyclops.example.com
+  mqttHost: cyclops-mqtt.example.com
+  tlsSecretName: cyclops-tls # 留空表示 TLS 由上游负载均衡终结
+```
+
+```bash
+helm upgrade --install cyclops oci://harbor.36node.com/cyclops/charts/cyclops \
+  --version <版本> -n cyclops --create-namespace -f values-control.yaml
+```
+
+```bash
+kubectl -n cyclops rollout status deploy/cyclops-web
+```
+
+密钥在首次安装时随机生成，存在 Secret `cyclops-secrets` 里，升级和重装都会沿用：
+
+```bash
+kubectl -n cyclops get secret cyclops-secrets -o jsonpath='{.data.LOCAL_PASSWORD}' | base64 -d
+```
+
+```bash
+kubectl -n cyclops get secret cyclops-secrets -o jsonpath='{.data.CI_RUNNER_API_TOKEN}' | base64 -d
+```
+
+前一个是管理员（用户名 `admin`）的登录密码，后一个是部署 API 的全局 token（登记环境、签发应用 token 用，不要放进 CI）。
+
+## 3. 接入环境和 CI
+
+1. 按 [agent 手册](./agent.md) 登记环境、在目标集群装 agent，`mqtt.url` 填 `wss://cyclops-mqtt.example.com/mqtt`。环境在「部署 → 环境」里显示在线才算接通。
+2. 在「部署 → 环境」页面给应用 `cyclops` 签发应用 token。
+3. 在 GitHub 仓库里设置：
+
+   | 名称 | 类型 | 值 |
+   | --- | --- | --- |
+   | `CYCLOPS_BASE_URL` | secret | `https://cyclops.example.com` |
+   | `CYCLOPS_DEPLOY_TOKEN` | secret | 第 2 步的应用 token |
+   | `CYCLOPS_DEPLOY_ENV` | variable | 第 1 步登记的环境 id。设置后 PR 预览开始走新链路 |
+   | `CYCLOPS_DEPLOY_UAT` | variable | `true`。只在按迁移计划完成 UAT 切换之后设置 |
+
+## 4. 升级
+
+```bash
+helm upgrade cyclops oci://harbor.36node.com/cyclops/charts/cyclops \
+  --version <新版本> -n cyclops --reuse-values
+```
+
+先升控制端，再升各环境的 agent。升级期间 web 和 EMQX 会重启，agent 会自动重连。升级要避开正在进行的部署：重启期间完成的部署，结果能不能补报上来没有验证过。
+
+## 已知限制
+
+- postgres、redis、emqx 都是 chart 自带的单实例。要用外部实例时把对应的 `enabled` 关掉并填 `externalUrl`。
+- `authMode: stargate` 没有在这个 chart 上验证过：Stargate 的地址和 API key 要通过 `web.extraEnv` 传入，`STARGATE_JWT_SECRET` 是 chart 随机生成的，和现有 Stargate 对不上。要接 Stargate 需要先补 chart。
+- 卸载不会删除 Secret 和 postgres 的 PVC，彻底清理要手动删。
