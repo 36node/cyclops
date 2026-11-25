@@ -146,6 +146,8 @@ agent 持有 `docker.sock` / 集群权限，指令里又带 compose 内容，bro
 
 ## 已知问题和后续
 
+下一步的计划：[迁移现有应用并下线旧部署链路](./2026-11-25-migrate-and-retire-runner.md)。
+
 和 ADR-0002 的差异：
 
 - **环境不需要注册 token**，agent 上线即出现；所有 agent 和 cyclops 共用一个 MQTT 账号，任何一个 agent 的凭证都能给其他环境发指令。上生产前必须做 EMQX 的按环境 ACL。
