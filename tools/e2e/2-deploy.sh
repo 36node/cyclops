@@ -15,7 +15,9 @@ info "ok: 两个环境在线"
 # ── helm 应用 → local-k8s ──────────────────────────────────────────────────
 cyclops release --dir "$ROOT_DIR/apps/sample-app" --version "$VERSION" \
   --registry "$CYCLOPS_REGISTRY" --pull-registry "$CYCLOPS_REGISTRY_PULL" --plain-http
-cyclops deploy --app sample-app --env local-k8s --profile uat --version "$VERSION"
+out="$(cyclops deploy --app sample-app --env local-k8s --profile uat --version "$VERSION")"
+echo "$out"
+echo "$out" | grep -q "STATUS: deployed" || fail "部署日志不完整（没有 helm 的输出）"
 wait_for "sample-app-uat 2 个副本就绪" 120 \
   k -n sample-app-uat wait --for=condition=Available deploy/sample-app-uat --timeout=1s
 [ "$(k -n sample-app-uat get deploy sample-app-uat -o jsonpath='{.spec.replicas}')" = "2" ] ||

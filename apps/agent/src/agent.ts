@@ -82,7 +82,7 @@ export function createCommandHandler(deps: CommandHandlerDeps) {
   }
 
   async function execute(command: Command) {
-    const seq = 0;
+    let seq = 0;
     const log = (line: string) => {
       const event: LogEvent = {
         requestId: command.requestId,
@@ -90,6 +90,8 @@ export function createCommandHandler(deps: CommandHandlerDeps) {
         line,
         at: now().toISOString(),
       };
+      // cyclops 按 (requestId, seq) 去重，seq 必须逐行递增
+      seq += 1;
       deps
         .publish(
           topics.log(deps.envId, command.requestId),
