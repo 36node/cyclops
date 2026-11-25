@@ -17,6 +17,7 @@ function setup(type: Executor["type"] = "compose") {
     type,
     deploy: vi.fn((_target, log) => {
       log("deploying");
+      log("deployed");
       return Promise.resolve();
     }),
     uninstall: vi.fn(() => Promise.resolve()),
@@ -77,6 +78,16 @@ describe("createCommandHandler", () => {
         (m) => m.topic === topics.log("local-docker", "req_00000001")
       )
     ).toBe(true);
+  });
+
+  it("numbers log lines so cyclops can dedupe them", async () => {
+    const { handle, published } = setup();
+    await handle(deployCommand());
+
+    const seqs = published
+      .filter((m) => m.topic.includes("/log/"))
+      .map((m) => (JSON.parse(m.payload) as { seq: number }).seq);
+    expect(seqs).toEqual([0, 1]);
   });
 
   it("runs a redelivered command only once and replays the result", async () => {
