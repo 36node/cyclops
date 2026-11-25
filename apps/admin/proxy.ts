@@ -3,7 +3,11 @@ import { type NextRequest, NextResponse } from "next/server";
 import { loadSession } from "./stargate";
 
 const publicPagePrefixes = ["/sign-in", "/hello", "/health"];
-const apiRoutePrefixes = ["/api/hooks", "/api/settings/applications"];
+const apiRoutePrefixes = [
+  "/api/hooks",
+  "/api/settings/applications",
+  "/api/deploy",
+];
 
 function matchesRoutePrefix(pathname: string, prefix: string): boolean {
   return pathname === prefix || pathname.startsWith(`${prefix}/`);

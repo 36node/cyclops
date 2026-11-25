@@ -1,0 +1,303 @@
+import {
+  type Command,
+  type LogEvent,
+  mergeValues,
+  PROTOCOL_VERSION,
+  type Result,
+  type Snapshot,
+  type Target,
+} from "@repo/agent-protocol";
+import {
+  type Deployment,
+  DeploymentAction,
+  DeploymentStatus,
+  DeployType,
+  db,
+  type Prisma,
+  type Release,
+} from "@repo/db";
+
+import { publishCommand } from "./connection";
+import {
+  fromDeployType,
+  getEnvironmentOrThrow,
+  isEnvironmentOnline,
+} from "./environment";
+import {
+  DeploymentInProgressError,
+  DeploymentNotFoundError,
+  EnvironmentOfflineError,
+  EnvironmentTypeMismatchError,
+  ProfileNotFoundError,
+  ReleaseInvalidError,
+} from "./errors";
+import { getReleaseOrThrow, releaseProfiles } from "./release";
+import type {
+  CreateDeploymentInput,
+  DeploymentDetail,
+  DeploymentStatusValue,
+  DeploymentSummary,
+} from "./types";
+
+/** 指令的有效期：agent 在这之后收到就不再执行 */
+const COMMAND_TTL_MS = 5 * 60_000;
+/** 指令过期后再等这么久还没有结果，就把部署记为超时 */
+const RESULT_GRACE_MS = 10 * 60_000;
+
+const STATUS_VALUES: Record<DeploymentStatus, DeploymentStatusValue> = {
+  [DeploymentStatus.PENDING]: "pending",
+  [DeploymentStatus.SUCCEEDED]: "succeeded",
+  [DeploymentStatus.FAILED]: "failed",
+  [DeploymentStatus.TIMEOUT]: "timeout",
+};
+
+type DeploymentWithRelease = Deployment & { release: Release };
+
+function toSummary(deployment: DeploymentWithRelease): DeploymentSummary {
+  return {
+    id: deployment.id,
+    appId: deployment.appId,
+    version: deployment.release.version,
+    environmentId: deployment.environmentId,
+    profile: deployment.profile,
+    action:
+      deployment.action === DeploymentAction.DEPLOY ? "deploy" : "uninstall",
+    status: STATUS_VALUES[deployment.status],
+    target: deployment.target as Target,
+    error: deployment.error,
+    snapshot: (deployment.snapshot as Snapshot | null) ?? null,
+    operator: deployment.operator,
+    createdAt: deployment.createdAt.toISOString(),
+    finishedAt: deployment.finishedAt?.toISOString() ?? null,
+  };
+}
+
+/** 版本 + profile → 下发给 agent 的目标。名字默认 <appId>-<profile>。 */
+export function buildDeployTarget(
+  release: Release,
+  profileName: string
+): Extract<Command, { action: "deploy" }>["target"] {
+  const profile = releaseProfiles(release)[profileName];
+  if (!profile) {
+    throw new ProfileNotFoundError(
+      `版本 ${release.version} 里没有 profile ${profileName}（.cyclops/envs/${profileName}.yaml）`
+    );
+  }
+  const defaultName = `${release.appId}-${profileName}`;
+
+  if (release.type === DeployType.HELM) {
+    if (!(release.chartRef && release.chartVersion)) {
+      throw new ReleaseInvalidError("helm 版本缺少 chart 引用");
+    }
+    return {
+      type: "helm",
+      release: profile.release ?? defaultName,
+      namespace: profile.namespace ?? defaultName,
+      chart: { ref: release.chartRef, version: release.chartVersion },
+      values: mergeValues(
+        (release.values ?? {}) as Record<string, unknown>,
+        profile.values ?? {}
+      ),
+    };
+  }
+
+  if (!release.compose) {
+    throw new ReleaseInvalidError("compose 版本缺少 compose 内容");
+  }
+  return {
+    type: "compose",
+    project: profile.project ?? defaultName,
+    compose: release.compose,
+    env: profile.env ?? {},
+  };
+}
+
+function toTargetRef(target: ReturnType<typeof buildDeployTarget>): Target {
+  return target.type === "helm"
+    ? { type: "helm", release: target.release, namespace: target.namespace }
+    : { type: "compose", project: target.project };
+}
+
+/** 把等了太久还没有结果的部署记为超时，避免一直卡在 pending 挡住后续操作 */
+async function expireStaleDeployments(): Promise<void> {
+  await db.deployment.updateMany({
+    where: {
+      status: DeploymentStatus.PENDING,
+      expiresAt: { lt: new Date(Date.now() - RESULT_GRACE_MS) },
+    },
+    data: {
+      status: DeploymentStatus.TIMEOUT,
+      error: "agent 没有在限定时间内返回结果",
+      finishedAt: new Date(),
+    },
+  });
+}
+
+/** 发起一次部署或卸载：校验环境 → 记录 → 通过 MQTT 下发给环境的 agent。 */
+export async function createDeployment(
+  input: CreateDeploymentInput
+): Promise<DeploymentSummary> {
+  const action = input.action ?? "deploy";
+  const release = await getReleaseOrThrow(input.appId, input.version);
+  const environment = await getEnvironmentOrThrow(input.environmentId);
+
+  if (environment.type !== release.type) {
+    throw new EnvironmentTypeMismatchError(
+      `环境 ${environment.id} 的 agent 类型是 ${fromDeployType(environment.type)}，不能部署 ${fromDeployType(release.type)} 应用`
+    );
+  }
+  if (!isEnvironmentOnline(environment)) {
+    throw new EnvironmentOfflineError(`环境 ${environment.id} 的 agent 不在线`);
+  }
+
+  const deployTarget = buildDeployTarget(release, input.profile);
+  const targetRef = toTargetRef(deployTarget);
+
+  await expireStaleDeployments();
+  const pending = await db.deployment.findFirst({
+    where: {
+      appId: release.appId,
+      environmentId: environment.id,
+      profile: input.profile,
+      status: DeploymentStatus.PENDING,
+    },
+  });
+  if (pending) {
+    throw new DeploymentInProgressError();
+  }
+
+  const now = Date.now();
+  const expiresAt = new Date(now + COMMAND_TTL_MS);
+  const deployment = await db.deployment.create({
+    data: {
+      appId: release.appId,
+      releaseId: release.id,
+      environmentId: environment.id,
+      profile: input.profile,
+      action:
+        action === "deploy"
+          ? DeploymentAction.DEPLOY
+          : DeploymentAction.UNINSTALL,
+      target: targetRef as Prisma.InputJsonValue,
+      operator: input.operator,
+      expiresAt,
+    },
+    include: { release: true },
+  });
+
+  const command = {
+    protocol: PROTOCOL_VERSION,
+    requestId: deployment.id,
+    issuedAt: new Date(now).toISOString(),
+    expiresAt: expiresAt.toISOString(),
+    action,
+    target: action === "deploy" ? deployTarget : targetRef,
+  };
+
+  try {
+    await publishCommand(environment.id, command, COMMAND_TTL_MS / 1000);
+  } catch (error) {
+    const failed = await db.deployment.update({
+      where: { id: deployment.id },
+      data: {
+        status: DeploymentStatus.FAILED,
+        error: `指令下发失败: ${error instanceof Error ? error.message : String(error)}`,
+        finishedAt: new Date(),
+      },
+      include: { release: true },
+    });
+    return toSummary(failed);
+  }
+
+  return toSummary(deployment);
+}
+
+export async function getDeployment(id: string): Promise<DeploymentDetail> {
+  await expireStaleDeployments();
+  const deployment = await db.deployment.findUnique({
+    where: { id },
+    include: { release: true, logs: { orderBy: { seq: "asc" } } },
+  });
+  if (!deployment) {
+    throw new DeploymentNotFoundError();
+  }
+  return {
+    ...toSummary(deployment),
+    logs: deployment.logs.map((log) => log.line),
+  };
+}
+
+export async function listDeployments(
+  filter: { appId?: string; environmentId?: string } = {}
+): Promise<DeploymentSummary[]> {
+  await expireStaleDeployments();
+  const deployments = await db.deployment.findMany({
+    where: filter,
+    include: { release: true },
+    orderBy: { createdAt: "desc" },
+    take: 100,
+  });
+  return deployments.map(toSummary);
+}
+
+/** 每个「应用 × 环境 × profile」最近一次操作，用来展示当前部署情况 */
+export async function listDeploymentTargets(
+  filter: { environmentId?: string } = {}
+): Promise<DeploymentSummary[]> {
+  await expireStaleDeployments();
+  const deployments = await db.deployment.findMany({
+    where: filter,
+    include: { release: true },
+    orderBy: { createdAt: "desc" },
+    distinct: ["appId", "environmentId", "profile"],
+  });
+  return deployments.map(toSummary);
+}
+
+// ─── agent 回传 ─────────────────────────────────────────────────────────────
+
+/** 记录执行输出。按 (deploymentId, seq) 幂等，重复投递不会产生重复行。 */
+export async function recordDeploymentLog(event: LogEvent): Promise<void> {
+  const exists = await db.deployment.count({ where: { id: event.requestId } });
+  if (exists === 0) {
+    return;
+  }
+  await db.deploymentLog.createMany({
+    data: [
+      {
+        deploymentId: event.requestId,
+        seq: event.seq,
+        line: event.line,
+        at: new Date(event.at),
+      },
+    ],
+    skipDuplicates: true,
+  });
+}
+
+/**
+ * 记录 agent 的最终结果。返回这条结果是否对应本库里的部署
+ * （调用方据此决定是否清除 retained 消息）。幂等：已有终态的部署不再改。
+ */
+export async function recordDeploymentResult(result: Result): Promise<boolean> {
+  const exists = await db.deployment.count({ where: { id: result.requestId } });
+  if (exists === 0) {
+    return false;
+  }
+  await db.deployment.updateMany({
+    where: {
+      id: result.requestId,
+      status: { in: [DeploymentStatus.PENDING, DeploymentStatus.TIMEOUT] },
+    },
+    data: {
+      status:
+        result.status === "succeeded"
+          ? DeploymentStatus.SUCCEEDED
+          : DeploymentStatus.FAILED,
+      error: result.error ?? null,
+      snapshot: result.snapshot as Prisma.InputJsonValue | undefined,
+      finishedAt: new Date(result.finishedAt),
+    },
+  });
+  return true;
+}

@@ -114,3 +114,12 @@ agent 持有 `docker.sock` / 集群权限，指令里又带 compose 内容，bro
   - agent 镜像基于官方多架构 `node:22-alpine`，helm / kubectl / docker CLI 从官方工具镜像复制。原因：harbor 的 `common/node` 只有 amd64；本机容器内下载极慢（apk 装包超过 10 分钟）。
   - 环境不需要预先登记：agent 上线发 presence，cyclops 自动建环境记录（MVP 用共享账号，注册 token 流程留到做 ACL 时）。
   - helm agent 绑定 `cluster-admin`；`helm upgrade` 不带 `--wait`，就绪情况由 `status` 快照（解析 release manifest 里的工作负载）给出。
+- 阶段 2：
+  - CLI 放在 `apps/cli`（不是 `tools/cyclops-cli`）：它要进 pnpm workspace 才能用 `@repo/agent-protocol`，也是给应用仓库 CI 用的交付物。
+  - 部署 API 在 `/api/deploy/{releases,environments,deployments}`，沿用现有的 `CI_RUNNER_API_TOKEN`（Bearer）。
+  - 样例应用是新建的 `apps/sample-app`（helm）和 `apps/sample-app-compose`；`apps/sample-app-cluster` 属于旧链路，保持不动。
+  - 环境是否在线 = presence 为 online 且 100 秒内有心跳，防止 cyclops 没收到离线消息时一直显示在线。
+  - 部署超时：指令 5 分钟内有效；过期后再等 10 分钟没有结果，记为 `timeout`，不再挡住后续操作。
+  - 一次部署从下发到 `helm upgrade` / `compose up` 返回约 2 秒（旧链路要拉 cluster 镜像、冷启动 Ansible）。
+  - 本地开发：`just dev-web` 用 e2e 的配置启动 web；`.claude/launch.json` 里也配了同一个入口。
+  - `services` 的集成测试需要 `DATABASE_URL` 指向 `cyclops` 库（compose.dev 建的库名），默认的 `cyclops-local` 不存在。

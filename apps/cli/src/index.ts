@@ -1,0 +1,253 @@
+import { execFileSync } from "node:child_process";
+import { mkdtempSync, readdirSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
+import { parseArgs } from "node:util";
+
+import { isReady, type Snapshot } from "@repo/agent-protocol";
+
+import { type ApiConfig, api, loadApiConfig } from "./api";
+import { readBundle, setValue, toChartVersion } from "./bundle";
+
+const USAGE = `cyclops：把应用仓库的 .cyclops/ 发布到 cyclops 并部署
+
+  cyclops release --version <v> [--dir .] [--set key=value ...]
+                  [--registry <host>] [--pull-registry <host>] [--plain-http]
+      读取 .cyclops/，helm 应用会打包 chart 推到 OCI registry，然后登记版本
+
+  cyclops deploy --app <id> --env <环境> --profile <profile>
+                 [--version <v>] [--uninstall] [--no-wait]
+      把版本部署到环境（默认用最新版本，默认等待结果）
+
+  cyclops envs
+      列出环境和 agent 在线状态
+
+环境变量：CYCLOPS_URL、CYCLOPS_TOKEN；CYCLOPS_REGISTRY 可代替 --registry`;
+
+type Deployment = {
+  id: string;
+  appId: string;
+  version: string;
+  environmentId: string;
+  profile: string;
+  action: string;
+  status: "pending" | "succeeded" | "failed" | "timeout";
+  error: string | null;
+  snapshot: Snapshot | null;
+  logs?: string[];
+};
+
+function helm(args: string[]) {
+  execFileSync("helm", args, { stdio: ["ignore", "inherit", "inherit"] });
+}
+
+/** 打包 chart 并推到 OCI registry，返回 agent 拉取时用的引用 */
+function pushChart(options: {
+  chartDir: string;
+  appVersion: string;
+  registry: string;
+  pullRegistry: string;
+  plainHttp: boolean;
+}): { ref: string; version: string } {
+  const chartVersion = toChartVersion(options.appVersion);
+  const out = mkdtempSync(join(tmpdir(), "cyclops-chart-"));
+  try {
+    helm([
+      "package",
+      options.chartDir,
+      "--version",
+      chartVersion,
+      "--app-version",
+      options.appVersion,
+      "-d",
+      out,
+    ]);
+    const archive = readdirSync(out).find((file) => file.endsWith(".tgz"));
+    if (!archive) {
+      throw new Error("helm package 没有生成 chart 包");
+    }
+    const chartName = archive.slice(0, -`-${chartVersion}.tgz`.length);
+    helm([
+      "push",
+      join(out, archive),
+      `oci://${options.registry}/charts`,
+      ...(options.plainHttp ? ["--plain-http"] : []),
+    ]);
+    return {
+      ref: `oci://${options.pullRegistry}/charts/${chartName}`,
+      version: chartVersion,
+    };
+  } finally {
+    rmSync(out, { recursive: true, force: true });
+  }
+}
+
+async function release(config: ApiConfig, argv: string[]) {
+  const { values: flags } = parseArgs({
+    args: argv,
+    options: {
+      dir: { type: "string", default: "." },
+      version: { type: "string" },
+      set: { type: "string", multiple: true, default: [] },
+      registry: { type: "string", default: process.env.CYCLOPS_REGISTRY },
+      "pull-registry": {
+        type: "string",
+        default: process.env.CYCLOPS_REGISTRY_PULL,
+      },
+      "plain-http": { type: "boolean", default: false },
+    },
+  });
+  if (!flags.version) {
+    throw new Error("release 需要 --version");
+  }
+
+  const repoDir = resolve(flags.dir);
+  const bundle = readBundle(repoDir);
+  for (const assignment of flags.set) {
+    setValue(bundle.values, assignment);
+  }
+
+  let chart: { ref: string; version: string } | undefined;
+  if (bundle.manifest.type === "helm") {
+    if (!flags.registry) {
+      throw new Error("helm 应用需要 --registry（或 CYCLOPS_REGISTRY）");
+    }
+    chart = pushChart({
+      chartDir: resolve(repoDir, bundle.manifest.chart ?? ""),
+      appVersion: flags.version,
+      registry: flags.registry,
+      pullRegistry: flags["pull-registry"] ?? flags.registry,
+      plainHttp: flags["plain-http"],
+    });
+  }
+
+  const result = await api<{ release: { appId: string; version: string } }>(
+    config,
+    "POST",
+    "/api/deploy/releases",
+    { ...bundle, version: flags.version, chart }
+  );
+  console.log(
+    `已发布 ${result.release.appId}@${result.release.version}（profile: ${Object.keys(bundle.profiles).join(", ")}）`
+  );
+}
+
+function describeSnapshot(snapshot: Snapshot | null): string {
+  if (!snapshot?.installed) {
+    return "未安装";
+  }
+  return snapshot.workloads
+    .map((w) => `${w.kind}/${w.name} ${w.ready}/${w.desired}`)
+    .join(", ");
+}
+
+async function waitForDeployment(
+  config: ApiConfig,
+  id: string
+): Promise<Deployment> {
+  let printed = 0;
+  let settled = false;
+  const deadline = Date.now() + 20 * 60_000;
+  while (Date.now() < deadline) {
+    const { deployment } = await api<{ deployment: Deployment }>(
+      config,
+      "GET",
+      `/api/deploy/deployments/${id}`
+    );
+    for (const line of (deployment.logs ?? []).slice(printed)) {
+      console.log(`  | ${line}`);
+    }
+    printed = deployment.logs?.length ?? printed;
+    if (deployment.status !== "pending") {
+      if (settled) {
+        return deployment;
+      }
+      // 结果可能比最后几行输出先到，再取一次把日志补齐
+      settled = true;
+    }
+    await new Promise((done) => setTimeout(done, settled ? 500 : 1000));
+  }
+  throw new Error("等待部署结果超时");
+}
+
+async function deploy(config: ApiConfig, argv: string[]) {
+  const { values: flags } = parseArgs({
+    args: argv,
+    options: {
+      app: { type: "string" },
+      env: { type: "string" },
+      profile: { type: "string" },
+      version: { type: "string" },
+      uninstall: { type: "boolean", default: false },
+      "no-wait": { type: "boolean", default: false },
+    },
+  });
+  if (!(flags.app && flags.env && flags.profile)) {
+    throw new Error("deploy 需要 --app、--env、--profile");
+  }
+
+  const { deployment } = await api<{ deployment: Deployment }>(
+    config,
+    "POST",
+    "/api/deploy/deployments",
+    {
+      appId: flags.app,
+      environmentId: flags.env,
+      profile: flags.profile,
+      version: flags.version,
+      action: flags.uninstall ? "uninstall" : "deploy",
+    }
+  );
+  console.log(
+    `${deployment.action} ${deployment.appId}@${deployment.version} → ${deployment.environmentId}/${deployment.profile}（${deployment.id}）`
+  );
+  if (flags["no-wait"]) {
+    return;
+  }
+
+  const final = await waitForDeployment(config, deployment.id);
+  if (final.status !== "succeeded") {
+    throw new Error(`${final.action} ${final.status}: ${final.error ?? ""}`);
+  }
+  const ready = final.snapshot ? isReady(final.snapshot) : false;
+  console.log(
+    `${final.action} 成功：${describeSnapshot(final.snapshot)}${
+      final.action === "deploy" && !ready ? "（工作负载还在启动）" : ""
+    }`
+  );
+}
+
+async function envs(config: ApiConfig) {
+  const { environments } = await api<{
+    environments: { id: string; type: string; online: boolean }[];
+  }>(config, "GET", "/api/deploy/environments");
+  for (const environment of environments) {
+    console.log(
+      `${environment.id}\t${environment.type}\t${environment.online ? "online" : "offline"}`
+    );
+  }
+}
+
+async function main() {
+  const [command, ...argv] = process.argv.slice(2);
+  if (!command || command === "help" || command === "--help") {
+    console.log(USAGE);
+    return;
+  }
+
+  const config = loadApiConfig();
+  if (command === "release") {
+    await release(config, argv);
+  } else if (command === "deploy") {
+    await deploy(config, argv);
+  } else if (command === "envs") {
+    await envs(config);
+  } else {
+    throw new Error(`未知命令 ${command}\n\n${USAGE}`);
+  }
+}
+
+main().catch((error: unknown) => {
+  console.error(error instanceof Error ? error.message : error);
+  process.exit(1);
+});

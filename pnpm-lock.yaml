@@ -211,6 +211,37 @@ importers:
         specifier: ^5.9.3
         version: 5.9.3
 
+  apps/cli:
+    dependencies:
+      '@repo/agent-protocol':
+        specifier: workspace:*
+        version: link:../../packages/agent-protocol
+      yaml:
+        specifier: ^2.8.1
+        version: 2.9.1
+      zod:
+        specifier: ^4.3.6
+        version: 4.3.6
+    devDependencies:
+      '@repo/typescript-config':
+        specifier: workspace:*
+        version: link:../../packages/typescript-config
+      '@types/node':
+        specifier: 24.10.1
+        version: 24.10.1
+      tsup:
+        specifier: ^8.5.1
+        version: 8.5.1(jiti@2.7.0)(postcss@8.5.26)(tsx@4.23.12)(typescript@5.9.3)(yaml@2.9.1)
+      tsx:
+        specifier: ^4.23.12
+        version: 4.23.12
+      typescript:
+        specifier: ^5.9.3
+        version: 5.9.3
+      vitest:
+        specifier: ^4.1.8
+        version: 4.1.8(@opentelemetry/api@1.9.0)(@types/node@24.10.1)(jsdom@27.2.0(bufferutil@4.0.9))(vite@6.2.4(@types/node@24.10.1)(jiti@2.7.0)(lightningcss@1.30.2)(terser@5.48.0)(tsx@4.23.12)(yaml@2.9.1))
+
   apps/mqtt-producer:
     dependencies:
       '@repo/mqtt':
@@ -916,6 +947,9 @@ importers:
       '@36node/auth-sdk':
         specifier: ^2.25.0
         version: 2.25.0(typescript@5.9.3)
+      '@repo/agent-protocol':
+        specifier: workspace:*
+        version: link:../packages/agent-protocol
       '@repo/ceph':
         specifier: workspace:*
         version: link:../packages/ceph
@@ -934,6 +968,9 @@ importers:
       '@repo/loki':
         specifier: workspace:*
         version: link:../packages/loki
+      '@repo/mqtt':
+        specifier: workspace:*
+        version: link:../packages/mqtt
       '@repo/prometheus':
         specifier: workspace:*
         version: link:../packages/prometheus

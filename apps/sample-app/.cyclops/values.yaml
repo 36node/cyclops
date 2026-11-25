@@ -1,0 +1,5 @@
+replicas: 1
+image:
+  repository: nginx
+  tag: alpine
+message: hello from sample-app

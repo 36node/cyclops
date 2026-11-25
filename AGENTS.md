@@ -13,6 +13,9 @@ apps/         可部署单元
   runner/       BullMQ worker，执行部署任务
   aio/          admin + runner 一体化镜像
   mqtt-*/       MQTT 桥：producer 发心跳，subscriber 转写 Loki
+  agent/        环境 agent：跑在目标集群 / docker 主机里，执行 cyclops 下发的部署指令（ADR-0002）
+  cli/          cyclops CLI：把应用仓库的 .cyclops/ 发布到 cyclops 并部署
+  sample-app*/  用 .cyclops/ 声明部署的样例应用（helm、compose）
   playground/   UI 试验场
   sample-app-cluster/  runner 的部署目标样例（cluster 镜像，单独发版；Python + Ansible，不走 pnpm）
 services/     @repo/services：业务层（TS only，不发布、不单独部署）
@@ -31,7 +34,7 @@ docs/         architecture/ 架构与模块设计，specs/ 产品规格，adr/ �
 ## Rules
 
 - 依赖方向：`apps → @repo/services → @repo/{db,redis,queue,prometheus,loki,kubernetes,ceph,mqtt} → @repo/config`。`packages/` 下的包不得依赖 `services/` 和 `apps/`。
-- apps 不写业务逻辑，数据和外部系统都经由 `@repo/services`，代码里不直接 import 数据层（`@repo/db`、`@repo/redis`、`@repo/queue`）和外部系统 client。例外：mqtt-producer / mqtt-subscriber 是 MQTT 桥，可以直接用 `@repo/mqtt`、`@repo/loki`。admin 需要的告警、日志类型和函数从 `@repo/services/cyclops` 转出。
+- apps 不写业务逻辑，数据和外部系统都经由 `@repo/services`，代码里不直接 import 数据层（`@repo/db`、`@repo/redis`、`@repo/queue`）和外部系统 client。例外：mqtt-producer / mqtt-subscriber 是 MQTT 桥，可以直接用 `@repo/mqtt`、`@repo/loki`；agent 跑在目标环境里，只用 `@repo/mqtt` 和 `@repo/agent-protocol`，不依赖 services。admin 需要的告警、日志类型和函数从 `@repo/services/cyclops` 转出。
 - services 的业务域之间通过对方的 `index.ts` 调用，不新增循环依赖。
 - 以上依赖规则由 `pnpm lint:deps`（dependency-cruiser，规则在 `.dependency-cruiser.cjs`）检查。违规基线 `.dependency-cruiser-known-violations.json` 已清空；不要往里加条目来绕过检查，新违规要在代码里解决。
 - 外部输入（HTTP、表单、MQTT、队列、环境变量）在边界用 Zod 校验；禁止 `any`。

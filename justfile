@@ -77,3 +77,7 @@ local-down:
 # 跑阶段验收脚本（tools/e2e/<stage>-*.sh），只在本机 OrbStack 上执行
 e2e stage:
     bash tools/e2e/{{stage}}-*.sh
+
+# 用本地 agent 链路的配置启动 cyclops-web（端口 3000）
+dev-web:
+    bash tools/e2e/dev-web.sh

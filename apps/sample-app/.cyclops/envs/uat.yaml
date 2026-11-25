@@ -1,0 +1,4 @@
+# release 和 namespace 默认都是 <id>-<profile>，即 sample-app-uat
+values:
+  replicas: 2
+  message: hello from sample-app (uat)
