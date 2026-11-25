@@ -1,14 +1,6 @@
-import {
-  BookOpenIcon,
-  BotIcon,
-  CctvIcon,
-  RocketIcon,
-  SettingsIcon,
-  WrenchIcon,
-} from "lucide-react";
+import { BookOpenIcon, CctvIcon, RocketIcon, WrenchIcon } from "lucide-react";
 
 import { env } from "@/env";
-import { listApplications } from "@/features/application";
 import { checkMessageStreams } from "@/features/tools";
 import type { RouteItem } from "@/types/route";
 
@@ -36,16 +28,11 @@ const staticRoutes: RouteItem[] = [
     ],
   },
   {
-    title: "应用",
-    icon: <BotIcon />,
-    detailPrefixes: ["/applications/"],
-  },
-  {
     title: "部署",
     icon: <RocketIcon />,
     children: [
-      { title: "应用部署", href: "/deploy/apps" },
-      { title: "环境", href: "/deploy/environments" },
+      { title: "应用", href: "/deploy/apps" },
+      { title: "环境与接入", href: "/deploy/environments" },
     ],
   },
   {
@@ -58,45 +45,18 @@ const staticRoutes: RouteItem[] = [
       },
     ],
   },
-  {
-    title: "设置",
-    icon: <SettingsIcon />,
-    children: [
-      {
-        title: "应用设置",
-        href: "/settings/applications",
-      },
-    ],
-  },
 ];
 
 export async function getRoutes(): Promise<RouteItem[]> {
-  const applications = await listApplications();
   const showTools = await checkMessageStreams();
 
-  return staticRoutes
-    .filter((route) => {
-      if (route.title === "应用") {
-        return applications.length > 0;
-      }
-      if (route.title === "部署") {
-        return env.CYCLOPS_DEPLOY_ENABLED === "true";
-      }
-      if (route.title === "工具") {
-        return showTools;
-      }
-      return true;
-    })
-    .map((route) => {
-      if (route.title !== "应用") {
-        return route;
-      }
-      return {
-        ...route,
-        children: applications.map((application) => ({
-          title: application.name,
-          href: `/applications/${application.id}`,
-        })),
-      };
-    });
+  return staticRoutes.filter((route) => {
+    if (route.title === "部署") {
+      return env.CYCLOPS_DEPLOY_ENABLED === "true";
+    }
+    if (route.title === "工具") {
+      return showTools;
+    }
+    return true;
+  });
 }

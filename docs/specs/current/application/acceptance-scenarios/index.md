@@ -1,5 +1,7 @@
 # 关键场景与验收
 
+> **已下线（2026-11）**：本文描述的是旧的部署链路（runner + Ansible playbook + webhook），相关代码已删除，仅作历史参考。现在的做法见 [应用部署](../../../../architecture/deploy/overview.md)。
+
 本目录定义跨入口、用户或调用方可见且不能仅由[产品与领域模型](../product-domain-model/)完整表达的当前验收场景。
 
 ## 编写约定

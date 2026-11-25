@@ -1,5 +1,7 @@
 # 应用部署功能开发文档
 
+> **已下线（2026-11）**：本文描述的是旧的部署链路（runner + Ansible playbook + webhook），相关代码已删除，仅作历史参考。现在的做法见 [应用部署](../deploy/overview.md)。
+
 ## 功能概述
 
 提供 Cyclops 应用级部署、重新部署和卸载能力：用户在应用详情页点击「部署应用」「重新部署」或「卸载应用」后，Admin 创建 `ANSIBLE_PLAYBOOK_APPLY` 异步任务，Runner 消费 BullMQ 消息，拉取包含 Ansible playbook 的 cluster 镜像，并通过 Docker-in-Docker 执行指定站点的 playbook。

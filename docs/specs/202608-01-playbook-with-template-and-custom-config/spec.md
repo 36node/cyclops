@@ -1,5 +1,7 @@
 # 202608-01 各个项目使用共享模版+自定义配置，合成 ansible playbook 进行部署/卸载
 
+> **已下线（2026-11）**：本文描述的是旧的部署链路（runner + Ansible playbook + webhook），相关代码已删除，仅作历史参考。现在的做法见 [应用部署](../../architecture/deploy/overview.md)。
+
 ## 概述
 
 ### 背景
@@ -265,7 +267,7 @@ Runner **只接收**转换后的 vars 用于 staging；general playbook 仍通�
 | **传输层** | `DEPLOY_SECRETS_TRANSPORT_KEY`（CI 与 Cyclops 共享） | CI 加密 → Cyclops 解密 | 保护 HTTPS body、CI 日志、网关 access log |
 | **落库层** | `DEPLOY_SECRETS_STORAGE_KEY`（仅 Cyclops/Runner；可与 `WEBHOOK_TOKEN_ENCRYPTION_KEY` 分离） | Cyclops re-encrypt → Runner 解密 | Task.parameters 持久化；卸载复用 |
 
-两层均使用 **AES-256-GCM**；AAD 绑定 `applicationId`（传输层可附加 `key` 名防串用）。算法与 [ApplicationHook crypto](../../../services/cyclops/application-hook/crypto.ts) 同类，但密钥独立。
+两层均使用 **AES-256-GCM**；AAD 绑定 `applicationId`（传输层可附加 `key` 名防串用）。算法与 `ApplicationHook crypto` 同类，但密钥独立。
 
 ##### 传输密文格式（`secretsEncoding: aes-gcm-v1`）
 
@@ -317,7 +319,7 @@ Cyclops 收到后：逐 key 解密 → 校验 secretKeys → **立即 re-encrypt
 
 项目侧密钥在 Git 中的 **at-rest 加密方案由项目自选**（Ansible Vault、SOPS、TS 脚本、密钥不进仓等均可）。Cyclops **不校验**项目仓内 secrets 路径、文件名或 at-rest 密文格式；CI 须将 at-rest 解密结果整理为扁平 `Record<string, string>`，再按 B1 传输层提交 Webhook。
 
-at-rest 层**仅**负责 Git 存储安全；**不替代** CI→Cyclops 传输加密与 Cyclops 落库加密。与 cluster 镜像 inventory `vault_*`（Ansible Vault）**相互独立**——后者仍由 `ansible-playbook -i inventory` 加载；Runner 可选 `RUNNER_ANSIBLE_VAULT_PASSWORD_FILE`（见 [sample-app-cluster：Ansible Vault（cluster inventory）](../../../apps/sample-app-cluster/README.md#ansible-vault)）。
+at-rest 层**仅**负责 Git 存储安全；**不替代** CI→Cyclops 传输加密与 Cyclops 落库加密。与 cluster 镜像 inventory `vault_*`（Ansible Vault）**相互独立**——后者仍由 `ansible-playbook -i inventory` 加载；Runner 可选 `RUNNER_ANSIBLE_VAULT_PASSWORD_FILE`（见 `sample-app-cluster：Ansible Vault（cluster inventory）`）。
 
 ###### 三层加密职责
 
@@ -377,7 +379,7 @@ ciphertext: <base64>
 tag: <base64>
 ```
 
-**加密参数**（与 [ApplicationHook crypto](../../../services/cyclops/application-hook/crypto.ts) 同类）：
+**加密参数**（与 `ApplicationHook crypto` 同类）：
 
 - 算法：AES-256-GCM
 - 密钥：`SHA256(DEPLOY_SECRETS_LOCAL_KEY)` → 32 字节
@@ -398,7 +400,7 @@ node deploy/scripts/secrets-crypto.ts decrypt \
 
 `DEPLOY_SECRETS_LOCAL_KEY` **仅**存在于开发者 shell / CI 环境变量（protected variable）。`secrets.plain.yaml` 应加入 `.gitignore`。
 
-完整可运行示例见 [sample-app-cluster：Template 模式手动模拟](../../../apps/sample-app-cluster/README.md)（实现后）。
+完整可运行示例见 `sample-app-cluster：Template 模式手动模拟`（实现后）。
 
 ###### CI 桥接流程
 
@@ -675,5 +677,5 @@ template 模式不渲染 J2；Cyclops 校验 vars + overrides，Runner staging �
 - [工程文档：应用部署](../../architecture/application/deploy.md)
 - [工程文档：CI Runner API](../../architecture/application/ci-runner-api.md)
 - [工程文档：Web Hook](../../architecture/application/web-hook.md)
-- [sample-app-cluster：Template 模式手动模拟（TS at-rest 参考示例）](../../../apps/sample-app-cluster/README.md)
-- [sample-app-cluster：Ansible Vault（cluster inventory）](../../../apps/sample-app-cluster/README.md#ansible-vault)
+- `sample-app-cluster：Template 模式手动模拟（TS at-rest 参考示例）`
+- `sample-app-cluster：Ansible Vault（cluster inventory）`

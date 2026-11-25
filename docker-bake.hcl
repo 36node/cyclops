@@ -10,14 +10,6 @@ variable "DB_TAGS" {
   default = ""
 }
 
-variable "CLUSTER_TAGS" {
-  default = ""
-}
-
-variable "CLUSTER_PLATFORMS" {
-  default = "linux/amd64"
-}
-
 variable "MQTT_SUB_TAGS" {
   default = ""
 }
@@ -44,7 +36,7 @@ variable "PLAYGROUND_TAGS" {
 
 # 默认构建所有目标（AIO 镜像体积大，仅 release 时构建，不加入 default）
 group "default" {
-  targets = ["admin", "runner", "db", "cluster", "mqtt-subscriber", "mqtt-producer", "agent", "cli", "playground"]
+  targets = ["admin", "runner", "db", "mqtt-subscriber", "mqtt-producer", "agent", "cli", "playground"]
 }
 
 target "admin" {
@@ -63,16 +55,6 @@ target "db" {
   context    = "."
   dockerfile = "packages/db/Dockerfile"
   tags       = DB_TAGS != "" ? split("\n", trimspace(DB_TAGS)) : []
-}
-
-target "cluster" {
-  context    = "apps/sample-app-cluster"
-  dockerfile = "Dockerfile"
-  platforms  = split(",", CLUSTER_PLATFORMS)
-  tags       = CLUSTER_TAGS != "" ? split("\n", trimspace(CLUSTER_TAGS)) : []
-
-  cache-from = ["type=registry,ref=harbor.36node.com/cyclops/cluster:cache"]
-  cache-to   = ["type=registry,ref=harbor.36node.com/cyclops/cluster:cache,mode=max"]
 }
 
 target "mqtt-subscriber" {

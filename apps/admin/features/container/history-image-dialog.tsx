@@ -218,7 +218,7 @@ export function HistoryImageDialog({
         <DialogHeader>
           <DialogTitle>查看历史镜像</DialogTitle>
           <DialogDescription>
-            {`${repoName}，删除当前 playbook 脚本引用的版本存在部署风险；所有版本删除后镜像也会被删除`}
+            {`${repoName}，删除当前部署正在引用的版本存在部署风险；所有版本删除后镜像也会被删除`}
           </DialogDescription>
         </DialogHeader>
 

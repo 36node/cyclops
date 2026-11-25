@@ -1,3 +1,5 @@
+> **已下线（2026-11）**：本文描述的是旧的部署链路（runner + Ansible playbook + webhook），相关代码已删除，仅作历史参考。现在的做法见 [应用部署](../../deploy/overview.md)。
+
 ---
 title: 应用实例详情 数据来源与字段映射
 ---
@@ -21,7 +23,7 @@ apps/admin
                   └─ queryRange         → /loki/api/v1/query_range
 ```
 
-facade 入口（[`services/cyclops/application/instance.ts`](../../../../services/cyclops/application/instance.ts)）：
+facade 入口（``services/cyclops/application/instance.ts``）：
 
 | 函数 | 职责 |
 | --- | --- |
@@ -31,7 +33,7 @@ facade 入口（[`services/cyclops/application/instance.ts`](../../../../service
 
 ## 2. 部署 Tab：Kubernetes API
 
-实现：[`packages/kubernetes/application/pod-describe.ts`](../../../../packages/kubernetes/application/pod-describe.ts)
+实现：``packages/kubernetes/application/pod-describe.ts``
 
 ### 2.1 调用的 K8s 接口
 
@@ -73,7 +75,7 @@ facade 入口（[`services/cyclops/application/instance.ts`](../../../../service
 实现：
 - 客户端：[`packages/loki/client.ts`](../../../../packages/loki/client.ts)
 - 查询：[`packages/loki/query.ts`](../../../../packages/loki/query.ts)
-- 优雅退化决策：[`services/cyclops/application/instance.ts`](../../../../services/cyclops/application/instance.ts) → `detectHostnameLabel` / `buildLogQuery`
+- 优雅退化决策：``services/cyclops/application/instance.ts`` → `detectHostnameLabel` / `buildLogQuery`
 
 ### 3.1 调用的 Loki 接口
 

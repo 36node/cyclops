@@ -1,4 +1,4 @@
-import { addJob, getJobLogs } from "@repo/services/cyclops";
+import { addJob, getJobLogs } from "@repo/services/task";
 
 const main = async () => {
   const job = await addJob("ping", {

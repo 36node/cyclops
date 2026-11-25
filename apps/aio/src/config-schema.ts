@@ -60,30 +60,6 @@ const kubernetesSchema = z.object({
   context: z.string().optional(),
 });
 
-// ── Seed ────────────────────────────────────────────────────────────────────
-
-const seedApplicationsSchema = z.object({
-  enabled: z.boolean().default(false),
-  configPath: z.string().default("/etc/cyclops/app.config.json"),
-  mode: z.enum(["upsert"]).default("upsert"),
-});
-
-const seedSchema = z.object({
-  applications: seedApplicationsSchema,
-});
-
-// ── Runner ──────────────────────────────────────────────────────────────────
-
-const runnerAnsibleSchema = z.object({
-  executor: z.enum(["container", "local"]).default("container"),
-  playbookRoot: z.string().optional(),
-  vaultPasswordFile: z.string().default(""),
-});
-
-const runnerSchema = z.object({
-  ansible: runnerAnsibleSchema,
-});
-
 // ── Admin ───────────────────────────────────────────────────────────────────
 
 const adminSchema = z.object({
@@ -141,8 +117,6 @@ export const cyclopsConfigSchema = z.object({
   queue: queueSchema,
   harbor: harborSchema,
   kubernetes: kubernetesSchema,
-  seed: seedSchema,
-  runner: runnerSchema,
   admin: adminSchema,
   observability: observabilitySchema,
   security: securitySchema,

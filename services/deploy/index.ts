@@ -32,6 +32,7 @@ export {
 } from "./deployment";
 export { listEnvironments } from "./environment";
 export * from "./errors";
+export { getImageTagRefCounts } from "./image-refs";
 export { ensureDeployListener } from "./listener";
 export { createRelease, listReleases } from "./release";
 export { describeInstance, readLogs, runServiceAction } from "./target";

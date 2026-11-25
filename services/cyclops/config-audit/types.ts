@@ -1,4 +1,4 @@
-import type { ConfigAuditOperation } from "../db";
+import type { ConfigAuditOperation } from "@repo/db";
 
 export type ConfigAuditOperator = {
   id: string;

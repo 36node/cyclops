@@ -58,8 +58,11 @@ export const env = createEnv({
     SHARE_PATH: z.string().default("/var/lib/cyclops/shared"),
     UPLOAD_SIZE_LIMIT: z.string().default("100mb"),
     WEBHOOK_PUBLIC_BASE_URL: z.url().optional(),
-    /** 是否启用声明式部署（ADR-0002）：导航里的「部署」和启动时的 agent 监听 */
-    CYCLOPS_DEPLOY_ENABLED: z.enum(["true", "false"]).default("false"),
+    /**
+     * 是否启用应用部署（ADR-0002）：导航里的「部署」和启动时对 agent 的监听。
+     * 这是唯一的部署方式，默认开启；没有 MQTT broker 的安装设为 false。
+     */
+    CYCLOPS_DEPLOY_ENABLED: z.enum(["true", "false"]).default("true"),
     NAMESPACE: z.string().default("cyclops"),
   },
   client: {},

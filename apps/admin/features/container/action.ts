@@ -13,7 +13,7 @@ import {
   listTags,
   listUntaggedDigests,
 } from "@repo/services/container";
-import { getPlaybookImageTagRefCounts } from "@repo/services/cyclops";
+import { getImageTagRefCounts } from "@repo/services/deploy";
 import { createTask, getTask, TaskType } from "@repo/services/task";
 
 import { createAction } from "@/lib/action";
@@ -128,7 +128,7 @@ export async function listTagsAction(
   }
 
   const image = `${process.env.HARBOR_HOST ?? "harbor.36node.com"}/${projectName}/${repoName}`;
-  const refCounts = await getPlaybookImageTagRefCounts({
+  const refCounts = await getImageTagRefCounts({
     image,
     tags: tags.map((tag) => tag.name),
   });
