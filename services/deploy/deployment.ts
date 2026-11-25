@@ -33,6 +33,8 @@ import {
   EnvironmentTypeMismatchError,
   ProfileNotFoundError,
   ReleaseInvalidError,
+  TargetNotDeployedError,
+  TargetOwnedError,
 } from "./errors";
 import { getReleaseOrThrow, releaseProfiles } from "./release";
 import type {
@@ -167,13 +169,67 @@ async function expireStaleDeployments(): Promise<void> {
   });
 }
 
+/** 这个「应用 × 环境 × profile」最近一次部署；从没部署过时报错 */
+async function findLastDeploy(key: {
+  appId: string;
+  environmentId: string;
+  profile: string;
+}): Promise<DeploymentWithRelease> {
+  const last = await db.deployment.findFirst({
+    where: { ...key, action: DeploymentAction.DEPLOY },
+    include: { release: true },
+    orderBy: { createdAt: "desc" },
+  });
+  if (!last) {
+    throw new TargetNotDeployedError();
+  }
+  return last;
+}
+
+/**
+ * 一个环境里的一个目标（release + namespace，或 compose project）只能属于一个应用。
+ * profile 里可以自己指定 release / namespace，没有这个检查的话，
+ * 一个应用的 token 就能把别的应用的 release 覆盖掉。
+ */
+async function assertTargetNotOwnedByAnotherApp(
+  appId: string,
+  environmentId: string,
+  target: Target
+): Promise<void> {
+  const owner = await db.deployment.findFirst({
+    where: {
+      environmentId,
+      appId: { not: appId },
+      target: { equals: target as Prisma.InputJsonValue },
+    },
+    orderBy: { createdAt: "desc" },
+  });
+  // 对方已经卸载了就不算占用
+  if (owner && owner.action === DeploymentAction.DEPLOY) {
+    throw new TargetOwnedError(
+      `这个环境里的 ${targetKey(target)} 已经属于应用 ${owner.appId}`
+    );
+  }
+}
+
 /** 发起一次部署或卸载：校验环境 → 记录 → 通过 MQTT 下发给环境的 agent。 */
 export async function createDeployment(
   input: CreateDeploymentInput
 ): Promise<DeploymentSummary> {
   const action = input.action ?? "deploy";
-  const release = await getReleaseOrThrow(input.appId, input.version);
   const environment = await getEnvironmentOrThrow(input.environmentId);
+  // 卸载针对的是「上一次部署出来的东西」：版本和目标都从那次部署记录里取。
+  // 不能用最新版本去算：最新版本可能已经没有这个 profile，或者 release / namespace 改了名。
+  const deployed =
+    action === "uninstall"
+      ? await findLastDeploy({
+          appId: input.appId,
+          environmentId: environment.id,
+          profile: input.profile,
+        })
+      : null;
+  const release =
+    deployed?.release ?? (await getReleaseOrThrow(input.appId, input.version));
 
   if (environment.type !== release.type) {
     throw new EnvironmentTypeMismatchError(
@@ -192,8 +248,19 @@ export async function createDeployment(
       profile: input.profile,
     })
   );
-  const deployTarget = buildDeployTarget(release, input.profile, overrides);
-  const targetRef = toTargetRef(deployTarget);
+  const deployTarget = deployed
+    ? null
+    : buildDeployTarget(release, input.profile, overrides);
+  const targetRef = deployTarget
+    ? toTargetRef(deployTarget)
+    : (deployed?.target as Target);
+  if (deployTarget) {
+    await assertTargetNotOwnedByAnotherApp(
+      release.appId,
+      environment.id,
+      targetRef
+    );
+  }
   // 先确认能下发，再建记录，避免留下一条发不出去的 pending
   assertBrokerConnected();
 
@@ -235,7 +302,7 @@ export async function createDeployment(
     issuedAt: new Date(now).toISOString(),
     expiresAt: expiresAt.toISOString(),
     action,
-    target: action === "deploy" ? deployTarget : targetRef,
+    target: deployTarget ?? targetRef,
   };
 
   await audit(
