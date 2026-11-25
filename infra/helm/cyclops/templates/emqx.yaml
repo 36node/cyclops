@@ -1,0 +1,65 @@
+{{- if .Values.emqx.enabled }}
+{{- $name := printf "%s-emqx" (include "cyclops.name" .) }}
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $name }}
+  labels: {{- include "cyclops.labels" . | nindent 4 }}
+spec:
+  type: {{ .Values.emqx.service.type }}
+  selector: {{- include "cyclops.selector" (dict "Release" .Release "component" "emqx") | nindent 4 }}
+  ports:
+    - name: mqtt
+      port: 1883
+    - name: ws
+      port: 8083
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $name }}
+  labels: {{- include "cyclops.labels" . | nindent 4 }}
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels: {{- include "cyclops.selector" (dict "Release" .Release "component" "emqx") | nindent 6 }}
+  template:
+    metadata:
+      labels: {{- include "cyclops.selector" (dict "Release" .Release "component" "emqx") | nindent 8 }}
+    spec:
+      containers:
+        - name: emqx
+          image: {{ .Values.emqx.image }}
+          env:
+            # 不允许匿名：agent 持有集群 / docker 权限
+            - name: EMQX_AUTHENTICATION__1__MECHANISM
+              value: password_based
+            - name: EMQX_AUTHENTICATION__1__BACKEND
+              value: built_in_database
+            - name: EMQX_AUTHENTICATION__1__USER_ID_TYPE
+              value: username
+            - name: EMQX_AUTHENTICATION__1__BOOTSTRAP_FILE
+              value: /opt/emqx/etc/bootstrap/users.csv
+            - name: EMQX_AUTHENTICATION__1__BOOTSTRAP_TYPE
+              value: plain
+          ports:
+            - containerPort: 1883
+            - containerPort: 8083
+          readinessProbe:
+            tcpSocket:
+              port: 1883
+            periodSeconds: 3
+          volumeMounts:
+            - name: bootstrap
+              mountPath: /opt/emqx/etc/bootstrap
+              readOnly: true
+      volumes:
+        - name: bootstrap
+          secret:
+            secretName: {{ include "cyclops.name" . }}-secrets
+            items:
+              - key: emqx-bootstrap-users.csv
+                path: users.csv
+{{- end }}

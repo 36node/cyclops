@@ -1,0 +1,109 @@
+# 声明式部署与 agent：MVP 实施计划
+
+> 状态：进行中（2026-11-25）
+> 依据：[ADR-0002](../adr/0002-declarative-deploy-with-agents.md)
+> 目标：在本机 OrbStack 上跑通「`.cyclops/` 声明 → 发布版本 → cyclops 下发 → agent 执行」，K8s（helm）和 docker（compose）两种环境都能部署成功；最后用仓库根目录的 `.cyclops/` 把 cyclops 自己部署成一个 UAT 实例。
+
+## 迭代方式
+
+每个阶段固定四步，不通过不进下一阶段：
+
+1. **写验收脚本先行**：每阶段在 `tools/e2e/` 下有一个可重复执行的脚本，退出码 0 即通过。
+2. **实现**。
+3. **跑验收**：`just e2e <阶段>`；失败就改，直到通过。
+4. **收口**：`just check` 通过后提交一个 commit（Conventional Commits），在本文「实施记录」里写一行与计划不同的地方。
+
+本地环境约束：
+
+- 所有 K8s 操作显式带 `--context orbstack` / `--kube-context orbstack`，脚本启动时校验 context，**拒绝在其他 context（如 `z-aliyun-*`）上执行**。
+- 所有 docker 操作走 `orbstack` context。
+- 本机 5000 端口被 macOS 占用，本地 OCI registry 用 `5001`。
+
+## 本地拓扑
+
+```text
+宿主机（开发）
+  cyclops-web   pnpm dev :3000（Next.js，instrumentation 里常驻 MQTT 客户端）
+OrbStack docker（compose.dev）
+  postgres :5432   emqx :1883 / ws :8083   registry:2 :5001（替代 Harbor）
+OrbStack K8s
+  namespace cyclops-agent: helm agent（本地构建镜像，pullPolicy Never）
+                           → ws://host.docker.internal:8083
+OrbStack docker
+  compose agent 容器（挂 /var/run/docker.sock）→ ws://host.docker.internal:8083
+```
+
+已验证（2026-11-25）：OrbStack K8s v1.36 可用；helm 安装 chart 正常；本地构建的镜像 K8s 可直接用（`imagePullPolicy: Never/IfNotPresent`）；Pod 可通过 `host.docker.internal` 访问宿主机端口；`docker compose` 正常。
+
+## 范围
+
+**本次做**：协议、agent（两种模式）、cyclops 控制面（环境、版本、部署）、CLI、最小界面、cyclops 自举部署。
+
+**本次不做**（ADR-0002 中保留，后续计划）：观测数据通道（gateway + Alloy + `cluster` 标签）、EMQX HTTP 认证 / ACL（MVP 用一份共享的 broker 账号密码，见下）、Secret 管理、旧链路（runner / Ansible / cluster 镜像）下线、监控页面多环境化。旧链路在本次保持不动，与新链路并存。
+
+## 安全底线（MVP 也必须满足）
+
+agent 持有 `docker.sock` / 集群权限，指令里又带 compose 内容，broker 一旦可被他人发布消息就等于远程执行。因此：
+
+- 本地 EMQX、registry、postgres 的端口只绑 `127.0.0.1`（验证 Pod 仍能经 `host.docker.internal` 访问）；EMQX 关闭匿名，web 和 agent 用一份共享账号密码（ACL 留到后续）。
+- helm agent 只在集群内运行（ServiceAccount）；开发时若在宿主机跑，必须显式指定 kube context，且只接受 `orbstack`。
+
+## 关键设计（MVP 取舍）
+
+- **制品**：chart 用 `helm package` + `helm push` 推到 OCI registry（本地 registry:2，线上 Harbor）；compose 文件和 `.cyclops/` 元数据随「版本」存在 cyclops 数据库里，下发时放进指令消息。和 ADR 的差异：compose 不单独打 OCI 制品，等需要时再改。
+- **Environment（环境）** = 一个 agent 对应的目标（一个集群 / 一台 docker 主机），有 `type`（helm / compose）和在线状态。
+- **profile** = `.cyclops/envs/<profile>.yaml`，如 `uat`、`prod`；部署请求 = 应用 × 版本 × 环境 × profile。helm release 名和 namespace 默认 `<app>-<profile>`，可在 profile 文件里覆盖。
+- **执行**：helm agent `helm upgrade --install`（不 `--wait`），compose agent `docker compose -p <app>-<profile> up -d`；执行输出逐行回传，结束回传结果；状态从 K8s / docker 再查一次作为快照。
+- **web 常驻 MQTT**：Next.js `instrumentation.ts` 启动时订阅 presence、result、log。MQTT 客户端挂在 `globalThis` 上（dev 模式下 instrumentation 和 route handler 可能是不同模块实例），消息处理全部幂等（按 requestId / deploymentId upsert）。
+- **结果丢失兜底**：web 重启或断线期间的结果消息会丢。部署记录设超时；web（重新）连上时对未完成的部署向 agent 发 `status` 查询；agent 把每个部署的最终结果以 retained 消息保留在 `cyclops/env/<id>/deployment/<deploymentId>`。
+- **compose agent 的路径**：agent 在容器里通过 `docker.sock` 调宿主 daemon，bind mount 路径按宿主解析。agent 工作目录以相同路径挂载（宿主与容器都是 `/var/lib/cyclops-agent`）。
+- **本地 registry**：`helm push` / `helm pull` 带 `--plain-http`。
+- **`@repo/mqtt`**：当前不支持遗嘱消息、MQTT 5、自定义 clientId，扩展它以支持这些选项，agent 和 web 共用。
+- **依赖方向**：协议放 `packages/agent-protocol`（纯 Zod，无依赖）；`apps/agent` 与 MQTT 桥一样，作为例外允许直接用 `@repo/mqtt`；web 侧经 `@repo/services` 的新域 `deploy` 访问。
+
+## 阶段
+
+### 阶段 0：本地环境 + 自举风险探路
+
+- `compose.dev.yaml` 加 `registry:2`（:5001），端口绑 `127.0.0.1`，EMQX 关闭匿名；`just local-up / local-down`。
+- `tools/e2e/lib.sh`：context 守卫、等待工具函数。
+- **探路（不经过 agent）**：本地构建 admin 镜像（standalone，arm64）和 db 迁移镜像；写 cyclops 的 helm chart（web + postgres + redis + emqx + 迁移 Job，`/health` 依赖 postgres 和 redis）；用 `helm --kube-context orbstack` 手工装进 `cyclops-uat`，确认 `/health` 200。后面的 agent 只是包装一条已验证可用的 `helm upgrade --install`。
+- 验收 `e2e/0-env.sh`：postgres、emqx、registry 可连；`kubectl --context orbstack get nodes` Ready；手工安装的 cyclops `/health` 200。
+
+### 阶段 1：协议 + agent
+
+- `packages/agent-protocol`：topic 构造函数；指令（deploy / uninstall / status）、进度、结果、presence 的 Zod schema；协议版本号。
+- `apps/agent`：连接 EMQX（LWT + retained presence），订阅 `cyclops/env/<id>/cmd`，按 requestId 去重、拒绝过期指令，执行 helm / compose 并回传；镜像含 node、helm、docker CLI + compose 插件。
+- agent 的 helm chart（`apps/agent/chart`）和 compose 文件（`apps/agent/compose.yaml`）。
+- 验收 `e2e/1-agent.sh`：两个 agent 都上线（presence=online）；用脚本直接发 MQTT 指令，compose agent 起一个 nginx、helm agent 装一个本地 chart，结果消息为 succeeded；停掉 agent 后 presence 变 offline。
+
+### 阶段 2：控制面 + CLI
+
+- Prisma：`Environment`、`Release`（app、version、type、元数据、chart 引用 / compose 内容）、`Deployment`（release × environment × profile、状态、日志）。
+- `services/deploy`：登记环境、接收 presence、创建版本、发起部署、处理进度和结果。
+- API：`POST /api/releases`、`POST /api/deployments`、`GET /api/deployments/:id`。
+- CLI（`tools/cyclops-cli`）：`release`（读 `.cyclops/`，推 chart，登记版本）、`deploy --env --profile`、`status`。
+- `apps/sample-app`：把 sample-app-cluster 的 chart 迁成带 `.cyclops/` 的样例应用（helm），另加一个 compose 样例。
+- 验收 `e2e/2-deploy.sh`：CLI 发布 → 部署到 `local-k8s`（Pod Ready）和 `local-docker`（容器 running、HTTP 200）→ 部署状态 succeeded → 卸载后资源消失。
+
+### 阶段 3：自举——用 cyclops 部署 cyclops UAT
+
+- 阶段 0 的 cyclops chart 移到 `infra/helm/cyclops`，`infra/` 安装和 `.cyclops/` 共用同一个 chart。
+- 仓库根目录 `.cyclops/`：`type: helm`，`envs/uat.yaml`。
+- 验收 `e2e/3-self.sh`：先清掉阶段 0 手工装的实例 → 本地构建 cyclops 镜像 → CLI release → 经 agent 部署到 `local-k8s` 的 `cyclops-uat` → Pod Ready，`/health` 返回 200。
+
+### 阶段 4：界面（排在自举之后，时间不够时优先保证阶段 3）
+
+- 环境列表（类型、在线状态、最后心跳）。
+- 应用部署页：各环境 × profile 的当前版本和状态、选择版本部署、部署日志。
+- 顶栏环境切换器（一个环境时隐藏）。
+- 验收：内置浏览器走一遍部署流程，截图确认。
+
+## 实施记录
+
+- 阶段 0：
+  - cyclops chart 直接放在 `infra/helm/cyclops`（不等阶段 3 再移）；数据库迁移做成 web 的 initContainer（`prisma db push`），不用单独的 Job；chart 的密码首次安装时随机生成，升级沿用。
+  - 手工 `helm upgrade --install` 到 `cyclops-uat`，`/health` 返回 200（postgres、redis 均 ok）。
+  - `harbor.36node.com/36node/prisma-tools` 只有 amd64，本机经 Rosetta 运行，可用。
+  - worktree 需要先 `pnpm install`，否则 `prisma generate` 失败。
+  - 本地依赖用 compose 项目名 `cyclops-dev`（`just local-up`）；EMQX 开启账号密码后，本地跑 mqtt-producer / subscriber 需要设置 `MQTT_USERNAME`、`MQTT_PASSWORD`。
