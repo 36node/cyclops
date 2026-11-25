@@ -86,7 +86,7 @@ MVP 里所有 agent 和 cyclops 共用一个 MQTT 账号，任何一个 agent �
 | --- | --- |
 | 服务列表、实例（Pod）列表和状态 | agent 的状态上报里加上实例明细（Pod / 容器名、状态、重启次数、镜像）；`.cyclops/cyclops.yaml` 的 `services` 作为白名单 |
 | 实例 describe | 新指令 `describe`（目标 + 实例名），按需请求 |
-| 实例日志、服务日志 | 见下面的决策点 1 |
+| 实例日志、服务日志 | 新指令 `logs`（目标 + 服务或实例名 + 行数 / 是否持续跟随），agent 分块回传；持续跟随的请求由 cyclops 定期续期，页面关闭后 agent 自动停止 |
 | 服务重启 / 停止、CronJob 启用 / 停用 | 新指令 `restart`、`scale`、`suspend`；compose 对应 `restart` / `stop` |
 | 变量覆盖 | 界面按 `cyclops.yaml` 的 `variables` 渲染表单，覆盖值存在「应用 × 环境 × profile」上，部署时合并到 values / env |
 | 部署失败时的处理 | 取消进行中的部署；指令未送达时自动重发或立刻失败（MVP 里会锁 15 分钟） |
@@ -97,12 +97,9 @@ MVP 里所有 agent 和 cyclops 共用一个 MQTT 账号，任何一个 agent �
 
 导航上把新的「部署」和旧的「应用」合成一个入口：一个应用在新链路上有部署后，「应用」菜单下显示新页面。
 
-**决策点**（需要在本阶段开始前定）：
+**决策点**（第 1 项已定，其余需要在本阶段开始前定）：
 
-1. **日志怎么取**。ADR-0002 定的是日志经 Alloy 汇入中心 Loki，但观测数据通道（gateway + Alloy）还没做。两个选择：
-   - a. 先做 agent 的 `logs` 指令（实时 tail，经 MQTT 分块回传），不依赖观测通道，功能上先对齐；
-   - b. 先做观测数据通道，日志全部走 Loki。
-   建议 a：对齐更快，且和观测通道不冲突；观测通道另开计划。
+1. **日志怎么取**：**已定（2026-11-25）——先做 agent 的 `logs` 指令**（实时 tail，经 MQTT 分块回传），不依赖观测通道，功能上先对齐。观测数据通道（gateway + Alloy，日志进中心 Loki）另开计划；它做好之后，历史日志查询走 Loki，`logs` 指令保留给实时查看。
 2. **Secret 怎么管**（ADR-0002 待定项）。旧链路靠 vault 变量。建议：变量可以标记为 secret，值加密存在 cyclops，部署时由 agent 写成 K8s Secret / 主机上的文件，不进 values 和日志。
 3. **compose 应用的制品**。MVP 里 compose 内容存数据库随指令下发。是否改成 OCI 制品（和 helm 一致），还是保持现状。建议保持现状，等有需要再改。
 
