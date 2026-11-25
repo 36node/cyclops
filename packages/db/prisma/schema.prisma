@@ -114,6 +114,9 @@ model Environment {
   status       EnvironmentStatus @default(OFFLINE)
   agentVersion String?           @map("agent_version")
   lastSeenAt   DateTime?         @map("last_seen_at") @db.Timestamptz
+  credentialHash     String?     @map("credential_hash") /// agent 连接 MQTT 的凭证（sha256）；明文只在签发时显示一次
+  credentialIssuedAt DateTime?   @map("credential_issued_at") @db.Timestamptz
+  revokedAt          DateTime?   @map("revoked_at") @db.Timestamptz /// 吊销后 agent 不能再连接，也不能再向它部署
   createdAt    DateTime          @default(now()) @map("created_at") @db.Timestamptz
   updatedAt    DateTime          @updatedAt @map("updated_at") @db.Timestamptz
   deployments  Deployment[]
@@ -207,4 +210,12 @@ model TargetConfig {
   updatedAt     DateTime @updatedAt @map("updated_at") @db.Timestamptz
 
   @@id([appId, environmentId, profile])
+}
+
+/// 应用的部署 API token：只能发布和部署这一个应用（给应用仓库的 CI 用）
+model AppToken {
+  appId     String   @id @map("app_id")
+  tokenHash String   @map("token_hash") /// sha256；明文只在签发时显示一次
+  createdBy String?  @map("created_by")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
 }

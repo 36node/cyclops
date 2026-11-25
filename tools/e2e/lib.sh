@@ -54,15 +54,56 @@ wait_for() {
 
 http_ok() { [ "$(curl -s -o /dev/null -w '%{http_code}' "$1")" = "200" ]; }
 
+# ── cyclops-web ────────────────────────────────────────────────────────────
+export CYCLOPS_URL="${CYCLOPS_URL:-http://localhost:3000}"
+# 仅本机开发用的全局部署 API token
+export CI_RUNNER_API_TOKEN="${CI_RUNNER_API_TOKEN:-cyclops-local-dev-token-0000}"
+export CYCLOPS_TOKEN="$CI_RUNNER_API_TOKEN"
+export CYCLOPS_DEPLOY_ENABLED=true
+# EMQX 回调 cyclops-web 做认证 / 授权时带的 token，和 compose.dev.yaml 里的默认值一致
+export MQTT_AUTH_HOOK_TOKEN="${MQTT_AUTH_HOOK_TOKEN:-cyclops-local-dev-mqtt-hook-0000}"
+export CYCLOPS_AUTH_MODE="${CYCLOPS_AUTH_MODE:-local}"
+
+cyclops() { (cd "$ROOT_DIR/apps/cli" && pnpm -s exec tsx src/index.ts "$@"); }
+
+# 带全局 token 调 cyclops 的 API
+api() {
+  curl -s -H "authorization: Bearer $CYCLOPS_TOKEN" -H "content-type: application/json" "$@"
+}
+
+require_web() {
+  http_ok "$CYCLOPS_URL/hello" ||
+    fail "cyclops-web 没有运行：先执行 just dev-web（$CYCLOPS_URL）"
+}
+
 # ── agent ──────────────────────────────────────────────────────────────────
-# 集群和容器里访问宿主机上的 EMQX / registry 用的地址
-export AGENT_MQTT_URL="${AGENT_MQTT_URL:-mqtt://host.docker.internal:1883}"
+# 集群和容器里访问宿主机上的 EMQX / registry 用的地址。agent 走 MQTT over WebSocket，
+# 和真实环境经 ingress 接入的方式一致
+export AGENT_MQTT_URL="${AGENT_MQTT_URL:-ws://host.docker.internal:8083/mqtt}"
 export CYCLOPS_REGISTRY_PULL="${CYCLOPS_REGISTRY_PULL:-host.docker.internal:5001}"
 export AGENT_IMAGE="${AGENT_IMAGE:-cyclops/agent:dev}"
+E2E_STATE_DIR="${TMPDIR:-/tmp}/cyclops-e2e"
+
+json_field() { python3 -c 'import json,sys; print(json.load(sys.stdin)["credential"][sys.argv[1]])' "$1"; }
+
+# 登记环境并拿到 agent 的 MQTT 密码（已存在就重新签发），密码存到本机临时目录供后面重启 agent 用
+# ensure_environment <环境 id> <helm|compose>
+ensure_environment() {
+  local id="$1" type="$2" response
+  mkdir -p "$E2E_STATE_DIR"
+  response="$(api -X POST "$CYCLOPS_URL/api/deploy/environments" -d "{\"id\":\"$id\",\"type\":\"$type\"}")"
+  if echo "$response" | grep -q "ENVIRONMENT_EXISTS"; then
+    response="$(api -X POST "$CYCLOPS_URL/api/deploy/environments/$id/credential")"
+  fi
+  echo "$response" | json_field password >"$E2E_STATE_DIR/$id.password" ||
+    fail "登记环境 $id 失败: $response"
+}
+
+agent_password() { cat "$E2E_STATE_DIR/$1.password"; }
 
 agent_compose() {
   CYCLOPS_AGENT_IMAGE="$AGENT_IMAGE" CYCLOPS_ENV_ID=local-docker \
-    MQTT_BROKER_URL="$AGENT_MQTT_URL" \
+    MQTT_BROKER_URL="$AGENT_MQTT_URL" MQTT_PASSWORD="$(agent_password local-docker)" \
     docker compose -f "$ROOT_DIR/apps/agent/compose.yaml" "$@"
 }
 
@@ -72,35 +113,23 @@ build_agent_image() {
   info "ok: agent 镜像 $AGENT_IMAGE"
 }
 
-# 在本地 K8s（环境 local-k8s）和本地 docker（环境 local-docker）各装一个 agent
+# 在本地 K8s（环境 local-k8s）和本地 docker（环境 local-docker）各装一个 agent，各用各的凭证
 install_agents() {
+  require_web
   build_agent_image
+  ensure_environment local-k8s helm
+  ensure_environment local-docker compose
   h upgrade --install cyclops-agent "$ROOT_DIR/apps/agent/chart" \
     -n cyclops-agent --create-namespace \
     --set envId=local-k8s \
     --set image.repository="${AGENT_IMAGE%:*}" --set image.tag="${AGENT_IMAGE##*:}" \
     --set image.pullPolicy=Never \
     --set mqtt.url="$AGENT_MQTT_URL" \
-    --set mqtt.username="$MQTT_USERNAME" --set mqtt.password="$MQTT_PASSWORD" \
+    --set mqtt.password="$(agent_password local-k8s)" \
     --set registry.plainHttp=true >/dev/null
   # 镜像 tag 不变时也要用上新构建的镜像
   k -n cyclops-agent rollout restart deploy/cyclops-agent >/dev/null
   k -n cyclops-agent rollout status deploy/cyclops-agent --timeout=120s >/dev/null
   agent_compose up -d --force-recreate >/dev/null 2>&1
   info "ok: 两个 agent 已安装"
-}
-
-# ── cyclops-web ────────────────────────────────────────────────────────────
-export CYCLOPS_URL="${CYCLOPS_URL:-http://localhost:3000}"
-# 仅本机开发用的部署 API token
-export CI_RUNNER_API_TOKEN="${CI_RUNNER_API_TOKEN:-cyclops-local-dev-token-0000}"
-export CYCLOPS_TOKEN="$CI_RUNNER_API_TOKEN"
-export CYCLOPS_DEPLOY_ENABLED=true
-export CYCLOPS_AUTH_MODE="${CYCLOPS_AUTH_MODE:-local}"
-
-cyclops() { (cd "$ROOT_DIR/apps/cli" && pnpm -s exec tsx src/index.ts "$@"); }
-
-require_web() {
-  http_ok "$CYCLOPS_URL/hello" ||
-    fail "cyclops-web 没有运行：先执行 just dev-web（$CYCLOPS_URL）"
 }

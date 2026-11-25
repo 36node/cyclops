@@ -42,6 +42,15 @@ health="$(k -n cyclops-uat exec deploy/cyclops-uat-web -c web -- node -e \
 echo "$health" | grep -q '^200 ' || fail "/health 不是 200: $health"
 info "ok: cyclops-uat /health → $health"
 
+# UAT 实例自己的 broker 也是由它的 web 做认证的：web 用服务账号连上了才算通
+uat_web_connected() {
+  # 先取完整输出再匹配：管道里用 grep -q 会提前关闭管道，在 pipefail 下被当成失败
+  local clients
+  clients="$(k -n cyclops-uat exec deploy/cyclops-uat-emqx -- emqx ctl clients list 2>/dev/null || true)"
+  [[ "$clients" == *cyclops-web-*subscriptions=4* ]]
+}
+wait_for "cyclops-uat 的 web 连上了自己的 EMQX 并完成 4 个订阅（HTTP 认证回调可用）" 120 uat_web_connected
+
 # 卸载再部署：postgres 的 PVC 会保留，密码必须沿用（chart 里 Secret 标了 keep），否则新实例连不上旧库
 cyclops deploy --app cyclops --env local-k8s --profile uat --uninstall >/dev/null
 cyclops deploy --app cyclops --env local-k8s --profile uat --version "$VERSION" >/dev/null

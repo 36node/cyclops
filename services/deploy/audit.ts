@@ -1,0 +1,37 @@
+import { ConfigAuditOperation, db } from "@repo/db";
+
+export type AuditResource =
+  | "environment"
+  | "environment-credential"
+  | "app-token"
+  | "deployment"
+  | "deployment-service"
+  | "deployment-variables";
+
+const OPERATIONS = {
+  create: ConfigAuditOperation.CREATE,
+  update: ConfigAuditOperation.UPDATE,
+  delete: ConfigAuditOperation.DELETE,
+} as const;
+
+/** 写一条审计记录。审计失败不影响操作本身，只打日志。 */
+export async function audit(
+  resourceType: AuditResource,
+  resourceId: string,
+  operation: keyof typeof OPERATIONS,
+  operator: string | undefined
+): Promise<void> {
+  try {
+    await db.configAuditLog.create({
+      data: {
+        resourceType,
+        resourceId,
+        operation: OPERATIONS[operation],
+        operatorId: operator ?? "unknown",
+        operatorName: operator ?? "unknown",
+      },
+    });
+  } catch (error) {
+    console.error("[deploy] audit failed", error);
+  }
+}

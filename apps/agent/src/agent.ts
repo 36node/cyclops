@@ -31,7 +31,9 @@ export type CommandHandlerDeps = {
   executor: Executor;
   store: ResultStore;
   publish: PublishFn;
-  /** 部署 / 卸载结束后调用，用来立刻上报一次状态 */
+  /** 不允许操作的 namespace（helm 模式）：系统 namespace 和 agent 自己所在的 */
+  protectedNamespaces?: string[];
+  /** 改变目标的指令结束后调用，用来立刻上报一次状态 */
   onChanged?: () => void;
   now?: () => Date;
 };
@@ -217,6 +219,12 @@ export function createCommandHandler(deps: CommandHandlerDeps) {
     }
     if (command.target.type !== agentType) {
       return `本环境的 agent 类型是 ${agentType}，不能执行 ${command.target.type} 目标`;
+    }
+    if (
+      command.target.type === "helm" &&
+      deps.protectedNamespaces?.includes(command.target.namespace)
+    ) {
+      return `namespace ${command.target.namespace} 受保护，不允许通过 cyclops 操作`;
     }
   }
 

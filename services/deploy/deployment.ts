@@ -19,6 +19,7 @@ import {
   type Release,
 } from "@repo/db";
 
+import { audit } from "./audit";
 import { assertBrokerConnected, publishCommand } from "./connection";
 import {
   fromDeployType,
@@ -236,6 +237,13 @@ export async function createDeployment(
     action,
     target: action === "deploy" ? deployTarget : targetRef,
   };
+
+  await audit(
+    "deployment",
+    `${release.appId}/${environment.id}/${input.profile}`,
+    action === "deploy" ? "update" : "delete",
+    input.operator
+  );
 
   try {
     await publishCommand(environment.id, command, COMMAND_TTL_MS / 1000);

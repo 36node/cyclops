@@ -61,7 +61,7 @@ spec:
               value: {{ .Values.web.authMode | quote }}
             - name: LOCAL_USERNAME
               value: {{ .Values.web.localUsername | quote }}
-            {{- range $key := list "DATABASE_URL" "MQTT_PASSWORD" "LOCAL_PASSWORD" "WEBHOOK_TOKEN_ENCRYPTION_KEY" "STARGATE_JWT_SECRET" }}
+            {{- range $key := list "DATABASE_URL" "MQTT_PASSWORD" "MQTT_AUTH_HOOK_TOKEN" "CI_RUNNER_API_TOKEN" "LOCAL_PASSWORD" "WEBHOOK_TOKEN_ENCRYPTION_KEY" "STARGATE_JWT_SECRET" }}
             - name: {{ $key }}
               valueFrom:
                 secretKeyRef: { name: {{ $secrets }}, key: {{ $key }} }

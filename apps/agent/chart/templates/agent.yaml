@@ -61,8 +61,13 @@ spec:
               value: helm
             - name: MQTT_BROKER_URL
               value: {{ required "mqtt.url is required" .Values.mqtt.url | quote }}
+            {{- with .Values.mqtt.username }}
             - name: MQTT_USERNAME
-              value: {{ .Values.mqtt.username | quote }}
+              value: {{ . | quote }}
+            {{- end }}
+            - name: POD_NAMESPACE
+              valueFrom:
+                fieldRef: { fieldPath: metadata.namespace }
             - name: MQTT_PASSWORD
               valueFrom:
                 secretKeyRef: { name: {{ $secret }}, key: MQTT_PASSWORD }

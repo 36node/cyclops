@@ -114,3 +114,21 @@ export class VariableInvalidError extends Error {
     this.name = "VariableInvalidError";
   }
 }
+
+export class EnvironmentExistsError extends Error {
+  readonly code = "ENVIRONMENT_EXISTS";
+
+  constructor(message = "环境已存在") {
+    super(message);
+    this.name = "EnvironmentExistsError";
+  }
+}
+
+export class DeployForbiddenError extends Error {
+  readonly code = "DEPLOY_FORBIDDEN";
+
+  constructor(message = "这个 token 没有权限执行该操作") {
+    super(message);
+    this.name = "DeployForbiddenError";
+  }
+}

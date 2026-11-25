@@ -55,6 +55,8 @@ export const env = createEnv({
     MQTT_USERNAME: z.string().optional(),
     MQTT_PASSWORD: z.string().optional(),
     MQTT_CLIENT_ID: z.string().optional(),
+    /** EMQX 回调 cyclops 做认证和授权时带的 token，两边配成一样 */
+    MQTT_AUTH_HOOK_TOKEN: z.string().min(20).optional(),
   },
   runtimeEnv: {
     PROMETHEUS_ENDPOINT: process.env.PROMETHEUS_ENDPOINT,
@@ -90,5 +92,6 @@ export const env = createEnv({
     MQTT_USERNAME: process.env.MQTT_USERNAME,
     MQTT_PASSWORD: process.env.MQTT_PASSWORD,
     MQTT_CLIENT_ID: process.env.MQTT_CLIENT_ID,
+    MQTT_AUTH_HOOK_TOKEN: process.env.MQTT_AUTH_HOOK_TOKEN,
   },
 });

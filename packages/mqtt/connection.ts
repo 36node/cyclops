@@ -68,8 +68,9 @@ export class MqttConnection {
       connectTimeout: 10_000,
       // 遗嘱消息在 1.5 倍 keepalive 后触发，决定离线检测的延迟
       keepalive: 20,
-      // 重连后自动恢复订阅
-      resubscribe: true,
+      // 订阅由本类在每次连上时重新发起（见 resubscribeAll），不用 mqtt.js 自带的恢复：
+      // 它只恢复成功过的订阅，首次连接失败时发出的订阅会丢
+      resubscribe: false,
     };
     if (options.will) {
       clientOptions.will = {
@@ -83,6 +84,7 @@ export class MqttConnection {
     this.client = mqtt.connect(options.url, clientOptions);
 
     this.client.on("connect", () => {
+      this.resubscribeAll();
       Promise.resolve(options.onConnect?.()).catch((error: unknown) => {
         console.error("[mqtt] onConnect failed", error);
       });
@@ -108,9 +110,31 @@ export class MqttConnection {
     return this.client.connected;
   }
 
-  async subscribe(filter: string, handler: Handler): Promise<void> {
+  /**
+   * 订阅一个 topic。立即返回：broker 暂时连不上（或还没通过认证）时不会报错也不会挂住，
+   * 连上之后自动订阅，每次重连都会重新订阅。
+   */
+  subscribe(filter: string, handler: Handler): Promise<void> {
     this.handlers.push({ filter, handler });
-    await this.client.subscribeAsync(filter, { qos: 1 });
+    if (this.client.connected) {
+      this.sendSubscribe(filter);
+    }
+    return Promise.resolve();
+  }
+
+  private sendSubscribe(filter: string) {
+    this.client.subscribeAsync(filter, { qos: 1 }).catch((error: unknown) => {
+      console.error(
+        `[mqtt] subscribe ${filter} failed:`,
+        error instanceof Error ? error.message : error
+      );
+    });
+  }
+
+  private resubscribeAll() {
+    for (const filter of new Set(this.handlers.map((item) => item.filter))) {
+      this.sendSubscribe(filter);
+    }
   }
 
   async publish(

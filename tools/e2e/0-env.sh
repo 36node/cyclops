@@ -11,13 +11,10 @@ wait_for "redis" 30 compose_dev exec -T redis redis-cli ping
 wait_for "registry" 30 http_ok "http://$CYCLOPS_REGISTRY/v2/"
 wait_for "emqx" 60 compose_dev exec -T emqx emqx ctl status
 
-# broker 必须拒绝匿名连接
+# broker 必须拒绝匿名连接（账号密码由 cyclops-web 校验，在阶段 1 里验证）
 if docker run --rm eclipse-mosquitto:2 mosquitto_pub -h host.docker.internal -t cyclops/e2e -m x >/dev/null 2>&1; then
   fail "EMQX 接受了匿名连接"
 fi
-docker run --rm eclipse-mosquitto:2 mosquitto_pub -h host.docker.internal \
-  -u "$MQTT_USERNAME" -P "$MQTT_PASSWORD" -t cyclops/e2e -m x >/dev/null 2>&1 ||
-  fail "EMQX 账号密码连接失败"
-info "ok: emqx 拒绝匿名、接受账号密码"
+info "ok: emqx 拒绝匿名连接"
 
 info "阶段 0 通过"

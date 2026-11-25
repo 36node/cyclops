@@ -8,6 +8,9 @@ export type EnvironmentSummary = {
   type: DeployTypeValue;
   online: boolean;
   agentVersion: string | null;
+  /** 凭证被吊销：agent 不能连接，也不能向它部署 */
+  revoked: boolean;
+  credentialIssuedAt: string | null;
   lastSeenAt: string | null;
 };
 

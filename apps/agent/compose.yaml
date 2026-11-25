@@ -1,5 +1,6 @@
 # Cyclops agent（compose 模式）：在 docker 主机上执行 cyclops 下发的部署指令。
 #
+#   # MQTT_PASSWORD 是在 cyclops 里登记环境时签发的凭证
 #   CYCLOPS_ENV_ID=dengbao-01 MQTT_BROKER_URL=wss://... MQTT_PASSWORD=... \
 #     docker compose -f compose.yaml up -d
 #
@@ -17,7 +18,6 @@ services:
       CYCLOPS_AGENT_MODE: compose
       CYCLOPS_AGENT_WORKDIR: ${CYCLOPS_AGENT_WORKDIR:-/var/lib/cyclops-agent}
       MQTT_BROKER_URL: ${MQTT_BROKER_URL:?}
-      MQTT_USERNAME: ${MQTT_USERNAME:-cyclops}
       MQTT_PASSWORD: ${MQTT_PASSWORD:?}
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock
