@@ -159,6 +159,20 @@ mqtt_pub_sha="$(
     "apps/mqtt-producer/dist"
 )"
 
+agent_sha="$(
+  fingerprint \
+    "apps/agent/Dockerfile" \
+    "apps/agent/package.json" \
+    "apps/agent/dist"
+)"
+
+cli_sha="$(
+  fingerprint \
+    "apps/cli/Dockerfile" \
+    "apps/cli/package.json" \
+    "apps/cli/dist"
+)"
+
 cluster_sha="$(
   fingerprint \
     "apps/sample-app-cluster/Dockerfile" \
@@ -197,6 +211,8 @@ db_sha=$db_sha
 cluster_sha=$cluster_sha
 mqtt_sub_sha=$mqtt_sub_sha
 mqtt_pub_sha=$mqtt_pub_sha
+agent_sha=$agent_sha
+cli_sha=$cli_sha
 aio_sha=$aio_sha
 playground_sha=$playground_sha
 EOF

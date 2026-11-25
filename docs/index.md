@@ -13,6 +13,7 @@
 
 - 部署到 Kubernetes：[runbooks/installation.md](./runbooks/installation.md)
 - AIO 一体化镜像：[runbooks/aio.md](./runbooks/aio.md)
+- 安装和管理 agent：[runbooks/agent.md](./runbooks/agent.md)
 - CI 流程与镜像构建：[runbooks/ci.md](./runbooks/ci.md)
 - 发版（release-please）：[runbooks/release.md](./runbooks/release.md)
 - 应用模块的当前规格：[specs/current/application/](./specs/current/application/index.md)
