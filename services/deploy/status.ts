@@ -51,18 +51,23 @@ export async function queryTargetStatus(
     }, STATUS_TIMEOUT_MS);
   });
 
-  await publishCommand(
-    environmentId,
-    {
-      protocol: PROTOCOL_VERSION,
-      requestId,
-      issuedAt: new Date(now).toISOString(),
-      expiresAt: new Date(now + STATUS_TIMEOUT_MS).toISOString(),
-      action: "status",
-      target,
-    },
-    Math.ceil(STATUS_TIMEOUT_MS / 1000)
-  );
+  try {
+    await publishCommand(
+      environmentId,
+      {
+        protocol: PROTOCOL_VERSION,
+        requestId,
+        issuedAt: new Date(now).toISOString(),
+        expiresAt: new Date(now + STATUS_TIMEOUT_MS).toISOString(),
+        action: "status",
+        target,
+      },
+      Math.ceil(STATUS_TIMEOUT_MS / 1000)
+    );
+  } catch (error) {
+    waiters().delete(requestId);
+    throw error;
+  }
 
   const result = await response;
   if (result.status !== "succeeded" || !result.snapshot) {

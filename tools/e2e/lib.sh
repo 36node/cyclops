@@ -95,6 +95,7 @@ export CYCLOPS_URL="${CYCLOPS_URL:-http://localhost:3000}"
 # 仅本机开发用的部署 API token
 export CI_RUNNER_API_TOKEN="${CI_RUNNER_API_TOKEN:-cyclops-local-dev-token-0000}"
 export CYCLOPS_TOKEN="$CI_RUNNER_API_TOKEN"
+export CYCLOPS_DEPLOY_ENABLED=true
 export CYCLOPS_AUTH_MODE="${CYCLOPS_AUTH_MODE:-local}"
 
 cyclops() { (cd "$ROOT_DIR/apps/cli" && pnpm -s exec tsx src/index.ts "$@"); }

@@ -12,6 +12,8 @@ import { recordDeploymentLog, recordDeploymentResult } from "./deployment";
 import { recordPresence } from "./environment";
 import { resolveStatusQuery } from "./status";
 
+const LISTENER_WAIT_MS = 2000;
+
 const globalState = globalThis as unknown as {
   __cyclopsDeployListener?: Promise<void>;
 };
@@ -91,5 +93,10 @@ export async function ensureDeployListener(): Promise<void> {
       throw error;
     }
   );
-  await globalState.__cyclopsDeployListener;
+  // broker 连不上时订阅会一直等待；最多等一会儿就返回，不让只读请求跟着挂住。
+  // 需要下发指令的调用由 assertBrokerConnected 立刻报错。
+  await Promise.race([
+    globalState.__cyclopsDeployListener,
+    new Promise((resolve) => setTimeout(resolve, LISTENER_WAIT_MS)),
+  ]);
 }

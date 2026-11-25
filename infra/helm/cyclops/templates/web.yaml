@@ -55,6 +55,8 @@ spec:
               value: {{ include "cyclops.mqttUrl" . | quote }}
             - name: MQTT_USERNAME
               value: {{ .Values.emqx.username | quote }}
+            - name: CYCLOPS_DEPLOY_ENABLED
+              value: "true"
             - name: CYCLOPS_AUTH_MODE
               value: {{ .Values.web.authMode | quote }}
             - name: LOCAL_USERNAME
