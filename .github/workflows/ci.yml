@@ -521,9 +521,12 @@ jobs:
             if [ "$BRANCH_NAME" = "main" ]; then
               DEPLOY_NAME="uat"
             else
-              DEPLOY_NAME="$(echo "$BRANCH_NAME" | tr '/' '-')"
+              DEPLOY_NAME="$BRANCH_NAME"
             fi
           fi
+
+          # 部署名会用作 profile、helm release 和 namespace：只能是小写字母、数字和 -
+          DEPLOY_NAME="$(echo "$DEPLOY_NAME" | tr '[:upper:]' '[:lower:]' | sed -E 's/[^a-z0-9]+/-/g; s/^-+//; s/-+$//' | cut -c1-40 | sed -E 's/-+$//')"
 
           echo "deploy_name=$DEPLOY_NAME" >> $GITHUB_OUTPUT
 

@@ -48,8 +48,8 @@ jobs:
           HTTP_CODE="$(api -X POST "$CYCLOPS_BASE_URL/api/deploy/deployments" \
             -d "{\"appId\":\"cyclops\",\"environmentId\":\"$CYCLOPS_DEPLOY_ENV\",\"profile\":\"$DEPLOY\",\"action\":\"uninstall\"}")"
 
-          # 这个 PR 没有部署过：没有带这个 profile 的版本（400）或没有任何版本（404）
-          if [ "$HTTP_CODE" = "400" ] || [ "$HTTP_CODE" = "404" ]; then
+          # 这个 PR 从没部署过：cyclops 按上一次部署记录来卸载，没有记录时返回 409 TARGET_NOT_DEPLOYED
+          if [ "$HTTP_CODE" = "409" ] && [ "$(jq -r '.code' /tmp/response.json)" = "TARGET_NOT_DEPLOYED" ]; then
             echo "cyclops-$DEPLOY was never deployed; nothing to clean"
             echo "outcome=success" >> "$GITHUB_OUTPUT"
             exit 0

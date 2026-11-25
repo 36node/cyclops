@@ -18,6 +18,7 @@ import {
   ReleaseNotFoundError,
   resolveDeployScope,
   TargetNotDeployedError,
+  TargetOwnedError,
   VariableInvalidError,
 } from "@repo/services/deploy";
 import { NextResponse } from "next/server";
@@ -39,6 +40,7 @@ const STATUS_BY_ERROR: [new () => CodedError, number][] = [
   [EnvironmentOfflineError, 409],
   [VariableInvalidError, 400],
   [TargetNotDeployedError, 409],
+  [TargetOwnedError, 409],
   [AgentRequestError, 502],
   [BrokerUnavailableError, 503],
   [AgentTimeoutError, 504],

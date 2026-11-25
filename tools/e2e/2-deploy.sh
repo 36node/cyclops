@@ -94,9 +94,21 @@ cyclops release --dir "$ROOT_DIR/apps/sample-app" --version "$VERSION-pr" \
   --alias pr-1=uat >/dev/null
 cyclops deploy --app sample-app --env local-k8s --profile pr-1 --version "$VERSION-pr" >/dev/null
 h status sample-app-pr-1 -n sample-app-pr-1 >/dev/null 2>&1 || fail "别名 profile 没有部署成 sample-app-pr-1"
-cyclops deploy --app sample-app --env local-k8s --profile pr-1 --version "$VERSION-pr" --uninstall >/dev/null
+# 之后又发布了一个不带 pr-1 的版本（别的 PR 或 main 发的）。卸载 pr-1 不指定版本，
+# 必须按它上一次的部署记录来卸载，而不是按最新版本
+cyclops release --dir "$ROOT_DIR/apps/sample-app" --version "$VERSION-later" \
+  --registry "$CYCLOPS_REGISTRY" --pull-registry "$CYCLOPS_REGISTRY_PULL" --plain-http >/dev/null
+cyclops deploy --app sample-app --env local-k8s --profile pr-1 --uninstall >/dev/null ||
+  fail "发布了新版本之后，不指定版本就卸载不了 pr-1"
+if h status sample-app-pr-1 -n sample-app-pr-1 >/dev/null 2>&1; then fail "pr-1 没有被卸载"; fi
 k delete ns sample-app-pr-1 --wait=false >/dev/null 2>&1 || true
-info "ok: --alias 生成的 profile 部署成独立实例（sample-app-pr-1）并卸载"
+info "ok: --alias 生成的 profile 部署成独立实例（sample-app-pr-1），之后不指定版本也能卸载"
+
+# 从没部署过的 profile 卸载：明确报「没有部署」，不是静默成功
+code="$(curl -s -o /dev/null -w '%{http_code}' -H "authorization: Bearer $CYCLOPS_TOKEN" -H "content-type: application/json" \
+  -X POST "$CYCLOPS_URL/api/deploy/deployments" -d '{"appId":"sample-app","environmentId":"local-k8s","profile":"never","action":"uninstall"}')"
+[ "$code" = "409" ] || fail "卸载从没部署过的 profile 应该返回 409，实际 $code"
+info "ok: 卸载从没部署过的 profile 返回 409"
 
 # ── compose 应用 → local-docker ────────────────────────────────────────────
 cyclops release --dir "$ROOT_DIR/apps/sample-app-compose" --version "$VERSION"

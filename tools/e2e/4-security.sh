@@ -62,6 +62,24 @@ code="$(curl -s -o /dev/null -w '%{http_code}' -H "authorization: Bearer not-a-t
 [ "$code" = "401" ] || fail "无效 token 没有被拒绝（HTTP $code）"
 info "ok: 应用 token 只能操作自己的应用"
 
+# ── 目标归属：不能通过 profile 里的 release / namespace 去覆盖别的应用 ──────────
+SQUAT="$(mktemp -d)"
+mkdir -p "$SQUAT/.cyclops/envs"
+cp -R "$ROOT_DIR/apps/sample-app/chart" "$SQUAT/chart"
+printf 'type: helm\nid: e2e-squatter\nname: Squatter\nchart: chart\n' >"$SQUAT/.cyclops/cyclops.yaml"
+# 把自己的 release / namespace 指到 cyclops-uat（应用 cyclops 的部署目标）
+printf 'release: cyclops-uat\nnamespace: cyclops-uat\n' >"$SQUAT/.cyclops/envs/uat.yaml"
+cyclops release --dir "$SQUAT" --version "0.1.0-squat.$(date +%s)" \
+  --registry "$CYCLOPS_REGISTRY" --pull-registry "$CYCLOPS_REGISTRY_PULL" --plain-http >/dev/null 2>&1
+if k get ns cyclops-uat >/dev/null 2>&1; then
+  out="$(api -X POST "$CYCLOPS_URL/api/deploy/deployments" -d '{"appId":"e2e-squatter","environmentId":"local-k8s","profile":"uat"}')"
+  echo "$out" | grep -q "TARGET_OWNED_BY_ANOTHER_APP" || fail "一个应用可以覆盖另一个应用的部署目标: $out"
+  info "ok: 不能把自己的 release / namespace 指到别的应用的目标上"
+else
+  info "跳过目标归属检查：cyclops-uat 没有部署（先跑 just e2e 3）"
+fi
+rm -rf "$SQUAT"
+
 # ── 受保护的 namespace ─────────────────────────────────────────────────────
 TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT

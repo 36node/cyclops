@@ -132,3 +132,12 @@ export class DeployForbiddenError extends Error {
     this.name = "DeployForbiddenError";
   }
 }
+
+export class TargetOwnedError extends Error {
+  readonly code = "TARGET_OWNED_BY_ANOTHER_APP";
+
+  constructor(message = "这个部署目标已经属于另一个应用") {
+    super(message);
+    this.name = "TargetOwnedError";
+  }
+}

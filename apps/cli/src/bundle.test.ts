@@ -30,6 +30,15 @@ describe("addProfileAlias", () => {
     expect(Object.keys(profiles)).toEqual(["preview", "pr-123"]);
   });
 
+  it("keeps an existing profile instead of overwriting it", () => {
+    const profiles = {
+      preview: { values: { replicas: 1 }, env: {} },
+      uat: { values: { replicas: 3 }, env: {} },
+    };
+    addProfileAlias(profiles, "uat=preview");
+    expect(profiles.uat.values).toEqual({ replicas: 3 });
+  });
+
   it("rejects unknown sources and invalid names", () => {
     const profiles = { preview: { values: {}, env: {} } };
     expect(() => addProfileAlias(profiles, "pr-1=nope")).toThrow();

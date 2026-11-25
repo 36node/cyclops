@@ -111,5 +111,9 @@ export function addProfileAlias(
   if (!profile) {
     throw new Error(`--alias 引用的 profile ${source} 不存在`);
   }
+  // 已经有同名的 profile 文件时以文件为准，不覆盖（如 main 分支部署 uat 时用的是 envs/uat.yaml）
+  if (profiles[name]) {
+    return;
+  }
   profiles[nameSchema.parse(name)] = structuredClone(profile);
 }
