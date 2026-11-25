@@ -5,7 +5,6 @@ import {
   listEnvironments,
   listReleases,
   queryTargetStatus,
-  type Snapshot,
 } from "@repo/services/deploy";
 import type { Metadata } from "next";
 
@@ -13,17 +12,13 @@ import { AutoRefresh } from "@/components/auto-refresh";
 import { PageHeader } from "@/components/page-header";
 import { DeployDialog } from "./components/deploy-dialog";
 import { TargetsTable } from "./components/targets-table";
+import type { TargetRow } from "./types";
 
 export const metadata: Metadata = {
   title: "运维管理系统 - 部署 - 应用",
 };
 
 export const dynamic = "force-dynamic";
-
-export type TargetRow = DeploymentSummary & {
-  /** 向 agent 实时查询到的工作负载；环境离线或查询失败时为 null */
-  live: Snapshot | null;
-};
 
 /** 已部署的目标向 agent 查一次实时状态；部署时的快照是 helm / compose 刚返回时的，通常还没就绪 */
 async function withLiveStatus(
