@@ -31,6 +31,23 @@ type Route = {
   name: string;
 };
 
+const MISCONFIGURED = new Set([401, 403, 404]);
+
+/**
+ * 上游的 401 / 403 / 404 说明网关自己配错了（认证、地址，或 Prometheus 没开 remote write 接收），
+ * 不是发送方的问题：返回 502 让采集端把数据留着重试，而不是丢掉。
+ * 其他状态码原样返回：采集端据此决定重试（5xx、429）还是丢弃（其他 4xx）。
+ */
+function toReply(result: { status: number; text: string }) {
+  if (MISCONFIGURED.has(result.status)) {
+    return {
+      status: 502,
+      text: `上游拒绝了网关的写入（${result.status}），检查网关配置`,
+    };
+  }
+  return result;
+}
+
 class HttpError extends Error {
   readonly status: number;
   constructor(status: number, message: string) {
@@ -199,8 +216,8 @@ export function createHandler(options: HandlerOptions) {
         `[gateway] ${route.name} env=${envId} upstream=${result.status} ${result.text.slice(0, 200)}`
       );
     }
-    // 上游的状态码原样返回：采集端据此决定重试（5xx、429）还是丢弃（其他 4xx）
-    send(response, result.status, result.text);
+    const reply = toReply(result);
+    send(response, reply.status, reply.text);
   }
 
   return (request: IncomingMessage, response: ServerResponse) => {
