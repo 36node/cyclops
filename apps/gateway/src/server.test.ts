@@ -128,6 +128,18 @@ describe("gateway", () => {
     ).toBe(429);
   });
 
+  it("上游的 401 / 403 / 404 是网关配置问题，返回 502 而不是让采集端丢数据", async () => {
+    const authorization = basic("agent:e1", "pw");
+    for (const status of [401, 403, 404]) {
+      const upstream = await fakeUpstream(status);
+      const url = await gateway({ loki: { url: upstream.url, headers: {} } });
+      const response = await push(url, compress(stream("{}")), {
+        authorization,
+      });
+      expect(response.status).toBe(502);
+    }
+  });
+
   it("没配置上游是 503", async () => {
     const url = await gateway({});
     const response = await push(url, compress(stream("{}")), {

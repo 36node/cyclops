@@ -15,6 +15,9 @@
 ```yaml
 web:
   authMode: local # 内置管理员账号，密码在 Secret 里
+db:
+  image:
+    tag: <db 的版本> # 必须填：chart 的版本跟 admin 走，db 单独发版，版本号不一样
 postgres:
   storage: 10Gi
 ingress:
@@ -71,11 +74,15 @@ kubectl -n cyclops get secret cyclops-secrets -o jsonpath='{.data.CI_RUNNER_API_
 ```yaml
 gateway:
   enabled: true
+  image:
+    tag: <gateway 的版本> # 必须填：gateway 单独发版，版本号和 chart 不一样
   prometheusRemoteWriteUrl: http://<prometheus>:9090/api/v1/write
   lokiPushUrl: http://<loki>/loki/api/v1/push
 ```
 
 写入接口（`/api/v1/write`、`/loki/api/v1/push`）会挂在 `ingress.mqttHost` 这个域名下，agent 的 `gateway.url` 填 `https://<mqttHost>`。然后按 [agent 手册](./agent.md) 第 3 节在各环境启用采集。
+
+ingress 的请求体大小上限要放得下一批数据（建议 8MB 以上，nginx ingress 是 `nginx.ingress.kubernetes.io/proxy-body-size`）：ingress 返回的 413 会让采集端直接丢掉这批数据。
 
 ## 5. 升级
 
