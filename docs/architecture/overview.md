@@ -8,7 +8,8 @@ Cyclops 是运维管理平台：为 Prometheus、Alertmanager、Harbor、Kuberne
 .
 ├── apps/                    # 可部署单元
 │   ├── admin/               # 管理后台（Next.js 16 App Router，端口 3000）
-│   ├── agent/               # 环境 agent：在目标集群 / docker 主机里执行 cyclops 下发的部署指令
+│   ├── agent/               # 环境 agent：在目标集群 / docker 主机里执行 cyclops 下发的部署指令，转发本环境的指标和日志
+│   ├── gateway/             # 观测数据网关：校验 agent 凭证、写上环境标签，再写入 Prometheus / Loki
 │   ├── cli/                 # cyclops CLI：把应用仓库的 .cyclops/ 发布到 cyclops 并部署
 │   ├── runner/              # 异步任务执行器（BullMQ worker），目前只执行镜像推送
 │   ├── aio/                 # admin + runner + Postgres + Redis 一体化镜像（不含应用部署）
@@ -46,6 +47,7 @@ apps/*  ──>  @repo/services  ──>  @repo/{db, redis, queue, prometheus, l
   - MQTT 桥：mqtt-producer 用 `@repo/mqtt`，mqtt-subscriber 用 `@repo/mqtt`、`@repo/loki`。
   - agent 跑在目标环境里，只用 `@repo/mqtt` 和 `@repo/agent-protocol`，不依赖 services 和数据层。
   - cli 只用 `@repo/agent-protocol`，通过 HTTP 调 cyclops。
+  - gateway 是独立服务，不依赖 services 和任何 `@repo/*` 包，凭证通过 HTTP 交给 admin 校验。
 - services 的业务域之间只通过对方的 `index.ts` 调用。
 - 这些规则由 `pnpm lint:deps`（dependency-cruiser）检查，违规基线 `.dependency-cruiser-known-violations.json` 已清空，现在没有已知违规。
 
@@ -68,7 +70,7 @@ apps/*  ──>  @repo/services  ──>  @repo/{db, redis, queue, prometheus, l
 - **应用部署**：应用仓库用 `.cyclops/` 声明，`apps/cli` 发布成版本；admin 通过 `@repo/services/deploy` 把指令经 MQTT 下发给目标环境的 agent，agent 执行并主动上报状态。详见 [应用部署](./deploy/overview.md)。
 - **镜像推送**：admin 写入任务，runner 消费 Redis 中的 BullMQ 任务，用 Docker 把上传的镜像推到 Harbor。
 - **消息流**：mqtt-subscriber 订阅 MQTT topic，把消息通过 `@repo/loki` 写入 Loki；admin 的消息流页面从 Loki 查询。
-- **监控**：admin 通过 `@repo/services/cyclops` 查询所在集群的 Prometheus、Loki、Kubernetes。多环境的监控数据通道还没有做（见 ADR-0002 第 7 条）。
+- **监控**：admin 通过 `@repo/services/cyclops` 查询 Prometheus、Loki、Kubernetes。其他环境的指标和日志由各环境的 Alloy 采集，经 agent 和 `apps/gateway` 写入同一套 Prometheus / Loki，带 `cluster=<环境 id>` 标签，见 [观测数据通道](./deploy/observability.md)。监控页面还没有按环境过滤。
 - 没有独立的内部 API 服务，业务层在工作区内直接复用。
 
 ## 技术栈
@@ -82,7 +84,7 @@ apps/*  ──>  @repo/services  ──>  @repo/{db, redis, queue, prometheus, l
 
 ## 各模块设计
 
-- 部署：[应用部署](./deploy/overview.md)、[安装和管理 agent](../runbooks/agent.md)
+- 部署：[应用部署](./deploy/overview.md)、[观测数据通道](./deploy/observability.md)、[安装和管理 agent](../runbooks/agent.md)
 - 监控：[概览 PromQL](./monitoring/glance/promql-mapping.md)、[节点 PromQL](./monitoring/node/promql-mapping.md)、[节点测试](./monitoring/node/test-harness.md)、[存储 PromQL](./monitoring/storage/promql-mapping.md)、[存储测试](./monitoring/storage/test-harness.md)、[Prometheus 报警](./monitoring/prometheus-alert-rules.md)
 - 资源：[Harbor 仓库](./resources/container/harbor-projects.md)、[Harbor 镜像](./resources/container/harbor-repo-artifacts.md)、[镜像推送](./resources/container/image-push.md)
 - 工具：[消息流](./tools/message-stream.md)

@@ -44,5 +44,22 @@ spec:
                 name: {{ $name }}-emqx
                 port:
                   name: ws
+          {{- if .Values.gateway.enabled }}
+          # agent 转发的指标和日志（网关校验 agent 凭证）
+          - path: /api/v1/write
+            pathType: Exact
+            backend:
+              service:
+                name: {{ $name }}-gateway
+                port:
+                  name: http
+          - path: /loki/api/v1/push
+            pathType: Exact
+            backend:
+              service:
+                name: {{ $name }}-gateway
+                port:
+                  name: http
+          {{- end }}
     {{- end }}
 {{- end }}

@@ -22,6 +22,10 @@ variable "AGENT_TAGS" {
   default = ""
 }
 
+variable "GATEWAY_TAGS" {
+  default = ""
+}
+
 variable "CLI_TAGS" {
   default = ""
 }
@@ -36,7 +40,7 @@ variable "PLAYGROUND_TAGS" {
 
 # 默认构建所有目标（AIO 镜像体积大，仅 release 时构建，不加入 default）
 group "default" {
-  targets = ["admin", "runner", "db", "mqtt-subscriber", "mqtt-producer", "agent", "cli", "playground"]
+  targets = ["admin", "runner", "db", "mqtt-subscriber", "mqtt-producer", "agent", "gateway", "cli", "playground"]
 }
 
 target "admin" {
@@ -73,6 +77,12 @@ target "agent" {
   context    = "."
   dockerfile = "apps/agent/Dockerfile"
   tags       = AGENT_TAGS != "" ? split("\n", trimspace(AGENT_TAGS)) : []
+}
+
+target "gateway" {
+  context    = "."
+  dockerfile = "apps/gateway/Dockerfile"
+  tags       = GATEWAY_TAGS != "" ? split("\n", trimspace(GATEWAY_TAGS)) : []
 }
 
 target "cli" {

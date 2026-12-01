@@ -59,7 +59,25 @@ kubectl -n cyclops get secret cyclops-secrets -o jsonpath='{.data.CI_RUNNER_API_
    | `CYCLOPS_DEPLOY_ENV` | variable | 第 1 步登记的环境 id。设置后 PR 预览开始走新链路 |
    | `CYCLOPS_DEPLOY_UAT` | variable | `true`。只在按迁移计划完成 UAT 切换之后设置 |
 
-## 4. 升级
+## 4. 接收各环境的指标和日志（可选）
+
+网关默认不部署。启用前确认：
+
+- 目标 Prometheus 开了 remote write 接收（启动参数 `--web.enable-remote-write-receiver`，默认是关的）。**现有的中心 Prometheus 有没有开，需要先确认。**
+- cyclops 的监控页面还没有按环境过滤：其他环境的数据如果写进监控页面正在查询的那个 Prometheus，概览、节点页面会把多个环境混在一起。页面改完之前，建议先写到一个单独的 Prometheus。
+
+在 `values-control.yaml` 里加：
+
+```yaml
+gateway:
+  enabled: true
+  prometheusRemoteWriteUrl: http://<prometheus>:9090/api/v1/write
+  lokiPushUrl: http://<loki>/loki/api/v1/push
+```
+
+写入接口（`/api/v1/write`、`/loki/api/v1/push`）会挂在 `ingress.mqttHost` 这个域名下，agent 的 `gateway.url` 填 `https://<mqttHost>`。然后按 [agent 手册](./agent.md) 第 3 节在各环境启用采集。
+
+## 5. 升级
 
 ```bash
 helm upgrade cyclops oci://harbor.36node.com/cyclops/charts/cyclops \

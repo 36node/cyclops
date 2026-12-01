@@ -91,6 +91,7 @@ admin → BullMQ(Redis) → runner → docker login → docker pull cluster:<tag
    - gateway 是管理集群里一个很薄的 HTTP 服务：校验 agent 凭证，按 agent 身份**强制改写** `cluster` 标签后写入 Prometheus / Loki，环境无法冒充其他环境。
    - 中心 Prometheus / Loki 不对外暴露。环境需要出站访问 EMQX（WSS）和 gateway 两个入口，可放在同一域名下按路径分流。
    - 另外两台机器的指标和日志发到管理集群已确认可以。
+   - 已实现（2026-12-01），见 [观测数据通道](../architecture/deploy/observability.md)。
 
 8. **多环境界面**：顶栏环境切换器（只有一个环境时隐藏），当前环境放进 URL；监控页按当前环境查询，所有 PromQL / LogQL 加 `cluster` 过滤；应用列表展示各环境的部署版本和状态，详情按环境分 tab；页面按环境能力显示或隐藏（docker 环境无节点 / Ceph 页，改为主机指标）。
 

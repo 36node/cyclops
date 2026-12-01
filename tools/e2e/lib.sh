@@ -102,10 +102,18 @@ ensure_environment() {
 
 agent_password() { cat "$E2E_STATE_DIR/$1.password"; }
 
+# 观测数据：AGENT_GATEWAY_URL 不为空时，两个 agent 开本地转发并各带一个 Alloy（just e2e 5 用）
+export AGENT_GATEWAY_URL="${AGENT_GATEWAY_URL:-}"
+export PROMETHEUS_URL="${PROMETHEUS_URL:-http://127.0.0.1:9091}"
+export LOKI_URL="${LOKI_URL:-http://127.0.0.1:3101}"
+
 agent_compose() {
+  local profile=()
+  [ -n "$AGENT_GATEWAY_URL" ] && profile=(--profile observability)
   CYCLOPS_AGENT_IMAGE="$AGENT_IMAGE" CYCLOPS_ENV_ID=local-docker \
     MQTT_BROKER_URL="$AGENT_MQTT_URL" MQTT_PASSWORD="$(agent_password local-docker)" \
-    docker compose -f "$ROOT_DIR/apps/agent/compose.yaml" "$@"
+    CYCLOPS_GATEWAY_URL="$AGENT_GATEWAY_URL" \
+    docker compose -f "$ROOT_DIR/apps/agent/compose.yaml" ${profile[@]+"${profile[@]}"} "$@"
 }
 
 build_agent_image() {
@@ -127,7 +135,9 @@ install_agents() {
     --set image.pullPolicy=Never \
     --set mqtt.url="$AGENT_MQTT_URL" \
     --set mqtt.password="$(agent_password local-k8s)" \
-    --set registry.plainHttp=true >/dev/null
+    --set registry.plainHttp=true \
+    --set gateway.url="$AGENT_GATEWAY_URL" \
+    --set alloy.enabled="$([ -n "$AGENT_GATEWAY_URL" ] && echo true || echo false)" >/dev/null
   # 镜像 tag 不变时也要用上新构建的镜像
   k -n cyclops-agent rollout restart deploy/cyclops-agent >/dev/null
   k -n cyclops-agent rollout status deploy/cyclops-agent --timeout=120s >/dev/null

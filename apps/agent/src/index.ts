@@ -12,6 +12,7 @@ import { createCommandHandler } from "./agent";
 import { loadConfig } from "./config";
 import { createComposeExecutor } from "./executors/compose";
 import { createHelmExecutor } from "./executors/helm";
+import { startForwarder } from "./forwarder";
 import { createReporter } from "./reporter";
 import { createFileStore } from "./store";
 
@@ -113,7 +114,18 @@ async function main() {
     }
   }, REPORT_MS);
 
+  const forwarder = config.CYCLOPS_GATEWAY_URL
+    ? startForwarder({
+        gatewayUrl: config.CYCLOPS_GATEWAY_URL,
+        username: config.MQTT_USERNAME ?? agentUsername(envId),
+        password: config.MQTT_PASSWORD,
+        host: config.CYCLOPS_FORWARD_HOST,
+        port: config.CYCLOPS_FORWARD_PORT,
+      })
+    : undefined;
+
   const shutdown = async () => {
+    forwarder?.close();
     clearInterval(heartbeat);
     clearInterval(reporting);
     // 正常退出不会触发遗嘱消息，主动标记离线
