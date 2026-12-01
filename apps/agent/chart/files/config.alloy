@@ -1,0 +1,105 @@
+// Cyclops agent 附带的采集配置（K8s）：每个节点一个 Alloy，采集本节点的机器指标、
+// 容器指标和 Pod 日志，写给同环境的 agent；agent 带上凭证转给 cyclops 的网关。
+// 环境标签（cluster）由网关按 agent 身份写入，这里不用填。
+
+// ── 机器指标（等同 node-exporter）──────────────────────────────────────────
+prometheus.exporter.unix "node" {
+	procfs_path = "/host/proc"
+	sysfs_path  = "/host/sys"
+	rootfs_path = "/host/root"
+}
+
+discovery.relabel "node" {
+	targets = prometheus.exporter.unix.node.targets
+
+	rule {
+		target_label = "job"
+		replacement  = "node-exporter"
+	}
+
+	rule {
+		target_label = "instance"
+		replacement  = sys.env("NODE_NAME")
+	}
+
+	rule {
+		target_label = "node"
+		replacement  = sys.env("NODE_NAME")
+	}
+}
+
+prometheus.scrape "node" {
+	targets         = discovery.relabel.node.output
+	scrape_interval = "30s"
+	forward_to      = [prometheus.remote_write.agent.receiver]
+}
+
+// ── 容器指标（kubelet 内置的 cAdvisor），经 API server 代理访问本节点的 kubelet ──
+prometheus.scrape "cadvisor" {
+	targets = [{
+		__address__      = "kubernetes.default.svc:443",
+		__metrics_path__ = "/api/v1/nodes/" + sys.env("NODE_NAME") + "/proxy/metrics/cadvisor",
+		job              = "kubelet",
+		instance         = sys.env("NODE_NAME"),
+		node             = sys.env("NODE_NAME"),
+	}]
+	scheme            = "https"
+	scrape_interval   = "30s"
+	bearer_token_file = "/var/run/secrets/kubernetes.io/serviceaccount/token"
+
+	tls_config {
+		ca_file = "/var/run/secrets/kubernetes.io/serviceaccount/ca.crt"
+	}
+	forward_to = [prometheus.remote_write.agent.receiver]
+}
+
+prometheus.remote_write "agent" {
+	endpoint {
+		url = sys.env("CYCLOPS_FORWARD_URL") + "/api/v1/write"
+	}
+}
+
+// ── Pod 日志（本节点上的 Pod，经 API server 读取）──────────────────────────
+discovery.kubernetes "pods" {
+	role = "pod"
+
+	selectors {
+		role  = "pod"
+		field = "spec.nodeName=" + sys.env("NODE_NAME")
+	}
+}
+
+discovery.relabel "pod_logs" {
+	targets = discovery.kubernetes.pods.targets
+
+	rule {
+		source_labels = ["__meta_kubernetes_namespace"]
+		target_label  = "namespace"
+	}
+
+	rule {
+		source_labels = ["__meta_kubernetes_pod_name"]
+		target_label  = "pod"
+	}
+
+	rule {
+		source_labels = ["__meta_kubernetes_pod_container_name"]
+		target_label  = "container"
+	}
+
+	rule {
+		source_labels = ["__meta_kubernetes_pod_node_name"]
+		target_label  = "node"
+	}
+}
+
+loki.source.kubernetes "pods" {
+	targets    = discovery.relabel.pod_logs.output
+	forward_to = [loki.write.agent.receiver]
+}
+
+loki.write "agent" {
+	endpoint {
+		url = sys.env("CYCLOPS_FORWARD_URL") + "/loki/api/v1/push"
+	}
+}

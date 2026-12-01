@@ -242,6 +242,37 @@ importers:
         specifier: ^4.1.8
         version: 4.1.8(@opentelemetry/api@1.9.0)(@types/node@24.10.1)(jsdom@27.2.0(bufferutil@4.0.9))(vite@6.2.4(@types/node@24.10.1)(jiti@2.7.0)(lightningcss@1.30.2)(terser@5.48.0)(tsx@4.23.12)(yaml@2.9.1))
 
+  apps/gateway:
+    dependencies:
+      snappyjs:
+        specifier: ^0.7.0
+        version: 0.7.0
+      zod:
+        specifier: ^4.3.6
+        version: 4.3.6
+    devDependencies:
+      '@repo/typescript-config':
+        specifier: workspace:*
+        version: link:../../packages/typescript-config
+      '@types/node':
+        specifier: 24.10.1
+        version: 24.10.1
+      protobufjs:
+        specifier: ^7.5.4
+        version: 7.6.5
+      tsup:
+        specifier: ^8.5.1
+        version: 8.5.1(jiti@2.7.0)(postcss@8.5.26)(tsx@4.23.12)(typescript@5.9.3)(yaml@2.9.1)
+      tsx:
+        specifier: ^4.23.12
+        version: 4.23.12
+      typescript:
+        specifier: ^5.9.3
+        version: 5.9.3
+      vitest:
+        specifier: ^4.1.8
+        version: 4.1.8(@opentelemetry/api@1.9.0)(@types/node@24.10.1)(jsdom@27.2.0(bufferutil@4.0.9))(vite@6.2.4(@types/node@24.10.1)(jiti@2.7.0)(lightningcss@1.30.2)(terser@5.48.0)(tsx@4.23.12)(yaml@2.9.1))
+
   apps/mqtt-producer:
     dependencies:
       '@repo/mqtt':
@@ -8761,6 +8792,9 @@ packages:
   smart-buffer@4.2.0:
     resolution: {integrity: sha512-94hK0Hh8rPqQl2xXc3HsaBoOXKV20MToPkcXvwbISWLEs+64sBq5kFgn2kJDHb1Pry9yrP0dxrCI9RRci7RXKg==}
     engines: {node: '>= 6.0.0', npm: '>= 3.0.0'}
+
+  snappyjs@0.7.0:
+    resolution: {integrity: sha512-u5iEEXkMe2EInQio6Wv9LWHOQYRDbD2O9hzS27GpT/lwfIQhTCnHCTqedqHIHe9ZcvQo+9au6vngQayipz1NYw==}
 
   socks-proxy-agent@8.0.5:
     resolution: {integrity: sha512-HehCEsotFqbPW9sJ8WVYB6UbmIMv7kUUORIF2Nncq4VQvBfNBLibW9YZR5dlYCSUhwcD628pRllm7n+E+YTzJw==}
@@ -18144,6 +18178,8 @@ snapshots:
   sisteransi@1.0.5: {}
 
   smart-buffer@4.2.0: {}
+
+  snappyjs@0.7.0: {}
 
   socks-proxy-agent@8.0.5:
     dependencies:

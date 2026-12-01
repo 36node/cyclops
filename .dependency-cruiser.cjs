@@ -85,6 +85,14 @@ module.exports = {
       },
     },
     {
+      name: "gateway-standalone",
+      severity: "error",
+      comment:
+        "gateway 是独立的无状态服务，不依赖 cyclops 的业务层、数据层和 client 包；凭证通过 HTTP 交给 admin 校验",
+      from: { path: "^apps/gateway/" },
+      to: { path: "^(services|packages)/" },
+    },
+    {
       name: "mqtt-subscriber-clients",
       severity: "error",
       comment:

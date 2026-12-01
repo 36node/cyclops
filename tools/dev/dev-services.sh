@@ -81,7 +81,7 @@ start_services() {
 
   # agent 部署链路用到的 EMQX（认证回调指向本机 3000 端口的 cyclops-web）和本地 OCI registry
   print_info "Starting EMQX and local registry..."
-  compose up -d emqx registry
+  compose up -d emqx registry prometheus loki
 
   print_info "Development services are ready."
 }

@@ -7,8 +7,9 @@ Cyclops agent：跑在目标环境里（K8s 集群内，或 docker 主机上）�
 - `src/agent.ts`：指令处理（校验、去重、过期、类型检查、按目标串行），不依赖 MQTT 和具体执行器，有单元测试。
 - `src/reporter.ts`：主动上报各目标的工作负载状态（变化时和每 30 秒），cyclops 不轮询 agent。
 - `src/executors/`：`helm.ts`（`helm upgrade --install`）、`compose.ts`（`docker compose up -d`）。
+- `src/forwarder.ts`：观测数据的本地转发。同环境的 Alloy 把指标和日志写到这里，agent 带上凭证转给网关；只有两个固定的写入接口，不解析也不缓存数据。
 - `src/index.ts`：装配：读配置、连 MQTT、遗嘱消息和心跳。
-- `chart/`：helm 模式的安装包；`compose.yaml`：compose 模式的安装文件。
+- `chart/`：helm 模式的安装包；`compose.yaml`：compose 模式的安装文件。两者都带一个可选的 Alloy（`chart/files/config.alloy`、`alloy/compose.alloy`），改完用 `alloy validate` 校验。
 - `scripts/e2e-client.ts`：验收脚本用的最小 cyclops 侧客户端。
 
 ## 规则
@@ -24,4 +25,5 @@ Cyclops agent：跑在目标环境里（K8s 集群内，或 docker 主机上）�
 ```bash
 pnpm --filter agent test       # 单元测试
 just e2e 1                     # 在本机 OrbStack 上装两个 agent 并验收（见 tools/e2e/）
+just e2e 5                     # 观测数据通道的端到端验收
 ```

@@ -52,6 +52,22 @@ services:
       # 授权结果不缓存，吊销和 ACL 变化立刻生效
       EMQX_AUTHORIZATION__CACHE__ENABLE: "false"
 
+  # 观测数据（ADR-0002 第 7 条）的本地落点：网关把各环境的指标和日志写到这里。
+  # 端口避开常见的 9090 / 3100，只绑本机。
+  prometheus:
+    image: prom/prometheus:v3.15.1
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --web.enable-remote-write-receiver
+    ports:
+      - 127.0.0.1:9091:9090
+
+  loki:
+    image: grafana/loki:3.6.23
+    command: ["-config.file=/etc/loki/local-config.yaml"]
+    ports:
+      - 127.0.0.1:3101:3100
+
   # 本地 OCI registry，替代 Harbor 存放 helm chart（本机 5000 被 macOS 占用）
   registry:
     image: registry:2

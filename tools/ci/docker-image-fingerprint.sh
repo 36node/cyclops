@@ -166,6 +166,13 @@ agent_sha="$(
     "apps/agent/dist"
 )"
 
+gateway_sha="$(
+  fingerprint \
+    "apps/gateway/Dockerfile" \
+    "apps/gateway/package.json" \
+    "apps/gateway/dist"
+)"
+
 cli_sha="$(
   fingerprint \
     "apps/cli/Dockerfile" \
@@ -196,6 +203,7 @@ db_sha=$db_sha
 mqtt_sub_sha=$mqtt_sub_sha
 mqtt_pub_sha=$mqtt_pub_sha
 agent_sha=$agent_sha
+gateway_sha=$gateway_sha
 cli_sha=$cli_sha
 aio_sha=$aio_sha
 playground_sha=$playground_sha

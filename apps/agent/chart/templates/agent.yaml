@@ -75,6 +75,15 @@ spec:
               value: {{ .Values.registry.plainHttp | quote }}
             - name: HOME
               value: /tmp
+            {{- with .Values.gateway.url }}
+            - name: CYCLOPS_GATEWAY_URL
+              value: {{ . | quote }}
+            - name: CYCLOPS_FORWARD_PORT
+              value: {{ $.Values.gateway.forwardPort | quote }}
+          ports:
+            - name: forward
+              containerPort: {{ $.Values.gateway.forwardPort }}
+            {{- end }}
           volumeMounts:
             - name: state
               mountPath: /var/lib/cyclops-agent
@@ -85,3 +94,19 @@ spec:
         # 只存去重用的已处理结果；丢失后靠指令过期时间兜底
         - name: state
           emptyDir: {}
+{{- if .Values.gateway.url }}
+---
+# 同环境的 Alloy 把指标和日志写到这里，agent 带上凭证转给 cyclops 的网关
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $name }}
+spec:
+  selector:
+    app.kubernetes.io/name: cyclops-agent
+    app.kubernetes.io/instance: {{ $name }}
+  ports:
+    - name: forward
+      port: {{ .Values.gateway.forwardPort }}
+      targetPort: forward
+{{- end }}

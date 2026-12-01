@@ -23,6 +23,14 @@ const configSchema = z.object({
     .enum(["true", "false"])
     .default("false")
     .transform((value) => value === "true"),
+  /** 观测数据网关的地址（如 https://cyclops.example.com/gateway）。不填就不开本地转发 */
+  CYCLOPS_GATEWAY_URL: z.preprocess(
+    (value) => (value === "" ? undefined : value),
+    z.url().optional()
+  ),
+  /** 本地转发监听的地址和端口：同环境的 Alloy 把指标和日志写到这里 */
+  CYCLOPS_FORWARD_HOST: z.string().default("0.0.0.0"),
+  CYCLOPS_FORWARD_PORT: z.coerce.number().int().positive().default(9095),
   /** 不在集群内运行 helm 模式时必须显式指定 kube context，不使用当前 context */
   CYCLOPS_KUBE_CONTEXT: z.string().optional(),
   KUBERNETES_SERVICE_HOST: z.string().optional(),

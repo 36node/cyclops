@@ -29,6 +29,10 @@
       "package-name": "agent",
       "release-type": "node"
     },
+    "apps/gateway": {
+      "package-name": "gateway",
+      "release-type": "node"
+    },
     "apps/cli": {
       "package-name": "cli",
       "release-type": "node"

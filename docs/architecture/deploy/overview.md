@@ -76,4 +76,4 @@ values 的优先级：界面上的变量覆盖 > profile > 基础 values。只�
 
 ## 验收
 
-本机用 OrbStack 的 K8s 和 docker：`just e2e 0`–`4`（见 `tools/e2e/`）。阶段 3 用仓库根目录的 `.cyclops/` 把 cyclops 自己部署成 UAT。
+本机用 OrbStack 的 K8s 和 docker：`just e2e 0`–`5`（见 `tools/e2e/`）。阶段 5 是[观测数据通道](./observability.md)。阶段 3 用仓库根目录的 `.cyclops/` 把 cyclops 自己部署成 UAT。
