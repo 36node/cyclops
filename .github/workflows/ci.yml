@@ -492,7 +492,7 @@ jobs:
     timeout-minutes: 30
 
     outputs:
-      deploy_outcome: ${{ steps.deploy.outputs.outcome }}
+      deploy_outcome: ${{ steps.deploy.outcome }}
       deploy_name: ${{ steps.deploy-name.outputs.deploy_name }}
       admin_url: ${{ steps.deploy-urls.outputs.admin_url }}
 
@@ -540,26 +540,18 @@ jobs:
       # 再让目标集群里的 agent 部署。每个 PR / 分支一个 profile（由 preview 复制而来），
       # release 和 namespace 是 cyclops-<deploy_name>。
       # 需要：仓库变量 CYCLOPS_DEPLOY_ENV（目标集群 id），secret CYCLOPS_DEPLOY_TOKEN（应用 cyclops 的部署 token）。
-      - name: Deploy stage
-        id: deploy
+      - name: Check deploy target
+        id: deploy-gate
         env:
           DEPLOY_NAME: ${{ steps.deploy-name.outputs.deploy_name }}
-          CYCLOPS_URL: ${{ env.CYCLOPS_BASE_URL }}
-          CYCLOPS_TOKEN: ${{ secrets.CYCLOPS_DEPLOY_TOKEN }}
           CYCLOPS_DEPLOY_ENV: ${{ vars.CYCLOPS_DEPLOY_ENV }}
           CYCLOPS_DEPLOY_UAT: ${{ vars.CYCLOPS_DEPLOY_UAT }}
-          CYCLOPS_REGISTRY: ${{ env.HARBOR_DOMAIN }}/${{ env.HARBOR_PROJECT }}
-          CYCLOPS_REGISTRY_USERNAME: ${{ secrets.HARBOR_USERNAME }}
-          CYCLOPS_REGISTRY_PASSWORD: ${{ secrets.HARBOR_PASSWORD }}
-          CLI_IMAGE: ${{ env.HARBOR_DOMAIN }}/${{ env.HARBOR_PROJECT }}/cli:${{ needs.docker.outputs.cli_image_tag }}
-          ADMIN_IMAGE_TAG: ${{ needs.docker.outputs.admin_image_tag }}
-          DB_IMAGE_TAG: ${{ needs.docker.outputs.db_image_tag }}
         run: |
           set -euo pipefail
 
           if [ -z "$CYCLOPS_DEPLOY_ENV" ]; then
             echo "::warning::仓库变量 CYCLOPS_DEPLOY_ENV 未设置，跳过部署"
-            echo "outcome=skipped" >> "$GITHUB_OUTPUT"
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
             exit 0
           fi
 
@@ -567,33 +559,34 @@ jobs:
           # 切换是一次有准备的操作（迁移计划「切换 UAT」），做完后把仓库变量 CYCLOPS_DEPLOY_UAT 设为 true。
           if [ "$DEPLOY_NAME" = "uat" ] && [ "$CYCLOPS_DEPLOY_UAT" != "true" ]; then
             echo "::warning::仓库变量 CYCLOPS_DEPLOY_UAT 不是 true，跳过 UAT 部署"
-            echo "outcome=skipped" >> "$GITHUB_OUTPUT"
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
             exit 0
           fi
 
-          cyclops() {
-            docker run --rm -v "$PWD:/work" \
-              -e CYCLOPS_URL -e CYCLOPS_TOKEN -e CYCLOPS_REGISTRY \
-              -e CYCLOPS_REGISTRY_USERNAME -e CYCLOPS_REGISTRY_PASSWORD \
-              "$CLI_IMAGE" "$@"
-          }
+          echo "enabled=true" >> "$GITHUB_OUTPUT"
 
-          VERSION="0.0.0-${DEPLOY_NAME}.${GITHUB_RUN_NUMBER}"
-
-          if cyclops release --version "$VERSION" \
-              --alias "${DEPLOY_NAME}=preview" \
-              --set "web.image.tag=${ADMIN_IMAGE_TAG}" \
-              --set "ingress.enabled=true" \
-              --set "ingress.webHost=cyclops-${DEPLOY_NAME}.36node.com" \
-              --set "db.image.tag=${DB_IMAGE_TAG}" &&
-            cyclops deploy --app cyclops --env "$CYCLOPS_DEPLOY_ENV" \
-              --profile "$DEPLOY_NAME" --version "$VERSION"; then
-            echo "outcome=success" >> "$GITHUB_OUTPUT"
-          else
-            echo "outcome=failure" >> "$GITHUB_OUTPUT"
-            echo "::error::Deploy cyclops-${DEPLOY_NAME} failed"
-            exit 1
-          fi
+      # CLI 镜像用这次构建出来的，和要部署的 cyclops 版本一致
+      - name: Deploy stage
+        id: deploy
+        if: ${{ steps.deploy-gate.outputs.enabled == 'true' }}
+        uses: ./.github/actions/deploy
+        with:
+          url: ${{ env.CYCLOPS_BASE_URL }}
+          token: ${{ secrets.CYCLOPS_DEPLOY_TOKEN }}
+          app: cyclops
+          cluster: ${{ vars.CYCLOPS_DEPLOY_ENV }}
+          profile: ${{ steps.deploy-name.outputs.deploy_name }}
+          alias: preview
+          version: 0.0.0-${{ steps.deploy-name.outputs.deploy_name }}.${{ github.run_number }}
+          set: |
+            web.image.tag=${{ needs.docker.outputs.admin_image_tag }}
+            ingress.enabled=true
+            ingress.webHost=cyclops-${{ steps.deploy-name.outputs.deploy_name }}.36node.com
+            db.image.tag=${{ needs.docker.outputs.db_image_tag }}
+          registry: ${{ env.HARBOR_DOMAIN }}/${{ env.HARBOR_PROJECT }}
+          registry-username: ${{ secrets.HARBOR_USERNAME }}
+          registry-password: ${{ secrets.HARBOR_PASSWORD }}
+          cli-image: ${{ env.HARBOR_DOMAIN }}/${{ env.HARBOR_PROJECT }}/cli:${{ needs.docker.outputs.cli_image_tag }}
 
       - name: Build deploy URLs
         id: deploy-urls

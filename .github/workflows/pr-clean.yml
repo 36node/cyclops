@@ -7,6 +7,7 @@ on:
 env:
   DEPLOY: pr-${{ github.event.pull_request.number }}
   CYCLOPS_BASE_URL: ${{ secrets.CYCLOPS_BASE_URL }}
+  HARBOR_DOMAIN: harbor.36node.com
 
 jobs:
   clean:
@@ -18,73 +19,42 @@ jobs:
       - name: Checkout (for local actions)
         uses: actions/checkout@v7
 
-      # 卸载这个 PR 的预览实例（cyclops-pr-<编号>）。用 cyclops 的部署 API 直接调用：
-      # 这个 workflow 里没有构建产物，不依赖 CLI 镜像。
+      # 清理步骤要从 Harbor 拉 CLI 镜像
+      - name: Login to Harbor
+        if: ${{ vars.CYCLOPS_DEPLOY_ENV != '' }}
+        uses: docker/login-action@v3
+        with:
+          registry: ${{ env.HARBOR_DOMAIN }}
+          username: ${{ secrets.HARBOR_USERNAME }}
+          password: ${{ secrets.HARBOR_PASSWORD }}
+
+      # 卸载这个 PR 的预览实例（cyclops-pr-<编号>）。这个 PR 从没部署过时不算失败。
+      # 仓库变量 CYCLOPS_DEPLOY_ENV 未设置时跳过。
       - name: Clean PR deployments
         id: clean
-        env:
-          CYCLOPS_TOKEN: ${{ secrets.CYCLOPS_DEPLOY_TOKEN }}
-          CYCLOPS_DEPLOY_ENV: ${{ vars.CYCLOPS_DEPLOY_ENV }}
-        run: |
-          set -euo pipefail
+        if: ${{ vars.CYCLOPS_DEPLOY_ENV != '' }}
+        uses: ./.github/actions/deploy
+        with:
+          action: uninstall
+          url: ${{ env.CYCLOPS_BASE_URL }}
+          token: ${{ secrets.CYCLOPS_DEPLOY_TOKEN }}
+          app: cyclops
+          cluster: ${{ vars.CYCLOPS_DEPLOY_ENV }}
+          profile: ${{ env.DEPLOY }}
 
-          fail() {
-            echo "outcome=failure" >> "$GITHUB_OUTPUT"
-            echo "::error::$1"
-            exit 1
-          }
-
-          if [ -z "$CYCLOPS_DEPLOY_ENV" ]; then
-            echo "::warning::仓库变量 CYCLOPS_DEPLOY_ENV 未设置，跳过清理"
-            echo "outcome=success" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-
-          api() {
-            curl -sS -o /tmp/response.json -w '%{http_code}' \
-              -H "Authorization: Bearer $CYCLOPS_TOKEN" -H "Content-Type: application/json" "$@"
-          }
-
-          HTTP_CODE="$(api -X POST "$CYCLOPS_BASE_URL/api/deploy/deployments" \
-            -d "{\"appId\":\"cyclops\",\"environmentId\":\"$CYCLOPS_DEPLOY_ENV\",\"profile\":\"$DEPLOY\",\"action\":\"uninstall\"}")"
-
-          # 这个 PR 从没部署过：cyclops 按上一次部署记录来卸载，没有记录时返回 409 TARGET_NOT_DEPLOYED
-          if [ "$HTTP_CODE" = "409" ] && [ "$(jq -r '.code' /tmp/response.json)" = "TARGET_NOT_DEPLOYED" ]; then
-            echo "cyclops-$DEPLOY was never deployed; nothing to clean"
-            echo "outcome=success" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-          if [ "$HTTP_CODE" != "201" ]; then
-            cat /tmp/response.json
-            fail "Trigger uninstall failed with HTTP $HTTP_CODE"
-          fi
-
-          ID="$(jq -r '.deployment.id' /tmp/response.json)"
-          STATUS="pending"
-          for _ in $(seq 1 90); do
-            api "$CYCLOPS_BASE_URL/api/deploy/deployments/$ID" >/dev/null
-            STATUS="$(jq -r '.deployment.status' /tmp/response.json)"
-            [ "$STATUS" = "pending" ] || break
-            sleep 5
-          done
-          jq -r '.deployment.logs[]?' /tmp/response.json
-
-          if [ "$STATUS" != "succeeded" ]; then
-            fail "Uninstall cyclops-$DEPLOY finished with status: $STATUS"
-          fi
-          echo "outcome=success" >> "$GITHUB_OUTPUT"
-
+      # 清理失败也要通知
       - name: Get Feishu message ID from PR comments
         id: pr-comments
+        if: ${{ !cancelled() }}
         uses: ./.github/actions/pr-comment-data
         with:
           pattern: '<!-- feishu_message_id: ([\w-]+) -->'
 
       - name: Notify Feishu thread
-        if: ${{ steps.pr-comments.outputs.found == 'true' }}
+        if: ${{ !cancelled() && steps.pr-comments.outputs.found == 'true' }}
         uses: ./.github/actions/feishu-reply
         with:
           app_id: ${{ secrets.FEISHU_APP_ID }}
           app_secret: ${{ secrets.FEISHU_APP_SECRET }}
           message_id: ${{ steps.pr-comments.outputs.value }}
-          content: ${{ steps.clean.outputs.outcome == 'success' && '🗑️ PR 已关闭，部署环境已清理' || '❌ 部署环境清理失败' }}
+          content: ${{ steps.clean.outcome != 'failure' && '🗑️ PR 已关闭，部署环境已清理' || '❌ 部署环境清理失败' }}
