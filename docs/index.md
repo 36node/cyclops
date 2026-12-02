@@ -15,6 +15,7 @@
 - AIO 一体化镜像：[runbooks/aio.md](./runbooks/aio.md)
 - 安装控制端 cyclops：[runbooks/control-plane.md](./runbooks/control-plane.md)
 - 安装和管理 agent：[runbooks/agent.md](./runbooks/agent.md)
+- 给应用接入 cyclops（`.cyclops/`、Secret、GitHub Action）：[runbooks/onboard-app.md](./runbooks/onboard-app.md)
 - CI 流程与镜像构建：[runbooks/ci.md](./runbooks/ci.md)
 - 发版（release-please）：[runbooks/release.md](./runbooks/release.md)
 - 应用部署设计：[architecture/deploy/overview.md](./architecture/deploy/overview.md)（`architecture/application/`、`specs/current/application/` 描述的是已下线的旧链路）

@@ -1,12 +1,12 @@
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, readdirSync, rmSync } from "node:fs";
+import { mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { parseArgs } from "node:util";
 
 import { isReady, type Snapshot } from "@repo/agent-protocol";
 
-import { type ApiConfig, api, loadApiConfig } from "./api";
+import { type ApiConfig, ApiError, api, loadApiConfig } from "./api";
 import {
   addProfileAlias,
   readBundle,
@@ -25,8 +25,11 @@ const USAGE = `cyclops：把应用仓库的 .cyclops/ 发布到 cyclops 并部�
       --alias pr-123=preview 之后可以 deploy --profile pr-123（release / namespace 是 <id>-pr-123）
 
   cyclops deploy --app <id> --cluster <集群 id> --profile <profile>
-                 [--version <v>] [--uninstall] [--no-wait]
+                 [--version <v>] [--uninstall [--if-deployed]] [--no-wait]
+                 [--result-file <路径>]
       把版本部署到集群（默认用最新版本，默认等待结果）。--env 是 --cluster 的旧名字，仍然可用
+      --if-deployed：卸载一个从没部署过的 profile 时不算失败（清理 PR 预览时用）
+      --result-file：把部署 id、版本和结果写成 JSON 文件，给 CI 读
 
   cyclops secret list   --app <id> --cluster <集群 id> --profile <profile>
   cyclops secret set    --app <id> --cluster <集群 id> --profile <profile> --name <变量名>
@@ -213,6 +216,29 @@ async function waitForDeployment(
   throw new Error("等待部署结果超时");
 }
 
+/** 写给 CI 的结果。status 比部署记录多两种：not-deployed（没有可卸载的）、pending（没有等结果） */
+type DeployResult = {
+  id: string | null;
+  version: string | null;
+  status: Deployment["status"] | "not-deployed";
+  error: string | null;
+};
+
+function writeResult(path: string | undefined, result: DeployResult) {
+  if (path) {
+    writeFileSync(path, `${JSON.stringify(result)}\n`);
+  }
+}
+
+function toResult(deployment: Deployment): DeployResult {
+  return {
+    id: deployment.id,
+    version: deployment.version,
+    status: deployment.status,
+    error: deployment.error,
+  };
+}
+
 async function deploy(config: ApiConfig, argv: string[]) {
   const { values: flags } = parseArgs({
     args: argv,
@@ -224,34 +250,61 @@ async function deploy(config: ApiConfig, argv: string[]) {
       profile: { type: "string" },
       version: { type: "string" },
       uninstall: { type: "boolean", default: false },
+      "if-deployed": { type: "boolean", default: false },
       "no-wait": { type: "boolean", default: false },
+      "result-file": { type: "string" },
     },
   });
   const cluster = flags.cluster ?? flags.env;
   if (!(flags.app && cluster && flags.profile)) {
     throw new Error("deploy 需要 --app、--cluster、--profile");
   }
+  const resultFile = flags["result-file"];
 
-  const { deployment } = await api<{ deployment: Deployment }>(
-    config,
-    "POST",
-    "/api/deploy/deployments",
-    {
-      appId: flags.app,
-      environmentId: cluster,
-      profile: flags.profile,
-      version: flags.version,
-      action: flags.uninstall ? "uninstall" : "deploy",
+  let deployment: Deployment;
+  try {
+    ({ deployment } = await api<{ deployment: Deployment }>(
+      config,
+      "POST",
+      "/api/deploy/deployments",
+      {
+        appId: flags.app,
+        environmentId: cluster,
+        profile: flags.profile,
+        version: flags.version,
+        action: flags.uninstall ? "uninstall" : "deploy",
+      }
+    ));
+  } catch (error) {
+    const neverDeployed =
+      flags.uninstall &&
+      flags["if-deployed"] &&
+      error instanceof ApiError &&
+      error.code === "TARGET_NOT_DEPLOYED";
+    if (!neverDeployed) {
+      throw error;
     }
-  );
+    console.log(
+      `${flags.app} 在 ${cluster}/${flags.profile} 上没有部署过，不需要卸载`
+    );
+    writeResult(resultFile, {
+      id: null,
+      version: null,
+      status: "not-deployed",
+      error: null,
+    });
+    return;
+  }
   console.log(
     `${deployment.action} ${deployment.appId}@${deployment.version} → ${deployment.environmentId}/${deployment.profile}（${deployment.id}）`
   );
   if (flags["no-wait"]) {
+    writeResult(resultFile, toResult(deployment));
     return;
   }
 
   const final = await waitForDeployment(config, deployment.id);
+  writeResult(resultFile, toResult(final));
   if (final.status !== "succeeded") {
     throw new Error(`${final.action} ${final.status}: ${final.error ?? ""}`);
   }

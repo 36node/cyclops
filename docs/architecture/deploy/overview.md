@@ -19,6 +19,7 @@
 | agent | `apps/agent` | 校验、去重、执行指令；发现自己管理的目标并主动上报状态 |
 | 业务层 | `services/deploy` | 集群与凭证、版本、部署、变量覆盖、即时请求（日志等）、MQTT 监听 |
 | CLI | `apps/cli` | 读 `.cyclops/`，推 chart，发布版本、部署 |
+| GitHub Action | `.github/actions/deploy` | 在应用仓库的 workflow 里调用 CLI 镜像；用法见[给应用接入 cyclops](../../runbooks/onboard-app.md) |
 | 界面和 API | `apps/admin` 的 `/deploy/*`、`/api/deploy/*`、`/api/mqtt/*` | 页面、给 CI 的部署 API、EMQX 的认证 / 授权回调 |
 
 ## 概念
@@ -96,4 +97,4 @@ values 的优先级：界面上的变量覆盖 > profile > 基础 values。只�
 
 ## 验收
 
-本机用 OrbStack 的 K8s 和 docker：`just e2e 0`–`5`（见 `tools/e2e/`）。阶段 5 是[观测数据通道](./observability.md)。阶段 3 用仓库根目录的 `.cyclops/` 把 cyclops 自己部署成 UAT。
+本机用 OrbStack 的 K8s 和 docker：`just e2e 0`–`6`（见 `tools/e2e/`）。阶段 5 是[观测数据通道](./observability.md)，阶段 6 是 GitHub Action 的脚本。阶段 3 用仓库根目录的 `.cyclops/` 把 cyclops 自己部署成 UAT。

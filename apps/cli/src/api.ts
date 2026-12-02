@@ -12,6 +12,19 @@ export function loadApiConfig(): ApiConfig {
   return { url: url.replace(TRAILING_SLASH, ""), token };
 }
 
+/** cyclops 返回的错误，带 HTTP 状态和错误码（如 TARGET_NOT_DEPLOYED） */
+export class ApiError extends Error {
+  readonly status: number;
+  readonly code: string | undefined;
+
+  constructor(message: string, status: number, code: string | undefined) {
+    super(message);
+    this.name = "ApiError";
+    this.status = status;
+    this.code = code;
+  }
+}
+
 export async function api<T>(
   config: ApiConfig,
   method: "GET" | "POST" | "PUT" | "DELETE",
@@ -36,9 +49,13 @@ export async function api<T>(
   }
 
   if (!response.ok) {
-    const message =
-      (data as { error?: string } | undefined)?.error ?? text.slice(0, 200);
-    throw new Error(`${method} ${path} 失败（${response.status}）: ${message}`);
+    const failure = data as { error?: string; code?: string } | undefined;
+    const message = failure?.error ?? text.slice(0, 200);
+    throw new ApiError(
+      `${method} ${path} 失败（${response.status}）: ${message}`,
+      response.status,
+      failure?.code
+    );
   }
   return data as T;
 }

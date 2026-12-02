@@ -114,14 +114,17 @@
 
 #### deploy
 
-通过负责 `stage-cluster` 集群的 Cyclops 控制端 API 部署（地址从 `CYCLOPS_BASE_URL` Secret 读取），不再 SSH 到部署节点：
+用 cyclops 部署 cyclops 自己（[ADR-0002](../adr/0002-declarative-deploy-with-agents.md)），通过本仓库的 action `.github/actions/deploy`（用法见[给应用接入 cyclops](./onboard-app.md)）：
 
-1. **解析部署名**：PR → `pr-<number>`，main → `uat`，其他分支 → `<branch-name>`（`/` 转 `-`）。
-2. **渲染并上报应用配置**：以 `.github/workflows/cyclops-app-settings.json` 为模板，替换 `{{deploy}}` / `{{deploy | uppercase}}` 变量，并将 PR body 中的 `+env:KEY=VALUE` 合并为可覆盖的 `extraVars`，然后 `PUT /api/settings/applications/cyclops-<deploy>`（Bearer `CYCLOPS_CI_RUNNER_API_TOKEN`）幂等 upsert。按应用分组的 `+env:APP:KEY=VALUE`（数组型 extra vars）不再支持。
-3. **触发部署**：`GET .../applications/cyclops-<deploy>/hooks` 获取 webhook token，`POST /api/hooks/<token>/deploy`，overrides 传入 docker job 输出的镜像指纹标签（`cyclops_admin_tag`、`cyclops_playground_tag` 等）。
-4. **等待任务完成**：SSE 流式输出任务日志（`.../tasks/<id>/logs`），流结束后重新查询任务状态作为最终结果；仅 `SUCCEEDED` 视为成功，否则 job 失败。
+1. **解析部署名**：PR → `pr-<number>`，main → `uat`，其他分支 → 分支名（转成小写字母、数字和 `-`）。
+2. **检查是否部署**：仓库变量 `CYCLOPS_DEPLOY_ENV`（目标集群 id）没设置时跳过；部署名是 `uat` 而 `CYCLOPS_DEPLOY_UAT` 不是 `true` 时跳过（UAT 切换前的保护）。
+3. **发布并部署**：action 把仓库根目录的 `.cyclops/` 发布成版本 `0.0.0-<部署名>.<run number>`，profile 是部署名（由 `preview` 复制而来），镜像 tag 用 docker job 输出的指纹标签，然后让目标集群的 agent 部署并等待结果。release 和 namespace 是 `cyclops-<部署名>`。CLI 镜像用同一次构建出来的。
 
-PR 关闭时，`pr-clean.yml` 走同样的 API：`POST /api/hooks/<token>/uninstall` 卸载部署（`APPLICATION_NOT_INSTALLED` 视为已清理），成功后 `DELETE /api/settings/applications/cyclops-pr-<number>` 删除应用配置。
+需要的配置：secret `CYCLOPS_BASE_URL`（控制端地址）、`CYCLOPS_DEPLOY_TOKEN`（应用 `cyclops` 的部署 token，签发时勾选目标集群）、Harbor 账号；仓库变量 `CYCLOPS_DEPLOY_ENV`、`CYCLOPS_DEPLOY_UAT`。
+
+PR 关闭时，`pr-clean.yml` 用同一个 action 卸载 `pr-<number>`（从没部署过不算失败）。它没有构建产物，用的是 `cli:latest`，所以要等 CLI 发过版、Harbor 里有这个标签之后才能工作。
+
+action 的脚本（`.github/actions/deploy/run.sh`）在本机用 `just e2e 6` 验收。
 
 ---
 
