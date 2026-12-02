@@ -65,6 +65,61 @@ function statusBadge(set: boolean | null) {
  * 应用在这个集群上的 Secret。值在浏览器里用目标集群的公钥加密后才提交，
  * cyclops 只转发密文；录入后任何地方都不再显示值。
  */
+type RemoveDialogProps = {
+  environmentId: string;
+  removing: string[] | "all" | null;
+  onClose: () => void;
+  onConfirm: (names: string[] | "all") => void;
+};
+
+/** 删除后值找不回来，先确认 */
+function RemoveDialog({
+  environmentId,
+  removing,
+  onClose,
+  onConfirm,
+}: RemoveDialogProps) {
+  const all = removing === "all";
+  return (
+    <Dialog
+      onOpenChange={(open) => {
+        if (!open) {
+          onClose();
+        }
+      }}
+      open={removing !== null}
+    >
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>
+            {all ? "清除全部 Secret" : `删除 ${(removing ?? []).join("、")}`}
+          </DialogTitle>
+          <DialogDescription>
+            值只保存在集群 {environmentId} 里，删除后找不回来，只能重新录入。
+            正在运行的实例不受影响，下次部署时缺少声明的变量会被拒绝。
+          </DialogDescription>
+        </DialogHeader>
+        <DialogFooter>
+          <Button onClick={onClose} variant="outline">
+            取消
+          </Button>
+          <Button
+            onClick={() => {
+              if (removing) {
+                onConfirm(removing);
+              }
+              onClose();
+            }}
+            variant="destructive"
+          >
+            {all ? "清除全部" : "删除"}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
 export function SecretsPanel({ target }: SecretsPanelProps) {
   const { appId, environmentId, profile } = target;
   const [pending, startTransition] = useTransition();
@@ -75,6 +130,7 @@ export function SecretsPanel({ target }: SecretsPanelProps) {
   const [value, setValue] = useState("");
   const [clusters, setClusters] = useState<Cluster[]>([]);
   const [selected, setSelected] = useState<string[]>([]);
+  const [removing, setRemoving] = useState<string[] | "all" | null>(null);
 
   const load = useCallback(() => {
     startTransition(async () => {
@@ -284,7 +340,7 @@ export function SecretsPanel({ target }: SecretsPanelProps) {
                 </Button>
                 <Button
                   disabled={pending || !secrets.online || entry.set !== true}
-                  onClick={() => remove([entry.name])}
+                  onClick={() => setRemoving([entry.name])}
                   size="sm"
                   variant="outline"
                 >
@@ -311,7 +367,7 @@ export function SecretsPanel({ target }: SecretsPanelProps) {
             !secrets.online ||
             !secrets.entries.some((entry) => entry.set)
           }
-          onClick={() => remove("all")}
+          onClick={() => setRemoving("all")}
           size="sm"
           variant="outline"
         >
@@ -416,6 +472,13 @@ export function SecretsPanel({ target }: SecretsPanelProps) {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      <RemoveDialog
+        environmentId={environmentId}
+        onClose={() => setRemoving(null)}
+        onConfirm={remove}
+        removing={removing}
+      />
     </div>
   );
 }

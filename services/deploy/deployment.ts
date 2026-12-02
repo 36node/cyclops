@@ -35,6 +35,7 @@ import {
   EnvironmentTypeMismatchError,
   ProfileNotFoundError,
   ReleaseInvalidError,
+  SecretInvalidError,
   TargetNotDeployedError,
   TargetOwnedError,
 } from "./errors";
@@ -120,6 +121,21 @@ function secretSpec(
 }
 
 type DeployTarget = Extract<Command, { action: "deploy" }>["target"];
+
+/**
+ * 没有上报过公钥的 agent 是 Secret 功能之前的版本：它不认识指令里的 secrets，
+ * 会不带 Secret 直接部署。在这里拦住，而不是让应用带着缺失的配置启动。
+ */
+function assertAgentHandlesSecrets(
+  environment: { id: string; publicKey: string | null },
+  target: DeployTarget
+): void {
+  if (target.secrets && !environment.publicKey) {
+    throw new SecretInvalidError(
+      `这个版本声明了 Secret，但集群 ${environment.id} 的 agent 还没有上报公钥（需要升级 agent）`
+    );
+  }
+}
 
 /** 版本 + profile → 下发给 agent 的目标。名字默认 <appId>-<profile>。 */
 export function buildDeployTarget(
@@ -288,6 +304,7 @@ export async function createDeployment(
     ? toTargetRef(deployTarget)
     : (deployed?.target as Target);
   if (deployTarget) {
+    assertAgentHandlesSecrets(environment, deployTarget);
     await assertTargetNotOwnedByAnotherApp(
       release.appId,
       environment.id,
