@@ -39,7 +39,7 @@ type HelmExecutorOptions = {
   plainHttp: boolean;
 };
 
-type HelmTarget = Extract<Target, { type: "helm" }>;
+type HelmTarget = Target;
 
 type KubeWorkload = {
   kind: string;
@@ -153,12 +153,6 @@ function toWorkload(item: KubeWorkload, pods: KubePod[]): Workload {
     ready: item.status?.readyReplicas ?? 0,
     desired: item.spec?.replicas ?? 1,
   };
-}
-
-function assertHelm(target: Target): asserts target is HelmTarget {
-  if (target.type !== "helm") {
-    throw new UnsupportedError("helm 执行器只能处理 helm 目标");
-  }
 }
 
 export function createHelmExecutor(options: HelmExecutorOptions): Executor {
@@ -334,15 +328,11 @@ export function createHelmExecutor(options: HelmExecutorOptions): Executor {
     type: "helm",
 
     async deploy(target, log) {
-      if (target.type !== "helm") {
-        throw new UnsupportedError("helm 执行器只能部署 helm 目标");
-      }
       await assertNotForeign(target);
       await installChart(target, log);
     },
 
     async uninstall(target, log) {
-      assertHelm(target);
       await assertNotForeign(target);
       log(`helm uninstall ${target.release} -n ${target.namespace}`);
       await runOrThrow(
@@ -382,7 +372,6 @@ export function createHelmExecutor(options: HelmExecutorOptions): Executor {
     },
 
     async status(target): Promise<Snapshot> {
-      assertHelm(target);
       const status = await run("helm", [
         ...helmContext,
         "status",
@@ -410,7 +399,6 @@ export function createHelmExecutor(options: HelmExecutorOptions): Executor {
     },
 
     async logs(target, logOptions, onLine) {
-      assertHelm(target);
       const runOptions = {
         onLine,
         discardOutput: true,
@@ -462,7 +450,6 @@ export function createHelmExecutor(options: HelmExecutorOptions): Executor {
     },
 
     async describe(target, instance) {
-      assertHelm(target);
       await assertInstance(target, instance);
       const { stdout } = await runOrThrow(
         "kubectl",
@@ -472,7 +459,6 @@ export function createHelmExecutor(options: HelmExecutorOptions): Executor {
     },
 
     async restart(target, service, log) {
-      assertHelm(target);
       const { workload } = await findWorkload(target, service);
       if (!RESTARTABLE_KINDS.has(workload.kind)) {
         throw new UnsupportedError(`${workload.kind} 不支持重启`);
@@ -489,7 +475,6 @@ export function createHelmExecutor(options: HelmExecutorOptions): Executor {
     },
 
     async scale(target, service, replicas, log) {
-      assertHelm(target);
       const { workload } = await findWorkload(target, service);
       if (!SCALABLE_KINDS.has(workload.kind)) {
         throw new UnsupportedError(`${workload.kind} 不支持调整副本数`);
@@ -506,7 +491,6 @@ export function createHelmExecutor(options: HelmExecutorOptions): Executor {
     },
 
     async suspend(target, service, suspended, log) {
-      assertHelm(target);
       const { workload } = await findWorkload(target, service);
       if (workload.kind !== "CronJob") {
         throw new UnsupportedError("只有 CronJob 可以暂停 / 恢复");

@@ -3,12 +3,12 @@
 | 术语 | 含义 | 代码 / 文档 |
 | --- | --- | --- |
 | 应用 | 一个用 `.cyclops/` 声明部署方式的业务系统，由 `cyclops.yaml` 里的 `id` 标识 | [应用部署](./architecture/deploy/overview.md) |
-| `.cyclops/` | 应用仓库里的部署声明目录：`cyclops.yaml`（类型、受管服务、可覆盖变量）、`values.yaml` 或 `compose.yaml`、`envs/<profile>.yaml` | `packages/agent-protocol/manifest.ts` |
-| 环境（Environment） | 一个部署目标：一个 K8s 集群（helm）或一台 docker 主机（compose），对应一个 agent 和一份凭证 | `services/deploy/environment.ts`、`access.ts` |
+| `.cyclops/` | 应用仓库里的部署声明目录：`cyclops.yaml`（类型、受管服务、可覆盖变量）、`values.yaml`、`envs/<profile>.yaml` | `packages/agent-protocol/manifest.ts` |
+| 环境（Environment） | 一个部署目标：一个 K8s 集群，对应一个 agent 和一份凭证 | `services/deploy/environment.ts`、`access.ts` |
 | agent | 跑在环境里的常驻进程，通过 MQTT 接收 cyclops 的指令并执行，主动上报状态 | `apps/agent/`；[runbook](./runbooks/agent.md) |
 | 版本（Release） | 应用 `.cyclops/` 的一次发布，内容不可变 | `services/deploy/release.ts` |
 | profile | `.cyclops/envs/<profile>.yaml`，一套配置覆盖（如 `uat`、`prod`）。和环境是两个概念：同一环境可以部署多个 profile | 同上 |
-| 目标（target） | 环境里的一个部署实例：helm 是 release + namespace，compose 是 project。一个目标只属于一个应用 | `services/deploy/deployment.ts` |
+| 目标（target） | 环境里的一个部署实例：release + namespace。一个目标只属于一个应用 | `services/deploy/deployment.ts` |
 | 部署（Deployment） | 一次部署或卸载：应用 × 版本 × 环境 × profile | 同上 |
 | 变量覆盖 | 在界面上修改 `cyclops.yaml` 里标了 `overridable` 的变量，存在「应用 × 环境 × profile」上，下次部署生效 | `services/deploy/variables.ts` |
 | 应用 token | 给应用仓库 CI 用的部署 API token，只能发布、部署、操作这一个应用。全局 token 是 `CI_RUNNER_API_TOKEN` | `services/deploy/access.ts` |

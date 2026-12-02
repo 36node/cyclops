@@ -40,8 +40,9 @@ describe("commandSchema", () => {
         chart: { ref: "./local --post-renderer evil", version: "1" },
       })
     ).toBe(false);
+    // 只支持 helm（ADR-0003）
     expect(
-      deploy({ type: "compose", project: "../etc", compose: "services: {}" })
+      deploy({ type: "compose", project: "demo", compose: "services: {}" })
     ).toBe(false);
   });
 
@@ -51,7 +52,7 @@ describe("commandSchema", () => {
         ...base,
         protocol: PROTOCOL_VERSION + 1,
         action: "status",
-        target: { type: "compose", project: "a" },
+        target: { type: "helm", release: "a", namespace: "a" },
       }).success
     ).toBe(false);
   });

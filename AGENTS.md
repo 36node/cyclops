@@ -13,10 +13,10 @@ apps/         可部署单元
   runner/       BullMQ worker，执行镜像推送任务（应用部署已改由 agent 执行）
   aio/          admin + runner 一体化镜像
   mqtt-*/       MQTT 桥：producer 发心跳，subscriber 转写 Loki
-  agent/        环境 agent：跑在目标集群 / docker 主机里，执行 cyclops 下发的部署指令，转发本环境的指标和日志（ADR-0002）
+  agent/        环境 agent：跑在目标集群里，执行 cyclops 下发的部署指令，转发本环境的指标和日志（ADR-0002）
   gateway/      观测数据网关：校验 agent 凭证、写上环境标签，再写入 Prometheus / Loki
   cli/          cyclops CLI：把应用仓库的 .cyclops/ 发布到 cyclops 并部署
-  sample-app*/  用 .cyclops/ 声明部署的样例应用（helm、compose）
+  sample-app*/  用 .cyclops/ 声明部署的样例应用（helm）
   playground/   UI 试验场
 services/     @repo/services：业务层（TS only，不发布、不单独部署）
 packages/     内部共享包（private，不发布；db 单独出镜像）

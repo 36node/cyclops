@@ -98,47 +98,36 @@ export function buildDeployTarget(
   }
   const defaultName = `${release.appId}-${profileName}`;
 
-  if (release.type === DeployType.HELM) {
-    if (!(release.chartRef && release.chartVersion)) {
-      throw new ReleaseInvalidError("helm 版本缺少 chart 引用");
-    }
-    // 优先级：界面上的变量覆盖 > profile > 基础 values
-    const values = mergeValues(
-      (release.values ?? {}) as Record<string, unknown>,
-      profile.values ?? {}
-    );
-    for (const [path, value] of Object.entries(overrides)) {
-      setValuePath(values, path, value);
-    }
-    return {
-      type: "helm",
-      release: profile.release ?? defaultName,
-      namespace: profile.namespace ?? defaultName,
-      chart: { ref: release.chartRef, version: release.chartVersion },
-      values,
-    };
+  // 只支持 helm（ADR-0003）。库里可能还有以前的 compose 版本，不能再部署
+  if (
+    release.type !== DeployType.HELM ||
+    !(release.chartRef && release.chartVersion)
+  ) {
+    throw new ReleaseInvalidError("版本缺少 chart 引用，不能部署");
   }
-
-  if (!release.compose) {
-    throw new ReleaseInvalidError("compose 版本缺少 compose 内容");
+  // 优先级：界面上的变量覆盖 > profile > 基础 values
+  const values = mergeValues(
+    (release.values ?? {}) as Record<string, unknown>,
+    profile.values ?? {}
+  );
+  for (const [path, value] of Object.entries(overrides)) {
+    setValuePath(values, path, value);
   }
   return {
-    type: "compose",
-    project: profile.project ?? defaultName,
-    compose: release.compose,
-    env: {
-      ...(profile.env ?? {}),
-      ...Object.fromEntries(
-        Object.entries(overrides).map(([name, value]) => [name, String(value)])
-      ),
-    },
+    type: "helm",
+    release: profile.release ?? defaultName,
+    namespace: profile.namespace ?? defaultName,
+    chart: { ref: release.chartRef, version: release.chartVersion },
+    values,
   };
 }
 
 function toTargetRef(target: ReturnType<typeof buildDeployTarget>): Target {
-  return target.type === "helm"
-    ? { type: "helm", release: target.release, namespace: target.namespace }
-    : { type: "compose", project: target.project };
+  return {
+    type: "helm",
+    release: target.release,
+    namespace: target.namespace,
+  };
 }
 
 /** 把等了太久还没有结果的部署记为超时，避免一直卡在 pending 挡住后续操作 */
@@ -187,7 +176,7 @@ async function findLastDeploy(key: {
 }
 
 /**
- * 一个环境里的一个目标（release + namespace，或 compose project）只能属于一个应用。
+ * 一个环境里的一个目标（release + namespace）只能属于一个应用。
  * profile 里可以自己指定 release / namespace，没有这个检查的话，
  * 一个应用的 token 就能把别的应用的 release 覆盖掉。
  */

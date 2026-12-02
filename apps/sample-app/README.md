@@ -9,5 +9,3 @@
   envs/uat.yaml    profile uat 的覆盖（release / namespace 默认 sample-app-uat）
 chart/             应用自己的 helm chart
 ```
-
-compose 版本见 `apps/sample-app-compose`。

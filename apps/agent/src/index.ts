@@ -10,7 +10,6 @@ import { MqttConnection } from "@repo/mqtt/connection";
 
 import { createCommandHandler } from "./agent";
 import { loadConfig } from "./config";
-import { createComposeExecutor } from "./executors/compose";
 import { createHelmExecutor } from "./executors/helm";
 import { startForwarder } from "./forwarder";
 import { createReporter } from "./reporter";
@@ -29,17 +28,14 @@ function ignoreOffline(error: unknown) {
 async function main() {
   const config = loadConfig();
   const envId = config.CYCLOPS_ENV_ID;
-  const type = config.CYCLOPS_AGENT_MODE;
 
-  const executor =
-    type === "helm"
-      ? createHelmExecutor({
-          kubeContext: config.KUBERNETES_SERVICE_HOST
-            ? undefined
-            : config.CYCLOPS_KUBE_CONTEXT,
-          plainHttp: config.CYCLOPS_REGISTRY_PLAIN_HTTP,
-        })
-      : createComposeExecutor({ workdir: config.CYCLOPS_AGENT_WORKDIR });
+  const executor = createHelmExecutor({
+    kubeContext: config.KUBERNETES_SERVICE_HOST
+      ? undefined
+      : config.CYCLOPS_KUBE_CONTEXT,
+    plainHttp: config.CYCLOPS_REGISTRY_PLAIN_HTTP,
+  });
+  const type = executor.type;
 
   const store = await createFileStore(
     join(config.CYCLOPS_AGENT_WORKDIR, "results.json")

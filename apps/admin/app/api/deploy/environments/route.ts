@@ -13,7 +13,8 @@ export const runtime = "nodejs";
 
 const createSchema = z.object({
   id: nameSchema,
-  type: z.enum(["helm", "compose"]),
+  // 只支持 helm（ADR-0003）；字段保留是为了兼容已有的调用方
+  type: z.literal("helm").default("helm"),
   name: z.string().min(1).optional(),
 });
 

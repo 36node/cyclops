@@ -1,6 +1,0 @@
-# 样例应用（compose）：部署到 docker 主机
-type: compose
-id: sample-app-compose
-name: Sample App (compose)
-services:
-  - { name: web, type: service }

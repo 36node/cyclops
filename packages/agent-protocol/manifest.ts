@@ -9,7 +9,6 @@ import { agentTypeSchema, nameSchema } from "./schema";
  *   .cyclops/
  *     cyclops.yaml        本文件描述的清单
  *     values.yaml         helm：基础 values
- *     compose.yaml        compose：服务定义
  *     envs/<profile>.yaml 每个 profile 的覆盖
  */
 
@@ -39,7 +38,7 @@ export const manifestSchema = z.object({
   chart: z.string().min(1).optional(),
   /** 受管服务白名单 */
   services: z.array(serviceSchema).default([]),
-  /** 可在界面覆盖的参数，key 是 values 路径（helm）或环境变量名（compose） */
+  /** 可在界面覆盖的参数，key 是 values 路径 */
   variables: z.record(z.string(), variableSchema).default({}),
 });
 export type Manifest = z.infer<typeof manifestSchema>;
@@ -52,10 +51,6 @@ export const profileSchema = z.object({
   namespace: nameSchema.optional(),
   /** helm：覆盖基础 values */
   values: z.record(z.string(), z.unknown()).default({}),
-  /** compose：project 名，默认 <id>-<profile> */
-  project: nameSchema.optional(),
-  /** compose：写入 .env 的变量 */
-  env: z.record(z.string(), z.string()).default({}),
 });
 export type Profile = z.infer<typeof profileSchema>;
 
@@ -73,18 +68,11 @@ export const releaseInputSchema = z
       })
       .optional(),
     values: z.record(z.string(), z.unknown()).default({}),
-    compose: z.string().optional(),
     profiles: z.record(nameSchema, profileSchema).default({}),
   })
   .superRefine((input, ctx) => {
     if (input.manifest.type === "helm" && !input.chart) {
       ctx.addIssue({ code: "custom", message: "helm 应用必须提供 chart" });
-    }
-    if (input.manifest.type === "compose" && !input.compose) {
-      ctx.addIssue({
-        code: "custom",
-        message: "compose 应用必须提供 compose 内容",
-      });
     }
   });
 export type ReleaseInput = z.infer<typeof releaseInputSchema>;

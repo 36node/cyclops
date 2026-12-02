@@ -15,11 +15,6 @@ import {
   DialogTitle,
   Input,
   Label,
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
   toast,
 } from "@repo/ui";
 import {
@@ -41,11 +36,6 @@ import {
   rotateEnvironmentAction,
 } from "@/features/deploy/action";
 
-const TYPE_LABELS = {
-  helm: "Kubernetes（helm）",
-  compose: "Docker（compose）",
-};
-
 type AppToken = { appId: string; createdBy: string | null; createdAt: string };
 
 /** 只显示一次的密钥：凭证或 token，附带怎么用 */
@@ -61,14 +51,11 @@ function formatTime(value: string | null) {
 }
 
 function credentialSecret(credential: IssuedCredential): Secret {
-  const install =
-    credential.type === "helm"
-      ? `helm upgrade --install cyclops-agent <agent chart> -n cyclops-agent --create-namespace \\\n  --set envId=${credential.environmentId} --set mqtt.url=wss://<mqtt 域名>/mqtt \\\n  --set mqtt.password=<上面的凭证>`
-      : `CYCLOPS_ENV_ID=${credential.environmentId} MQTT_BROKER_URL=wss://<mqtt 域名>/mqtt \\\n  MQTT_PASSWORD=<上面的凭证> docker compose -f compose.yaml up -d`;
+  const install = `helm upgrade --install cyclops-agent <agent chart> -n cyclops-agent --create-namespace \\\n  --set envId=${credential.environmentId} --set mqtt.url=wss://<mqtt 域名>/mqtt \\\n  --set mqtt.password=<上面的凭证>`;
   return {
     title: `环境 ${credential.environmentId} 的 agent 凭证`,
     value: credential.password,
-    hint: `在目标${credential.type === "helm" ? "集群" : "主机"}上安装 agent：\n${install}`,
+    hint: `在目标集群上安装 agent：\n${install}`,
   };
 }
 
@@ -89,7 +76,6 @@ export function AccessPanel({ environments, appTokens }: AccessPanelProps) {
   const [secret, setSecret] = useState<Secret | null>(null);
   const [creating, setCreating] = useState(false);
   const [envId, setEnvId] = useState("");
-  const [envType, setEnvType] = useState<"helm" | "compose">("helm");
   const [appId, setAppId] = useState("");
 
   /** 执行一个 action，失败时提示；成功后刷新列表 */
@@ -124,7 +110,6 @@ export function AccessPanel({ environments, appTokens }: AccessPanelProps) {
           <TableHeader>
             <TableRow>
               <TableHead>环境</TableHead>
-              <TableHead>类型</TableHead>
               <TableHead>agent 状态</TableHead>
               <TableHead>agent 版本</TableHead>
               <TableHead>最后心跳</TableHead>
@@ -135,7 +120,7 @@ export function AccessPanel({ environments, appTokens }: AccessPanelProps) {
           <TableBody>
             {environments.length === 0 && (
               <TableRow>
-                <TableCell className="text-muted-foreground" colSpan={7}>
+                <TableCell className="text-muted-foreground" colSpan={6}>
                   还没有环境。先登记环境拿到凭证，再到目标集群或主机上安装
                   agent。
                 </TableCell>
@@ -144,7 +129,6 @@ export function AccessPanel({ environments, appTokens }: AccessPanelProps) {
             {environments.map((environment) => (
               <TableRow key={environment.id}>
                 <TableCell className="font-medium">{environment.id}</TableCell>
-                <TableCell>{TYPE_LABELS[environment.type]}</TableCell>
                 <TableCell>{statusBadge(environment)}</TableCell>
                 <TableCell>{environment.agentVersion ?? "—"}</TableCell>
                 <TableCell>{formatTime(environment.lastSeenAt)}</TableCell>
@@ -265,8 +249,7 @@ export function AccessPanel({ environments, appTokens }: AccessPanelProps) {
           <DialogHeader>
             <DialogTitle>登记环境</DialogTitle>
             <DialogDescription>
-              一个环境对应一个 K8s 集群或一台 docker 主机。登记后会生成 agent
-              的凭证。
+              一个环境对应一个 K8s 集群。登记后会生成 agent 的凭证。
             </DialogDescription>
           </DialogHeader>
           <div className="grid gap-4">
@@ -279,30 +262,13 @@ export function AccessPanel({ environments, appTokens }: AccessPanelProps) {
                 value={envId}
               />
             </div>
-            <div className="grid gap-2">
-              <Label>类型</Label>
-              <Select
-                onValueChange={(value) =>
-                  setEnvType(value as "helm" | "compose")
-                }
-                value={envType}
-              >
-                <SelectTrigger aria-label="类型" className="w-full">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="helm">{TYPE_LABELS.helm}</SelectItem>
-                  <SelectItem value="compose">{TYPE_LABELS.compose}</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
           </div>
           <DialogFooter>
             <Button
               disabled={pending || !envId}
               onClick={() =>
                 run(
-                  () => createEnvironmentAction({ id: envId, type: envType }),
+                  () => createEnvironmentAction({ id: envId }),
                   (credential) => {
                     setCreating(false);
                     setEnvId("");

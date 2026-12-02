@@ -43,7 +43,6 @@ export async function createRelease(input: unknown): Promise<ReleaseSummary> {
     chartRef: data.chart?.ref ?? null,
     chartVersion: data.chart?.version ?? null,
     values: data.values as Prisma.InputJsonValue,
-    compose: data.compose ?? null,
     profiles: data.profiles as Prisma.InputJsonValue,
   };
 

@@ -106,7 +106,7 @@ enum EnvironmentStatus {
   OFFLINE @map("offline")
 }
 
-/// 部署目标：一个 K8s 集群或一台 docker 主机，对应一个 agent
+/// 部署目标：一个 K8s 集群，对应一个 agent
 model Environment {
   id           String            @id /// 环境 id（slug），与 agent 的 CYCLOPS_ENV_ID 一致
   name         String /// 展示名称
@@ -133,7 +133,7 @@ model Release {
   chartRef     String?      @map("chart_ref") /// helm：oci:// 引用
   chartVersion String?      @map("chart_version")
   values       Json? /// helm：基础 values
-  compose      String? /// compose：compose 文件内容
+  compose      String? /// 不再使用（ADR-0003），以后删除
   profiles     Json /// { <profile>: envs/<profile>.yaml 的内容 }
   createdAt    DateTime     @default(now()) @map("created_at") @db.Timestamptz
   deployments  Deployment[]
@@ -192,7 +192,7 @@ model DeploymentLog {
 /// agent 主动上报的目标状态（工作负载快照），每个「环境 × 目标」一行，界面直接读这里
 model TargetState {
   environmentId String   @map("environment_id")
-  key           String /// 目标标识，如 helm.<namespace>.<release>、compose.<project>
+  key           String /// 目标标识，如 helm.<namespace>.<release>
   target        Json
   snapshot      Json
   reportedAt    DateTime @map("reported_at") @db.Timestamptz /// cyclops 收到上报的时间

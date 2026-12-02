@@ -5,7 +5,7 @@
 ## 数据流
 
 ```text
-目标环境（K8s 集群 / docker 主机）                      管理集群
+目标环境（K8s 集群）                                    管理集群
 ┌──────────────────────────────────────────┐          ┌─────────────────────────────────────┐
 │ Alloy ──HTTP──▶ agent（本地转发 :9095）  │──HTTPS──▶│ gateway ──▶ Prometheus（remote write）│
 │  机器指标、容器指标、日志    带上 agent 凭证 │          │  校验凭证    ──▶ Loki（push）          │
@@ -30,13 +30,13 @@
 
 随 agent 分发的 Alloy 配置（默认不启用）：
 
-| | K8s（每个节点一个 Alloy） | docker 主机 |
-| --- | --- | --- |
-| 机器指标 | 内置的 node-exporter，`job="node-exporter"` | 同左 |
-| 容器指标 | kubelet 的 cAdvisor，`job="kubelet"` | 内置的 cAdvisor，`job="cadvisor"` |
-| 日志 | 本节点的 Pod 日志，标签 `namespace`、`pod`、`container`、`node` | 容器日志，标签 `container`、`compose_project`、`compose_service` |
+| | 每个节点一个 Alloy |
+| --- | --- |
+| 机器指标 | 内置的 node-exporter，`job="node-exporter"` |
+| 容器指标 | kubelet 的 cAdvisor，`job="kubelet"` |
+| 日志 | 本节点的 Pod 日志，标签 `namespace`、`pod`、`container`、`node` |
 
-配置文件：K8s 是 `apps/agent/chart/files/config.alloy`，docker 主机是 `apps/agent/alloy/compose.alloy`。K8s 对象的状态（kube-state-metrics）不在采集范围内。
+配置文件是 `apps/agent/chart/files/config.alloy`。K8s 对象的状态（kube-state-metrics）不在采集范围内。
 
 ## 失败处理
 
@@ -56,8 +56,8 @@
 - **监控页面还没有按环境过滤。** 现有的概览、节点、存储页面的查询不带 `cluster` 条件。第二个环境的数据进到同一个 Prometheus 之后，这些页面会把多个环境的机器混在一起显示和求和。所以 Alloy 默认不启用；要么等页面改完（ADR-0002 第 8 条），要么先把数据写到一个单独的 Prometheus。
 - 管理集群自己的数据没有 `cluster` 标签（它由集群里的 Prometheus 直接采集，不经过网关）。
 - 没有按环境的限流和配额，一个环境写得太多会影响所有环境。
-- agent 的本地转发端口在环境内部没有认证：同一个集群里的 Pod、同一个 compose 网络里的容器都能往里写，数据会被记在这个环境名下。
+- agent 的本地转发端口在环境内部没有认证：同一个集群里的 Pod 都能往里写，数据会被记在这个环境名下。
 
 ## 验收
 
-`just e2e 5`（`tools/e2e/5-observability.sh`）：本机两个环境各装一个 Alloy，确认指标和日志带着各自的环境标签落到 Prometheus / Loki；用一个环境的凭证伪造另一个环境的标签会被改写；错误凭证被拒；Prometheus 停掉期间的数据在恢复后补上。
+`just e2e 5`（`tools/e2e/5-observability.sh`）：本机集群装 agent 和 Alloy，确认指标和日志带着环境标签落到 Prometheus / Loki；用另一个环境的凭证伪造另一个环境的标签会被改写；错误凭证被拒；Prometheus 停掉期间的数据在恢复后补上。

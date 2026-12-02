@@ -1,6 +1,6 @@
 # 应用部署
 
-应用在自己仓库的 `.cyclops/` 里声明怎么部署；cyclops 把部署指令通过 MQTT 下发给目标环境里的 agent，agent 执行 `helm upgrade --install` 或 `docker compose up -d`。决策和取舍见 [ADR-0002](../../adr/0002-declarative-deploy-with-agents.md)，安装 agent 见 [runbook](../../runbooks/agent.md)。
+应用在自己仓库的 `.cyclops/` 里声明怎么部署；cyclops 把部署指令通过 MQTT 下发给目标环境里的 agent，agent 执行 `helm upgrade --install`。决策和取舍见 [ADR-0002](../../adr/0002-declarative-deploy-with-agents.md) 和 [ADR-0003](../../adr/0003-k8s-only-action-trigger-secrets.md)（只支持 K8s 集群和 helm），安装 agent 见 [runbook](../../runbooks/agent.md)。
 
 ## 组成
 
@@ -9,7 +9,7 @@
 .cyclops/  ──CLI──▶  /api/deploy/*  ──▶  Release / Deployment（Postgres）
                                           │ MQTT（EMQX，认证和授权回调 cyclops）
                                           ▼
-                                    cyclops/env/<envId>/cmd  ──▶  agent ──▶ helm / docker compose
+                                    cyclops/env/<envId>/cmd  ──▶  agent ──▶ helm
                      TargetState ◀── state / log / result / presence ◀──┘
 ```
 
@@ -25,20 +25,19 @@
 
 | 概念 | 含义 |
 | --- | --- |
-| 环境（Environment） | 一个部署目标：一个 K8s 集群（`helm`）或一台 docker 主机（`compose`），对应一个 agent、一份凭证 |
-| 版本（Release） | 应用 `.cyclops/` 的一次发布，内容不可变：清单、chart 引用或 compose 内容、基础 values、各 profile |
+| 环境（Environment） | 一个部署目标：一个 K8s 集群，对应一个 agent、一份凭证 |
+| 版本（Release） | 应用 `.cyclops/` 的一次发布，内容不可变：清单、chart 引用、基础 values、各 profile |
 | profile | `.cyclops/envs/<profile>.yaml`，一套配置覆盖（如 `uat`、`prod`）。同一环境里可以部署多个 profile |
-| 目标（target） | 环境里的一个实例：helm 是 release + namespace，compose 是 project。默认名 `<应用 id>-<profile>`。一个目标只能属于一个应用 |
+| 目标（target） | 环境里的一个实例：release + namespace。默认名 `<应用 id>-<profile>`。一个目标只能属于一个应用 |
 | 部署（Deployment） | 一次部署或卸载：应用 × 版本 × 环境 × profile。它的 id 就是下发给 agent 的 requestId |
 
 ## `.cyclops/` 目录
 
 ```text
 .cyclops/
-  cyclops.yaml        type（helm / compose）、id、name、chart 目录、受管服务、可覆盖变量
-  values.yaml         helm：基础 values
-  compose.yaml        compose：服务定义
-  envs/<profile>.yaml release / namespace / project 的覆盖，values（helm）或 env（compose）
+  cyclops.yaml        type（目前只有 helm）、id、name、chart 目录、受管服务、可覆盖变量
+  values.yaml         基础 values
+  envs/<profile>.yaml release / namespace 的覆盖，values
 ```
 
 values 的优先级：界面上的变量覆盖 > profile > 基础 values。只有 `cyclops.yaml` 的 `variables` 里标了 `overridable` 的变量能在界面上改，改完下次部署生效。
