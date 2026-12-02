@@ -12,6 +12,7 @@ import type {
 import { parseAllDocuments } from "yaml";
 
 import { run, runOrThrow } from "../exec";
+import { createSecretStore } from "./secrets";
 import {
   type Executor,
   ForeignReleaseError,
@@ -37,6 +38,8 @@ type HelmExecutorOptions = {
   /** 不在集群内运行时使用的 kube context；集群内留空，用 ServiceAccount */
   kubeContext?: string;
   plainHttp: boolean;
+  /** 计算 secretChecksum 用的密钥（取自 agent 的私钥）。没有密钥对时用随机值，重启后 Pod 会多重启一次 */
+  secretChecksumKey: string;
 };
 
 type HelmTarget = Target;
@@ -162,6 +165,10 @@ export function createHelmExecutor(options: HelmExecutorOptions): Executor {
   const kubectlContext = options.kubeContext
     ? ["--context", options.kubeContext]
     : [];
+  const secrets = createSecretStore({
+    kubectlContext,
+    checksumKey: options.secretChecksumKey,
+  });
   const kubectl = (namespace: string, args: string[]) => [
     ...kubectlContext,
     ...args,
@@ -294,7 +301,10 @@ export function createHelmExecutor(options: HelmExecutorOptions): Executor {
     const dir = await mkdtemp(join(tmpdir(), "cyclops-helm-"));
     try {
       const valuesFile = join(dir, "values.json");
-      await writeFile(valuesFile, JSON.stringify(target.values));
+      await writeFile(
+        valuesFile,
+        JSON.stringify(await secrets.prepare(target, log))
+      );
 
       const args = [
         ...helmContext,
@@ -348,7 +358,14 @@ export function createHelmExecutor(options: HelmExecutorOptions): Executor {
         ],
         { onLine: log }
       );
+      await secrets.removeIfCopied(target, log);
     },
+
+    setSecrets: (target, appId, values, log) =>
+      secrets.set(target, appId, values, log),
+
+    deleteSecrets: (target, appId, names, log) =>
+      secrets.delete(target, appId, names, log),
 
     async list() {
       const { stdout } = await runOrThrow("helm", [
@@ -383,18 +400,26 @@ export function createHelmExecutor(options: HelmExecutorOptions): Executor {
       ]);
       if (status.code !== 0) {
         if (status.stderr.includes("not found")) {
-          return { installed: false, workloads: [] };
+          return {
+            installed: false,
+            workloads: [],
+            secretNames: await secrets.names(target),
+          };
         }
         throw new Error(`helm status 失败: ${status.stderr.trim()}`);
       }
       const revision = (JSON.parse(status.stdout) as { version?: number })
         .version;
 
-      const { items, pods } = await loadWorkloads(target);
+      const [{ items, pods }, secretNames] = await Promise.all([
+        loadWorkloads(target),
+        secrets.names(target),
+      ]);
       return {
         installed: true,
         revision,
         workloads: items.map((item) => toWorkload(item, pods)),
+        secretNames,
       };
     },
 

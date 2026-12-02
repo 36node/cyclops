@@ -83,6 +83,48 @@ describe("buildDeployTarget", () => {
     ).toThrow(ReleaseInvalidError);
   });
 
+  it("leaves secrets out when the release declares none", () => {
+    expect(buildDeployTarget(release(), "uat")).not.toHaveProperty("secrets");
+  });
+
+  it("tells the agent which secrets the release needs", () => {
+    const base = release();
+    const declared = release({
+      manifest: { ...(base.manifest as object), secrets: ["TOKEN"] },
+    });
+    expect(buildDeployTarget(declared, "uat").secrets).toEqual({
+      appId: "sample-app",
+      names: ["TOKEN"],
+    });
+  });
+
+  it("points an aliased profile at the secrets of the profile it was copied from", () => {
+    const base = release();
+    const declared = release({
+      manifest: { ...(base.manifest as object), secrets: ["TOKEN"] },
+      profiles: {
+        ...(base.profiles as object),
+        "pr-1": { aliasOf: "prod", values: {}, env: {} },
+        same: {
+          aliasOf: "prod",
+          release: "sample",
+          namespace: "production",
+          values: {},
+          env: {},
+        },
+      },
+    });
+    expect(buildDeployTarget(declared, "pr-1").secrets).toEqual({
+      appId: "sample-app",
+      names: ["TOKEN"],
+      copyFrom: { type: "helm", release: "sample", namespace: "production" },
+    });
+    // 和来源是同一个目标时没有可复制的
+    expect(buildDeployTarget(declared, "same").secrets).not.toHaveProperty(
+      "copyFrom"
+    );
+  });
+
   it("rejects profiles the release does not have", () => {
     expect(() => buildDeployTarget(release(), "nope")).toThrow(
       ProfileNotFoundError

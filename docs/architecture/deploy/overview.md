@@ -35,7 +35,7 @@
 
 ```text
 .cyclops/
-  cyclops.yaml        type（目前只有 helm）、id、name、chart 目录、受管服务、可覆盖变量
+  cyclops.yaml        type（目前只有 helm）、id、name、chart 目录、受管服务、可覆盖变量、需要的 Secret 变量名
   values.yaml         基础 values
   envs/<profile>.yaml release / namespace 的覆盖，values
 ```
@@ -47,12 +47,33 @@ values 的优先级：界面上的变量覆盖 > profile > 基础 values。只�
 | topic | 方向 | 内容 |
 | --- | --- | --- |
 | `cyclops/env/<envId>/cmd` | cyclops → agent | 指令。带 requestId、过期时间；会改变目标的指令 agent 先回一行确认 |
-| `cyclops/env/<envId>/presence` | agent → cyclops | 在线状态，retained；掉线由遗嘱消息发布 |
+| `cyclops/env/<envId>/presence` | agent → cyclops | 在线状态和集群公钥，retained；掉线由遗嘱消息发布 |
 | `cyclops/env/<envId>/state/<target>` | agent → cyclops | 目标的工作负载和实例快照，retained。变化时和每 30 秒上报，cyclops 存进 `TargetState`，界面只读库 |
 | `cyclops/env/<envId>/log/<requestId>` | agent → cyclops | 执行输出，逐行，带序号 |
 | `cyclops/env/<envId>/result/<requestId>` | agent → cyclops | 最终结果，retained，cyclops 处理后清除（cyclops 重启期间的结果不丢） |
 
-指令集是固定的：`deploy`、`uninstall`、`status`、`logs`、`describe`、`restart`、`scale`、`suspend`。按名字操作的指令，agent 会先确认服务 / 实例属于该目标。
+指令集是固定的：`deploy`、`uninstall`、`status`、`logs`、`describe`、`restart`、`scale`、`suspend`、`secret.set`、`secret.delete`。按名字操作的指令，agent 会先确认服务 / 实例属于该目标。
+
+## Secret
+
+应用的敏感配置（数据库密码、第三方密钥）。决策见 [ADR-0003](../../adr/0003-k8s-only-action-trigger-secrets.md) 第 4 条：**值只保存在目标集群里，cyclops 只转发密文，不保存、也解不开。**
+
+```text
+录入的地方（浏览器 / CLI）                cyclops                     目标集群的 agent
+用集群公钥加密每个值  ──密文──▶  校验权限、记下变量名  ──MQTT──▶  用私钥解开，写进 K8s Secret
+                                 （不保存密文）                    <release>-cyclops-secrets
+```
+
+- **声明**：`cyclops.yaml` 的 `secrets: [DATABASE_URL, …]` 列出应用需要的变量名，随版本记录。
+- **粒度**：应用 × 集群 × profile，对应集群里的一个目标。K8s Secret 叫 `<release>-cyclops-secrets`，在目标的 namespace 里，带 `cyclops.36node.com/app=<应用 id>` 标签；已经存在、但不是 cyclops 为这个应用建的同名 Secret，agent 拒绝改动。
+- **集群密钥对**：agent 首次启动时生成（RSA-OAEP 3072），私钥存在 agent 所在 namespace 的 K8s Secret `cyclops-agent-keypair` 里。公钥随在线状态上报，cyclops 存在集群记录上。「部署 → 集群」和 agent 启动日志都显示公钥指纹，接入时人工核对。
+- **加密**：每个变量一个信封。随机 AES-256-GCM 密钥加密值，再用集群公钥加密这把密钥。集群、应用、namespace、release、变量名和录入时间是附加认证数据，密文挪到别的目标或别的变量名下解不开；信封 10 分钟内有效，旧密文不能重放。代码在 `@repo/agent-protocol/secret`（只用 WebCrypto），浏览器、CLI、agent 共用。
+- **录入**：应用详情页的「Secret」一栏，或 `cyclops secret set|list|delete`（值从标准输入读，在本机加密）。可以在第一次部署之前录入。录入后任何地方都看不到值，只能覆盖。界面要在 HTTPS（或 localhost）下才能加密。
+- **cyclops 存什么**：`TargetSecret` 表里的变量名、修改人、修改时间；审计记录里也只有变量名。「已设置」以 agent 上报的为准（状态快照里带目标 Secret 现有的变量名，不含值）。
+- **部署**：指令里带上版本声明的变量名。目标 Secret 里缺任何一个，agent 拒绝部署并说明缺哪个。都在时，agent 往 values 里注入 `cyclops.secretName`（chart 用 `envFrom` 引用）和 `cyclops.secretChecksum`（放进 Pod 的 annotation，只改 Secret 再部署时 Pod 才会重启）。校验值是用 agent 私钥做密钥的 HMAC，不是内容的直接摘要，不能拿来猜值。写法见 `apps/sample-app`。没有声明 Secret 的应用不受影响。
+- **卸载**：保留录入的 Secret，重新部署不用再录；界面上的「清除全部」或 `cyclops secret delete --all` 才会删。
+- **PR 预览**：`--alias` 生成的 profile 记着来源 profile。部署时 agent 把来源目标 Secret 里缺的变量复制过来（同一个应用、同一个集群内，值不经过 cyclops）；这样复制出来的 Secret 在卸载时一起删掉。
+- **边界**：Secret 的值对目标集群里有权限读 Secret 的人、对 agent 是可见的；能发布这个应用的人可以让 chart 把值打印出来。cyclops 被攻破后，攻击者拿不到已有的值，但可以让之后录入的人用错误的公钥加密，所以公钥指纹要在接入时核对。
 
 ## 安全
 

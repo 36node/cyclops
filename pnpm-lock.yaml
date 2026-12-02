@@ -60,6 +60,9 @@ importers:
       '@36node/next-form':
         specifier: workspace:*
         version: link:../../packages/next-form
+      '@repo/agent-protocol':
+        specifier: workspace:*
+        version: link:../../packages/agent-protocol
       '@repo/config':
         specifier: workspace:*
         version: link:../../packages/config

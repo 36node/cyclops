@@ -26,8 +26,27 @@ export type LogsOptions = {
  */
 export type Executor = {
   type: AgentType;
+  /** 版本声明了 Secret 时，缺少任何一个都要拒绝（MissingSecretsError） */
   deploy(target: HelmDeployTarget, log: LogFn): Promise<void>;
+  /** 卸载默认保留 Secret；从别的 profile 复制来的（PR 预览）一起删掉 */
   uninstall(target: Target, log: LogFn): Promise<void>;
+  /**
+   * 把这些值写进目标的 Secret（合并，不动其他变量）。目标不需要已经部署。
+   * values 是明文：不能写进日志、错误信息和命令行参数
+   */
+  setSecrets(
+    target: Target,
+    appId: string,
+    values: Record<string, string>,
+    log: LogFn
+  ): Promise<void>;
+  /** 删除 Secret 里的变量；names 为 "all" 时删掉整个 Secret */
+  deleteSecrets(
+    target: Target,
+    appId: string,
+    names: string[] | "all",
+    log: LogFn
+  ): Promise<void>;
   status(target: Target): Promise<Snapshot>;
   /** 本集群里由 cyclops 部署的所有目标，用于主动上报状态 */
   list(): Promise<Target[]>;
@@ -54,6 +73,24 @@ export class ForeignReleaseError extends Error {
       `release ${release}（namespace ${namespace}）已经存在，但不是 cyclops 部署的，拒绝接管`
     );
     this.name = "ForeignReleaseError";
+  }
+}
+
+export class ForeignSecretError extends Error {
+  constructor(name: string, namespace: string) {
+    super(
+      `Secret ${name}（namespace ${namespace}）已经存在，但不是 cyclops 为这个应用创建的，拒绝使用`
+    );
+    this.name = "ForeignSecretError";
+  }
+}
+
+export class MissingSecretsError extends Error {
+  constructor(names: string[]) {
+    super(
+      `缺少 Secret：${names.join("、")}。先在 cyclops 里为这个集群设置，再部署`
+    );
+    this.name = "MissingSecretsError";
   }
 }
 

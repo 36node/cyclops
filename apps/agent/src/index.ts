@@ -1,7 +1,10 @@
+import { randomBytes } from "node:crypto";
 import { join } from "node:path";
 
 import {
   agentUsername,
+  importSecretPrivateKey,
+  openSecret,
   PROTOCOL_VERSION,
   type Presence,
   topics,
@@ -12,6 +15,7 @@ import { createCommandHandler } from "./agent";
 import { loadConfig } from "./config";
 import { createHelmExecutor } from "./executors/helm";
 import { startForwarder } from "./forwarder";
+import { type AgentKeyPair, loadOrCreateKeyPair } from "./keypair";
 import { createReporter } from "./reporter";
 import { createFileStore } from "./store";
 
@@ -29,11 +33,33 @@ async function main() {
   const config = loadConfig();
   const envId = config.CYCLOPS_ENV_ID;
 
+  const kubeContext = config.KUBERNETES_SERVICE_HOST
+    ? undefined
+    : config.CYCLOPS_KUBE_CONTEXT;
+
+  // 接收 Secret 用的密钥对。拿不到（比如没有权限）时 agent 照常工作，只是不能接收 Secret
+  let keyPair: AgentKeyPair | undefined;
+  try {
+    keyPair = await loadOrCreateKeyPair({
+      kubectlContext: kubeContext ? ["--context", kubeContext] : [],
+      namespace: config.POD_NAMESPACE ?? config.CYCLOPS_AGENT_NAMESPACE,
+    });
+    console.log(`[agent] 公钥指纹 ${keyPair.fingerprint}`);
+  } catch (error) {
+    console.error(
+      "[agent] 没有密钥对，不能接收 Secret:",
+      error instanceof Error ? error.message : error
+    );
+  }
+  const privateKey = keyPair
+    ? await importSecretPrivateKey(keyPair.privateKey)
+    : undefined;
+
   const executor = createHelmExecutor({
-    kubeContext: config.KUBERNETES_SERVICE_HOST
-      ? undefined
-      : config.CYCLOPS_KUBE_CONTEXT,
+    kubeContext,
     plainHttp: config.CYCLOPS_REGISTRY_PLAIN_HTTP,
+    secretChecksumKey:
+      keyPair?.privateKey ?? randomBytes(32).toString("base64"),
   });
   const type = executor.type;
 
@@ -48,6 +74,7 @@ async function main() {
       status,
       type,
       agentVersion: AGENT_VERSION,
+      publicKey: keyPair?.publicKey,
       at: new Date().toISOString(),
     } satisfies Presence);
 
@@ -87,6 +114,9 @@ async function main() {
     ]
       .map((namespace) => namespace.trim())
       .filter(Boolean),
+    openSecret: privateKey
+      ? (context, sealed) => openSecret(privateKey, context, sealed)
+      : undefined,
     onChanged: () => {
       reporter.run();
     },

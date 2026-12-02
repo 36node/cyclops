@@ -14,7 +14,7 @@ export function loadApiConfig(): ApiConfig {
 
 export async function api<T>(
   config: ApiConfig,
-  method: "GET" | "POST",
+  method: "GET" | "POST" | "PUT" | "DELETE",
   path: string,
   body?: unknown
 ): Promise<T> {

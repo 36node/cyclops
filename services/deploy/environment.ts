@@ -1,6 +1,7 @@
-import type { Presence } from "@repo/agent-protocol";
+import { type Presence, publicKeyFingerprint } from "@repo/agent-protocol";
 import { DeployType, db, type Environment, EnvironmentStatus } from "@repo/db";
 
+import { audit } from "./audit";
 import { EnvironmentNotFoundError } from "./errors";
 import type { DeployTypeValue, EnvironmentSummary } from "./types";
 
@@ -32,6 +33,7 @@ function toSummary(environment: Environment): EnvironmentSummary {
     revoked: environment.revokedAt !== null,
     credentialIssuedAt: environment.credentialIssuedAt?.toISOString() ?? null,
     lastSeenAt: environment.lastSeenAt?.toISOString() ?? null,
+    publicKeyFingerprint: environment.publicKeyFingerprint,
   };
 }
 
@@ -50,6 +52,31 @@ export async function recordPresence(presence: Presence): Promise<void> {
       ...(online && { lastSeenAt: new Date() }),
     },
   });
+  await recordPublicKey(presence);
+}
+
+/**
+ * 记下 agent 上报的公钥。只在带了公钥、且和已存的不同时才写：
+ * 离线消息（遗嘱）里没有公钥，不能因此把已存的清掉。公钥换了要留审计记录。
+ */
+async function recordPublicKey(presence: Presence): Promise<void> {
+  if (!presence.publicKey) {
+    return;
+  }
+  const { count } = await db.environment.updateMany({
+    where: {
+      id: presence.envId,
+      revokedAt: null,
+      OR: [{ publicKey: null }, { publicKey: { not: presence.publicKey } }],
+    },
+    data: {
+      publicKey: presence.publicKey,
+      publicKeyFingerprint: await publicKeyFingerprint(presence.publicKey),
+    },
+  });
+  if (count > 0) {
+    await audit("environment-key", presence.envId, "update", "agent");
+  }
 }
 
 export async function listEnvironments(): Promise<EnvironmentSummary[]> {

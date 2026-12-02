@@ -30,12 +30,22 @@ spec:
         app: {{ .Release.Name }}
       annotations:
         checksum/content: {{ .Values.message | sha256sum }}
+        {{- with (.Values.cyclops).secretChecksum }}
+        # cyclops 注入：Secret 的内容变了这个值才变，所以只改 Secret 再部署时 Pod 会重启
+        cyclops.36node.com/secret-checksum: {{ . | quote }}
+        {{- end }}
     spec:
       containers:
         - name: web
           image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
           ports:
             - containerPort: 80
+          {{- with (.Values.cyclops).secretName }}
+          # cyclops 注入：cyclops.yaml 的 secrets 里声明的变量都在这个 Secret 里
+          envFrom:
+            - secretRef:
+                name: {{ . }}
+          {{- end }}
           readinessProbe:
             httpGet: { path: /, port: 80 }
           volumeMounts:

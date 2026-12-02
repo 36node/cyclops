@@ -142,6 +142,15 @@ export class AppTokenInvalidError extends Error {
   }
 }
 
+export class SecretInvalidError extends Error {
+  readonly code = "SECRET_INVALID";
+
+  constructor(message = "Secret 的内容不合法") {
+    super(message);
+    this.name = "SecretInvalidError";
+  }
+}
+
 export class TargetOwnedError extends Error {
   readonly code = "TARGET_OWNED_BY_ANOTHER_APP";
 

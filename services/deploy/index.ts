@@ -36,6 +36,12 @@ export * from "./errors";
 export { getImageTagRefCounts } from "./image-refs";
 export { ensureDeployListener } from "./listener";
 export { createRelease, listReleases } from "./release";
+export {
+  deleteTargetSecrets,
+  getTargetSecrets,
+  listSecretClusters,
+  setTargetSecrets,
+} from "./secrets";
 export { describeInstance, readLogs, runServiceAction } from "./target";
 export type * from "./types";
 export { listTargetVariables, setTargetVariables } from "./variables";

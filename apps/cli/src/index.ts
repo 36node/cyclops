@@ -13,6 +13,7 @@ import {
   setValue,
   toChartVersion,
 } from "./bundle";
+import { secret } from "./secret";
 
 const USAGE = `cyclops：把应用仓库的 .cyclops/ 发布到 cyclops 并部署
 
@@ -26,6 +27,12 @@ const USAGE = `cyclops：把应用仓库的 .cyclops/ 发布到 cyclops 并部�
   cyclops deploy --app <id> --cluster <集群 id> --profile <profile>
                  [--version <v>] [--uninstall] [--no-wait]
       把版本部署到集群（默认用最新版本，默认等待结果）。--env 是 --cluster 的旧名字，仍然可用
+
+  cyclops secret list   --app <id> --cluster <集群 id> --profile <profile>
+  cyclops secret set    --app <id> --cluster <集群 id> --profile <profile> --name <变量名>
+  cyclops secret delete --app <id> --cluster <集群 id> --profile <profile> (--name <变量名> ... | --all)
+      应用的 Secret。set 从标准输入读值，在本机用目标集群的公钥加密后提交：
+      cyclops 只转发密文，值只保存在目标集群里。用法：printf '%s' "$VALUE" | cyclops secret set ...
 
   cyclops clusters
       列出集群和 agent 在线状态（旧名字 envs 仍然可用）
@@ -279,6 +286,8 @@ async function main() {
     await release(config, argv);
   } else if (command === "deploy") {
     await deploy(config, argv);
+  } else if (command === "secret") {
+    await secret(config, argv);
   } else if (command === "clusters" || command === "envs") {
     await clusters(config);
   } else {

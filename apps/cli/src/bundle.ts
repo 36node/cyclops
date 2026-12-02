@@ -107,5 +107,8 @@ export function addProfileAlias(
   if (profiles[name]) {
     return;
   }
-  profiles[nameSchema.parse(name)] = structuredClone(profile);
+  profiles[nameSchema.parse(name)] = {
+    ...structuredClone(profile),
+    aliasOf: profile.aliasOf ?? source,
+  };
 }

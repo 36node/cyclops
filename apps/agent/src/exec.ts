@@ -9,6 +9,10 @@ export type RunOptions = {
   stopAfterMs?: number;
   /** 不保留完整输出，只通过 onLine 逐行交付（输出量大时用） */
   discardOutput?: boolean;
+  /** 写进进程的标准输入。敏感内容走这里，不放进参数（参数会出现在进程列表里） */
+  input?: string;
+  /** 标准输出里有敏感内容（如 Secret）：失败时的错误信息只取 stderr，不带 stdout */
+  sensitiveOutput?: boolean;
 };
 
 export type RunResult = {
@@ -29,8 +33,14 @@ export function run(
     const child = spawn(command, args, {
       cwd: options.cwd,
       env: options.env ?? process.env,
-      stdio: ["ignore", "pipe", "pipe"],
+      stdio: [options.input === undefined ? "ignore" : "pipe", "pipe", "pipe"],
     });
+    if (options.input !== undefined) {
+      child.stdin?.on("error", () => {
+        // 进程提前退出时写入会报 EPIPE，结果由 close 事件的退出码体现
+      });
+      child.stdin?.end(options.input);
+    }
 
     let stdout = "";
     let stderr = "";
@@ -57,8 +67,8 @@ export function run(
       }
     };
 
-    child.stdout.on("data", (chunk: Buffer) => feed("stdout", chunk));
-    child.stderr.on("data", (chunk: Buffer) => feed("stderr", chunk));
+    child.stdout?.on("data", (chunk: Buffer) => feed("stdout", chunk));
+    child.stderr?.on("data", (chunk: Buffer) => feed("stderr", chunk));
     child.on("error", (error) => {
       clearTimeout(timer);
       reject(error);
@@ -83,7 +93,9 @@ export async function runOrThrow(
 ): Promise<RunResult> {
   const result = await run(command, args, options);
   if (result.code !== 0 && !result.stopped) {
-    const tail = (result.stderr || result.stdout)
+    const tail = (
+      options.sensitiveOutput ? result.stderr : result.stderr || result.stdout
+    )
       .trim()
       .split("\n")
       .slice(-5)

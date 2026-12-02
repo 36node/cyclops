@@ -117,6 +117,8 @@ model Environment {
   credentialHash     String?     @map("credential_hash") /// agent 连接 MQTT 的凭证（sha256）；明文只在签发时显示一次
   credentialIssuedAt DateTime?   @map("credential_issued_at") @db.Timestamptz
   revokedAt          DateTime?   @map("revoked_at") @db.Timestamptz /// 吊销后 agent 不能再连接，也不能再向它部署
+  publicKey            String?   @map("public_key") /// agent 上报的公钥（SPKI，base64）：浏览器用它加密应用的 Secret，私钥只在集群里
+  publicKeyFingerprint String?   @map("public_key_fingerprint") /// 公钥的 SHA-256，接入时人工核对
   createdAt    DateTime          @default(now()) @map("created_at") @db.Timestamptz
   updatedAt    DateTime          @updatedAt @map("updated_at") @db.Timestamptz
   deployments  Deployment[]
@@ -210,6 +212,19 @@ model TargetConfig {
   updatedAt     DateTime @updatedAt @map("updated_at") @db.Timestamptz
 
   @@id([appId, environmentId, profile])
+}
+
+/// 应用 Secret 的登记：只有变量名、修改人和时间。值和密文都不存在 cyclops 里（ADR-0003），
+/// 值在目标集群的 K8s Secret 里；「是否已设置」以 agent 上报的为准，这里只用来显示谁在什么时候改的
+model TargetSecret {
+  appId         String   @map("app_id")
+  environmentId String   @map("environment_id")
+  profile       String
+  name          String
+  updatedBy     String?  @map("updated_by")
+  updatedAt     DateTime @updatedAt @map("updated_at") @db.Timestamptz
+
+  @@id([appId, environmentId, profile, name])
 }
 
 /// 应用的部署 API token：只能发布这一个应用，并把它部署到 clusters 里列出的集群（给应用仓库的 CI 用）
