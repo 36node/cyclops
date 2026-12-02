@@ -8,6 +8,8 @@ import {
   MUTATING_ACTIONS,
   PROTOCOL_VERSION,
   type Result,
+  type SealedSecret,
+  type SecretContext,
   targetKey,
   topics,
 } from "@repo/agent-protocol";
@@ -33,6 +35,11 @@ export type CommandHandlerDeps = {
   publish: PublishFn;
   /** 不允许操作的 namespace（helm 模式）：系统 namespace 和 agent 自己所在的 */
   protectedNamespaces?: string[];
+  /** 用本集群的私钥解开 Secret 的密文；没有密钥对时不提供，secret.set 会被拒绝 */
+  openSecret?: (
+    context: SecretContext,
+    sealed: SealedSecret
+  ) => Promise<string>;
   /** 改变目标的指令结束后调用，用来立刻上报一次状态 */
   onChanged?: () => void;
   now?: () => Date;
@@ -108,6 +115,30 @@ export function createCommandHandler(deps: CommandHandlerDeps) {
     };
   }
 
+  /** 解密后写进目标的 Secret。明文只在这个函数和执行器里出现，不进日志 */
+  async function setSecrets(
+    command: Extract<Command, { action: "secret.set" }>,
+    log: (line: string) => void
+  ) {
+    if (!deps.openSecret) {
+      throw new Error("这个集群的 agent 没有密钥对，不能接收 Secret");
+    }
+    const values: Record<string, string> = {};
+    for (const item of command.items) {
+      values[item.name] = await deps.openSecret(
+        {
+          envId: deps.envId,
+          appId: command.appId,
+          namespace: command.target.namespace,
+          release: command.target.release,
+          name: item.name,
+        },
+        item.sealed
+      );
+    }
+    await deps.executor.setSecrets(command.target, command.appId, values, log);
+  }
+
   /** 执行指令本身，返回要放进结果里的输出（只有 describe 有） */
   async function perform(
     command: Command,
@@ -152,6 +183,17 @@ export function createCommandHandler(deps: CommandHandlerDeps) {
           command.target,
           command.service,
           command.suspended,
+          log
+        );
+        return;
+      case "secret.set":
+        await setSecrets(command, log);
+        return;
+      case "secret.delete":
+        await executor.deleteSecrets(
+          command.target,
+          command.appId,
+          command.all ? "all" : command.names,
           log
         );
         return;

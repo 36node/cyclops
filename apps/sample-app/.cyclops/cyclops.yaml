@@ -5,5 +5,8 @@ name: Sample App
 chart: chart
 services:
   - { name: sample-app, type: deployment }
+# 需要的 Secret：只写变量名。值在 cyclops 界面里按集群录入，只保存在目标集群
+secrets:
+  - SAMPLE_TOKEN
 variables:
   replicas: { default: 1, overridable: true, label: 副本数 }

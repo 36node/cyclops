@@ -28,6 +28,16 @@ helm upgrade --install cyclops-agent oci://harbor.36node.com/cyclops/charts/cycl
 
 装好后集群在「部署 → 集群」里显示在线。
 
+### 核对公钥指纹
+
+agent 首次启动时生成一对密钥，用来接收应用的 Secret（见[应用部署](../architecture/deploy/overview.md#secret)）。核对两边显示的指纹一致，再往这个集群录入 Secret：
+
+```bash
+kubectl -n cyclops-agent logs deploy/cyclops-agent | grep 公钥指纹
+```
+
+和「部署 → 集群」里这个集群的「公钥指纹」一列比较。不一致说明 cyclops 记下的不是这个 agent 的公钥，不要录入。
+
 ## 3. 采集指标和日志（可选）
 
 前提：控制端启用了网关（见[控制端安装手册](./control-plane.md)）。数据怎么走见[观测数据通道](../architecture/deploy/observability.md)。
@@ -49,7 +59,7 @@ helm upgrade --install cyclops-agent oci://harbor.36node.com/cyclops/charts/cycl
 
 ## 4. agent 能做什么、不能做什么
 
-- 只执行固定的几种指令：部署、卸载、查状态、日志、describe、重启、扩缩容、暂停 CronJob。没有执行任意命令的入口。
+- 只执行固定的几种指令：部署、卸载、查状态、日志、describe、重启、扩缩容、暂停 CronJob、设置和删除应用的 Secret。没有执行任意命令的入口，也没有读出 Secret 值的指令。
 - 日志、重启这类操作只能针对 cyclops 部署的应用里的服务和实例。
 - 不能部署到 `kube-system`、`kube-public`、`kube-node-lease` 和 agent 自己所在的 namespace（`CYCLOPS_PROTECTED_NAMESPACES` 可以加更多）。
 - 不接管别的工具装的 release：同名 release 已经存在、但没有 `cyclops.36node.com/managed=true` 标签时，部署和卸载都会被拒绝。确实要接管时，由人给这个 release 最新一版的 Secret 打上标签：`kubectl -n <namespace> label secret -l owner=helm,name=<release>,status=deployed cyclops.36node.com/managed=true`。
@@ -62,11 +72,20 @@ helm upgrade --install cyclops-agent oci://harbor.36node.com/cyclops/charts/cycl
 - **吊销**：「部署 → 集群」里点「吊销」。之后这个凭证不能再连接，cyclops 也不再向该集群下发指令。已经连着的 agent 要等它下一次重连才会被拒绝；需要立刻断开时重启 EMQX 上对应的连接或直接停掉 agent。
 - **升级**：先升 cyclops，再升 agent。协议带版本号，版本不一致时 agent 会拒绝指令并说明原因，不会执行。
 
-## 6. 排查
+## 6. 集群密钥
+
+- 私钥在 `cyclops-agent` namespace 的 Secret `cyclops-agent-keypair` 里，agent 重启、升级都沿用。`helm uninstall` 不会删它。
+- **轮换**：删掉这个 Secret 再重启 agent，agent 会生成新的一对并上报，指纹随之变化。已经写进集群的应用 Secret 不受影响（没有任何地方存着旧密文）。应用 Secret 的校验值会变，所以轮换后第一次部署会让用到 Secret 的 Pod 重启一次。
+- **集群重建**：应用的 Secret 只存在集群里，cyclops 没有副本。集群重建后要重新录入；需要能恢复的话，按集群自己的备份方案备份各应用 namespace 里的 `<release>-cyclops-secrets`。
+- 界面提示「集群还没有上报公钥」：agent 版本太旧，或者它没有权限在自己的 namespace 里读写 Secret（看 agent 启动日志）。
+
+## 7. 排查
 
 | 现象 | 看哪里 |
 | --- | --- |
 | 集群一直离线 | agent 日志里的 `connection error`：`Not authorized` 是凭证不对或已吊销；连接超时是出站到 MQTT 入口不通 |
 | 部署提示「指令没有送达 agent」 | 下发后 30 秒内 agent 没有确认，多半是 agent 正在重启，重试即可 |
 | 部署提示「MQTT broker 未连接」 | cyclops 自己连不上 EMQX |
+| 录入 Secret 提示「解不开」 | 页面打开之后 agent 的密钥换过，刷新页面再录；或者录入的机器和集群的时钟相差超过几分钟 |
+| 部署提示「缺少 Secret」 | 版本在 `cyclops.yaml` 里声明了这些变量，但目标集群里还没有设置。在应用详情页的「Secret」里录入后重新部署 |
 | 应用状态显示「状态未知」 | 90 秒内没有收到 agent 上报：集群离线，或 agent 查询集群失败（看 agent 日志） |

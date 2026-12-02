@@ -1,8 +1,10 @@
 import {
   type Command,
   type LogEvent,
+  type Manifest,
   mergeValues,
   PROTOCOL_VERSION,
+  type Profile,
   type Result,
   type Snapshot,
   type StateEvent,
@@ -84,6 +86,41 @@ function toSummary(deployment: DeploymentWithRelease): DeploymentSummary {
   };
 }
 
+/**
+ * 这次部署需要的 Secret：只有变量名。profile 是从别的 profile 复制出来的（PR 预览）时，
+ * 带上来源目标，缺的变量由 agent 在集群内从来源的 Secret 复制。
+ */
+function secretSpec(
+  release: Release,
+  profile: Profile,
+  target: Target
+): NonNullable<DeployTarget["secrets"]> | undefined {
+  const names = (release.manifest as Manifest).secrets ?? [];
+  if (names.length === 0) {
+    return;
+  }
+  const source = profile.aliasOf
+    ? releaseProfiles(release)[profile.aliasOf]
+    : undefined;
+  const sourceName = `${release.appId}-${profile.aliasOf}`;
+  const copyFrom = source && {
+    type: "helm" as const,
+    release: source.release ?? sourceName,
+    namespace: source.namespace ?? sourceName,
+  };
+  const copyable =
+    copyFrom &&
+    (copyFrom.release !== target.release ||
+      copyFrom.namespace !== target.namespace);
+  return {
+    appId: release.appId,
+    names,
+    ...(copyable && { copyFrom }),
+  };
+}
+
+type DeployTarget = Extract<Command, { action: "deploy" }>["target"];
+
 /** 版本 + profile → 下发给 agent 的目标。名字默认 <appId>-<profile>。 */
 export function buildDeployTarget(
   release: Release,
@@ -113,16 +150,23 @@ export function buildDeployTarget(
   for (const [path, value] of Object.entries(overrides)) {
     setValuePath(values, path, value);
   }
-  return {
-    type: "helm",
+  const target = {
+    type: "helm" as const,
     release: profile.release ?? defaultName,
     namespace: profile.namespace ?? defaultName,
+  };
+  const secrets = secretSpec(release, profile, target);
+  return {
+    ...target,
     chart: { ref: release.chartRef, version: release.chartVersion },
     values,
+    ...(secrets && { secrets }),
   };
 }
 
-function toTargetRef(target: ReturnType<typeof buildDeployTarget>): Target {
+export function toTargetRef(
+  target: ReturnType<typeof buildDeployTarget>
+): Target {
   return {
     type: "helm",
     release: target.release,
@@ -180,7 +224,7 @@ async function findLastDeploy(key: {
  * profile 里可以自己指定 release / namespace，没有这个检查的话，
  * 一个应用的 token 就能把别的应用的 release 覆盖掉。
  */
-async function assertTargetNotOwnedByAnotherApp(
+export async function assertTargetNotOwnedByAnotherApp(
   appId: string,
   environmentId: string,
   target: Target

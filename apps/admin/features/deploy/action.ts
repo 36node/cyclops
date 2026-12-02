@@ -3,17 +3,21 @@
 import {
   createDeployment,
   createEnvironment,
+  deleteTargetSecrets,
   describeInstance,
   ensureDeployListener,
   getDeployment,
+  getTargetSecrets,
   issueAppToken,
   type LogsInput,
+  listSecretClusters,
   readLogs,
   revokeAppToken,
   revokeEnvironment,
   rotateEnvironmentCredential,
   runServiceAction,
   type ServiceActionInput,
+  setTargetSecrets,
   setTargetVariables,
   type TargetRef,
 } from "@repo/services/deploy";
@@ -94,6 +98,36 @@ export const saveVariablesAction = createAction(
     const variables = await setTargetVariables(ref, values, operator);
     revalidatePath(targetPath(ref));
     return variables;
+  }
+);
+
+// ─── Secret：值在浏览器里用集群公钥加密，这里只经手密文 ──────────────────────────
+
+export const getTargetSecretsAction = createAction(async (ref: TargetRef) => {
+  await requireOperator();
+  return await getTargetSecrets(ref);
+});
+
+export const listSecretClustersAction = createAction(
+  async (ref: Pick<TargetRef, "appId" | "profile">) => {
+    await requireOperator();
+    return await listSecretClusters(ref);
+  }
+);
+
+export const setTargetSecretsAction = createAction(
+  async (input: TargetRef & { items: unknown[] }) => {
+    const operator = await requireOperator();
+    const { items, ...ref } = input;
+    return await setTargetSecrets(ref, items, operator);
+  }
+);
+
+export const deleteTargetSecretsAction = createAction(
+  async (input: TargetRef & { names: string[] | "all" }) => {
+    const operator = await requireOperator();
+    const { names, ...ref } = input;
+    return await deleteTargetSecrets(ref, names, operator);
   }
 );
 

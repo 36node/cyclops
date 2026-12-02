@@ -28,6 +28,8 @@ describe("addProfileAlias", () => {
     const profiles = { preview: { values: { replicas: 1 }, env: {} } };
     addProfileAlias(profiles, "pr-123=preview");
     expect(Object.keys(profiles)).toEqual(["preview", "pr-123"]);
+    // 记下来源：部署 pr-123 时它的 Secret 从 preview 的复制
+    expect(profiles).toMatchObject({ "pr-123": { aliasOf: "preview" } });
   });
 
   it("keeps an existing profile instead of overwriting it", () => {

@@ -20,6 +20,8 @@ function setup(type: Executor["type"] = "helm") {
       log("deployed");
       return Promise.resolve();
     }),
+    setSecrets: vi.fn(() => Promise.resolve()),
+    deleteSecrets: vi.fn(() => Promise.resolve()),
     uninstall: vi.fn(() => Promise.resolve()),
     list: vi.fn(() => Promise.resolve([])),
     logs: vi.fn((_target, _options, onLine) => {

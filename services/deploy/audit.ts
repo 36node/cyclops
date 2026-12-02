@@ -3,10 +3,12 @@ import { ConfigAuditOperation, db } from "@repo/db";
 export type AuditResource =
   | "environment"
   | "environment-credential"
+  | "environment-key"
   | "app-token"
   | "deployment"
   | "deployment-service"
-  | "deployment-variables";
+  | "deployment-variables"
+  | "deployment-secrets";
 
 const OPERATIONS = {
   create: ConfigAuditOperation.CREATE,

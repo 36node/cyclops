@@ -20,6 +20,7 @@ import { useState, useTransition } from "react";
 import { createDeploymentAction } from "@/features/deploy/action";
 import { describeState } from "../../../../state";
 import { HistoryTable } from "./history-table";
+import { SecretsPanel } from "./secrets-panel";
 import { ServicesPanel } from "./services-panel";
 import { VariablesForm } from "./variables-form";
 
@@ -136,6 +137,7 @@ export function TargetDetail({
         <TabsList>
           <TabsTrigger value="services">服务</TabsTrigger>
           <TabsTrigger value="variables">变量</TabsTrigger>
+          <TabsTrigger value="secrets">Secret</TabsTrigger>
           <TabsTrigger value="history">操作记录</TabsTrigger>
         </TabsList>
         <TabsContent value="services">
@@ -143,6 +145,9 @@ export function TargetDetail({
         </TabsContent>
         <TabsContent value="variables">
           <VariablesForm target={ref} variables={variables} />
+        </TabsContent>
+        <TabsContent value="secrets">
+          <SecretsPanel target={ref} />
         </TabsContent>
         <TabsContent value="history">
           <HistoryTable history={history} />

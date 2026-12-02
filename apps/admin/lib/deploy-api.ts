@@ -18,6 +18,7 @@ import {
   ReleaseInvalidError,
   ReleaseNotFoundError,
   resolveDeployScope,
+  SecretInvalidError,
   TargetNotDeployedError,
   TargetOwnedError,
   VariableInvalidError,
@@ -31,6 +32,7 @@ type CodedError = Error & { code: string };
 const STATUS_BY_ERROR: [new () => CodedError, number][] = [
   [ReleaseInvalidError, 400],
   [AppTokenInvalidError, 400],
+  [SecretInvalidError, 400],
   [EnvironmentTypeMismatchError, 400],
   [ProfileNotFoundError, 400],
   [DeployForbiddenError, 403],

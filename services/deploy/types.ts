@@ -12,6 +12,8 @@ export type EnvironmentSummary = {
   revoked: boolean;
   credentialIssuedAt: string | null;
   lastSeenAt: string | null;
+  /** agent 上报的公钥的指纹；agent 还没上报过时为 null，这时不能录入 Secret */
+  publicKeyFingerprint: string | null;
 };
 
 export type ReleaseSummary = {
@@ -75,6 +77,28 @@ export type TargetVariable = {
   overridable: boolean;
   /** 当前的覆盖值；没有覆盖时为 null */
   value: VariableValue | null;
+};
+
+export type TargetSecretEntry = {
+  name: string;
+  /** 最新版本的 cyclops.yaml 里声明了这个变量 */
+  declared: boolean;
+  /** 集群里是否有值。集群离线、问不到时为 null */
+  set: boolean | null;
+  updatedAt: string | null;
+  updatedBy: string | null;
+};
+
+/** 一个目标的 Secret 情况，以及给它加密需要的信息。不含任何值 */
+export type TargetSecrets = {
+  environmentId: string;
+  online: boolean;
+  /** 加密用的集群公钥（SPKI，base64）和指纹；agent 没上报过时为 null */
+  publicKey: string | null;
+  publicKeyFingerprint: string | null;
+  /** 值会写进这个 namespace 里的 K8s Secret `<release>-cyclops-secrets` */
+  target: Target;
+  entries: TargetSecretEntry[];
 };
 
 export type TargetRef = {

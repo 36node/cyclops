@@ -1,6 +1,7 @@
 import z from "zod";
 
 import { agentTypeSchema, nameSchema } from "./schema";
+import { secretNameSchema } from "./secret";
 
 /**
  * 应用仓库 `.cyclops/` 目录的格式（ADR-0002 第 2 条），以及发布版本时
@@ -40,6 +41,11 @@ export const manifestSchema = z.object({
   services: z.array(serviceSchema).default([]),
   /** 可在界面覆盖的参数，key 是 values 路径 */
   variables: z.record(z.string(), variableSchema).default({}),
+  /**
+   * 应用需要的 Secret 的变量名。值不在仓库里：在 cyclops 界面里按集群录入，只存在目标集群。
+   * 部署时缺少任何一个都会被拒绝
+   */
+  secrets: z.array(secretNameSchema).max(200).default([]),
 });
 export type Manifest = z.infer<typeof manifestSchema>;
 
@@ -51,6 +57,11 @@ export const profileSchema = z.object({
   namespace: nameSchema.optional(),
   /** helm：覆盖基础 values */
   values: z.record(z.string(), z.unknown()).default({}),
+  /**
+   * 这个 profile 是发布时用 --alias 从哪个 profile 复制来的（每个 PR 一个预览实例）。
+   * 部署时它的 Secret 从来源 profile 在同一个集群里的 Secret 复制，卸载时一起删掉
+   */
+  aliasOf: nameSchema.optional(),
 });
 export type Profile = z.infer<typeof profileSchema>;
 

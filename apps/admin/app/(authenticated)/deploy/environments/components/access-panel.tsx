@@ -115,13 +115,14 @@ export function AccessPanel({ environments, appTokens }: AccessPanelProps) {
               <TableHead>agent 版本</TableHead>
               <TableHead>最后心跳</TableHead>
               <TableHead>凭证签发时间</TableHead>
+              <TableHead>公钥指纹</TableHead>
               <TableHead className="text-right">操作</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
             {environments.length === 0 && (
               <TableRow>
-                <TableCell className="text-muted-foreground" colSpan={6}>
+                <TableCell className="text-muted-foreground" colSpan={7}>
                   还没有集群。先登记集群拿到凭证，再到目标集群里安装 agent。
                 </TableCell>
               </TableRow>
@@ -134,6 +135,18 @@ export function AccessPanel({ environments, appTokens }: AccessPanelProps) {
                 <TableCell>{formatTime(environment.lastSeenAt)}</TableCell>
                 <TableCell>
                   {formatTime(environment.credentialIssuedAt)}
+                </TableCell>
+                <TableCell
+                  className="font-mono text-xs"
+                  title={
+                    environment.publicKeyFingerprint
+                      ? `${environment.publicKeyFingerprint}（和 agent 日志里的「公钥指纹」核对）`
+                      : "agent 还没有上报公钥，不能给这个集群录入 Secret"
+                  }
+                >
+                  {environment.publicKeyFingerprint
+                    ? `${environment.publicKeyFingerprint.slice(0, 16)}…`
+                    : "—"}
                 </TableCell>
                 <TableCell className="space-x-2 text-right">
                   <Button

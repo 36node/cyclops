@@ -15,6 +15,8 @@ const configSchema = z.object({
     .default("kube-system,kube-public,kube-node-lease"),
   /** agent 自己所在的 namespace（chart 通过 downward API 注入），同样不允许部署 */
   POD_NAMESPACE: z.string().optional(),
+  /** 不在集群内运行时，密钥对存在哪个 namespace（集群内用 POD_NAMESPACE） */
+  CYCLOPS_AGENT_NAMESPACE: z.string().default("cyclops-agent"),
   /** 保存已处理指令的结果，用于去重 */
   CYCLOPS_AGENT_WORKDIR: z.string().default("/var/lib/cyclops-agent"),
   /** 拉取 chart 的 registry 是否是明文 HTTP（仅本地开发） */

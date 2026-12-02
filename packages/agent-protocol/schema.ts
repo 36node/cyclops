@@ -1,5 +1,7 @@
 import z from "zod";
 
+import { sealedSecretSchema, secretNameSchema } from "./secret";
+
 /** 协议版本。不兼容的改动要加一，agent 拒绝版本不同的指令。 */
 export const PROTOCOL_VERSION = 1;
 
@@ -27,6 +29,11 @@ export const presenceSchema = z.object({
   status: z.enum(["online", "offline"]),
   type: agentTypeSchema,
   agentVersion: z.string(),
+  /**
+   * 集群用来接收 Secret 的公钥（SPKI，base64）。presence 这个 topic 只有这个集群的 agent 能发布，
+   * cyclops 以它为准。离线消息里可以没有，cyclops 不会因此清掉已经存下的公钥
+   */
+  publicKey: z.string().min(1).max(4096).optional(),
   at: z.iso.datetime(),
 });
 export type Presence = z.infer<typeof presenceSchema>;
@@ -49,6 +56,18 @@ const helmDeploySchema = helmTargetSchema.extend({
     version: z.string().min(1),
   }),
   values: z.record(z.string(), z.unknown()).default({}),
+  /**
+   * 这个版本需要的 Secret（ADR-0003）。指令里只有变量名，没有值：值已经在集群里。
+   * agent 发现缺少就拒绝部署；齐了就往 values 里注入 cyclops.secretName 和 cyclops.secretChecksum
+   */
+  secrets: z
+    .object({
+      appId: nameSchema,
+      names: z.array(secretNameSchema).max(200),
+      /** 这个 profile 是从另一个 profile 复制出来的（PR 预览）：缺的变量从来源目标的 Secret 里复制 */
+      copyFrom: helmTargetSchema.optional(),
+    })
+    .optional(),
 });
 
 const commandBase = {
@@ -134,6 +153,31 @@ export const suspendCommandSchema = z.object({
   suspended: z.boolean(),
 });
 
+/**
+ * 设置 Secret。items 里是用这个集群的公钥加密的值，agent 解密后写进
+ * 目标 namespace 里的 K8s Secret `<release>-cyclops-secrets`。目标不需要已经部署。
+ */
+export const secretSetCommandSchema = z.object({
+  ...commandBase,
+  action: z.literal("secret.set"),
+  target: targetSchema,
+  appId: nameSchema,
+  items: z
+    .array(z.object({ name: secretNameSchema, sealed: sealedSecretSchema }))
+    .min(1)
+    .max(100),
+});
+
+/** 删除 Secret 里的变量；all 为 true 时删掉整个 Secret */
+export const secretDeleteCommandSchema = z.object({
+  ...commandBase,
+  action: z.literal("secret.delete"),
+  target: targetSchema,
+  appId: nameSchema,
+  names: z.array(secretNameSchema).max(200).default([]),
+  all: z.boolean().default(false),
+});
+
 export const commandSchema = z.discriminatedUnion("action", [
   deployCommandSchema,
   uninstallCommandSchema,
@@ -143,6 +187,8 @@ export const commandSchema = z.discriminatedUnion("action", [
   restartCommandSchema,
   scaleCommandSchema,
   suspendCommandSchema,
+  secretSetCommandSchema,
+  secretDeleteCommandSchema,
 ]);
 export const ACTIONS = [
   "deploy",
@@ -153,6 +199,8 @@ export const ACTIONS = [
   "restart",
   "scale",
   "suspend",
+  "secret.set",
+  "secret.delete",
 ] as const;
 export type Action = (typeof ACTIONS)[number];
 /** 会改变目标的指令：agent 对它们去重，执行后立刻上报状态 */
@@ -162,6 +210,8 @@ export const MUTATING_ACTIONS: readonly Action[] = [
   "restart",
   "scale",
   "suspend",
+  "secret.set",
+  "secret.delete",
 ];
 export type LogsCommand = z.infer<typeof logsCommandSchema>;
 export type Command = z.infer<typeof commandSchema>;
@@ -209,6 +259,11 @@ export const snapshotSchema = z.object({
   /** helm revision */
   revision: z.number().int().optional(),
   workloads: z.array(workloadSchema),
+  /**
+   * 目标的 Secret 里现有的变量名（不含值）。目标没部署时也会有：Secret 可以先于部署设置，
+   * 卸载后默认保留。有人在集群里直接改了也能从这里看出来
+   */
+  secretNames: z.array(z.string()).optional(),
 });
 export type Snapshot = z.infer<typeof snapshotSchema>;
 
