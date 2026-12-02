@@ -2,7 +2,7 @@
 
 Runner 消费 BullMQ 任务，执行耗时操作。目前只有一种任务：镜像推送（`CONTAINER_IMAGE_PUSH`），用 Docker 把上传的镜像推到 Harbor。
 
-应用部署不经过 runner：由各环境里的 agent 执行，见 [ADR-0002](../../docs/adr/0002-declarative-deploy-with-agents.md)。
+应用部署不经过 runner：由各集群里的 agent 执行，见 [ADR-0002](../../docs/adr/0002-declarative-deploy-with-agents.md)。
 
 ## 配置
 

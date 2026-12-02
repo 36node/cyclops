@@ -537,9 +537,9 @@ jobs:
           password: ${{ secrets.HARBOR_PASSWORD }}
 
       # 用 cyclops 自己部署自己（ADR-0002）：把仓库根目录的 .cyclops/ 发布成一个版本，
-      # 再让目标环境里的 agent 部署。每个 PR / 分支一个 profile（由 preview 复制而来），
+      # 再让目标集群里的 agent 部署。每个 PR / 分支一个 profile（由 preview 复制而来），
       # release 和 namespace 是 cyclops-<deploy_name>。
-      # 需要：仓库变量 CYCLOPS_DEPLOY_ENV（目标环境 id），secret CYCLOPS_DEPLOY_TOKEN（应用 cyclops 的部署 token）。
+      # 需要：仓库变量 CYCLOPS_DEPLOY_ENV（目标集群 id），secret CYCLOPS_DEPLOY_TOKEN（应用 cyclops 的部署 token）。
       - name: Deploy stage
         id: deploy
         env:

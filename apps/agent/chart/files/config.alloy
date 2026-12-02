@@ -1,6 +1,6 @@
 // Cyclops agent 附带的采集配置（K8s）：每个节点一个 Alloy，采集本节点的机器指标、
-// 容器指标和 Pod 日志，写给同环境的 agent；agent 带上凭证转给 cyclops 的网关。
-// 环境标签（cluster）由网关按 agent 身份写入，这里不用填。
+// 容器指标和 Pod 日志，写给同集群的 agent；agent 带上凭证转给 cyclops 的网关。
+// 集群标签（cluster）由网关按 agent 身份写入，这里不用填。
 
 // ── 机器指标（等同 node-exporter）──────────────────────────────────────────
 prometheus.exporter.unix "node" {

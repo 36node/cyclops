@@ -24,7 +24,7 @@ export function GET(request: Request) {
   }));
 }
 
-/** 登记环境并签发 agent 凭证（只有全局 token 可以） */
+/** 登记集群并签发 agent 凭证（只有全局 token 可以） */
 export function POST(request: Request) {
   return deployApi(
     request,

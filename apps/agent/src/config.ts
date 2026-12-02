@@ -2,12 +2,12 @@ import { nameSchema } from "@repo/agent-protocol";
 import z from "zod";
 
 const configSchema = z.object({
-  /** 本 agent 所属环境的 id，在 cyclops 里登记 */
+  /** 本 agent 所属集群的 id，在 cyclops 里登记 */
   CYCLOPS_ENV_ID: nameSchema,
   MQTT_BROKER_URL: z.string().min(1),
-  /** 默认是 agent:<环境 id>，和 cyclops 签发凭证时的用户名一致 */
+  /** 默认是 agent:<集群 id>，和 cyclops 签发凭证时的用户名一致 */
   MQTT_USERNAME: z.string().min(1).optional(),
-  /** 在 cyclops 里登记环境时签发的凭证 */
+  /** 在 cyclops 里登记集群时签发的凭证 */
   MQTT_PASSWORD: z.string().min(1),
   /** 不允许部署到的 namespace（逗号分隔），防止应用装进系统 namespace */
   CYCLOPS_PROTECTED_NAMESPACES: z
@@ -27,7 +27,7 @@ const configSchema = z.object({
     (value) => (value === "" ? undefined : value),
     z.url().optional()
   ),
-  /** 本地转发监听的地址和端口：同环境的 Alloy 把指标和日志写到这里 */
+  /** 本地转发监听的地址和端口：同集群的 Alloy 把指标和日志写到这里 */
   CYCLOPS_FORWARD_HOST: z.string().default("0.0.0.0"),
   CYCLOPS_FORWARD_PORT: z.coerce.number().int().positive().default(9095),
   /** 不在集群内运行 helm 模式时必须显式指定 kube context，不使用当前 context */

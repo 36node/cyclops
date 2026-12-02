@@ -41,7 +41,7 @@ function parseBasic(header: string | undefined) {
   }
   const decoded = Buffer.from(encoded, "base64").toString("utf8");
   const separator = decoded.lastIndexOf(":");
-  // 用户名是 agent:<环境 id>，自己带冒号；密码里没有冒号
+  // 用户名是 agent:<集群 id>，自己带冒号；密码里没有冒号
   if (separator <= 0) {
     return null;
   }
@@ -52,7 +52,7 @@ function parseBasic(header: string | undefined) {
 }
 
 /**
- * 校验 agent 凭证，返回环境 id；凭证不对返回 null。
+ * 校验 agent 凭证，返回集群 id；凭证不对返回 null。
  * 身份只来自校验通过的用户名，不看请求里的其他内容。校验结果短时间缓存，吊销最多晚 1 分钟生效。
  */
 export function createAuthenticator(options: AuthOptions): Authenticate {
@@ -86,7 +86,7 @@ export function createAuthenticator(options: AuthOptions): Authenticate {
     if (!parsed.success) {
       throw new AuthUnavailableError("凭证校验接口返回的内容无法识别");
     }
-    // cyclops 自己的服务账号（superuser）不是环境，不能用来写数据
+    // cyclops 自己的服务账号（superuser）不是集群，不能用来写数据
     return parsed.data.result === "allow" && !parsed.data.is_superuser;
   }
 

@@ -37,14 +37,14 @@ redis:
 emqx:
   enabled: true
   image: emqx/emqx:5.8
-  # cyclops-web 连 broker 用的服务账号；agent 用各自环境的凭证（agent:<环境 id>）
+  # cyclops-web 连 broker 用的服务账号；agent 用各自集群的凭证（agent:<集群 id>）
   username: cyclops
   externalUrl: ""
   service:
     type: ClusterIP
 
-# 观测数据网关（ADR-0002 第 7 条）：各环境的 agent 把指标和日志发到这里，网关校验 agent 凭证、
-# 按环境强制写上 cluster 标签，再写入下面的 Prometheus / Loki。默认不部署。
+# 观测数据网关（ADR-0002 第 7 条）：各集群的 agent 把指标和日志发到这里，网关校验 agent 凭证、
+# 按集群强制写上 cluster 标签，再写入下面的 Prometheus / Loki。默认不部署。
 gateway:
   enabled: false
   image:

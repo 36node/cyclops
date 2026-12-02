@@ -130,7 +130,7 @@ export function TargetsTable({ rows, releases }: TargetsTableProps) {
         <TableHeader>
           <TableRow>
             <TableHead>应用</TableHead>
-            <TableHead>环境 / profile</TableHead>
+            <TableHead>集群 / profile</TableHead>
             <TableHead>版本</TableHead>
             <TableHead>状态</TableHead>
             <TableHead>工作负载</TableHead>

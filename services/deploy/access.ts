@@ -22,8 +22,8 @@ import {
 /**
  * 谁能连 MQTT、能收发哪些 topic，以及谁能调部署 API（ADR-0002 第 5、6 条）。
  *
- * - 每个环境一份 agent 凭证，只能收发 `cyclops/env/<自己>/…`。
- * - cyclops 自己用服务账号（MQTT_USERNAME / MQTT_PASSWORD），可以收发所有环境。
+ * - 每个集群一份 agent 凭证，只能收发 `cyclops/env/<自己>/…`。
+ * - cyclops 自己用服务账号（MQTT_USERNAME / MQTT_PASSWORD），可以收发所有集群。
  * - EMQX 把认证和授权委托给这里（HTTP 回调），所以吊销在下一次连接时就生效。
  */
 
@@ -39,7 +39,7 @@ function safeEqual(a: string, b: string): boolean {
   return left.length === right.length && timingSafeEqual(left, right);
 }
 
-// ─── 环境与 agent 凭证 ──────────────────────────────────────────────────────
+// ─── 集群与 agent 凭证 ──────────────────────────────────────────────────────
 
 export type IssuedCredential = {
   environmentId: string;
@@ -49,14 +49,14 @@ export type IssuedCredential = {
   password: string;
 };
 
-/** 登记一个环境并签发 agent 凭证。环境必须先登记，agent 才连得上。 */
+/** 登记一个集群并签发 agent 凭证。集群必须先登记，agent 才连得上。 */
 export async function createEnvironment(
   input: { id: string; type: AgentType; name?: string },
   operator?: string
 ): Promise<IssuedCredential> {
   const id = nameSchema.parse(input.id);
   if (await db.environment.findUnique({ where: { id } })) {
-    throw new EnvironmentExistsError(`环境 ${id} 已存在`);
+    throw new EnvironmentExistsError(`集群 ${id} 已存在`);
   }
   const password = newToken("cya");
   await db.environment.create({
@@ -84,7 +84,7 @@ export async function rotateEnvironmentCredential(
 ): Promise<IssuedCredential> {
   const environment = await db.environment.findUnique({ where: { id } });
   if (!environment) {
-    throw new EnvironmentNotFoundError(`环境 ${id} 不存在`);
+    throw new EnvironmentNotFoundError(`集群 ${id} 不存在`);
   }
   const password = newToken("cya");
   await db.environment.update({
@@ -104,14 +104,14 @@ export async function rotateEnvironmentCredential(
   };
 }
 
-/** 吊销：agent 不能再连接，cyclops 也不再向这个环境下发指令。 */
+/** 吊销：agent 不能再连接，cyclops 也不再向这个集群下发指令。 */
 export async function revokeEnvironment(
   id: string,
   operator?: string
 ): Promise<void> {
   const environment = await db.environment.findUnique({ where: { id } });
   if (!environment) {
-    throw new EnvironmentNotFoundError(`环境 ${id} 不存在`);
+    throw new EnvironmentNotFoundError(`集群 ${id} 不存在`);
   }
   await db.environment.update({
     where: { id },
@@ -124,7 +124,7 @@ export async function revokeEnvironment(
 
 export type MqttLoginResult = { allow: boolean; superuser: boolean };
 
-/** EMQX 认证回调：cyclops 的服务账号，或某个环境的 agent 凭证 */
+/** EMQX 认证回调：cyclops 的服务账号，或某个集群的 agent 凭证 */
 export async function verifyMqttLogin(input: {
   username?: string;
   password?: string;
@@ -155,7 +155,7 @@ export async function verifyMqttLogin(input: {
     : deny;
 }
 
-/** EMQX 授权回调：agent 只能订阅自己的指令、发布自己环境的上报 */
+/** EMQX 授权回调：agent 只能订阅自己的指令、发布自己集群的上报 */
 export function checkMqttAcl(input: {
   username?: string;
   topic?: string;

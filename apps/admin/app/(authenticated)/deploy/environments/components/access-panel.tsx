@@ -53,7 +53,7 @@ function formatTime(value: string | null) {
 function credentialSecret(credential: IssuedCredential): Secret {
   const install = `helm upgrade --install cyclops-agent <agent chart> -n cyclops-agent --create-namespace \\\n  --set envId=${credential.environmentId} --set mqtt.url=wss://<mqtt 域名>/mqtt \\\n  --set mqtt.password=<上面的凭证>`;
   return {
-    title: `环境 ${credential.environmentId} 的 agent 凭证`,
+    title: `集群 ${credential.environmentId} 的 agent 凭证`,
     value: credential.password,
     hint: `在目标集群上安装 agent：\n${install}`,
   };
@@ -101,15 +101,15 @@ export function AccessPanel({ environments, appTokens }: AccessPanelProps) {
     <div className="space-y-10">
       <section>
         <div className="mb-3 flex items-center justify-between">
-          <h2 className="font-medium">环境</h2>
+          <h2 className="font-medium">集群</h2>
           <Button onClick={() => setCreating(true)} size="sm">
-            登记环境
+            登记集群
           </Button>
         </div>
         <Table>
           <TableHeader>
             <TableRow>
-              <TableHead>环境</TableHead>
+              <TableHead>集群</TableHead>
               <TableHead>agent 状态</TableHead>
               <TableHead>agent 版本</TableHead>
               <TableHead>最后心跳</TableHead>
@@ -121,8 +121,7 @@ export function AccessPanel({ environments, appTokens }: AccessPanelProps) {
             {environments.length === 0 && (
               <TableRow>
                 <TableCell className="text-muted-foreground" colSpan={6}>
-                  还没有环境。先登记环境拿到凭证，再到目标集群或主机上安装
-                  agent。
+                  还没有集群。先登记集群拿到凭证，再到目标集群里安装 agent。
                 </TableCell>
               </TableRow>
             )}
@@ -247,14 +246,14 @@ export function AccessPanel({ environments, appTokens }: AccessPanelProps) {
       <Dialog onOpenChange={setCreating} open={creating}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>登记环境</DialogTitle>
+            <DialogTitle>登记集群</DialogTitle>
             <DialogDescription>
-              一个环境对应一个 K8s 集群。登记后会生成 agent 的凭证。
+              一个集群一个 agent。登记后会生成 agent 的凭证。
             </DialogDescription>
           </DialogHeader>
           <div className="grid gap-4">
             <div className="grid gap-2">
-              <Label htmlFor="env-id">环境 id</Label>
+              <Label htmlFor="env-id">集群 id</Label>
               <Input
                 id="env-id"
                 onChange={(event) => setEnvId(event.target.value)}

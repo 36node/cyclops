@@ -97,7 +97,7 @@ export const saveVariablesAction = createAction(
   }
 );
 
-// ─── 接入管理：环境凭证、应用 token ────────────────────────────────────────
+// ─── 接入管理：集群凭证、应用 token ────────────────────────────────────────
 
 export const createEnvironmentAction = createAction(
   async (input: { id: string }) => {

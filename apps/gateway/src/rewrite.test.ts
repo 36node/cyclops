@@ -70,14 +70,14 @@ describe("rewriteRemoteWrite", () => {
         ],
       },
       {
-        // 没有环境标签，且所有标签都排在 cluster 之前
+        // 没有集群标签，且所有标签都排在 cluster 之前
         labels: [label("__name__", "node_load1"), label("a", "b")],
         samples: [{ value: -1, timestamp: -5 }],
         exemplars: [],
         histograms: [],
       },
       {
-        // 采集端重复填了两次环境标签
+        // 采集端重复填了两次集群标签
         labels: [
           label("cluster", "x"),
           label("cluster", "y"),
@@ -96,7 +96,7 @@ describe("rewriteRemoteWrite", () => {
     rewriteRemoteWrite(encode(WriteRequest, request), "local-k8s")
   ) as typeof request;
 
-  it("每条序列只有一个环境标签，值是 agent 的环境", () => {
+  it("每条序列只有一个集群标签，值是 agent 的集群", () => {
     for (const series of output.timeseries) {
       const values = series.labels.filter((item) => item.name === "cluster");
       expect(values).toEqual([label("cluster", "local-k8s")]);
@@ -137,13 +137,13 @@ describe("rewriteRemoteWrite", () => {
 });
 
 describe("rewriteStreamLabels", () => {
-  it("覆盖采集端填的环境标签", () => {
+  it("覆盖采集端填的集群标签", () => {
     expect(
       rewriteStreamLabels('{cluster="k8s-prod", job="a"}', "dengbao-01")
     ).toBe('{cluster="dengbao-01", job="a"}');
   });
 
-  it("没有标签时只有环境标签", () => {
+  it("没有标签时只有集群标签", () => {
     expect(rewriteStreamLabels("{}", "e1")).toBe('{cluster="e1"}');
   });
 

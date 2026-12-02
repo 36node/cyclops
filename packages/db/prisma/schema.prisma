@@ -108,7 +108,7 @@ enum EnvironmentStatus {
 
 /// 部署目标：一个 K8s 集群，对应一个 agent
 model Environment {
-  id           String            @id /// 环境 id（slug），与 agent 的 CYCLOPS_ENV_ID 一致
+  id           String            @id /// 集群 id（slug），与 agent 的 CYCLOPS_ENV_ID 一致
   name         String /// 展示名称
   type         DeployType /// agent 的模式，决定能部署哪种应用
   status       EnvironmentStatus @default(OFFLINE)
@@ -153,7 +153,7 @@ enum DeploymentStatus {
   TIMEOUT   @map("timeout")
 }
 
-/// 一次部署 / 卸载操作：应用 × 版本 × 环境 × profile。id 同时是下发给 agent 的 requestId
+/// 一次部署 / 卸载操作：应用 × 版本 × 集群 × profile。id 同时是下发给 agent 的 requestId
 model Deployment {
   id            String           @id @default(cuid())
   appId         String           @map("app_id")
@@ -189,7 +189,7 @@ model DeploymentLog {
   @@id([deploymentId, seq])
 }
 
-/// agent 主动上报的目标状态（工作负载快照），每个「环境 × 目标」一行，界面直接读这里
+/// agent 主动上报的目标状态（工作负载快照），每个「集群 × 目标」一行，界面直接读这里
 model TargetState {
   environmentId String   @map("environment_id")
   key           String /// 目标标识，如 helm.<namespace>.<release>
@@ -200,7 +200,7 @@ model TargetState {
   @@id([environmentId, key])
 }
 
-/// 「应用 × 环境 × profile」上由界面设置的变量覆盖，部署时合并进 values / env
+/// 「应用 × 集群 × profile」上由界面设置的变量覆盖，部署时合并进 values / env
 model TargetConfig {
   appId         String   @map("app_id")
   environmentId String   @map("environment_id")

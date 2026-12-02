@@ -1,7 +1,7 @@
 export class EnvironmentNotFoundError extends Error {
   readonly code = "ENVIRONMENT_NOT_FOUND";
 
-  constructor(message = "环境不存在") {
+  constructor(message = "集群不存在") {
     super(message);
     this.name = "EnvironmentNotFoundError";
   }
@@ -10,7 +10,7 @@ export class EnvironmentNotFoundError extends Error {
 export class EnvironmentOfflineError extends Error {
   readonly code = "ENVIRONMENT_OFFLINE";
 
-  constructor(message = "环境的 agent 不在线") {
+  constructor(message = "集群的 agent 不在线") {
     super(message);
     this.name = "EnvironmentOfflineError";
   }
@@ -19,7 +19,7 @@ export class EnvironmentOfflineError extends Error {
 export class EnvironmentTypeMismatchError extends Error {
   readonly code = "ENVIRONMENT_TYPE_MISMATCH";
 
-  constructor(message = "环境的 agent 类型不支持这个应用") {
+  constructor(message = "集群的 agent 类型不支持这个应用") {
     super(message);
     this.name = "EnvironmentTypeMismatchError";
   }
@@ -55,7 +55,7 @@ export class ProfileNotFoundError extends Error {
 export class DeploymentInProgressError extends Error {
   readonly code = "DEPLOYMENT_IN_PROGRESS";
 
-  constructor(message = "该应用在这个环境正在部署或卸载中，请稍候") {
+  constructor(message = "该应用在这个集群正在部署或卸载中，请稍候") {
     super(message);
     this.name = "DeploymentInProgressError";
   }
@@ -100,7 +100,7 @@ export class AgentRequestError extends Error {
 export class TargetNotDeployedError extends Error {
   readonly code = "TARGET_NOT_DEPLOYED";
 
-  constructor(message = "应用还没有部署到这个环境") {
+  constructor(message = "应用还没有部署到这个集群") {
     super(message);
     this.name = "TargetNotDeployedError";
   }
@@ -118,7 +118,7 @@ export class VariableInvalidError extends Error {
 export class EnvironmentExistsError extends Error {
   readonly code = "ENVIRONMENT_EXISTS";
 
-  constructor(message = "环境已存在") {
+  constructor(message = "集群已存在") {
     super(message);
     this.name = "EnvironmentExistsError";
   }

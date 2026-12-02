@@ -87,8 +87,8 @@ E2E_STATE_DIR="${TMPDIR:-/tmp}/cyclops-e2e"
 
 json_field() { python3 -c 'import json,sys; print(json.load(sys.stdin)["credential"][sys.argv[1]])' "$1"; }
 
-# 登记环境并拿到 agent 的 MQTT 密码（已存在就重新签发），密码存到本机临时目录供后面重启 agent 用
-# ensure_environment <环境 id>
+# 登记集群并拿到 agent 的 MQTT 密码（已存在就重新签发），密码存到本机临时目录供后面重启 agent 用
+# ensure_environment <集群 id>
 ensure_environment() {
   local id="$1" response
   mkdir -p "$E2E_STATE_DIR"
@@ -97,7 +97,7 @@ ensure_environment() {
     response="$(api -X POST "$CYCLOPS_URL/api/deploy/environments/$id/credential")"
   fi
   echo "$response" | json_field password >"$E2E_STATE_DIR/$id.password" ||
-    fail "登记环境 $id 失败: $response"
+    fail "登记集群 $id 失败: $response"
 }
 
 agent_password() { cat "$E2E_STATE_DIR/$1.password"; }
@@ -113,10 +113,10 @@ build_agent_image() {
   info "ok: agent 镜像 $AGENT_IMAGE"
 }
 
-# 第二个环境：只登记、拿凭证，不装 agent。用来验证「一个环境不能冒充另一个环境」
+# 第二个集群：只登记、拿凭证，不装 agent。用来验证「一个集群不能冒充另一个集群」
 export OTHER_ENV="e2e-other"
 
-# 在本地 K8s 装 agent（环境 local-k8s），并登记第二个环境
+# 在本地 K8s 装 agent（集群 local-k8s），并登记第二个集群
 install_agents() {
   require_web
   build_agent_image

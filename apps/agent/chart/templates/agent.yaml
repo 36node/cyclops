@@ -36,7 +36,7 @@ metadata:
   name: {{ $name }}
 spec:
   replicas: 1
-  # 同一环境只能有一个 agent 在线（同一个 MQTT clientId）
+  # 同一集群只能有一个 agent 在线（同一个 MQTT clientId）
   strategy:
     type: Recreate
   selector:
@@ -94,7 +94,7 @@ spec:
           emptyDir: {}
 {{- if .Values.gateway.url }}
 ---
-# 同环境的 Alloy 把指标和日志写到这里，agent 带上凭证转给 cyclops 的网关
+# 同集群的 Alloy 把指标和日志写到这里，agent 带上凭证转给 cyclops 的网关
 apiVersion: v1
 kind: Service
 metadata:

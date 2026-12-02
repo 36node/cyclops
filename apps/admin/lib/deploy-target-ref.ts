@@ -3,7 +3,7 @@ import "server-only";
 import { nameSchema, ReleaseInvalidError } from "@repo/services/deploy";
 import z from "zod";
 
-/** 「应用 × 环境 × profile」，部署 API 里定位一个已部署目标的方式 */
+/** 「应用 × 集群 × profile」，部署 API 里定位一个已部署目标的方式 */
 export const targetRefSchema = z.object({
   appId: nameSchema,
   environmentId: nameSchema,

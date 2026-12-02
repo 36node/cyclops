@@ -46,9 +46,9 @@ export type DeploymentSummary = {
   finishedAt: string | null;
 };
 
-/** 「应用 × 环境 × profile」的最近一次操作，加上 agent 上报的当前状态 */
+/** 「应用 × 集群 × profile」的最近一次操作，加上 agent 上报的当前状态 */
 export type DeploymentTarget = DeploymentSummary & {
-  /** agent 最近上报的工作负载快照；环境离线、还没上报或上报已过期时为 null */
+  /** agent 最近上报的工作负载快照；集群离线、还没上报或上报已过期时为 null */
   live: Snapshot | null;
   liveAt: string | null;
 };
