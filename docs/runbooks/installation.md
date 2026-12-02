@@ -1,6 +1,6 @@
 # Cyclops 安装部署指南
 
-> **注意（2026-11）**：应用部署已改为「`.cyclops/` 声明 + 环境 agent」（[ADR-0002](../adr/0002-declarative-deploy-with-agents.md)、[应用部署](../architecture/deploy/overview.md)、[agent 手册](./agent.md)）。本文里关于 runner 执行 playbook、cluster 镜像、kubeconfig / vault、应用配置和 webhook 的内容描述的是已删除的旧链路，尚未改写。
+> **注意（2026-11）**：应用部署已改为「`.cyclops/` 声明 + 集群 agent」（[ADR-0002](../adr/0002-declarative-deploy-with-agents.md)、[应用部署](../architecture/deploy/overview.md)、[agent 手册](./agent.md)）。本文里关于 runner 执行 playbook、cluster 镜像、kubeconfig / vault、应用配置和 webhook 的内容描述的是已删除的旧链路，尚未改写。
 
 本文档面向准备把 Cyclops 发布到自有 Kubernetes 集群的用户。主要内容包括运行时组件、功能依赖、必要配置、部署步骤和常见排查点。
 
