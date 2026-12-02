@@ -77,7 +77,7 @@ kubectl -n cyclops-agent logs deploy/cyclops-agent | grep 公钥指纹
 - 私钥在 `cyclops-agent` namespace 的 Secret `cyclops-agent-keypair` 里，agent 重启、升级都沿用。`helm uninstall` 不会删它。
 - **轮换**：删掉这个 Secret 再重启 agent，agent 会生成新的一对并上报，指纹随之变化。已经写进集群的应用 Secret 不受影响（没有任何地方存着旧密文）。应用 Secret 的校验值会变，所以轮换后第一次部署会让用到 Secret 的 Pod 重启一次。
 - **集群重建**：应用的 Secret 只存在集群里，cyclops 没有副本。集群重建后要重新录入；需要能恢复的话，按集群自己的备份方案备份各应用 namespace 里的 `<release>-cyclops-secrets`。
-- 界面提示「集群还没有上报公钥」：agent 版本太旧，或者它没有权限在自己的 namespace 里读写 Secret（看 agent 启动日志）。
+- 界面提示「agent 还没有上报公钥」：agent 版本太旧，或者它没有权限在自己的 namespace 里读写 Secret（看 agent 启动日志）。
 
 ## 7. 排查
 
