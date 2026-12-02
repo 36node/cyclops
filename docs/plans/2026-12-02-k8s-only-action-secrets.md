@@ -11,7 +11,7 @@
                                                    │ 部署 API（应用 token，限定可部署的集群）
                                                    ▼
                           cyclops ──MQTT──▶ 目标集群的 agent ──▶ helm upgrade --install
-                          （Secret 在这里）              （把 Secret 写成 K8s Secret）
+                          （只转发 Secret 的密文）        （Secret 的值只在这里）
 ```
 
 也可以在 cyclops 界面里选版本、选集群手动部署。
@@ -46,17 +46,26 @@
 
 ### K4 Secret
 
-- **数据模型**：新表，按部署目标（应用 × 集群 × profile）存一组键值，和现有的变量覆盖（`TargetConfig`）同一个粒度。值用 AES-256-GCM 加密，密钥来自环境变量，放在 chart 的 Secret 里（和其他密钥一样首次安装时生成、卸载时保留）。**密钥丢了，所有 Secret 都要重新录入。**
-- **声明**：`.cyclops/cyclops.yaml` 里用 `secrets: [DATABASE_URL, …]` 列出需要的变量名。发布版本时记下来。
-- **界面**：应用详情页（集群 × profile）里多一栏 Secret。只能设置和删除，看不到已有的值，只显示「已设置 / 未设置」和最后修改时间、修改人。
+值只留在目标集群，cyclops 只管理、不保存（ADR-0003 第 4 条）。
+
+- **agent 的密钥对**：首次启动时生成，私钥存成 agent 所在 namespace 里的一个 K8s Secret，重启后沿用。公钥随在线状态上报（那个 topic 只有这个集群的 agent 能发布），cyclops 存下来。界面和 agent 日志都显示公钥指纹，接入集群时可以人工核对。
+- **加密**：用浏览器和 Node 都内置的算法，不引入加密库。每次录入随机生成一把 AES-256-GCM 密钥加密值，再用集群的 RSA-OAEP 公钥加密这把密钥。应用、集群、release、namespace 和变量名作为附加认证数据一起参与加密：密文被挪到别的应用或别的变量名下时，agent 解不开。
+- **声明**：`.cyclops/cyclops.yaml` 里用 `secrets: [DATABASE_URL, …]` 列出需要的变量名，发布版本时记下来。
+- **界面**：应用详情页（集群 × profile）里多一栏 Secret。可以设置和删除，看不到值，显示「已设置 / 未设置」、最后修改时间和修改人。录入时可以一次勾选多个集群，浏览器对每个集群分别加密。
+- **新指令**：`secret.set`、`secret.delete`，和部署一样按目标排队、按请求 id 去重。agent 解密后先确保 namespace 存在，再创建或更新 K8s Secret `<release>-cyclops-secrets`。名字不用 `<release>-secrets`：cyclops 自己的 chart 已经有一个叫这个名字的 Secret。
+- **cyclops 存什么**：只存变量名、修改时间、修改人。「已设置」以 agent 上报的为准：agent 在状态上报里带上目标 Secret 里现有的变量名（不含值），有人在集群里直接改了也能看出来。
 - **部署**：
-  - 声明了但没设置的 Secret，部署前就拒绝，并说明缺哪几个。
-  - cyclops 解密后随部署指令下发给 agent。agent 先确保 namespace 存在，在里面创建或更新 K8s Secret `<release>-cyclops-secrets`，再执行 helm。名字不用 `<release>-secrets`：cyclops 自己的 chart 已经有一个叫这个名字的 Secret。
-  - cyclops 往 values 里注入两个值：`cyclops.secretName`（chart 用 `envFrom` 引用）和 `cyclops.secretChecksum`（内容的摘要，chart 放进 Pod 的 annotation）。只改 Secret 再部署时，摘要变了 Pod 才会重启；不放这个 annotation 的 chart 要自己重启。样例应用里给出写法。
-  - 卸载时 agent 在 `helm uninstall` 之后删除这个 Secret（它不属于 release，helm 不会删）。
-- **PR 预览**：每个 PR 一个 profile，是发布版本时用 `alias` 从 `preview` 复制出来的。现在这个复制在 CLI 里完成，cyclops 不知道 `pr-12` 来自 `preview`。要让版本记录下每个 profile 的来源，部署时没有自己的 Secret 就用来源 profile 的。
-- **不能泄露**：部署记录、agent 日志、审计日志、API 返回里都不出现值；MQTT 指令的 topic 只有对应集群的 agent 能订阅（现有 ACL 已经保证）。
-- **完成标准**：单元测试覆盖加解密和「缺 Secret 拒绝部署」；`just e2e 2` 里样例应用通过 Secret 拿到一个值，只改 Secret 再部署后 Pod 拿到新值，卸载后 Secret 不在了，并断言部署记录和日志里搜不到这个值；`just e2e 3`（cyclops 部署自己）仍然通过。
+  - 指令里带上这个版本声明的变量名。agent 发现有没设置的就拒绝，并说明缺哪几个。
+  - agent 往 values 里注入 `cyclops.secretName`（chart 用 `envFrom` 引用）和 `cyclops.secretChecksum`（Secret 内容的摘要，chart 放进 Pod 的 annotation）。只改 Secret 再部署时，摘要变了 Pod 才会重启；不放这个 annotation 的 chart 要自己重启。样例应用里给出写法。
+- **卸载**：默认保留 Secret（它不属于 release，helm 不会删），重新部署不用再录。界面上另有「连同 Secret 一起清除」。
+- **PR 预览**：每个 PR 一个 profile，是发布版本时用 `alias` 从 `preview` 复制出来的。让版本记录下每个 profile 的来源；部署这类 profile 时，指令里带上来源目标，agent 把来源 Secret 里缺的变量复制过来。复制只发生在同一个应用、同一个集群内，值不经过 cyclops。
+- **轮换密钥**：agent 重新生成密钥对并上报即可。已经写进集群的 Secret 不受影响，因为没有任何地方存着旧密文。
+- **不能泄露**：agent 日志、指令的结果、审计日志里都不出现值。
+- **完成标准**：
+  - 单元测试：浏览器端加密的结果 agent 能解开；附加认证数据不一致时解不开；缺 Secret 时拒绝部署。
+  - `just e2e 2`：样例应用通过 Secret 拿到一个值；只改 Secret 再部署后 Pod 拿到新值；卸载后 Secret 还在，清除后不在。
+  - 断言 cyclops 的数据库、部署记录、MQTT 上抓到的消息里都搜不到这个值。
+  - `just e2e 3`（cyclops 部署自己）仍然通过。
 
 ### K5 cyclops action
 
@@ -84,13 +93,15 @@
 
 1. **action 放哪。** 放在本仓库，其他仓库用 `uses: 36node/cyclops/.github/actions/deploy@<版本>`，前提是这个仓库对组织内的其他仓库开放 Actions 访问。另一种是单独建一个 `cyclops-action` 仓库。倾向先放本仓库。
 2. **action 怎么拿到 CLI。** 用 CLI 镜像的话，调用方的 runner 要能登录 Harbor 拉镜像。倾向这样做（和现在一致）；如果希望不依赖 Harbor，就要把 CLI 发成单文件放到 GitHub Release。
-3. **Secret 的粒度。** 计划里是按「应用 × 集群 × profile」。如果希望同一个应用在多个集群共用一份，需要多一层「应用级默认值」。倾向先不做。
+3. **Secret 的粒度。** 按「应用 × 集群 × profile」，值存在各自集群里。多个集群用同一个值时，录入界面一次勾选多个集群。
 4. **action 用哪个版本的 CLI。** 倾向 action 的版本和 CLI 镜像的版本一一对应（`@v1.2.0` 就用 `cli:1.2.0`），不提供单独的输入。
 5. **CI runner 能不能把工作目录挂进容器。** action 内部是 `docker run -v "$PWD:/work"`，这一步在 ARC 的 runner 上还没实际跑过。跑不通的话要改成把 CLI 发成单文件直接执行（同第 2 条）。
 6. **等保的两台机器是一个集群还是两个。** K3s 的高可用需要 3 个 server 节点（或外部数据库）。两台机器要么组成「1 个 server + 1 个 agent」的一个集群（server 那台挂了集群就不可用），要么各自一个单节点集群（登记成两个集群，应用各部署一次）。两种都不能互为备份，这个要在装之前定。
+7. **命令行录入 Secret。** 计划里只做界面。如果要在脚本里设置，CLI 可以做同样的本地加密，倾向以后需要时再加。
+8. **控制端必须是 HTTPS。** 浏览器的加密接口在普通 HTTP 下不可用（localhost 除外）。
 
 ## 风险
 
 - K1 删掉的代码里有上一轮刚做的 docker 主机采集，属于返工，量不大。
-- K4 是这次唯一涉及敏感数据的部分，下发路径上 broker 能看到明文（ADR-0003 后果一节）。如果以后要去掉这个信任假设，要改成用 agent 的公钥加密。
+- K4 是这次唯一涉及敏感数据的部分。私钥跟着集群走，集群重建后这个集群的 Secret 要重新录入；需要能恢复的话，要另外备份 agent 的私钥。
 - K6 的查询改动面最大（概览、节点、存储、告警、日志都要过一遍），而且依赖管理集群的数据带上标签，这一步要改 cyclops 之外的配置。
