@@ -1,3 +1,0 @@
-# compose project 默认是 <id>-<profile>，即 sample-app-compose-uat
-env:
-  WEB_PORT: "18091"

@@ -12,7 +12,7 @@ import { createMemoryStore } from "./store";
 
 const NOW = new Date("2026-11-25T10:00:00.000Z");
 
-function setup(type: Executor["type"] = "compose") {
+function setup(type: Executor["type"] = "helm") {
   const executor: Executor = {
     type,
     deploy: vi.fn((_target, log) => {
@@ -42,7 +42,7 @@ function setup(type: Executor["type"] = "compose") {
   };
   const published: { topic: string; payload: string; retain?: boolean }[] = [];
   const handle = createCommandHandler({
-    envId: "local-docker",
+    envId: "local-k8s",
     executor,
     store: createMemoryStore(),
     publish: (topic, payload, options) => {
@@ -65,7 +65,12 @@ function deployCommand(overrides: Partial<Command> = {}): string {
     issuedAt: NOW.toISOString(),
     expiresAt: new Date(NOW.getTime() + 60_000).toISOString(),
     action: "deploy",
-    target: { type: "compose", project: "demo-uat", compose: "services: {}" },
+    target: {
+      type: "helm",
+      release: "demo-uat",
+      namespace: "demo-uat",
+      chart: { ref: "oci://registry.local/charts/demo", version: "1.0.0" },
+    },
     ...overrides,
   });
 }
@@ -82,13 +87,11 @@ describe("createCommandHandler", () => {
     expect(results()[0]?.snapshot?.workloads).toHaveLength(1);
     expect(
       published.find(
-        (m) => m.topic === topics.result("local-docker", "req_00000001")
+        (m) => m.topic === topics.result("local-k8s", "req_00000001")
       )?.retain
     ).toBe(true);
     expect(
-      published.some(
-        (m) => m.topic === topics.log("local-docker", "req_00000001")
-      )
+      published.some((m) => m.topic === topics.log("local-k8s", "req_00000001"))
     ).toBe(true);
   });
 
@@ -124,9 +127,18 @@ describe("createCommandHandler", () => {
     expect(results()).toMatchObject([{ status: "failed", rejected: true }]);
   });
 
-  it("rejects targets of another type", async () => {
-    const { executor, handle, results } = setup("helm");
-    await handle(deployCommand());
+  it("rejects targets of a type the protocol no longer has", async () => {
+    const { executor, handle, results } = setup();
+    await handle(
+      JSON.stringify({
+        ...JSON.parse(deployCommand()),
+        target: {
+          type: "compose",
+          project: "demo-uat",
+          compose: "services: {}",
+        },
+      })
+    );
 
     expect(executor.deploy).not.toHaveBeenCalled();
     expect(results()).toMatchObject([{ status: "failed", rejected: true }]);
@@ -139,7 +151,7 @@ describe("createCommandHandler", () => {
       JSON.stringify({
         requestId: "req_00000002",
         action: "deploy",
-        target: { type: "compose", project: "../../etc" },
+        target: { type: "helm", release: "../../etc", namespace: "demo" },
       })
     );
 
@@ -157,7 +169,7 @@ describe("createCommandHandler", () => {
     expect(results()).toMatchObject([{ status: "failed", error: "boom" }]);
   });
 
-  const ref = { type: "compose", project: "demo-uat" };
+  const ref = { type: "helm", release: "demo-uat", namespace: "demo-uat" };
 
   it("acknowledges mutating commands before running them", async () => {
     const { handle, published } = setup();
@@ -263,7 +275,7 @@ describe("createCommandHandler", () => {
   });
 
   it("refuses to touch protected namespaces", async () => {
-    const executor = setup("helm").executor;
+    const executor = setup().executor;
     const published: string[] = [];
     const handle = createCommandHandler({
       envId: "local-k8s",

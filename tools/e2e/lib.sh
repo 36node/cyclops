@@ -1,5 +1,5 @@
 #!/bin/bash
-# e2e 脚本公共函数。所有 K8s / docker 操作都固定在本机 OrbStack 上，
+# e2e 脚本公共函数。所有 K8s 和 docker（本地依赖、镜像构建）操作都固定在本机 OrbStack 上，
 # 防止误操作到其他 kube context（如线上集群）。
 
 set -euo pipefail
@@ -78,7 +78,7 @@ require_web() {
 }
 
 # ── agent ──────────────────────────────────────────────────────────────────
-# 集群和容器里访问宿主机上的 EMQX / registry 用的地址。agent 走 MQTT over WebSocket，
+# 集群里访问宿主机上的 EMQX / registry 用的地址。agent 走 MQTT over WebSocket，
 # 和真实环境经 ingress 接入的方式一致
 export AGENT_MQTT_URL="${AGENT_MQTT_URL:-ws://host.docker.internal:8083/mqtt}"
 export CYCLOPS_REGISTRY_PULL="${CYCLOPS_REGISTRY_PULL:-host.docker.internal:5001}"
@@ -88,11 +88,11 @@ E2E_STATE_DIR="${TMPDIR:-/tmp}/cyclops-e2e"
 json_field() { python3 -c 'import json,sys; print(json.load(sys.stdin)["credential"][sys.argv[1]])' "$1"; }
 
 # 登记环境并拿到 agent 的 MQTT 密码（已存在就重新签发），密码存到本机临时目录供后面重启 agent 用
-# ensure_environment <环境 id> <helm|compose>
+# ensure_environment <环境 id>
 ensure_environment() {
-  local id="$1" type="$2" response
+  local id="$1" response
   mkdir -p "$E2E_STATE_DIR"
-  response="$(api -X POST "$CYCLOPS_URL/api/deploy/environments" -d "{\"id\":\"$id\",\"type\":\"$type\"}")"
+  response="$(api -X POST "$CYCLOPS_URL/api/deploy/environments" -d "{\"id\":\"$id\"}")"
   if echo "$response" | grep -q "ENVIRONMENT_EXISTS"; then
     response="$(api -X POST "$CYCLOPS_URL/api/deploy/environments/$id/credential")"
   fi
@@ -102,19 +102,10 @@ ensure_environment() {
 
 agent_password() { cat "$E2E_STATE_DIR/$1.password"; }
 
-# 观测数据：AGENT_GATEWAY_URL 不为空时，两个 agent 开本地转发并各带一个 Alloy（just e2e 5 用）
+# 观测数据：AGENT_GATEWAY_URL 不为空时，agent 开本地转发并带上 Alloy（just e2e 5 用）
 export AGENT_GATEWAY_URL="${AGENT_GATEWAY_URL:-}"
 export PROMETHEUS_URL="${PROMETHEUS_URL:-http://127.0.0.1:9091}"
 export LOKI_URL="${LOKI_URL:-http://127.0.0.1:3101}"
-
-agent_compose() {
-  local profile=()
-  [ -n "$AGENT_GATEWAY_URL" ] && profile=(--profile observability)
-  CYCLOPS_AGENT_IMAGE="$AGENT_IMAGE" CYCLOPS_ENV_ID=local-docker \
-    MQTT_BROKER_URL="$AGENT_MQTT_URL" MQTT_PASSWORD="$(agent_password local-docker)" \
-    CYCLOPS_GATEWAY_URL="$AGENT_GATEWAY_URL" \
-    docker compose -f "$ROOT_DIR/apps/agent/compose.yaml" ${profile[@]+"${profile[@]}"} "$@"
-}
 
 build_agent_image() {
   (cd "$ROOT_DIR" && pnpm -s --filter agent build >/dev/null &&
@@ -122,12 +113,15 @@ build_agent_image() {
   info "ok: agent 镜像 $AGENT_IMAGE"
 }
 
-# 在本地 K8s（环境 local-k8s）和本地 docker（环境 local-docker）各装一个 agent，各用各的凭证
+# 第二个环境：只登记、拿凭证，不装 agent。用来验证「一个环境不能冒充另一个环境」
+export OTHER_ENV="e2e-other"
+
+# 在本地 K8s 装 agent（环境 local-k8s），并登记第二个环境
 install_agents() {
   require_web
   build_agent_image
-  ensure_environment local-k8s helm
-  ensure_environment local-docker compose
+  ensure_environment local-k8s
+  ensure_environment "$OTHER_ENV"
   h upgrade --install cyclops-agent "$ROOT_DIR/apps/agent/chart" \
     -n cyclops-agent --create-namespace \
     --set envId=local-k8s \
@@ -141,6 +135,5 @@ install_agents() {
   # 镜像 tag 不变时也要用上新构建的镜像
   k -n cyclops-agent rollout restart deploy/cyclops-agent >/dev/null
   k -n cyclops-agent rollout status deploy/cyclops-agent --timeout=120s >/dev/null
-  agent_compose up -d --force-recreate >/dev/null 2>&1
-  info "ok: 两个 agent 已安装"
+  info "ok: agent 已安装"
 }

@@ -3,7 +3,7 @@ import z from "zod";
 /** 协议版本。不兼容的改动要加一，agent 拒绝版本不同的指令。 */
 export const PROTOCOL_VERSION = 1;
 
-/** 环境 id、应用 id、profile、helm release、compose project 共用的命名规则 */
+/** 集群（环境）id、应用 id、profile、helm release 共用的命名规则 */
 export const nameSchema = z
   .string()
   .regex(
@@ -15,7 +15,8 @@ export const nameSchema = z
 export const AGENT_USER_PREFIX = "agent:";
 export const agentUsername = (envId: string) => AGENT_USER_PREFIX + envId;
 
-export const agentTypeSchema = z.enum(["helm", "compose"]);
+/** 部署方式。目前只有 helm（ADR-0003）；以后加 kustomize 时在这里多一种 */
+export const agentTypeSchema = z.enum(["helm"]);
 export type AgentType = z.infer<typeof agentTypeSchema>;
 
 // ─── presence ───────────────────────────────────────────────────────────────
@@ -38,15 +39,7 @@ const helmTargetSchema = z.object({
   namespace: nameSchema,
 });
 
-const composeTargetSchema = z.object({
-  type: z.literal("compose"),
-  project: nameSchema,
-});
-
-const targetSchema = z.discriminatedUnion("type", [
-  helmTargetSchema,
-  composeTargetSchema,
-]);
+const targetSchema = helmTargetSchema;
 export type Target = z.infer<typeof targetSchema>;
 
 const helmDeploySchema = helmTargetSchema.extend({
@@ -56,15 +49,6 @@ const helmDeploySchema = helmTargetSchema.extend({
     version: z.string().min(1),
   }),
   values: z.record(z.string(), z.unknown()).default({}),
-});
-
-const composeDeploySchema = composeTargetSchema.extend({
-  /** compose 文件内容 */
-  compose: z.string().min(1),
-  /** 写入 .env，供 compose 文件做变量替换 */
-  env: z
-    .record(z.string().regex(/^[A-Za-z_][A-Za-z0-9_]*$/), z.string())
-    .default({}),
 });
 
 const commandBase = {
@@ -83,7 +67,7 @@ const commandBase = {
 export const deployCommandSchema = z.object({
   ...commandBase,
   action: z.literal("deploy"),
-  target: z.discriminatedUnion("type", [helmDeploySchema, composeDeploySchema]),
+  target: helmDeploySchema,
 });
 
 export const uninstallCommandSchema = z.object({
@@ -98,7 +82,7 @@ export const statusCommandSchema = z.object({
   target: targetSchema,
 });
 
-/** 工作负载名（Deployment / StatefulSet / CronJob / compose service）或实例名（Pod / 容器） */
+/** 工作负载名（Deployment / StatefulSet / CronJob）或实例名（Pod） */
 const resourceNameSchema = z
   .string()
   .regex(/^[A-Za-z0-9]([A-Za-z0-9._-]{0,251}[A-Za-z0-9])?$/, "名称不合法");
@@ -132,7 +116,7 @@ export const restartCommandSchema = z.object({
   service: resourceNameSchema,
 });
 
-/** 调整副本数。0 即停止；compose 只支持 0（stop）和 1（start） */
+/** 调整副本数。0 即停止 */
 export const scaleCommandSchema = z.object({
   ...commandBase,
   action: z.literal("scale"),
@@ -183,7 +167,6 @@ export type LogsCommand = z.infer<typeof logsCommandSchema>;
 export type Command = z.infer<typeof commandSchema>;
 export type DeployCommand = z.infer<typeof deployCommandSchema>;
 export type HelmDeployTarget = z.infer<typeof helmDeploySchema>;
-export type ComposeDeployTarget = z.infer<typeof composeDeploySchema>;
 
 // ─── agent → cyclops ───────────────────────────────────────────────────────
 
@@ -195,7 +178,7 @@ export const logEventSchema = z.object({
 });
 export type LogEvent = z.infer<typeof logEventSchema>;
 
-/** 工作负载的一个实例：Pod（helm）或容器（compose） */
+/** 工作负载的一个实例（Pod） */
 export const instanceSchema = z.object({
   name: z.string(),
   /** Running / Pending / CrashLoopBackOff / exited …… 给人看的状态 */
@@ -207,7 +190,7 @@ export const instanceSchema = z.object({
 });
 export type Instance = z.infer<typeof instanceSchema>;
 
-/** 目标里一个工作负载（Deployment / StatefulSet / DaemonSet / CronJob / compose Service）的情况 */
+/** 目标里一个工作负载（Deployment / StatefulSet / DaemonSet / CronJob）的情况 */
 export const workloadSchema = z.object({
   name: z.string(),
   kind: z.string(),
@@ -221,9 +204,9 @@ export const workloadSchema = z.object({
 export type Workload = z.infer<typeof workloadSchema>;
 
 export const snapshotSchema = z.object({
-  /** 目标是否存在（helm release 已安装 / compose project 有容器） */
+  /** 目标是否存在（helm release 已安装） */
   installed: z.boolean(),
-  /** helm revision；compose 没有 */
+  /** helm revision */
   revision: z.number().int().optional(),
   workloads: z.array(workloadSchema),
 });
@@ -231,9 +214,7 @@ export type Snapshot = z.infer<typeof snapshotSchema>;
 
 /** 目标在一个环境内的唯一标识，同时用作 state topic 的最后一段（名字里没有 `.` 和 `/`） */
 export function targetKey(target: Target): string {
-  return target.type === "helm"
-    ? `helm.${target.namespace}.${target.release}`
-    : `compose.${target.project}`;
+  return `helm.${target.namespace}.${target.release}`;
 }
 
 /** agent 主动上报的目标状态。不需要 cyclops 请求，变化时和定期都会发 */

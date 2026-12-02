@@ -4,15 +4,19 @@ import { describe, expect, it, vi } from "vitest";
 import type { Executor } from "./executors/types";
 import { createReporter } from "./reporter";
 
-const target: Target = { type: "compose", project: "demo-uat" };
-const topic = topics.state("local-docker", "compose.demo-uat");
+const target: Target = {
+  type: "helm",
+  release: "demo-uat",
+  namespace: "demo-uat",
+};
+const topic = topics.state("local-k8s", "helm.demo-uat.demo-uat");
 
 function setup() {
   let time = new Date("2026-11-25T10:00:00.000Z").getTime();
   let targets: Target[] = [target];
   let ready = 0;
   const executor: Executor = {
-    type: "compose",
+    type: "helm",
     deploy: vi.fn(() => Promise.resolve()),
     uninstall: vi.fn(() => Promise.resolve()),
     list: vi.fn(() => Promise.resolve(targets)),
@@ -32,7 +36,7 @@ function setup() {
   };
   const published: { topic: string; payload: string; retain?: boolean }[] = [];
   const reporter = createReporter({
-    envId: "local-docker",
+    envId: "local-k8s",
     executor,
     publish: (publishTopic, payload, options) => {
       published.push({ topic: publishTopic, payload, retain: options?.retain });

@@ -8,7 +8,7 @@ Cyclops 是运维管理平台：为 Prometheus、Alertmanager、Harbor、Kuberne
 .
 ├── apps/                    # 可部署单元
 │   ├── admin/               # 管理后台（Next.js 16 App Router，端口 3000）
-│   ├── agent/               # 环境 agent：在目标集群 / docker 主机里执行 cyclops 下发的部署指令，转发本环境的指标和日志
+│   ├── agent/               # 环境 agent：在目标集群里执行 cyclops 下发的部署指令，转发本环境的指标和日志
 │   ├── gateway/             # 观测数据网关：校验 agent 凭证、写上环境标签，再写入 Prometheus / Loki
 │   ├── cli/                 # cyclops CLI：把应用仓库的 .cyclops/ 发布到 cyclops 并部署
 │   ├── runner/              # 异步任务执行器（BullMQ worker），目前只执行镜像推送
@@ -16,7 +16,7 @@ Cyclops 是运维管理平台：为 Prometheus、Alertmanager、Harbor、Kuberne
 │   ├── mqtt-subscriber/     # MQTT 订阅器，把消息写入 Loki
 │   ├── mqtt-producer/       # MQTT 生产者，按固定间隔发布心跳消息
 │   ├── playground/          # UI 试验场（mock 数据）
-│   └── sample-app/          # 用 .cyclops/ 声明部署的样例应用（helm）；sample-app-compose 是 compose 版本
+│   └── sample-app/          # 用 .cyclops/ 声明部署的样例应用（helm）
 ├── services/                # @repo/services：业务层，不发布、不单独部署
 ├── packages/                # 内部共享包，互不嵌套
 │   ├── config/              # @repo/config：环境变量（t3 env + Zod）
@@ -54,10 +54,10 @@ apps/*  ──>  @repo/services  ──>  @repo/{db, redis, queue, prometheus, l
 ## 运行时
 
 ```text
-管理集群                                                         目标环境（集群 / docker 主机）
+管理集群                                                         目标环境（K8s 集群）
 ┌──────────────┐   MQTT（认证 / 授权回调 admin）   ┌────────┐      ┌──────────────────────────┐
 │  apps/admin  │◀────────────────────────────────▶│  EMQX  │◀─────│ apps/agent（只出站连接）   │
-│  Next.js 16  │                                   └────────┘      │  helm / docker compose   │
+│  Next.js 16  │                                   └────────┘      │  helm                    │
 └──────┬───────┘                                                   └──────────────────────────┘
        │ @repo/services（auth、cyclops、deploy、task、container、tools）
        ▼

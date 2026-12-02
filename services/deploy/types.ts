@@ -68,7 +68,7 @@ export type CreateDeploymentInput = {
 export type VariableValue = string | number | boolean;
 
 export type TargetVariable = {
-  /** helm：values 路径；compose：环境变量名 */
+  /** values 路径 */
   name: string;
   label: string;
   default: VariableValue;

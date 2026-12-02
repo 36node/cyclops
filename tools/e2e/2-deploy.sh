@@ -1,6 +1,6 @@
 #!/bin/bash
-# 阶段 2 验收：CLI 发布 .cyclops/ → cyclops 下发 → agent 执行，K8s 和 docker 都部署成功，再卸载干净。
-# 前提：cyclops-web 在运行（just dev-web），两个 agent 已安装（just e2e 1 会装）。
+# 阶段 2 验收：CLI 发布 .cyclops/ → cyclops 下发 → agent 执行，部署成功，再卸载干净。
+# 前提：cyclops-web 在运行（just dev-web），agent 已安装（just e2e 1 会装）。
 source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 
 require_local_cluster
@@ -9,8 +9,7 @@ VERSION="0.1.0-e2e.$(date +%s)"
 
 envs="$(cyclops envs)"
 echo "$envs" | grep -q "^local-k8s.*online" || fail "环境 local-k8s 不在线：$envs"
-echo "$envs" | grep -q "^local-docker.*online" || fail "环境 local-docker 不在线：$envs"
-info "ok: 两个环境在线"
+info "ok: 环境 local-k8s 在线"
 
 api() { curl -s -H "authorization: Bearer $CYCLOPS_TOKEN" -H "content-type: application/json" "$@"; }
 REF='"appId":"sample-app","environmentId":"local-k8s","profile":"uat"'
@@ -74,14 +73,14 @@ info "ok: 日志"
 # 清掉变量覆盖，后面的检查不受影响
 api -X PUT "$CYCLOPS_URL/api/deploy/targets/variables" -d "{$REF,\"values\":{}}" >/dev/null
 
-# 类型不匹配、profile 不存在都要被 cyclops 拒绝
-if cyclops deploy --app sample-app --env local-docker --profile uat >/dev/null 2>&1; then
-  fail "helm 应用被允许部署到 compose 环境"
+# 不在线的环境、不存在的 profile 都要被 cyclops 拒绝
+if cyclops deploy --app sample-app --env "$OTHER_ENV" --profile uat >/dev/null 2>&1; then
+  fail "部署到没有 agent 在线的环境没有被拒绝"
 fi
 if cyclops deploy --app sample-app --env local-k8s --profile nope >/dev/null 2>&1; then
   fail "不存在的 profile 被接受"
 fi
-info "ok: 类型不匹配和未知 profile 被拒绝"
+info "ok: 不在线的环境和未知 profile 被拒绝"
 
 cyclops deploy --app sample-app --env local-k8s --profile uat --uninstall
 if h status sample-app-uat -n sample-app-uat >/dev/null 2>&1; then fail "卸载后 release 还在"; fi
@@ -109,14 +108,5 @@ code="$(curl -s -o /dev/null -w '%{http_code}' -H "authorization: Bearer $CYCLOP
   -X POST "$CYCLOPS_URL/api/deploy/deployments" -d '{"appId":"sample-app","environmentId":"local-k8s","profile":"never","action":"uninstall"}')"
 [ "$code" = "409" ] || fail "卸载从没部署过的 profile 应该返回 409，实际 $code"
 info "ok: 卸载从没部署过的 profile 返回 409"
-
-# ── compose 应用 → local-docker ────────────────────────────────────────────
-cyclops release --dir "$ROOT_DIR/apps/sample-app-compose" --version "$VERSION"
-cyclops deploy --app sample-app-compose --env local-docker --profile uat
-wait_for "compose 应用 HTTP 200" 60 http_ok http://127.0.0.1:18091
-cyclops deploy --app sample-app-compose --env local-docker --profile uat --uninstall
-[ -z "$(docker ps -aq --filter label=com.docker.compose.project=sample-app-compose-uat)" ] ||
-  fail "卸载后容器还在"
-info "ok: compose 应用已卸载"
 
 info "阶段 2 通过"

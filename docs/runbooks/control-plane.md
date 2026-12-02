@@ -5,7 +5,7 @@
 ## 1. 准备
 
 - 管理集群里的一个 namespace（下面用 `cyclops`）。**不要用 `cyclops-uat`**，那是 UAT 的部署目标。
-- 两个域名：界面和部署 API 一个（下面用 `cyclops.example.com`），MQTT over WebSocket 一个（`cyclops-mqtt.example.com`）。agent 从别的集群和 docker 主机连进来，MQTT 域名要能从那些环境访问到。
+- 两个域名：界面和部署 API 一个（下面用 `cyclops.example.com`），MQTT over WebSocket 一个（`cyclops-mqtt.example.com`）。agent 从别的集群连进来，MQTT 域名要能从那些集群访问到。
 - admin 和 db 镜像、chart 都由发版流程推到 Harbor（`harbor.36node.com/cyclops/charts/cyclops`）。还没发版时用仓库里的 `infra/helm/cyclops` 目录代替 chart 地址，并用 `--set web.image.tag`、`--set db.image.tag` 指定镜像。
 
 ## 2. 安装

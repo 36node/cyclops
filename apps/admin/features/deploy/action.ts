@@ -100,9 +100,12 @@ export const saveVariablesAction = createAction(
 // ─── 接入管理：环境凭证、应用 token ────────────────────────────────────────
 
 export const createEnvironmentAction = createAction(
-  async (input: { id: string; type: "helm" | "compose" }) => {
+  async (input: { id: string }) => {
     const operator = await requireOperator();
-    const credential = await createEnvironment(input, operator);
+    const credential = await createEnvironment(
+      { ...input, type: "helm" },
+      operator
+    );
     revalidatePath("/deploy/environments");
     return credential;
   }

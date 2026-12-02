@@ -1,7 +1,7 @@
 #!/bin/bash
 # 安全验收（迁移计划 M2）：每个环境的 agent 只能收发自己的 topic；没登记或被吊销的连不上；
 # 应用 token 只能操作自己的应用；系统 namespace 不能部署。
-# 前提：cyclops-web 在运行，两个 agent 已安装（just e2e 1）。
+# 前提：cyclops-web 在运行，agent 已安装、第二个环境已登记（just e2e 1）。
 source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 
 require_local_cluster
@@ -11,29 +11,30 @@ mqtt_login() {
   docker run --rm eclipse-mosquitto:2 mosquitto_pub -h host.docker.internal \
     -u "$1" -P "$2" -t cyclops/e2e/login -m x >/dev/null 2>&1
 }
-[ -f "$E2E_STATE_DIR/local-docker.password" ] || fail "没有 agent 凭证：先执行 just e2e 1"
-DOCKER_PW="$(agent_password local-docker)"
+[ -f "$E2E_STATE_DIR/$OTHER_ENV.password" ] || fail "没有 agent 凭证：先执行 just e2e 1"
+OTHER="agent:$OTHER_ENV"
+OTHER_PW="$(agent_password "$OTHER_ENV")"
 
 # ── broker ACL ─────────────────────────────────────────────────────────────
-[ "$(client probe pub cyclops/env/local-docker/presence agent:local-docker "$DOCKER_PW")" = "delivered" ] ||
+[ "$(client probe pub cyclops/env/$OTHER_ENV/presence "$OTHER" "$OTHER_PW")" = "delivered" ] ||
   fail "agent 不能发布自己环境的 presence"
-[ "$(client probe pub cyclops/env/local-k8s/cmd agent:local-docker "$DOCKER_PW")" = "blocked" ] ||
+[ "$(client probe pub cyclops/env/local-k8s/cmd "$OTHER" "$OTHER_PW")" = "blocked" ] ||
   fail "agent 能给别的环境发指令"
-[ "$(client probe pub cyclops/env/local-docker/cmd agent:local-docker "$DOCKER_PW")" = "blocked" ] ||
+[ "$(client probe pub cyclops/env/$OTHER_ENV/cmd "$OTHER" "$OTHER_PW")" = "blocked" ] ||
   fail "agent 能给自己发指令（指令只能由 cyclops 下发）"
-[ "$(client probe pub cyclops/env/local-k8s/state/helm.x.y agent:local-docker "$DOCKER_PW")" = "blocked" ] ||
+[ "$(client probe pub cyclops/env/local-k8s/state/helm.x.y "$OTHER" "$OTHER_PW")" = "blocked" ] ||
   fail "agent 能冒充别的环境上报状态"
-[ "$(client probe sub cyclops/env/local-k8s/cmd agent:local-docker "$DOCKER_PW")" = "blocked" ] ||
+[ "$(client probe sub cyclops/env/local-k8s/cmd "$OTHER" "$OTHER_PW")" = "blocked" ] ||
   fail "agent 能订阅别的环境的指令"
 info "ok: agent 只能收发自己环境的 topic"
 
 # ── 登记与吊销 ──────────────────────────────────────────────────────────────
 if mqtt_login agent:no-such-env whatever-password; then fail "没登记的环境连上了 broker"; fi
-if mqtt_login agent:local-docker wrong-password; then fail "错误的密码连上了 broker"; fi
+if mqtt_login "$OTHER" wrong-password; then fail "错误的密码连上了 broker"; fi
 info "ok: 没登记的环境、错误的密码都连不上"
 
 api -X DELETE "$CYCLOPS_URL/api/deploy/environments/e2e-temp/credential" >/dev/null
-ensure_environment e2e-temp compose
+ensure_environment e2e-temp
 TEMP_PW="$(agent_password e2e-temp)"
 mqtt_login agent:e2e-temp "$TEMP_PW" || fail "新登记的环境连不上"
 api -X DELETE "$CYCLOPS_URL/api/deploy/environments/e2e-temp/credential" | grep -q '"ok":true' ||
@@ -49,14 +50,21 @@ VERSION="0.1.0-sec.$(date +%s)"
 CYCLOPS_TOKEN="$APP_TOKEN" cyclops release --dir "$ROOT_DIR/apps/sample-app" --version "$VERSION" \
   --registry "$CYCLOPS_REGISTRY" --pull-registry "$CYCLOPS_REGISTRY_PULL" --plain-http >/dev/null 2>&1 ||
   fail "应用 token 不能发布自己的应用"
-if CYCLOPS_TOKEN="$APP_TOKEN" cyclops release --dir "$ROOT_DIR/apps/sample-app-compose" --version "$VERSION" >/dev/null 2>&1; then
+# 另一个应用：同一个 chart，换一个应用 id
+OTHER_APP="$(mktemp -d)"
+cp -R "$ROOT_DIR/apps/sample-app/chart" "$OTHER_APP/chart"
+cp -R "$ROOT_DIR/apps/sample-app/.cyclops" "$OTHER_APP/.cyclops"
+printf 'type: helm\nid: e2e-other-app\nname: Other App\nchart: chart\n' >"$OTHER_APP/.cyclops/cyclops.yaml"
+if CYCLOPS_TOKEN="$APP_TOKEN" cyclops release --dir "$OTHER_APP" --version "$VERSION" \
+  --registry "$CYCLOPS_REGISTRY" --pull-registry "$CYCLOPS_REGISTRY_PULL" --plain-http >/dev/null 2>&1; then
   fail "应用 token 发布了别的应用"
 fi
+rm -rf "$OTHER_APP"
 code="$(curl -s -o /dev/null -w '%{http_code}' -H "authorization: Bearer $APP_TOKEN" -H "content-type: application/json" \
   -X POST "$CYCLOPS_URL/api/deploy/deployments" -d '{"appId":"cyclops","environmentId":"local-k8s","profile":"uat"}')"
 [ "$code" = "403" ] || fail "应用 token 部署别的应用没有被拒绝（HTTP $code）"
 code="$(curl -s -o /dev/null -w '%{http_code}' -H "authorization: Bearer $APP_TOKEN" -H "content-type: application/json" \
-  -X POST "$CYCLOPS_URL/api/deploy/environments" -d '{"id":"hacked","type":"helm"}')"
+  -X POST "$CYCLOPS_URL/api/deploy/environments" -d '{"id":"hacked"}')"
 [ "$code" = "403" ] || fail "应用 token 登记环境没有被拒绝（HTTP $code）"
 code="$(curl -s -o /dev/null -w '%{http_code}' -H "authorization: Bearer not-a-token" "$CYCLOPS_URL/api/deploy/environments")"
 [ "$code" = "401" ] || fail "无效 token 没有被拒绝（HTTP $code）"

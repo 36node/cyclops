@@ -3,7 +3,11 @@ import { describe, expect, it } from "vitest";
 
 import { assertScope, checkMqttAcl } from "./access";
 import { buildDeployTarget } from "./deployment";
-import { DeployForbiddenError, ProfileNotFoundError } from "./errors";
+import {
+  DeployForbiddenError,
+  ProfileNotFoundError,
+  ReleaseInvalidError,
+} from "./errors";
 import { applicableOverrides, setValuePath } from "./variables";
 
 function release(overrides: Partial<Release> = {}): Release {
@@ -66,22 +70,17 @@ describe("buildDeployTarget", () => {
     expect(target).toMatchObject({ values: { replicas: 5 } });
   });
 
-  it("puts overrides into env for compose apps", () => {
-    const target = buildDeployTarget(
-      release({
-        type: DeployType.COMPOSE,
-        compose: "services: {}",
-        profiles: { uat: { values: {}, env: { PORT: "80" } } },
-      }),
-      "uat",
-      { PORT: 8080 }
-    );
-    expect(target).toEqual({
-      type: "compose",
-      project: "sample-app-uat",
-      compose: "services: {}",
-      env: { PORT: "8080" },
-    });
+  it("refuses releases left over from the compose type", () => {
+    expect(() =>
+      buildDeployTarget(
+        release({
+          type: DeployType.COMPOSE,
+          chartRef: null,
+          chartVersion: null,
+        }),
+        "uat"
+      )
+    ).toThrow(ReleaseInvalidError);
   });
 
   it("rejects profiles the release does not have", () => {

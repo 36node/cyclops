@@ -1,5 +1,5 @@
 #!/bin/bash
-# 阶段 1 验收：两种 agent 上线，直接通过 MQTT 下发指令能部署 / 卸载，agent 掉线后显示离线。
+# 阶段 1 验收：agent 上线，直接通过 MQTT 下发指令能部署 / 卸载，agent 掉线后显示离线。
 source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 
 require_local_cluster
@@ -12,50 +12,7 @@ client() { (cd "$ROOT_DIR/apps/agent" && pnpm -s exec tsx scripts/e2e-client.ts 
 install_agents
 
 client presence local-k8s online 90
-info "ok: helm agent 在线"
-client presence local-docker online 90
-info "ok: compose agent 在线"
-
-# ── compose ────────────────────────────────────────────────────────────────
-cat >"$TMP/compose-target.json" <<JSON
-{
-  "type": "compose",
-  "project": "e2e-hello",
-  "compose": "services:\n  web:\n    image: nginx:alpine\n    ports:\n      - \"127.0.0.1:\${HELLO_PORT}:80\"\n",
-  "env": { "HELLO_PORT": "18090" }
-}
-JSON
-client send local-docker deploy "$TMP/compose-target.json" >"$TMP/out.json"
-grep -q '"installed":true' "$TMP/out.json" || fail "compose 部署结果里没有运行中的服务"
-wait_for "compose 应用 HTTP 200" 30 http_ok http://127.0.0.1:18090
-
-echo '{"type":"compose","project":"e2e-hello"}' >"$TMP/compose-ref.json"
-
-# 服务级操作：日志、describe、重启、停止 / 启动
-echo '{"target":{"type":"compose","project":"e2e-hello"},"service":"web","tail":20}' >"$TMP/c-logs.json"
-client send local-docker logs "$TMP/c-logs.json" 2>"$TMP/logs.txt" >/dev/null
-grep -q "nginx" "$TMP/logs.txt" || fail "compose 日志里没有 nginx 的输出: $(cat "$TMP/logs.txt")"
-echo '{"target":{"type":"compose","project":"e2e-hello"},"instance":"e2e-hello-web-1"}' >"$TMP/c-desc.json"
-client send local-docker describe "$TMP/c-desc.json" | grep -q "Image:     nginx:alpine" || fail "compose describe 输出不对"
-echo '{"target":{"type":"compose","project":"e2e-hello"},"service":"web"}' >"$TMP/c-svc.json"
-client send local-docker restart "$TMP/c-svc.json" >/dev/null
-echo '{"target":{"type":"compose","project":"e2e-hello"},"service":"web","replicas":0}' >"$TMP/c-stop.json"
-client send local-docker scale "$TMP/c-stop.json" | grep -q '"ready":0,"desired":1' || fail "compose 停止后状态不是 0/1"
-echo '{"target":{"type":"compose","project":"e2e-hello"},"service":"web","replicas":1}' >"$TMP/c-start.json"
-client send local-docker scale "$TMP/c-start.json" >/dev/null
-wait_for "compose 服务启动后 HTTP 200" 30 http_ok http://127.0.0.1:18090
-info "ok: compose 日志、describe、重启、停止 / 启动"
-
-# 不属于这个应用的容器不能操作（agent 自己的容器）
-echo '{"target":{"type":"compose","project":"e2e-hello"},"instance":"cyclops-agent-agent-1"}' >"$TMP/c-bad.json"
-if client send local-docker describe "$TMP/c-bad.json" >"$TMP/out.json" 2>/dev/null; then
-  fail "compose agent 允许操作不属于目标的容器"
-fi
-info "ok: 不属于目标的实例被拒绝"
-
-client send local-docker uninstall "$TMP/compose-ref.json" >/dev/null
-[ -z "$(docker ps -q --filter label=com.docker.compose.project=e2e-hello)" ] || fail "compose 卸载后容器还在"
-info "ok: compose 卸载"
+info "ok: agent 在线"
 
 # ── helm ───────────────────────────────────────────────────────────────────
 helm package "$E2E_DIR/fixtures/hello" -d "$TMP" >/dev/null
@@ -104,23 +61,25 @@ if client send local-k8s restart "$TMP/h-bad.json" >/dev/null 2>&1; then
 fi
 info "ok: 不属于目标的服务被拒绝"
 
-# 类型不匹配的指令必须被拒绝
-if client send local-k8s deploy "$TMP/compose-target.json" >"$TMP/out.json" 2>/dev/null; then
-  fail "helm agent 接受了 compose 目标"
+# 协议里没有的类型必须被拒绝
+echo '{"type":"compose","project":"e2e-hello","compose":"services: {}\n"}' >"$TMP/unknown-target.json"
+if client send local-k8s deploy "$TMP/unknown-target.json" >"$TMP/out.json" 2>/dev/null; then
+  fail "agent 接受了不认识的目标类型"
 fi
-grep -q '"rejected":true' "$TMP/out.json" || fail "类型不匹配没有返回 rejected"
-info "ok: 类型不匹配被拒绝"
+info "ok: 不认识的目标类型被拒绝"
 
 client send local-k8s uninstall "$TMP/helm-ref.json" >/dev/null
 if h status e2e-hello -n e2e-hello >/dev/null 2>&1; then fail "helm 卸载后 release 还在"; fi
 k delete ns e2e-hello --wait=false >/dev/null 2>&1 || true
 info "ok: helm 卸载"
 
-# ── 离线检测（强杀，走遗嘱消息）─────────────────────────────────────────────
-docker kill cyclops-agent-agent-1 >/dev/null
-client presence local-docker offline 90
-info "ok: compose agent 被强杀后显示离线"
-agent_compose up -d >/dev/null 2>&1
-client presence local-docker online 60
+# ── 离线检测 ───────────────────────────────────────────────────────────────
+# 缩到 0 并强制删除 Pod：agent 来不及正常下线，靠遗嘱消息变成离线
+k -n cyclops-agent scale deploy/cyclops-agent --replicas=0 >/dev/null
+k -n cyclops-agent delete pod -l app.kubernetes.io/name=cyclops-agent --grace-period=0 --force >/dev/null 2>&1 || true
+client presence local-k8s offline 90
+info "ok: agent 停掉后显示离线"
+k -n cyclops-agent scale deploy/cyclops-agent --replicas=1 >/dev/null
+client presence local-k8s online 90
 
 info "阶段 1 通过"

@@ -7,11 +7,11 @@ import type { DeployTypeValue, EnvironmentSummary } from "./types";
 /** agent 每 30 秒发一次心跳；超过这个时间没有心跳就不再认为在线 */
 const ONLINE_GRACE_MS = 100_000;
 
-export const toDeployType = (type: DeployTypeValue): DeployType =>
-  type === "helm" ? DeployType.HELM : DeployType.COMPOSE;
+// 只支持 helm（ADR-0003）。枚举里的 COMPOSE 只为兼容旧数据保留，不再写入
+export const toDeployType = (_type: DeployTypeValue): DeployType =>
+  DeployType.HELM;
 
-export const fromDeployType = (type: DeployType): DeployTypeValue =>
-  type === DeployType.HELM ? "helm" : "compose";
+export const fromDeployType = (_type: DeployType): DeployTypeValue => "helm";
 
 export function isEnvironmentOnline(environment: Environment): boolean {
   return (

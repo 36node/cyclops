@@ -1,10 +1,9 @@
-import { agentTypeSchema, nameSchema } from "@repo/agent-protocol";
+import { nameSchema } from "@repo/agent-protocol";
 import z from "zod";
 
 const configSchema = z.object({
   /** 本 agent 所属环境的 id，在 cyclops 里登记 */
   CYCLOPS_ENV_ID: nameSchema,
-  CYCLOPS_AGENT_MODE: agentTypeSchema,
   MQTT_BROKER_URL: z.string().min(1),
   /** 默认是 agent:<环境 id>，和 cyclops 签发凭证时的用户名一致 */
   MQTT_USERNAME: z.string().min(1).optional(),
@@ -16,7 +15,7 @@ const configSchema = z.object({
     .default("kube-system,kube-public,kube-node-lease"),
   /** agent 自己所在的 namespace（chart 通过 downward API 注入），同样不允许部署 */
   POD_NAMESPACE: z.string().optional(),
-  /** 保存已处理指令和 compose 项目文件。compose 模式下宿主和容器内必须是同一路径 */
+  /** 保存已处理指令的结果，用于去重 */
   CYCLOPS_AGENT_WORKDIR: z.string().default("/var/lib/cyclops-agent"),
   /** 拉取 chart 的 registry 是否是明文 HTTP（仅本地开发） */
   CYCLOPS_REGISTRY_PLAIN_HTTP: z
@@ -41,13 +40,9 @@ export type AgentConfig = z.infer<typeof configSchema>;
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): AgentConfig {
   const config = configSchema.parse(env);
 
-  if (
-    config.CYCLOPS_AGENT_MODE === "helm" &&
-    !config.KUBERNETES_SERVICE_HOST &&
-    !config.CYCLOPS_KUBE_CONTEXT
-  ) {
+  if (!(config.KUBERNETES_SERVICE_HOST || config.CYCLOPS_KUBE_CONTEXT)) {
     throw new Error(
-      "helm 模式不在集群内运行时必须设置 CYCLOPS_KUBE_CONTEXT，避免误操作当前 kube context"
+      "不在集群内运行时必须设置 CYCLOPS_KUBE_CONTEXT，避免误操作当前 kube context"
     );
   }
 

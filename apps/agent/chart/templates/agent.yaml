@@ -57,8 +57,6 @@ spec:
           env:
             - name: CYCLOPS_ENV_ID
               value: {{ required "envId is required" .Values.envId | quote }}
-            - name: CYCLOPS_AGENT_MODE
-              value: helm
             - name: MQTT_BROKER_URL
               value: {{ required "mqtt.url is required" .Values.mqtt.url | quote }}
             {{- with .Values.mqtt.username }}

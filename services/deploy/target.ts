@@ -8,7 +8,7 @@ import type { LogsInput, ServiceActionInput, TargetRef } from "./types";
 
 /**
  * 对已部署目标的即时操作：日志、describe、重启、扩缩容、CronJob 暂停。
- * 目标（release / namespace 或 project）一律从部署记录里取，不接受调用方直接传入，
+ * 目标（release / namespace）一律从部署记录里取，不接受调用方直接传入，
  * 这样界面和 API 只能操作 cyclops 自己部署过的东西。
  */
 

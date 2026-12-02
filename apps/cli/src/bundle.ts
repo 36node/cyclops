@@ -14,7 +14,6 @@ import { parse } from "yaml";
 export type Bundle = {
   manifest: Manifest;
   values: Record<string, unknown>;
-  compose?: string;
   profiles: Record<string, Profile>;
 };
 
@@ -36,14 +35,7 @@ export function readBundle(repoDir: string): Bundle {
     ? (readYaml(valuesPath) as Record<string, unknown>)
     : {};
 
-  const composePath = join(dir, "compose.yaml");
-  const compose = existsSync(composePath)
-    ? readFileSync(composePath, "utf8")
-    : undefined;
-  if (manifest.type === "compose" && !compose) {
-    throw new Error(`compose 应用需要 ${composePath}`);
-  }
-  if (manifest.type === "helm" && !manifest.chart) {
+  if (!manifest.chart) {
     throw new Error("helm 应用需要在 cyclops.yaml 里用 chart 指定 chart 目录");
   }
 
@@ -62,7 +54,7 @@ export function readBundle(repoDir: string): Bundle {
     throw new Error(`${envsDir} 下至少要有一个 <profile>.yaml`);
   }
 
-  return { manifest, values, compose, profiles };
+  return { manifest, values, profiles };
 }
 
 /** 把 `a.b.c=value` 写进 values，用于发布时注入镜像 tag 等 */
