@@ -4,4 +4,5 @@ export * from "./alert";
 export * from "./config-audit";
 export * from "./glance";
 export * from "./node";
+export * from "./scope";
 export * from "./storage";

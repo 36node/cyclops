@@ -18,6 +18,8 @@ title: 监控概览 PromQL 映射
 | 集群 CPU / 内存 · allocatable / requests / limits | kube-state-metrics |
 | 不使用 cadvisor | — |
 
+> **多集群**：下面的 PromQL 是不加集群条件时的写法。设置了 `CYCLOPS_LOCAL_CLUSTER_ID` 并且有不止一个集群时，每个选择器都会加上 `cluster` 条件（如 `kube_pod_status_phase{cluster="k8s-prod",phase="Running"}`；管理集群是 `cluster=~"<id>|"`），由 `packages/prometheus/scope.ts` 统一注入。警报按告警实例的 `cluster` 标签过滤；存储（`ceph_*`）不加条件。见[监控页面按集群查询](../multi-cluster.md)。
+
 ## 警报信息
 
 服务实现：`services/cyclops/glance/alert-summary.ts` → `packages/prometheus/alert-rules.ts`。

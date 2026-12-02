@@ -1,5 +1,6 @@
 import { env } from "@repo/config";
 
+import { type ClusterScope, scopeQuery } from "./scope";
 import type { PrometheusQueryResult } from "./types";
 
 type PrometheusResponse = {
@@ -65,15 +66,18 @@ async function fetchPrometheusQuery(
   return body.data;
 }
 
-export function promQuery(query: string, time?: Date) {
+/** cluster 不为空时，查询里的每个选择器都会加上集群条件（见 scope.ts） */
+export function promQuery(query: string, cluster?: ClusterScope) {
   return fetchPrometheusQuery("/api/v1/query", {
-    query,
-    ...(time ? { time: `${time.getTime() / 1000}` } : {}),
+    query: scopeQuery(query, cluster),
   });
 }
 
-export async function promScalar(query: string): Promise<number | null> {
-  const data = await promQuery(query);
+export async function promScalar(
+  query: string,
+  cluster?: ClusterScope
+): Promise<number | null> {
+  const data = await promQuery(query, cluster);
   if (data.resultType !== "vector") {
     return null;
   }
@@ -84,11 +88,13 @@ export async function promScalar(query: string): Promise<number | null> {
 }
 
 export function promQueryRange({
+  cluster,
   end,
   query,
   start,
   step,
 }: {
+  cluster?: ClusterScope;
   end: Date;
   query: string;
   start: Date;
@@ -96,7 +102,7 @@ export function promQueryRange({
 }) {
   return fetchPrometheusQuery("/api/v1/query_range", {
     end: `${end.getTime() / 1000}`,
-    query,
+    query: scopeQuery(query, cluster),
     start: `${start.getTime() / 1000}`,
     step,
   });

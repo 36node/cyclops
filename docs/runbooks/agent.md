@@ -42,7 +42,10 @@ kubectl -n cyclops-agent logs deploy/cyclops-agent | grep 公钥指纹
 
 前提：控制端启用了网关（见[控制端安装手册](./control-plane.md)）。数据怎么走见[观测数据通道](../architecture/deploy/observability.md)。
 
-**先看这一条**：cyclops 现有的监控页面还没有按集群过滤。一个集群的数据进到控制端查询的那个 Prometheus 之后，概览、节点页面会把它和原有的机器混在一起显示。在页面改完之前，建议网关先写到一个单独的 Prometheus。
+**先看这两条**：
+
+- 控制端要先设置 `CYCLOPS_LOCAL_CLUSTER_ID`（见[控制端安装手册](./control-plane.md)），监控页面才按集群查询。没设置时，这个集群的数据进到控制端查询的那个 Prometheus 之后，概览、节点页面会把它和原有的机器混在一起显示。
+- 管理集群（控制端查询的那个 Prometheus 所在的集群）不要启用 Alloy：它的机器已经被 Prometheus 直接采集了，再上报一份会被算两次。
 
 在安装命令上加：
 

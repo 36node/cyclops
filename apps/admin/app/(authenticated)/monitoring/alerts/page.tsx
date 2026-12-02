@@ -3,6 +3,7 @@ import { listAlertRules } from "@repo/services/cyclops";
 import type { Metadata } from "next";
 
 import { PageHeader } from "@/components/page-header";
+import { loadMonitoringView } from "@/lib/monitoring-view";
 import { AlertsDataTable } from "./components/data-table";
 
 export const metadata: Metadata = {
@@ -12,6 +13,7 @@ export const metadata: Metadata = {
 
 type MonitoringAlertsPageProps = {
   searchParams?: Promise<{
+    env?: string | string[];
     status?: string | string[];
   }>;
 };
@@ -36,12 +38,21 @@ export default async function MonitoringAlertsPage({
   searchParams,
 }: MonitoringAlertsPageProps) {
   const params = await searchParams;
-  const alerts = await listAlertRules();
+  const view = await loadMonitoringView(params?.env);
+  // 选了集群时，规则的状态只看这个集群的告警实例；没选时看全部
+  const alerts = await listAlertRules(
+    view.mode === "cluster" ? view.cluster : undefined
+  );
   const defaultStatus = normalizeStatus(params?.status);
 
   return (
     <>
-      <PageHeader title="警报规则" />
+      <PageHeader
+        subTitle={
+          view.mode === "cluster" ? `集群 ${view.cluster.id}` : undefined
+        }
+        title="警报规则"
+      />
       <AlertsDataTable
         data={alerts}
         defaultStatus={defaultStatus}

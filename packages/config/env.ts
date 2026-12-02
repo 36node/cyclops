@@ -46,8 +46,19 @@ export const env = createEnv({
     MQTT_CLIENT_ID: z.string().optional(),
     /** EMQX 回调 cyclops 做认证和授权时带的 token，两边配成一样 */
     MQTT_AUTH_HOOK_TOKEN: z.string().min(20).optional(),
+    /**
+     * 管理集群（cyclops 查询的这个 Prometheus 所在的集群）的集群 id。
+     * 设置后，并且一共有不止一个集群时，监控页面按集群查询；
+     * 管理集群自己的数据没有 cluster 标签，选中这个 id 时同时匹配没有标签的数据。
+     * 不设置时监控页面不加集群条件（和以前一样）。
+     */
+    CYCLOPS_LOCAL_CLUSTER_ID: z
+      .string()
+      .regex(/^[a-z0-9][a-z0-9-]{0,62}$/)
+      .optional(),
   },
   runtimeEnv: {
+    CYCLOPS_LOCAL_CLUSTER_ID: process.env.CYCLOPS_LOCAL_CLUSTER_ID,
     PROMETHEUS_ENDPOINT: process.env.PROMETHEUS_ENDPOINT,
     PROMETHEUS_TIMEOUT_MS: process.env.PROMETHEUS_TIMEOUT_MS,
     REDIS_URL: process.env.REDIS_URL,

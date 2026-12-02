@@ -1,4 +1,5 @@
 import {
+  type ClusterScope,
   listNodeCpuSeries,
   listNodeMemorySeries,
   type NodeMetricSeries,
@@ -9,10 +10,11 @@ import type { NodeMetricKind } from "./types";
 
 export function listNodeMetrics(
   kind: NodeMetricKind,
-  range: NodeMetricsRange
+  range: NodeMetricsRange,
+  cluster?: ClusterScope
 ): Promise<NodeMetricSeries[]> {
   if (kind === "cpu") {
-    return listNodeCpuSeries(range);
+    return listNodeCpuSeries(range, cluster);
   }
-  return listNodeMemorySeries(range);
+  return listNodeMemorySeries(range, cluster);
 }

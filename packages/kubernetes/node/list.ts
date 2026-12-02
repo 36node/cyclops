@@ -1,5 +1,5 @@
-import type { PrometheusVectorResult } from "@repo/prometheus";
-import { promQuery } from "@repo/prometheus";
+import type { ClusterScope, PrometheusVectorResult } from "@repo/prometheus";
+import { listExporterNodeInfo, promQuery } from "@repo/prometheus";
 
 import type { KubernetesNode, NodeStatus } from "./types";
 
@@ -49,8 +49,8 @@ function selectDiskCandidate(candidates: DiskCandidate[]) {
   )[0];
 }
 
-async function queryVector(query: string) {
-  const data = await promQuery(query);
+async function queryVector(query: string, cluster?: ClusterScope) {
+  const data = await promQuery(query, cluster);
   return data.resultType === "vector" ? data.result : [];
 }
 
@@ -141,16 +141,29 @@ function buildDiskByIp(
   );
 }
 
-export async function listNodes(): Promise<KubernetesNode[]> {
+export async function listNodes(
+  cluster?: ClusterScope
+): Promise<KubernetesNode[]> {
   const [nodeInfo, readyStatus, createdAt, bootTime, diskSize, diskAvail] =
     await Promise.all([
-      queryVector("kube_node_info"),
-      queryVector('kube_node_status_condition{condition="Ready"} == 1'),
-      queryVector("kube_node_created"),
-      queryVector("node_boot_time_seconds"),
-      queryVector(`node_filesystem_size_bytes{${DISK_QUERY_FILTER}}`),
-      queryVector(`node_filesystem_avail_bytes{${DISK_QUERY_FILTER}}`),
+      queryVector("kube_node_info", cluster),
+      queryVector(
+        'kube_node_status_condition{condition="Ready"} == 1',
+        cluster
+      ),
+      queryVector("kube_node_created", cluster),
+      queryVector("node_boot_time_seconds", cluster),
+      queryVector(`node_filesystem_size_bytes{${DISK_QUERY_FILTER}}`, cluster),
+      queryVector(`node_filesystem_avail_bytes{${DISK_QUERY_FILTER}}`, cluster),
     ]);
+  // 没有 kube-state-metrics 的集群按上报机器指标的机器列出：没有就绪状态和创建时间
+  const bases: NodeBase[] =
+    nodeInfo.length > 0
+      ? buildNodeBases(nodeInfo)
+      : (await listExporterNodeInfo(cluster)).map((node) => ({
+          internalIp: node.internalIp,
+          name: node.node,
+        }));
 
   const statusByNode = buildStatusByNode(readyStatus);
   const createdByNode = buildNumberByNode(createdAt);
@@ -158,7 +171,7 @@ export async function listNodes(): Promise<KubernetesNode[]> {
   const diskByIp = buildDiskByIp(diskSize, diskAvail);
   const nowSeconds = Date.now() / 1000;
 
-  return buildNodeBases(nodeInfo)
+  return bases
     .map((node) => {
       const createdSeconds = createdByNode.get(node.name);
       const bootSeconds = bootTimeByIp.get(node.internalIp);

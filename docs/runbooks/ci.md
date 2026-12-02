@@ -122,7 +122,7 @@
 
 需要的配置：secret `CYCLOPS_BASE_URL`（控制端地址）、`CYCLOPS_DEPLOY_TOKEN`（应用 `cyclops` 的部署 token，签发时勾选目标集群）、Harbor 账号；仓库变量 `CYCLOPS_DEPLOY_ENV`、`CYCLOPS_DEPLOY_UAT`。
 
-PR 关闭时，`pr-clean.yml` 用同一个 action 卸载 `pr-<number>`（从没部署过不算失败）。它没有构建产物，用的是 `cli:latest`，所以要等 CLI 发过版、Harbor 里有这个标签之后才能工作。
+PR 关闭时，`pr-clean.yml` 用同一个 action 卸载 `pr-<number>`（从没部署过不算失败）。它没有构建产物，用的是 main 分支 CI 推的 `cli:main`，所以这个改动合并到 main、CI 跑过一次之后才能工作。
 
 action 的脚本（`.github/actions/deploy/run.sh`）在本机用 `just e2e 6` 验收。
 

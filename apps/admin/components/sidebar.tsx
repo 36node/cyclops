@@ -21,15 +21,23 @@ import {
 } from "@repo/ui";
 import { ChevronRightIcon } from "lucide-react";
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 
 import type { RouteItem } from "@/types/route";
 import { NavUser } from "./nav-user";
 import { SidebarLogo } from "./sidebar-logo";
 
+/** 按集群显示的页面：在它们之间切换时保留当前选的集群（URL 的 env 参数） */
+const CLUSTER_AWARE_PREFIXES = ["/monitoring", "/deploy/apps"];
+
 function SidebarMenuContent({ items }: { items: RouteItem[] }) {
   const pathname = usePathname();
   const router = useRouter();
+  const cluster = useSearchParams().get("env");
+  const withCluster = (href: string) =>
+    cluster && CLUSTER_AWARE_PREFIXES.some((prefix) => href.startsWith(prefix))
+      ? `${href}?env=${encodeURIComponent(cluster)}`
+      : href;
   const { state, setOpen, isMobile } = useSidebar();
   const isCollapsed = state === "collapsed";
 
@@ -46,7 +54,7 @@ function SidebarMenuContent({ items }: { items: RouteItem[] }) {
       // 找到第一个有 href 的子菜单
       const firstChild = item.children.find((child) => child.href);
       if (firstChild?.href) {
-        router.push(firstChild.href);
+        router.push(withCluster(firstChild.href));
         // PC 端展开侧边栏，手机端不自动展开
         if (!isMobile) {
           setOpen(true);
@@ -95,7 +103,10 @@ function SidebarMenuContent({ items }: { items: RouteItem[] }) {
                       return (
                         <SidebarMenuSubItem key={subItem.title}>
                           <SidebarMenuSubButton asChild isActive={isActive}>
-                            <Link href={subItem.href} prefetch={false}>
+                            <Link
+                              href={withCluster(subItem.href)}
+                              prefetch={false}
+                            >
                               <span>{subItem.title}</span>
                             </Link>
                           </SidebarMenuSubButton>
@@ -119,7 +130,7 @@ function SidebarMenuContent({ items }: { items: RouteItem[] }) {
               isActive={!!isActive}
               tooltip={item.title}
             >
-              <Link href={item.href || "#"} prefetch={false}>
+              <Link href={withCluster(item.href || "#")} prefetch={false}>
                 {item.icon}
                 <span>{item.title}</span>
               </Link>

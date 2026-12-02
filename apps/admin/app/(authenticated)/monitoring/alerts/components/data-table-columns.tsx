@@ -5,6 +5,7 @@ import { type ColumnDef, createColumnHelper } from "@repo/next-table";
 import type { AlertRule } from "@repo/services/cyclops";
 import { DetailLink, Truncatable } from "@repo/ui";
 import { cn } from "@repo/ui/lib/utils";
+import { useSearchParams } from "next/navigation";
 
 import { STATUS_COLORS } from "./constants";
 
@@ -18,6 +19,20 @@ function formatOccurredAt(value: string | null) {
   return ymdhms(new Date(value));
 }
 
+/** 规则详情的链接。带上当前选的集群，详情里只列这个集群的告警实例 */
+function AlertRuleLink({ id, name }: { id: string; name: string }) {
+  const cluster = useSearchParams().get("env");
+  const query = cluster ? `?env=${encodeURIComponent(cluster)}` : "";
+  return (
+    <DetailLink
+      className="text-blue-500"
+      href={`/monitoring/alerts/${id}${query}`}
+    >
+      <Truncatable>{name}</Truncatable>
+    </DetailLink>
+  );
+}
+
 export const columns = [
   columnHelper.accessor("name", {
     header: "名称",
@@ -27,11 +42,7 @@ export const columns = [
         return name;
       }
 
-      return (
-        <DetailLink className="text-blue-500" href={`/monitoring/alerts/${id}`}>
-          <Truncatable>{name}</Truncatable>
-        </DetailLink>
-      );
+      return <AlertRuleLink id={id} name={name} />;
     },
     enableColumnFilter: true,
     enableHiding: true,

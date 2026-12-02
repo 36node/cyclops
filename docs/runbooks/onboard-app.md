@@ -53,7 +53,7 @@ values 的优先级：界面上的变量覆盖 > profile > 基础 values（包�
 
 `cyclops.yaml` 里声明了 `secrets` 的应用，部署前要先把值录进目标集群，缺任何一个都会被拒绝部署。值只保存在目标集群里，cyclops 看不到（见[应用部署的 Secret 一节](../architecture/deploy/overview.md#secret)）。
 
-- 界面：应用详情页（集群 × profile）的「Secret」一栏。详情页在第一次部署之后才有（失败的也算），所以第一次可以先跑一遍 workflow，看到「缺少 Secret」后再录。
+- 界面：应用详情页（集群 × profile）的「Secret」一栏。详情页在第一次部署之后才有（失败的也算），所以第一次可以先跑一遍 workflow，看到「缺少 Secret」后再录。只当模板用、自己从不部署的 profile（如下面的 `preview`）没有详情页，用命令行录。
 - 命令行：`printf '%s' "$VALUE" | cyclops secret set --app my-app --cluster k8s-prod --profile prod --name DATABASE_URL`
 
 chart 里这样用：
@@ -78,7 +78,7 @@ spec:
 
 ## 4. 加 workflow
 
-用本仓库的 action（`36node/cyclops/.github/actions/deploy`）。它在 runner 上用 docker 运行 cyclops CLI 镜像，所以 runner 要有 docker，并且先登录能拉到 CLI 镜像的 registry。
+用本仓库的 action（`36node/cyclops/.github/actions/deploy`）。它在 runner 上用 docker 运行 cyclops CLI 镜像，所以 runner 要有 docker，并且先登录能拉到 CLI 镜像的 registry。cyclops 仓库是私有的，要在它的 Settings → Actions → General → Access 里允许组织内的其他仓库使用，别的仓库才能 `uses` 这个 action。
 
 ```yaml
 jobs:
@@ -125,7 +125,7 @@ jobs:
 | `registry`、`registry-username`、`registry-password` | 推 chart 的 OCI registry |
 | `wait` | 默认 `true`。`false` 时下发后立即返回 |
 | `if-deployed` | 卸载时，从没部署过不算失败。默认 `true` |
-| `cli-image` | CLI 镜像，默认 `harbor.36node.com/cyclops/cli:latest`。应当和 cyclops 控制端的版本一致 |
+| `cli-image` | CLI 镜像，默认 `harbor.36node.com/cyclops/cli:latest`（CLI 发版时更新）。应当和 cyclops 控制端的版本一致：比控制端旧的 CLI 可能不认识 action 传的参数 |
 
 输出：`deployment-id`、`version`、`status`（`succeeded`、`failed`、`timeout`、`pending`、`not-deployed`）。
 

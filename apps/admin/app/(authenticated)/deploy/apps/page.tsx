@@ -7,6 +7,7 @@ import type { Metadata } from "next";
 
 import { AutoRefresh } from "@/components/auto-refresh";
 import { PageHeader } from "@/components/page-header";
+import { AppsMatrix } from "./components/apps-matrix";
 import { DeployDialog } from "./components/deploy-dialog";
 import { TargetsTable } from "./components/targets-table";
 
@@ -40,6 +41,13 @@ export default async function DeployAppsPage({ searchParams }: PageProps) {
         subTitle={env ? `集群 ${env}` : "全部集群"}
         title="应用部署"
       />
+      {/* 多个集群又没有选时，先给一张「应用 × 集群」的总表，下面是每个实例的明细和操作 */}
+      {!env && environments.length > 1 && (
+        <AppsMatrix
+          clusters={environments.map(({ id, online }) => ({ id, online }))}
+          rows={rows}
+        />
+      )}
       <TargetsTable releases={releases} rows={rows} />
     </>
   );

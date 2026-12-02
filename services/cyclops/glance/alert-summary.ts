@@ -1,9 +1,11 @@
-import { listAlertRules } from "@repo/prometheus";
+import { type ClusterScope, listAlertRules } from "@repo/prometheus";
 
 import type { AlertSummary } from "./types";
 
-export async function getAlertSummary(): Promise<AlertSummary> {
-  const alerts = await listAlertRules();
+export async function getAlertSummary(
+  cluster?: ClusterScope
+): Promise<AlertSummary> {
+  const alerts = await listAlertRules(cluster);
   return alerts.reduce<AlertSummary>(
     (summary, alert) => {
       if (alert.status === "ALERTING") {

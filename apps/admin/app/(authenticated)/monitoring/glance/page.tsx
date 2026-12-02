@@ -1,17 +1,20 @@
 import {
   type AlertSummary,
   type ClusterResourceSummary,
+  type ClusterScope,
   type ContainerSummary,
   getAlertOverallStatus,
   getAlertSummary,
   getClusterCpuSummary,
   getClusterMemorySummary,
+  getClusterOverview,
   getContainerOverallStatus,
   getContainerSummary,
   getNodeOverallStatus,
   getNodeSummary,
   getStorageCapacitySummary,
   getStorageClusterStatus,
+  type MonitoringView,
   type NodeStatusSummary,
   type StorageCapacitySummary,
   type StorageClusterSummary,
@@ -21,12 +24,17 @@ import type { Metadata } from "next";
 import { AutoRefresh } from "@/components/auto-refresh";
 import { env } from "@/env";
 import {
+  ClusterNote,
+  ClusterOverviewCard,
+} from "@/features/monitoring/clusters";
+import {
   ClusterCpuCard,
   ClusterMemoryCard,
   StorageCapacityCard,
   StorageClusterCard,
   SummaryCard,
 } from "@/features/monitoring/glance";
+import { loadMonitoringView, withCluster } from "@/lib/monitoring-view";
 
 export const metadata: Metadata = {
   title: "运维管理系统 - 监控 - 概览",
@@ -85,7 +93,77 @@ function errorMessage(result: PromiseSettledResult<unknown>) {
     : "数据加载失败";
 }
 
-export default async function MonitoringGlancePage() {
+type MonitoringGlancePageProps = {
+  searchParams?: Promise<{ env?: string | string[] }>;
+};
+
+export default async function MonitoringGlancePage({
+  searchParams,
+}: MonitoringGlancePageProps) {
+  const view = await loadMonitoringView((await searchParams)?.env);
+  if (view.mode === "all") {
+    return <AllClusters view={view} />;
+  }
+  return (
+    <ClusterGlance
+      cluster={view.mode === "cluster" ? view.cluster : undefined}
+      view={view}
+    />
+  );
+}
+
+/** 多个集群、没有选：每个集群一张卡片。存储（Ceph）只有管理集群有，照常显示 */
+async function AllClusters({
+  view,
+}: {
+  view: Extract<MonitoringView, { mode: "all" }>;
+}) {
+  const [overviews, storageClusterResult, storageCapacityResult] =
+    await Promise.all([
+      Promise.all(view.clusters.map(getClusterOverview)),
+      ...(await Promise.allSettled([
+        getStorageClusterStatus(),
+        getStorageCapacitySummary(),
+      ])),
+    ] as const);
+
+  return (
+    <div className="space-y-6">
+      <AutoRefresh intervalMs={env.GLANCE_REFRESH_MS} />
+      <div className="grid gap-6 md:grid-cols-2 xl:grid-cols-3">
+        {overviews.map((overview) => (
+          <ClusterOverviewCard key={overview.cluster.id} overview={overview} />
+        ))}
+      </div>
+      <div className="grid gap-6 xl:grid-cols-2">
+        <StorageClusterCard
+          error={errorMessage(storageClusterResult)}
+          status={
+            valueOr(storageClusterResult, defaultStorageClusterSummary).status
+          }
+        />
+        <StorageCapacityCard
+          error={errorMessage(storageCapacityResult)}
+          summary={valueOr(
+            storageCapacityResult,
+            defaultStorageCapacitySummary
+          )}
+        />
+      </div>
+    </div>
+  );
+}
+
+/** 一个集群的概览。cluster 为空时不加集群条件（只有一个集群） */
+async function ClusterGlance({
+  cluster,
+  view,
+}: {
+  cluster: ClusterScope | undefined;
+  view: MonitoringView;
+}) {
+  // 存储（Ceph）只有管理集群有
+  const showStorage = !cluster || cluster.local;
   const [
     alertResult,
     containerResult,
@@ -95,13 +173,13 @@ export default async function MonitoringGlancePage() {
     cpuResult,
     memoryResult,
   ] = await Promise.allSettled([
-    getAlertSummary(),
-    getContainerSummary(),
-    getNodeSummary(),
-    getStorageClusterStatus(),
-    getStorageCapacitySummary(),
-    getClusterCpuSummary(),
-    getClusterMemorySummary(),
+    getAlertSummary(cluster),
+    getContainerSummary(cluster),
+    getNodeSummary(cluster),
+    showStorage ? getStorageClusterStatus() : defaultStorageClusterSummary,
+    showStorage ? getStorageCapacitySummary() : defaultStorageCapacitySummary,
+    getClusterCpuSummary(cluster),
+    getClusterMemorySummary(cluster),
   ]);
 
   const alertSummary = valueOr(alertResult, defaultAlertSummary);
@@ -121,6 +199,11 @@ export default async function MonitoringGlancePage() {
   return (
     <div className="space-y-6">
       <AutoRefresh intervalMs={env.GLANCE_REFRESH_MS} />
+      <ClusterNote view={view}>
+        这个集群只上报机器指标和容器指标，没有 K8s
+        对象的状态。容器状态、节点的就绪状态、Requests / Limits / Allocatable
+        没有数据，存储只在管理集群。
+      </ClusterNote>
 
       <SummaryCard
         sections={[
@@ -130,21 +213,21 @@ export default async function MonitoringGlancePage() {
             metrics: [
               {
                 ariaLabel: "查看告警中的告警列表",
-                href: "/monitoring/alerts?status=ALERTING",
+                href: withCluster("/monitoring/alerts?status=ALERTING", view),
                 label: "告警中",
                 tone: alertSummary.alerting > 0 ? "error" : "default",
                 value: alertSummary.alerting,
               },
               {
                 ariaLabel: "查看判定中的告警列表",
-                href: "/monitoring/alerts?status=PENDING",
+                href: withCluster("/monitoring/alerts?status=PENDING", view),
                 label: "判定中",
                 tone: alertSummary.pending > 0 ? "warning" : "default",
                 value: alertSummary.pending,
               },
               {
                 ariaLabel: "查看正常状态的告警列表",
-                href: "/monitoring/alerts?status=NORMAL",
+                href: withCluster("/monitoring/alerts?status=NORMAL", view),
                 label: "正常",
                 value: alertSummary.normal,
               },
@@ -171,20 +254,20 @@ export default async function MonitoringGlancePage() {
             metrics: [
               {
                 ariaLabel: "查看运行中的节点列表",
-                href: "/monitoring/nodes?status=RUNNING",
+                href: withCluster("/monitoring/nodes?status=RUNNING", view),
                 label: "运行中",
                 value: nodeSummary.running,
               },
               {
                 ariaLabel: "查看未就绪的节点列表",
-                href: "/monitoring/nodes?status=NOT_READY",
+                href: withCluster("/monitoring/nodes?status=NOT_READY", view),
                 label: "未就绪",
                 tone: nodeSummary.notReady > 0 ? "error" : "default",
                 value: nodeSummary.notReady,
               },
               {
                 ariaLabel: "查看未知状态的节点列表",
-                href: "/monitoring/nodes?status=UNKNOWN",
+                href: withCluster("/monitoring/nodes?status=UNKNOWN", view),
                 label: "未知",
                 tone: nodeSummary.unknown > 0 ? "warning" : "default",
                 value: nodeSummary.unknown,
@@ -197,14 +280,18 @@ export default async function MonitoringGlancePage() {
       />
 
       <div className="grid gap-6 xl:grid-cols-2">
-        <StorageClusterCard
-          error={errorMessage(storageClusterResult)}
-          status={storageClusterSummary.status}
-        />
-        <StorageCapacityCard
-          error={errorMessage(storageCapacityResult)}
-          summary={storageCapacitySummary}
-        />
+        {showStorage && (
+          <>
+            <StorageClusterCard
+              error={errorMessage(storageClusterResult)}
+              status={storageClusterSummary.status}
+            />
+            <StorageCapacityCard
+              error={errorMessage(storageCapacityResult)}
+              summary={storageCapacitySummary}
+            />
+          </>
+        )}
         <ClusterCpuCard error={errorMessage(cpuResult)} summary={cpuSummary} />
         <ClusterMemoryCard
           error={errorMessage(memoryResult)}
