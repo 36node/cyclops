@@ -3,6 +3,7 @@ import "server-only";
 import {
   AgentRequestError,
   AgentTimeoutError,
+  AppTokenInvalidError,
   BrokerUnavailableError,
   DeployForbiddenError,
   DeploymentInProgressError,
@@ -29,6 +30,7 @@ type CodedError = Error & { code: string };
 
 const STATUS_BY_ERROR: [new () => CodedError, number][] = [
   [ReleaseInvalidError, 400],
+  [AppTokenInvalidError, 400],
   [EnvironmentTypeMismatchError, 400],
   [ProfileNotFoundError, 400],
   [DeployForbiddenError, 403],

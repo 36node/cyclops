@@ -26,7 +26,7 @@ const actionSchema = z.discriminatedUnion("action", [
 export function POST(request: Request) {
   return deployApi(request, async (scope) => {
     const input = parseOrThrow(actionSchema, await readJsonBody(request));
-    assertScope(scope, input.appId);
+    assertScope(scope, input.appId, input.environmentId);
     await runServiceAction(input, scopeOperator(scope));
     return { ok: true };
   });

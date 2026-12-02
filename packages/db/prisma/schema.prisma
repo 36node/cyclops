@@ -212,10 +212,11 @@ model TargetConfig {
   @@id([appId, environmentId, profile])
 }
 
-/// 应用的部署 API token：只能发布和部署这一个应用（给应用仓库的 CI 用）
+/// 应用的部署 API token：只能发布这一个应用，并把它部署到 clusters 里列出的集群（给应用仓库的 CI 用）
 model AppToken {
   appId     String   @id @map("app_id")
   tokenHash String   @map("token_hash") /// sha256；明文只在签发时显示一次
+  clusters  String[] @default([]) /// 允许部署到的集群 id。空表示哪个集群都不能部署（ADR-0003 之前签发的 token）
   createdBy String?  @map("created_by")
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
 }

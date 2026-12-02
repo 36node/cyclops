@@ -1,7 +1,7 @@
 import { DeployType, type Release } from "@repo/db";
 import { describe, expect, it } from "vitest";
 
-import { assertScope, checkMqttAcl } from "./access";
+import { assertScope, checkMqttAcl, type DeployScope } from "./access";
 import { buildDeployTarget } from "./deployment";
 import {
   DeployForbiddenError,
@@ -153,10 +153,37 @@ describe("assertScope", () => {
   });
 
   it("limits an app token to its own app", () => {
-    const scope = { kind: "app", appId: "sample-app" } as const;
+    const scope: DeployScope = {
+      kind: "app",
+      appId: "sample-app",
+      clusters: ["uat"],
+    };
     expect(() => assertScope(scope, "sample-app")).not.toThrow();
     expect(() => assertScope(scope, "other-app")).toThrow(DeployForbiddenError);
     // 不带 appId 的操作（登记集群、签发 token）只有 admin 能做
     expect(() => assertScope(scope)).toThrow(DeployForbiddenError);
+  });
+
+  it("limits an app token to the clusters it was issued for", () => {
+    const scope: DeployScope = {
+      kind: "app",
+      appId: "sample-app",
+      clusters: ["uat"],
+    };
+    expect(() => assertScope(scope, "sample-app", "uat")).not.toThrow();
+    expect(() => assertScope(scope, "sample-app", "prod")).toThrow(
+      DeployForbiddenError
+    );
+    // 发布版本不针对集群
+    expect(() => assertScope(scope, "sample-app")).not.toThrow();
+    // ADR-0003 之前签发的 token 没有集群列表，哪个集群都不能部署
+    const legacy: DeployScope = {
+      kind: "app",
+      appId: "sample-app",
+      clusters: [],
+    };
+    expect(() => assertScope(legacy, "sample-app", "uat")).toThrow(
+      DeployForbiddenError
+    );
   });
 });

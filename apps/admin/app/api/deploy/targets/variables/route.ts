@@ -23,7 +23,7 @@ export function GET(request: Request) {
       targetRefSchema,
       Object.fromEntries(new URL(request.url).searchParams)
     );
-    assertScope(scope, ref.appId);
+    assertScope(scope, ref.appId, ref.environmentId);
     return { variables: await listTargetVariables(ref) };
   });
 }
@@ -35,7 +35,7 @@ export function PUT(request: Request) {
       updateSchema,
       await readJsonBody(request)
     );
-    assertScope(scope, ref.appId);
+    assertScope(scope, ref.appId, ref.environmentId);
     return {
       variables: await setTargetVariables(ref, values, scopeOperator(scope)),
     };

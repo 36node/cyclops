@@ -1,6 +1,7 @@
 "use client";
 
 import type {
+  AppTokenSummary,
   EnvironmentSummary,
   IssuedCredential,
 } from "@repo/services/deploy";
@@ -36,14 +37,12 @@ import {
   rotateEnvironmentAction,
 } from "@/features/deploy/action";
 
-type AppToken = { appId: string; createdBy: string | null; createdAt: string };
-
 /** 只显示一次的密钥：凭证或 token，附带怎么用 */
 type Secret = { title: string; value: string; hint: string };
 
 type AccessPanelProps = {
   environments: EnvironmentSummary[];
-  appTokens: AppToken[];
+  appTokens: AppTokenSummary[];
 };
 
 function formatTime(value: string | null) {
@@ -77,6 +76,8 @@ export function AccessPanel({ environments, appTokens }: AccessPanelProps) {
   const [creating, setCreating] = useState(false);
   const [envId, setEnvId] = useState("");
   const [appId, setAppId] = useState("");
+  const [tokenClusters, setTokenClusters] = useState<string[]>([]);
+  const usable = environments.filter((environment) => !environment.revoked);
 
   /** 执行一个 action，失败时提示；成功后刷新列表 */
   const run = <T,>(
@@ -171,8 +172,31 @@ export function AccessPanel({ environments, appTokens }: AccessPanelProps) {
       <section>
         <h2 className="mb-1 font-medium">应用 token</h2>
         <p className="mb-3 text-muted-foreground text-sm">
-          给应用仓库的 CI 用：只能发布、部署这一个应用。
+          给应用仓库的 CI 用：只能发布这一个应用，并且只能部署到下面勾选的集群。
         </p>
+        <fieldset className="mb-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
+          <legend className="sr-only">允许部署到的集群</legend>
+          <span className="text-muted-foreground">允许部署到</span>
+          {usable.length === 0 && (
+            <span className="text-muted-foreground">（先登记集群）</span>
+          )}
+          {usable.map((environment) => (
+            <label className="flex items-center gap-1.5" key={environment.id}>
+              <input
+                checked={tokenClusters.includes(environment.id)}
+                onChange={(event) =>
+                  setTokenClusters((current) =>
+                    event.target.checked
+                      ? [...current, environment.id]
+                      : current.filter((id) => id !== environment.id)
+                  )
+                }
+                type="checkbox"
+              />
+              {environment.id}
+            </label>
+          ))}
+        </fieldset>
         <div className="mb-3 flex max-w-md items-center gap-2">
           <Input
             aria-label="应用 id"
@@ -181,10 +205,10 @@ export function AccessPanel({ environments, appTokens }: AccessPanelProps) {
             value={appId}
           />
           <Button
-            disabled={pending || !appId}
+            disabled={pending || !appId || tokenClusters.length === 0}
             onClick={() =>
               run(
-                () => issueAppTokenAction(appId),
+                () => issueAppTokenAction({ appId, clusters: tokenClusters }),
                 (token) => {
                   setSecret({
                     title: `应用 ${appId} 的部署 token`,
@@ -192,6 +216,7 @@ export function AccessPanel({ environments, appTokens }: AccessPanelProps) {
                     hint: "在应用仓库的 CI 里设置 CYCLOPS_TOKEN 为这个值。重新签发后旧 token 失效。",
                   });
                   setAppId("");
+                  setTokenClusters([]);
                 }
               )
             }
@@ -204,6 +229,7 @@ export function AccessPanel({ environments, appTokens }: AccessPanelProps) {
           <TableHeader>
             <TableRow>
               <TableHead>应用</TableHead>
+              <TableHead>允许部署到</TableHead>
               <TableHead>签发人</TableHead>
               <TableHead>签发时间</TableHead>
               <TableHead className="text-right">操作</TableHead>
@@ -212,7 +238,7 @@ export function AccessPanel({ environments, appTokens }: AccessPanelProps) {
           <TableBody>
             {appTokens.length === 0 && (
               <TableRow>
-                <TableCell className="text-muted-foreground" colSpan={4}>
+                <TableCell className="text-muted-foreground" colSpan={5}>
                   还没有签发过应用 token。
                 </TableCell>
               </TableRow>
@@ -220,6 +246,15 @@ export function AccessPanel({ environments, appTokens }: AccessPanelProps) {
             {appTokens.map((token) => (
               <TableRow key={token.appId}>
                 <TableCell className="font-medium">{token.appId}</TableCell>
+                <TableCell>
+                  {token.clusters.length > 0 ? (
+                    token.clusters.join("、")
+                  ) : (
+                    <span className="text-destructive">
+                      没有指定集群，不能部署，需要重新签发
+                    </span>
+                  )}
+                </TableCell>
                 <TableCell>{token.createdBy ?? "—"}</TableCell>
                 <TableCell>{formatTime(token.createdAt)}</TableCell>
                 <TableCell className="text-right">

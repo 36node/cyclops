@@ -19,7 +19,7 @@ export function GET(request: Request) {
       querySchema,
       Object.fromEntries(new URL(request.url).searchParams)
     );
-    assertScope(scope, query.appId);
+    assertScope(scope, query.appId, query.environmentId);
     const lines: string[] = [];
     await readLogs(query, (line) => lines.push(line));
     return { lines };
