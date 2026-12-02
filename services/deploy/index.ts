@@ -10,6 +10,7 @@ export type {
 export { isReady, nameSchema } from "@repo/agent-protocol";
 
 export {
+  type AppTokenSummary,
   assertScope,
   checkMqttAcl,
   createEnvironment,

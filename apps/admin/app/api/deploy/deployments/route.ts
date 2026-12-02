@@ -35,7 +35,7 @@ export function POST(request: Request) {
     request,
     async (scope) => {
       const input = parseOrThrow(createSchema, await readJsonBody(request));
-      assertScope(scope, input.appId);
+      assertScope(scope, input.appId, input.environmentId);
       return {
         deployment: await createDeployment({
           ...input,

@@ -43,7 +43,11 @@ if mqtt_login agent:e2e-temp "$TEMP_PW"; then fail "吊销后还能连上"; fi
 info "ok: 吊销后连不上"
 
 # ── 应用 token ─────────────────────────────────────────────────────────────
-APP_TOKEN="$(api -X POST "$CYCLOPS_URL/api/deploy/apps/sample-app/token" |
+code="$(curl -s -o /dev/null -w '%{http_code}' -H "authorization: Bearer $CYCLOPS_TOKEN" -H "content-type: application/json" \
+  -X POST "$CYCLOPS_URL/api/deploy/apps/sample-app/token" -d '{"clusters":[]}')"
+[ "$code" = "400" ] || fail "签发应用 token 时不指定集群没有被拒绝（HTTP $code）"
+# 只允许部署到 local-k8s
+APP_TOKEN="$(api -X POST "$CYCLOPS_URL/api/deploy/apps/sample-app/token" -d '{"clusters":["local-k8s"]}' |
   python3 -c 'import json,sys; print(json.load(sys.stdin)["token"])')"
 [ -n "$APP_TOKEN" ] || fail "签发应用 token 失败"
 VERSION="0.1.0-sec.$(date +%s)"
@@ -69,6 +73,22 @@ code="$(curl -s -o /dev/null -w '%{http_code}' -H "authorization: Bearer $APP_TO
 code="$(curl -s -o /dev/null -w '%{http_code}' -H "authorization: Bearer not-a-token" "$CYCLOPS_URL/api/deploy/environments")"
 [ "$code" = "401" ] || fail "无效 token 没有被拒绝（HTTP $code）"
 info "ok: 应用 token 只能操作自己的应用"
+
+# 应用 token 只能部署到签发时指定的集群
+app_api() { curl -s -o "$1" -w '%{http_code}' -H "authorization: Bearer $APP_TOKEN" -H "content-type: application/json" "${@:2}"; }
+OUT="$(mktemp)"
+code="$(app_api "$OUT" -X POST "$CYCLOPS_URL/api/deploy/deployments" \
+  -d "{\"appId\":\"sample-app\",\"environmentId\":\"$OTHER_ENV\",\"profile\":\"uat\",\"version\":\"$VERSION\"}")"
+[ "$code" = "403" ] || fail "token 部署到未授权的集群没有被拒绝（HTTP $code）: $(cat "$OUT")"
+code="$(app_api "$OUT" -X PUT "$CYCLOPS_URL/api/deploy/targets/variables" \
+  -d "{\"appId\":\"sample-app\",\"environmentId\":\"$OTHER_ENV\",\"profile\":\"uat\",\"values\":{}}")"
+[ "$code" = "403" ] || fail "token 修改未授权集群上的变量没有被拒绝（HTTP $code）"
+# 授权的集群不会因为这条规则被拒绝（profile 不存在是 400，不是 403）
+code="$(app_api "$OUT" -X POST "$CYCLOPS_URL/api/deploy/deployments" \
+  -d "{\"appId\":\"sample-app\",\"environmentId\":\"local-k8s\",\"profile\":\"nope\",\"version\":\"$VERSION\"}")"
+[ "$code" = "400" ] || fail "token 在授权的集群上应该走到 profile 校验（400），实际 HTTP $code: $(cat "$OUT")"
+rm -f "$OUT"
+info "ok: 应用 token 只能部署到签发时指定的集群"
 
 # ── 目标归属：不能通过 profile 里的 release / namespace 去覆盖别的应用 ──────────
 SQUAT="$(mktemp -d)"

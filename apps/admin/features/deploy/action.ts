@@ -123,11 +123,17 @@ export const revokeEnvironmentAction = createAction(async (id: string) => {
   revalidatePath("/deploy/environments");
 });
 
-export const issueAppTokenAction = createAction(async (appId: string) => {
-  const token = await issueAppToken(appId, await requireOperator());
-  revalidatePath("/deploy/environments");
-  return token;
-});
+export const issueAppTokenAction = createAction(
+  async (input: { appId: string; clusters: string[] }) => {
+    const token = await issueAppToken(
+      input.appId,
+      input.clusters,
+      await requireOperator()
+    );
+    revalidatePath("/deploy/environments");
+    return token;
+  }
+);
 
 export const revokeAppTokenAction = createAction(async (appId: string) => {
   await revokeAppToken(appId, await requireOperator());

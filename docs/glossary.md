@@ -11,7 +11,7 @@
 | 目标（target） | 集群里的一个部署实例：release + namespace。一个目标只属于一个应用 | `services/deploy/deployment.ts` |
 | 部署（Deployment） | 一次部署或卸载：应用 × 版本 × 集群 × profile | 同上 |
 | 变量覆盖 | 在界面上修改 `cyclops.yaml` 里标了 `overridable` 的变量，存在「应用 × 集群 × profile」上，下次部署生效 | `services/deploy/variables.ts` |
-| 应用 token | 给应用仓库 CI 用的部署 API token，只能发布、部署、操作这一个应用。全局 token 是 `CI_RUNNER_API_TOKEN` | `services/deploy/access.ts` |
+| 应用 token | 给应用仓库 CI 用的部署 API token，只能发布这一个应用，并部署到签发时指定的集群。全局 token 是 `CI_RUNNER_API_TOKEN` | `services/deploy/access.ts` |
 | Runner | BullMQ worker，目前只执行镜像推送任务。应用部署不经过它 | `apps/runner/` |
 | 配置审计（ConfigAudit） | 变更记录：部署、服务操作、变量、集群凭证、应用 token，带操作人 | `services/deploy/audit.ts`、`services/cyclops/config-audit/` |
 | Glance / 监控概览 | `/monitoring/glance` 概览页的七张卡片（告警、容量、CPU、内存、容器、节点、存储） | [概览 PromQL](./architecture/monitoring/glance/promql-mapping.md) |

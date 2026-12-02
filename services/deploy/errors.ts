@@ -133,6 +133,15 @@ export class DeployForbiddenError extends Error {
   }
 }
 
+export class AppTokenInvalidError extends Error {
+  readonly code = "APP_TOKEN_INVALID";
+
+  constructor(message = "应用 token 的参数不正确") {
+    super(message);
+    this.name = "AppTokenInvalidError";
+  }
+}
+
 export class TargetOwnedError extends Error {
   readonly code = "TARGET_OWNED_BY_ANOTHER_APP";
 

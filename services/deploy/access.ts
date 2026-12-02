@@ -14,6 +14,7 @@ import { matchTopicFilter } from "@repo/mqtt/connection";
 import { audit } from "./audit";
 import { fromDeployType, toDeployType } from "./environment";
 import {
+  AppTokenInvalidError,
   DeployForbiddenError,
   EnvironmentExistsError,
   EnvironmentNotFoundError,
@@ -183,17 +184,39 @@ export function checkMqttAcl(input: {
 
 // ─── 部署 API token ─────────────────────────────────────────────────────────
 
-/** admin：全局 token，什么都能做；app：只能发布、部署、操作这一个应用 */
-export type DeployScope = { kind: "admin" } | { kind: "app"; appId: string };
+/**
+ * admin：全局 token，什么都能做；
+ * app：只能发布这一个应用，并且只能在 clusters 里的集群上部署和操作它。
+ * 集群是应用仓库在自己的 workflow 里指定的，所以 token 上的这个列表是唯一的限制（ADR-0003）。
+ */
+export type DeployScope =
+  | { kind: "admin" }
+  | { kind: "app"; appId: string; clusters: string[] };
 
 export async function issueAppToken(
   appId: string,
+  clusters: string[],
   operator?: string
 ): Promise<string> {
   const id = nameSchema.parse(appId);
+  const allowed = [...new Set(clusters.map((item) => nameSchema.parse(item)))];
+  if (allowed.length === 0) {
+    throw new AppTokenInvalidError("至少要选一个允许部署的集群");
+  }
+  const known = await db.environment.findMany({
+    where: { id: { in: allowed } },
+    select: { id: true },
+  });
+  const missing = allowed.filter(
+    (item) => !known.some((environment) => environment.id === item)
+  );
+  if (missing.length > 0) {
+    throw new EnvironmentNotFoundError(`集群 ${missing.join("、")} 不存在`);
+  }
   const token = newToken(`cyt_${id}`);
   const data = {
     tokenHash: hash(token),
+    clusters: allowed,
     createdBy: operator,
     createdAt: new Date(),
   };
@@ -214,12 +237,18 @@ export async function revokeAppToken(
   await audit("app-token", appId, "delete", operator);
 }
 
-export async function listAppTokens(): Promise<
-  { appId: string; createdBy: string | null; createdAt: string }[]
-> {
+export type AppTokenSummary = {
+  appId: string;
+  clusters: string[];
+  createdBy: string | null;
+  createdAt: string;
+};
+
+export async function listAppTokens(): Promise<AppTokenSummary[]> {
   const tokens = await db.appToken.findMany({ orderBy: { appId: "asc" } });
   return tokens.map((token) => ({
     appId: token.appId,
+    clusters: token.clusters,
     createdBy: token.createdBy,
     createdAt: token.createdAt.toISOString(),
   }));
@@ -244,16 +273,29 @@ export async function resolveDeployScope(
   }
   const record = await db.appToken.findUnique({ where: { appId } });
   return record && safeEqual(hash(token), record.tokenHash)
-    ? { kind: "app", appId }
+    ? { kind: "app", appId, clusters: record.clusters }
     : null;
 }
 
-/** 应用 token 只能碰自己的应用；appId 为空表示这个操作只有 admin 能做 */
-export function assertScope(scope: DeployScope, appId?: string): void {
+/**
+ * 应用 token 只能碰自己的应用；appId 为空表示这个操作只有 admin 能做。
+ * 针对某个集群的操作（部署、卸载、服务操作、变量、日志）要带上 environmentId：
+ * 不在 token 允许的集群里就拒绝。发布版本不针对集群，不用带。
+ */
+export function assertScope(
+  scope: DeployScope,
+  appId?: string,
+  environmentId?: string
+): void {
   if (scope.kind === "admin") {
     return;
   }
   if (!appId || scope.appId !== appId) {
     throw new DeployForbiddenError();
+  }
+  if (environmentId && !scope.clusters.includes(environmentId)) {
+    throw new DeployForbiddenError(
+      `这个 token 不能操作集群 ${environmentId} 上的应用`
+    );
   }
 }
