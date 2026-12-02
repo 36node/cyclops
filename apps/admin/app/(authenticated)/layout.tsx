@@ -1,4 +1,5 @@
 import { getUserSafe } from "@repo/services/auth";
+import { resolveMonitoringView } from "@repo/services/cyclops";
 import { listEnvironments } from "@repo/services/deploy";
 import { SidebarInset, SidebarProvider } from "@repo/ui";
 import { redirect } from "next/navigation";
@@ -31,13 +32,24 @@ const AppLayout = async ({ children, detail }: AppLayoutProperties) => {
     env.CYCLOPS_DEPLOY_ENABLED === "true"
       ? (await listEnvironments()).map(({ id, online }) => ({ id, online }))
       : [];
+  const monitoringView = resolveMonitoringView(environments);
+  const monitoringClusters =
+    monitoringView.mode === "single"
+      ? []
+      : monitoringView.clusters.map(({ id, online }) => ({ id, online }));
 
   return (
     <SidebarProvider>
-      <AppSidebar routes={routes} user={user} />
+      <Suspense>
+        <AppSidebar routes={routes} user={user} />
+      </Suspense>
       <SidebarInset className="h-svh min-w-0 overflow-hidden">
         <Suspense>
-          <Header environments={environments} routes={routes} />
+          <Header
+            environments={environments}
+            monitoringClusters={monitoringClusters}
+            routes={routes}
+          />
         </Suspense>
         <div className="relative flex-1 overflow-hidden">
           <main className="scrollbar-custom h-full overflow-y-auto p-6">

@@ -92,8 +92,24 @@ export function NodesTable({
   const defaultColumnFilters = defaultStatus?.length
     ? [{ id: "status", value: defaultStatus }]
     : undefined;
+  const showCluster = nodes.some((node) => node.cluster);
   const columns = useMemo<ColumnDef<WithChildren<MonitoringNode>>[]>(
     () => [
+      ...(showCluster
+        ? [
+            {
+              accessorKey: "cluster",
+              cell: ({ row }) => (
+                <span className="font-mono text-muted-foreground">
+                  {row.original.cluster}
+                </span>
+              ),
+              enableSorting: false,
+              header: "集群",
+              meta: { displayName: "集群" },
+            } satisfies ColumnDef<WithChildren<MonitoringNode>>,
+          ]
+        : []),
       {
         accessorKey: "name",
         cell: ({ row }) => (
@@ -148,7 +164,7 @@ export function NodesTable({
         meta: { align: "right", displayName: "最后启动时间" },
       },
     ],
-    []
+    [showCluster]
   );
 
   return (

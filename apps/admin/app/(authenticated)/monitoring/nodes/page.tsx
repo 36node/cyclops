@@ -1,6 +1,8 @@
 import {
+  type ClusterScope,
   listNodeMetrics,
   listNodes,
+  type NodeMetricSeries,
   type NodeMetricsRange,
   type NodeStatus,
 } from "@repo/services/cyclops";
@@ -8,11 +10,13 @@ import type { Metadata } from "next";
 
 import { AutoRefresh } from "@/components/auto-refresh";
 import { env } from "@/env";
+import { ClusterNote } from "@/features/monitoring/clusters";
 import {
   type MonitoringNode,
   NodeMetricsCard,
   NodesTable,
 } from "@/features/monitoring/nodes";
+import { loadMonitoringView } from "@/lib/monitoring-view";
 
 export const metadata: Metadata = {
   title: "运维管理系统 - 监控 - 节点",
@@ -25,6 +29,7 @@ export const revalidate = 0;
 type MonitoringNodesPageProps = {
   searchParams?: Promise<{
     cpuRange?: string | string[];
+    env?: string | string[];
     memRange?: string | string[];
     status?: string | string[];
   }>;
@@ -61,11 +66,59 @@ function normalizeStatus(value: string | string[] | undefined) {
   );
 }
 
-function serializeNode(node: Awaited<ReturnType<typeof listNodes>>[number]) {
+function serializeNode(
+  node: Awaited<ReturnType<typeof listNodes>>[number],
+  cluster?: string
+) {
   return {
     ...node,
+    ...(cluster && { cluster }),
     lastBootAt: node.lastBootAt?.toISOString() ?? null,
   } satisfies MonitoringNode;
+}
+
+/**
+ * 要查哪些集群。只有一个集群时不加条件（undefined）；
+ * 多个集群又没有选时每个集群各查一次，结果并排显示，不把它们混进一条查询里。
+ */
+function scopesOf(
+  view: Awaited<ReturnType<typeof loadMonitoringView>>
+): (ClusterScope | undefined)[] {
+  if (view.mode === "single") {
+    return [undefined];
+  }
+  return view.mode === "cluster" ? [view.cluster] : view.clusters;
+}
+
+async function listAllNodes(scopes: (ClusterScope | undefined)[]) {
+  const lists = await Promise.all(
+    scopes.map(async (scope) =>
+      (await listNodes(scope)).map((node) =>
+        serializeNode(node, scopes.length > 1 ? scope?.id : undefined)
+      )
+    )
+  );
+  return lists.flat();
+}
+
+async function listAllMetrics(
+  kind: "cpu" | "memory",
+  range: NodeMetricsRange,
+  scopes: (ClusterScope | undefined)[]
+): Promise<NodeMetricSeries[]> {
+  const lists = await Promise.all(
+    scopes.map(async (scope) => {
+      const series = await listNodeMetrics(kind, range, scope);
+      // 不同集群可能有同名的节点，曲线的名字带上集群
+      return scopes.length > 1 && scope
+        ? series.map((item) => ({
+            ...item,
+            label: `${scope.id}/${item.label}`,
+          }))
+        : series;
+    })
+  );
+  return lists.flat();
 }
 
 export default async function MonitoringNodesPage({
@@ -75,16 +128,15 @@ export default async function MonitoringNodesPage({
   const cpuRange = normalizeRange(params?.cpuRange);
   const memRange = normalizeRange(params?.memRange);
   const defaultStatus = normalizeStatus(params?.status);
+  const view = await loadMonitoringView(params?.env);
+  const scopes = scopesOf(view);
   const [nodesResult, cpuResult, memoryResult] = await Promise.allSettled([
-    listNodes(),
-    listNodeMetrics("cpu", cpuRange),
-    listNodeMetrics("memory", memRange),
+    listAllNodes(scopes),
+    listAllMetrics("cpu", cpuRange, scopes),
+    listAllMetrics("memory", memRange, scopes),
   ]);
 
-  const nodes =
-    nodesResult.status === "fulfilled"
-      ? nodesResult.value.map(serializeNode)
-      : [];
+  const nodes = nodesResult.status === "fulfilled" ? nodesResult.value : [];
   const cpuSeries = cpuResult.status === "fulfilled" ? cpuResult.value : [];
   const memorySeries =
     memoryResult.status === "fulfilled" ? memoryResult.value : [];
@@ -92,6 +144,10 @@ export default async function MonitoringNodesPage({
   return (
     <div className="space-y-6">
       <AutoRefresh intervalMs={env.NODE_MONITORING_REFRESH_MS} />
+      <ClusterNote view={view}>
+        这个集群只上报机器指标，没有 K8s
+        对象的状态。节点按上报指标的机器列出，就绪状态显示为未知，年龄没有数据。
+      </ClusterNote>
 
       <div className="grid gap-6 xl:grid-cols-2">
         <NodeMetricsCard

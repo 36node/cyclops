@@ -1,8 +1,12 @@
+import type { ClusterScope } from "@repo/prometheus";
+
 import { listNodes } from "../node";
 import type { NodeStatusSummary } from "./types";
 
-export async function getNodeSummary(): Promise<NodeStatusSummary> {
-  const nodes = await listNodes();
+export async function getNodeSummary(
+  cluster?: ClusterScope
+): Promise<NodeStatusSummary> {
+  const nodes = await listNodes(cluster);
   return nodes.reduce<NodeStatusSummary>(
     (summary, node) => {
       if (node.status === "RUNNING") {

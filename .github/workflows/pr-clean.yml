@@ -8,6 +8,7 @@ env:
   DEPLOY: pr-${{ github.event.pull_request.number }}
   CYCLOPS_BASE_URL: ${{ secrets.CYCLOPS_BASE_URL }}
   HARBOR_DOMAIN: harbor.36node.com
+  HARBOR_PROJECT: cyclops
 
 jobs:
   clean:
@@ -41,6 +42,8 @@ jobs:
           app: cyclops
           cluster: ${{ vars.CYCLOPS_DEPLOY_ENV }}
           profile: ${{ env.DEPLOY }}
+          # 这个 workflow 没有构建产物：用 main 分支 CI 推的 CLI 镜像（每次 push 都会更新）
+          cli-image: ${{ env.HARBOR_DOMAIN }}/${{ env.HARBOR_PROJECT }}/cli:main
 
       # 清理失败也要通知
       - name: Get Feishu message ID from PR comments

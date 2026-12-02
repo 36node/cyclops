@@ -67,7 +67,15 @@ kubectl -n cyclops get secret cyclops-secrets -o jsonpath='{.data.CI_RUNNER_API_
 网关默认不部署。启用前确认：
 
 - 目标 Prometheus 开了 remote write 接收（启动参数 `--web.enable-remote-write-receiver`，默认是关的）。**现有的中心 Prometheus 有没有开，需要先确认。**
-- cyclops 的监控页面还没有按集群过滤：其他集群的数据如果写进监控页面正在查询的那个 Prometheus，概览、节点页面会把多个集群混在一起。页面改完之前，建议先写到一个单独的 Prometheus。
+- 告诉 cyclops 管理集群叫什么，监控页面才会按集群查询（否则其他集群的数据写进同一个 Prometheus 之后，概览、节点页面会把多个集群混在一起）：
+
+  ```yaml
+  web:
+    extraEnv:
+      CYCLOPS_LOCAL_CLUSTER_ID: <管理集群的集群 id> # 管理集群登记过的话，和登记的 id 一样
+  ```
+
+  给 Prometheus 配 `external_labels` 不起作用（它不影响本地查询），原因和页面的行为见[监控页面按集群查询](../architecture/monitoring/multi-cluster.md)。
 
 在 `values-control.yaml` 里加：
 

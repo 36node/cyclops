@@ -10,6 +10,7 @@
 | ----------------------- | ---- | ------------------------------------- | ------------------------------------------ |
 | `PROMETHEUS_ENDPOINT`   | 否   | `http://192.168.198.111:9090`         | Stage Prometheus 端点                      |
 | `PROMETHEUS_TIMEOUT_MS` | 否   | `5000`                                | Prometheus 请求超时时间                    |
+| `CYCLOPS_LOCAL_CLUSTER_ID` | 否 | 无 | 管理集群的集群 id。设置后且有不止一个集群时，监控页面按集群查询 |
 | `REDIS_URL`             | 否   | `redis://localhost:6379`              | Redis 连接串（test harness、共享 KV 操作） |
 | `STARGATE_ENDPOINT`     | 否   | `https://cyclops-uat-auth.36node.com` | Stargate 服务端点                          |
 | `STARGATE_API_KEY`      | 否   | `abcdefg`                             | Stargate API Key                           |

@@ -5,6 +5,7 @@
 | 应用 | 一个用 `.cyclops/` 声明部署方式的业务系统，由 `cyclops.yaml` 里的 `id` 标识 | [应用部署](./architecture/deploy/overview.md) |
 | `.cyclops/` | 应用仓库里的部署声明目录：`cyclops.yaml`（类型、受管服务、可覆盖变量、需要的 Secret）、`values.yaml`、`envs/<profile>.yaml` | `packages/agent-protocol/manifest.ts` |
 | 集群（Environment） | 一个接入 cyclops 的 K8s 集群，对应一个 agent 和一份凭证。以前叫「环境」，代码里的标识符、数据库表、API 路径和 MQTT topic 仍然用 environment / env（[ADR-0003](./adr/0003-k8s-only-action-trigger-secrets.md)） | `services/deploy/environment.ts`、`access.ts` |
+| 管理集群 | cyclops 监控页面查询的那个 Prometheus 所在的集群。它的指标没有 `cluster` 标签，由 `CYCLOPS_LOCAL_CLUSTER_ID` 指明是哪个集群 | [监控页面按集群查询](./architecture/monitoring/multi-cluster.md) |
 | agent | 跑在集群里的常驻进程，通过 MQTT 接收 cyclops 的指令并执行，主动上报状态 | `apps/agent/`；[runbook](./runbooks/agent.md) |
 | 版本（Release） | 应用 `.cyclops/` 的一次发布，内容不可变 | `services/deploy/release.ts` |
 | profile | `.cyclops/envs/<profile>.yaml`，一套配置覆盖（如 `uat`、`prod`）。和集群是两个概念：同一集群可以部署多个 profile | 同上 |

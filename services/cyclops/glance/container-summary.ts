@@ -1,4 +1,4 @@
-import { promScalar } from "@repo/prometheus";
+import { type ClusterScope, promScalar } from "@repo/prometheus";
 
 import type { ContainerSummary } from "./types";
 
@@ -25,11 +25,13 @@ function count(value: number | null) {
   return Math.max(0, Math.round(value ?? 0));
 }
 
-export async function getContainerSummary(): Promise<ContainerSummary> {
+export async function getContainerSummary(
+  cluster?: ClusterScope
+): Promise<ContainerSummary> {
   const [failed, running, succeeded] = await Promise.all([
-    promScalar(POD_PHASE_FAILED_QUERY),
-    promScalar(POD_PHASE_RUNNING_QUERY),
-    promScalar(POD_PHASE_SUCCEEDED_QUERY),
+    promScalar(POD_PHASE_FAILED_QUERY, cluster),
+    promScalar(POD_PHASE_RUNNING_QUERY, cluster),
+    promScalar(POD_PHASE_SUCCEEDED_QUERY, cluster),
   ]);
 
   return {
