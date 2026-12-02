@@ -9,7 +9,7 @@ import {
   WireError,
 } from "./wire";
 
-/** 标识数据来自哪个环境的标签。由网关按 agent 身份写入，采集端填什么都会被覆盖 */
+/** 标识数据来自哪个集群的标签。由网关按 agent 身份写入，采集端填什么都会被覆盖 */
 export const ENV_LABEL = "cluster";
 
 const isBytes = (field: Field, number: number) =>
@@ -32,7 +32,7 @@ function envLabel(envId: string): Uint8Array {
   );
 }
 
-/** 一条时间序列：去掉已有的环境标签，按名字顺序插入网关的（规范要求标签有序且不重复） */
+/** 一条时间序列：去掉已有的集群标签，按名字顺序插入网关的（规范要求标签有序且不重复） */
 function rewriteSeries(series: Uint8Array, envId: string): Uint8Array {
   const labels: Uint8Array[] = [];
   const rest: Uint8Array[] = [];

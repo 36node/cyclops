@@ -7,9 +7,9 @@ require_local_cluster
 require_web
 VERSION="0.1.0-e2e.$(date +%s)"
 
-envs="$(cyclops envs)"
-echo "$envs" | grep -q "^local-k8s.*online" || fail "环境 local-k8s 不在线：$envs"
-info "ok: 环境 local-k8s 在线"
+envs="$(cyclops clusters)"
+echo "$envs" | grep -q "^local-k8s.*online" || fail "集群 local-k8s 不在线：$envs"
+info "ok: 集群 local-k8s 在线"
 
 api() { curl -s -H "authorization: Bearer $CYCLOPS_TOKEN" -H "content-type: application/json" "$@"; }
 REF='"appId":"sample-app","environmentId":"local-k8s","profile":"uat"'
@@ -20,7 +20,7 @@ cyclops release --dir "$ROOT_DIR/apps/sample-app" --version "$VERSION" \
   --registry "$CYCLOPS_REGISTRY" --pull-registry "$CYCLOPS_REGISTRY_PULL" --plain-http
 # 上一次运行中途失败时可能留下变量覆盖，先清掉
 api -X PUT "$CYCLOPS_URL/api/deploy/targets/variables" -d "{$REF,\"values\":{}}" >/dev/null
-out="$(cyclops deploy --app sample-app --env local-k8s --profile uat --version "$VERSION")"
+out="$(cyclops deploy --app sample-app --cluster local-k8s --profile uat --version "$VERSION")"
 echo "$out"
 echo "$out" | grep -q "STATUS: deployed" || fail "部署日志不完整（没有 helm 的输出）"
 wait_for "sample-app-uat 2 个副本就绪" 120 \
@@ -49,7 +49,7 @@ api -X PUT "$CYCLOPS_URL/api/deploy/targets/variables" -d "{$REF,\"values\":{\"r
 api -X PUT "$CYCLOPS_URL/api/deploy/targets/variables" -d "{$REF,\"values\":{\"message\":\"x\"}}" |
   grep -q "VARIABLE_INVALID" || fail "不允许覆盖的变量被接受了"
 api -X PUT "$CYCLOPS_URL/api/deploy/targets/variables" -d "{$REF,\"values\":{\"replicas\":\"3\"}}" >/dev/null
-cyclops deploy --app sample-app --env local-k8s --profile uat --version "$VERSION" >/dev/null
+cyclops deploy --app sample-app --cluster local-k8s --profile uat --version "$VERSION" >/dev/null
 [ "$(k -n sample-app-uat get deploy sample-app-uat -o jsonpath='{.spec.replicas}')" = "3" ] ||
   fail "变量覆盖没有生效"
 info "ok: 变量覆盖生效（replicas=3），不可覆盖的变量被拒绝"
@@ -73,16 +73,16 @@ info "ok: 日志"
 # 清掉变量覆盖，后面的检查不受影响
 api -X PUT "$CYCLOPS_URL/api/deploy/targets/variables" -d "{$REF,\"values\":{}}" >/dev/null
 
-# 不在线的环境、不存在的 profile 都要被 cyclops 拒绝
-if cyclops deploy --app sample-app --env "$OTHER_ENV" --profile uat >/dev/null 2>&1; then
-  fail "部署到没有 agent 在线的环境没有被拒绝"
+# 不在线的集群、不存在的 profile 都要被 cyclops 拒绝
+if cyclops deploy --app sample-app --cluster "$OTHER_ENV" --profile uat >/dev/null 2>&1; then
+  fail "部署到没有 agent 在线的集群没有被拒绝"
 fi
-if cyclops deploy --app sample-app --env local-k8s --profile nope >/dev/null 2>&1; then
+if cyclops deploy --app sample-app --cluster local-k8s --profile nope >/dev/null 2>&1; then
   fail "不存在的 profile 被接受"
 fi
-info "ok: 不在线的环境和未知 profile 被拒绝"
+info "ok: 不在线的集群和未知 profile 被拒绝"
 
-cyclops deploy --app sample-app --env local-k8s --profile uat --uninstall
+cyclops deploy --app sample-app --cluster local-k8s --profile uat --uninstall
 if h status sample-app-uat -n sample-app-uat >/dev/null 2>&1; then fail "卸载后 release 还在"; fi
 k delete ns sample-app-uat --wait=false >/dev/null 2>&1 || true
 info "ok: helm 应用已卸载"
@@ -91,13 +91,13 @@ info "ok: helm 应用已卸载"
 cyclops release --dir "$ROOT_DIR/apps/sample-app" --version "$VERSION-pr" \
   --registry "$CYCLOPS_REGISTRY" --pull-registry "$CYCLOPS_REGISTRY_PULL" --plain-http \
   --alias pr-1=uat >/dev/null
-cyclops deploy --app sample-app --env local-k8s --profile pr-1 --version "$VERSION-pr" >/dev/null
+cyclops deploy --app sample-app --cluster local-k8s --profile pr-1 --version "$VERSION-pr" >/dev/null
 h status sample-app-pr-1 -n sample-app-pr-1 >/dev/null 2>&1 || fail "别名 profile 没有部署成 sample-app-pr-1"
 # 之后又发布了一个不带 pr-1 的版本（别的 PR 或 main 发的）。卸载 pr-1 不指定版本，
 # 必须按它上一次的部署记录来卸载，而不是按最新版本
 cyclops release --dir "$ROOT_DIR/apps/sample-app" --version "$VERSION-later" \
   --registry "$CYCLOPS_REGISTRY" --pull-registry "$CYCLOPS_REGISTRY_PULL" --plain-http >/dev/null
-cyclops deploy --app sample-app --env local-k8s --profile pr-1 --uninstall >/dev/null ||
+cyclops deploy --app sample-app --cluster local-k8s --profile pr-1 --uninstall >/dev/null ||
   fail "发布了新版本之后，不指定版本就卸载不了 pr-1"
 if h status sample-app-pr-1 -n sample-app-pr-1 >/dev/null 2>&1; then fail "pr-1 没有被卸载"; fi
 k delete ns sample-app-pr-1 --wait=false >/dev/null 2>&1 || true

@@ -36,8 +36,8 @@ function toSummary(environment: Environment): EnvironmentSummary {
 }
 
 /**
- * 处理 agent 的 presence 消息。环境必须先在 cyclops 里登记（见 access.ts），
- * 这里只更新已登记环境的在线状态；broker 的 ACL 保证了 envId 就是发送方自己。
+ * 处理 agent 的 presence 消息。集群必须先在 cyclops 里登记（见 access.ts），
+ * 这里只更新已登记集群的在线状态；broker 的 ACL 保证了 envId 就是发送方自己。
  */
 export async function recordPresence(presence: Presence): Promise<void> {
   const online = presence.status === "online";
@@ -62,7 +62,7 @@ export async function listEnvironments(): Promise<EnvironmentSummary[]> {
 export async function getEnvironmentOrThrow(id: string): Promise<Environment> {
   const environment = await db.environment.findUnique({ where: { id } });
   if (!environment) {
-    throw new EnvironmentNotFoundError(`环境 ${id} 不存在`);
+    throw new EnvironmentNotFoundError(`集群 ${id} 不存在`);
   }
   return environment;
 }

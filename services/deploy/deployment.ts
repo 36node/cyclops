@@ -158,7 +158,7 @@ async function expireStaleDeployments(): Promise<void> {
   });
 }
 
-/** 这个「应用 × 环境 × profile」最近一次部署；从没部署过时报错 */
+/** 这个「应用 × 集群 × profile」最近一次部署；从没部署过时报错 */
 async function findLastDeploy(key: {
   appId: string;
   environmentId: string;
@@ -176,7 +176,7 @@ async function findLastDeploy(key: {
 }
 
 /**
- * 一个环境里的一个目标（release + namespace）只能属于一个应用。
+ * 一个集群里的一个目标（release + namespace）只能属于一个应用。
  * profile 里可以自己指定 release / namespace，没有这个检查的话，
  * 一个应用的 token 就能把别的应用的 release 覆盖掉。
  */
@@ -196,12 +196,12 @@ async function assertTargetNotOwnedByAnotherApp(
   // 对方已经卸载了就不算占用
   if (owner && owner.action === DeploymentAction.DEPLOY) {
     throw new TargetOwnedError(
-      `这个环境里的 ${targetKey(target)} 已经属于应用 ${owner.appId}`
+      `这个集群里的 ${targetKey(target)} 已经属于应用 ${owner.appId}`
     );
   }
 }
 
-/** 发起一次部署或卸载：校验环境 → 记录 → 通过 MQTT 下发给环境的 agent。 */
+/** 发起一次部署或卸载：校验集群 → 记录 → 通过 MQTT 下发给集群的 agent。 */
 export async function createDeployment(
   input: CreateDeploymentInput
 ): Promise<DeploymentSummary> {
@@ -222,11 +222,11 @@ export async function createDeployment(
 
   if (environment.type !== release.type) {
     throw new EnvironmentTypeMismatchError(
-      `环境 ${environment.id} 的 agent 类型是 ${fromDeployType(environment.type)}，不能部署 ${fromDeployType(release.type)} 应用`
+      `集群 ${environment.id} 的 agent 类型是 ${fromDeployType(environment.type)}，不能部署 ${fromDeployType(release.type)} 应用`
     );
   }
   if (!isEnvironmentOnline(environment)) {
-    throw new EnvironmentOfflineError(`环境 ${environment.id} 的 agent 不在线`);
+    throw new EnvironmentOfflineError(`集群 ${environment.id} 的 agent 不在线`);
   }
 
   const overrides = applicableOverrides(
@@ -348,7 +348,7 @@ export async function listDeployments(
 }
 
 /**
- * 每个「应用 × 环境 × profile」最近一次操作，加上 agent 上报的当前状态。
+ * 每个「应用 × 集群 × profile」最近一次操作，加上 agent 上报的当前状态。
  * 状态来自 TargetState 表（agent 主动推送），这里不向 agent 发请求。
  */
 export async function listDeploymentTargets(

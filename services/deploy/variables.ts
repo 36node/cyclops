@@ -61,7 +61,7 @@ export function applicableOverrides(
   );
 }
 
-/** 应用在某个环境上的变量：清单里的声明加上当前的覆盖值 */
+/** 应用在某个集群上的变量：清单里的声明加上当前的覆盖值 */
 export async function listTargetVariables(
   key: TargetKey
 ): Promise<TargetVariable[]> {

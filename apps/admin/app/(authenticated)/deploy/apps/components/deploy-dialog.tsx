@@ -135,7 +135,7 @@ export function DeployDialog({
         <DialogHeader>
           <DialogTitle>部署应用</DialogTitle>
           <DialogDescription>
-            版本由应用仓库的 .cyclops/ 发布而来；指令下发给环境里的 agent 执行。
+            版本由应用仓库的 .cyclops/ 发布而来；指令下发给集群里的 agent 执行。
           </DialogDescription>
         </DialogHeader>
         <div className="grid gap-4">
@@ -160,14 +160,14 @@ export function DeployDialog({
             value={version}
           />
           <Field
-            label="环境"
+            label="集群"
             onChange={setEnvironmentId}
             options={matchingEnvironments.map((environment) => ({
               value: environment.id,
               label: `${environment.id}（${environment.type}${environment.online ? "" : "，离线"}）`,
               disabled: !environment.online,
             }))}
-            placeholder={release ? `选择 ${release.type} 环境` : "选择环境"}
+            placeholder="选择集群"
             value={environmentId}
           />
           <Field

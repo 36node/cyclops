@@ -37,7 +37,7 @@ export default async function DeployAppsPage({ searchParams }: PageProps) {
             releases={releases}
           />
         }
-        subTitle={env ? `环境 ${env}` : "全部环境"}
+        subTitle={env ? `集群 ${env}` : "全部集群"}
         title="应用部署"
       />
       <TargetsTable releases={releases} rows={rows} />

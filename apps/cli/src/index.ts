@@ -23,12 +23,12 @@ const USAGE = `cyclops：把应用仓库的 .cyclops/ 发布到 cyclops 并部�
       --alias 把一个 profile 复制成另一个名字，用于按 PR 动态生成的预览环境：
       --alias pr-123=preview 之后可以 deploy --profile pr-123（release / namespace 是 <id>-pr-123）
 
-  cyclops deploy --app <id> --env <环境> --profile <profile>
+  cyclops deploy --app <id> --cluster <集群 id> --profile <profile>
                  [--version <v>] [--uninstall] [--no-wait]
-      把版本部署到环境（默认用最新版本，默认等待结果）
+      把版本部署到集群（默认用最新版本，默认等待结果）。--env 是 --cluster 的旧名字，仍然可用
 
-  cyclops envs
-      列出环境和 agent 在线状态
+  cyclops clusters
+      列出集群和 agent 在线状态（旧名字 envs 仍然可用）
 
 环境变量：CYCLOPS_URL、CYCLOPS_TOKEN；CYCLOPS_REGISTRY 可代替 --registry；
 设置 CYCLOPS_REGISTRY_USERNAME / CYCLOPS_REGISTRY_PASSWORD 时会先登录 registry`;
@@ -211,6 +211,8 @@ async function deploy(config: ApiConfig, argv: string[]) {
     args: argv,
     options: {
       app: { type: "string" },
+      cluster: { type: "string" },
+      // --cluster 的旧名字
       env: { type: "string" },
       profile: { type: "string" },
       version: { type: "string" },
@@ -218,8 +220,9 @@ async function deploy(config: ApiConfig, argv: string[]) {
       "no-wait": { type: "boolean", default: false },
     },
   });
-  if (!(flags.app && flags.env && flags.profile)) {
-    throw new Error("deploy 需要 --app、--env、--profile");
+  const cluster = flags.cluster ?? flags.env;
+  if (!(flags.app && cluster && flags.profile)) {
+    throw new Error("deploy 需要 --app、--cluster、--profile");
   }
 
   const { deployment } = await api<{ deployment: Deployment }>(
@@ -228,7 +231,7 @@ async function deploy(config: ApiConfig, argv: string[]) {
     "/api/deploy/deployments",
     {
       appId: flags.app,
-      environmentId: flags.env,
+      environmentId: cluster,
       profile: flags.profile,
       version: flags.version,
       action: flags.uninstall ? "uninstall" : "deploy",
@@ -253,7 +256,7 @@ async function deploy(config: ApiConfig, argv: string[]) {
   );
 }
 
-async function envs(config: ApiConfig) {
+async function clusters(config: ApiConfig) {
   const { environments } = await api<{
     environments: { id: string; type: string; online: boolean }[];
   }>(config, "GET", "/api/deploy/environments");
@@ -276,8 +279,8 @@ async function main() {
     await release(config, argv);
   } else if (command === "deploy") {
     await deploy(config, argv);
-  } else if (command === "envs") {
-    await envs(config);
+  } else if (command === "clusters" || command === "envs") {
+    await clusters(config);
   } else {
     throw new Error(`未知命令 ${command}\n\n${USAGE}`);
   }

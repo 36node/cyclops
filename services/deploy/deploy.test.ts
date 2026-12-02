@@ -156,7 +156,7 @@ describe("assertScope", () => {
     const scope = { kind: "app", appId: "sample-app" } as const;
     expect(() => assertScope(scope, "sample-app")).not.toThrow();
     expect(() => assertScope(scope, "other-app")).toThrow(DeployForbiddenError);
-    // 不带 appId 的操作（登记环境、签发 token）只有 admin 能做
+    // 不带 appId 的操作（登记集群、签发 token）只有 admin 能做
     expect(() => assertScope(scope)).toThrow(DeployForbiddenError);
   });
 });

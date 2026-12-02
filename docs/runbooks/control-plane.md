@@ -1,6 +1,6 @@
 # 安装控制端 cyclops
 
-控制端是下发部署指令的那一个 cyclops：CI 和 CLI 调它的部署 API，各环境的 agent 连它的 MQTT 入口。它由人用 helm 安装和升级，不经自己部署自己（否则每次部署都会重启正在下发指令的 web 和 EMQX）。UAT、PR 预览都是它的部署目标。设计见 [ADR-0002](../adr/0002-declarative-deploy-with-agents.md)，切换背景见[迁移计划](../plans/2026-11-25-migrate-and-retire-runner.md)。
+控制端是下发部署指令的那一个 cyclops：CI 和 CLI 调它的部署 API，各集群的 agent 连它的 MQTT 入口。它由人用 helm 安装和升级，不经自己部署自己（否则每次部署都会重启正在下发指令的 web 和 EMQX）。UAT、PR 预览都是它的部署目标。设计见 [ADR-0002](../adr/0002-declarative-deploy-with-agents.md)，切换背景见[迁移计划](../plans/2026-11-25-migrate-and-retire-runner.md)。
 
 ## 1. 准备
 
@@ -47,27 +47,27 @@ kubectl -n cyclops get secret cyclops-secrets -o jsonpath='{.data.LOCAL_PASSWORD
 kubectl -n cyclops get secret cyclops-secrets -o jsonpath='{.data.CI_RUNNER_API_TOKEN}' | base64 -d
 ```
 
-前一个是管理员（用户名 `admin`）的登录密码，后一个是部署 API 的全局 token（登记环境、签发应用 token 用，不要放进 CI）。
+前一个是管理员（用户名 `admin`）的登录密码，后一个是部署 API 的全局 token（登记集群、签发应用 token 用，不要放进 CI）。
 
-## 3. 接入环境和 CI
+## 3. 接入集群和 CI
 
-1. 按 [agent 手册](./agent.md) 登记环境、在目标集群装 agent，`mqtt.url` 填 `wss://cyclops-mqtt.example.com/mqtt`。环境在「部署 → 环境」里显示在线才算接通。
-2. 在「部署 → 环境」页面给应用 `cyclops` 签发应用 token。
+1. 按 [agent 手册](./agent.md) 登记集群、在目标集群装 agent，`mqtt.url` 填 `wss://cyclops-mqtt.example.com/mqtt`。集群在「部署 → 集群」里显示在线才算接通。
+2. 在「部署 → 集群」页面给应用 `cyclops` 签发应用 token。
 3. 在 GitHub 仓库里设置：
 
    | 名称 | 类型 | 值 |
    | --- | --- | --- |
    | `CYCLOPS_BASE_URL` | secret | `https://cyclops.example.com` |
    | `CYCLOPS_DEPLOY_TOKEN` | secret | 第 2 步的应用 token |
-   | `CYCLOPS_DEPLOY_ENV` | variable | 第 1 步登记的环境 id。设置后 PR 预览开始走新链路 |
+   | `CYCLOPS_DEPLOY_ENV` | variable | 第 1 步登记的集群 id。设置后 PR 预览开始走新链路 |
    | `CYCLOPS_DEPLOY_UAT` | variable | `true`。只在按迁移计划完成 UAT 切换之后设置 |
 
-## 4. 接收各环境的指标和日志（可选）
+## 4. 接收各集群的指标和日志（可选）
 
 网关默认不部署。启用前确认：
 
 - 目标 Prometheus 开了 remote write 接收（启动参数 `--web.enable-remote-write-receiver`，默认是关的）。**现有的中心 Prometheus 有没有开，需要先确认。**
-- cyclops 的监控页面还没有按环境过滤：其他环境的数据如果写进监控页面正在查询的那个 Prometheus，概览、节点页面会把多个环境混在一起。页面改完之前，建议先写到一个单独的 Prometheus。
+- cyclops 的监控页面还没有按集群过滤：其他集群的数据如果写进监控页面正在查询的那个 Prometheus，概览、节点页面会把多个集群混在一起。页面改完之前，建议先写到一个单独的 Prometheus。
 
 在 `values-control.yaml` 里加：
 
@@ -80,7 +80,7 @@ gateway:
   lokiPushUrl: http://<loki>/loki/api/v1/push
 ```
 
-写入接口（`/api/v1/write`、`/loki/api/v1/push`）会挂在 `ingress.mqttHost` 这个域名下，agent 的 `gateway.url` 填 `https://<mqttHost>`。然后按 [agent 手册](./agent.md) 第 3 节在各环境启用采集。
+写入接口（`/api/v1/write`、`/loki/api/v1/push`）会挂在 `ingress.mqttHost` 这个域名下，agent 的 `gateway.url` 填 `https://<mqttHost>`。然后按 [agent 手册](./agent.md) 第 3 节在各集群启用采集。
 
 ingress 的请求体大小上限要放得下一批数据（建议 8MB 以上，nginx ingress 是 `nginx.ingress.kubernetes.io/proxy-body-size`）：ingress 返回的 413 会让采集端直接丢掉这批数据。
 
@@ -91,7 +91,7 @@ helm upgrade cyclops oci://harbor.36node.com/cyclops/charts/cyclops \
   --version <新版本> -n cyclops --reuse-values
 ```
 
-先升控制端，再升各环境的 agent。升级期间 web 和 EMQX 会重启，agent 会自动重连。升级要避开正在进行的部署：重启期间完成的部署，结果能不能补报上来没有验证过。
+先升控制端，再升各集群的 agent。升级期间 web 和 EMQX 会重启，agent 会自动重连。升级要避开正在进行的部署：重启期间完成的部署，结果能不能补报上来没有验证过。
 
 ## 已知限制
 

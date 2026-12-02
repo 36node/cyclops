@@ -1,7 +1,7 @@
 #!/bin/bash
-# 安全验收（迁移计划 M2）：每个环境的 agent 只能收发自己的 topic；没登记或被吊销的连不上；
+# 安全验收（迁移计划 M2）：每个集群的 agent 只能收发自己的 topic；没登记或被吊销的连不上；
 # 应用 token 只能操作自己的应用；系统 namespace 不能部署。
-# 前提：cyclops-web 在运行，agent 已安装、第二个环境已登记（just e2e 1）。
+# 前提：cyclops-web 在运行，agent 已安装、第二个集群已登记（just e2e 1）。
 source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 
 require_local_cluster
@@ -17,26 +17,26 @@ OTHER_PW="$(agent_password "$OTHER_ENV")"
 
 # ── broker ACL ─────────────────────────────────────────────────────────────
 [ "$(client probe pub cyclops/env/$OTHER_ENV/presence "$OTHER" "$OTHER_PW")" = "delivered" ] ||
-  fail "agent 不能发布自己环境的 presence"
+  fail "agent 不能发布自己集群的 presence"
 [ "$(client probe pub cyclops/env/local-k8s/cmd "$OTHER" "$OTHER_PW")" = "blocked" ] ||
-  fail "agent 能给别的环境发指令"
+  fail "agent 能给别的集群发指令"
 [ "$(client probe pub cyclops/env/$OTHER_ENV/cmd "$OTHER" "$OTHER_PW")" = "blocked" ] ||
   fail "agent 能给自己发指令（指令只能由 cyclops 下发）"
 [ "$(client probe pub cyclops/env/local-k8s/state/helm.x.y "$OTHER" "$OTHER_PW")" = "blocked" ] ||
-  fail "agent 能冒充别的环境上报状态"
+  fail "agent 能冒充别的集群上报状态"
 [ "$(client probe sub cyclops/env/local-k8s/cmd "$OTHER" "$OTHER_PW")" = "blocked" ] ||
-  fail "agent 能订阅别的环境的指令"
-info "ok: agent 只能收发自己环境的 topic"
+  fail "agent 能订阅别的集群的指令"
+info "ok: agent 只能收发自己集群的 topic"
 
 # ── 登记与吊销 ──────────────────────────────────────────────────────────────
-if mqtt_login agent:no-such-env whatever-password; then fail "没登记的环境连上了 broker"; fi
+if mqtt_login agent:no-such-env whatever-password; then fail "没登记的集群连上了 broker"; fi
 if mqtt_login "$OTHER" wrong-password; then fail "错误的密码连上了 broker"; fi
-info "ok: 没登记的环境、错误的密码都连不上"
+info "ok: 没登记的集群、错误的密码都连不上"
 
 api -X DELETE "$CYCLOPS_URL/api/deploy/environments/e2e-temp/credential" >/dev/null
 ensure_environment e2e-temp
 TEMP_PW="$(agent_password e2e-temp)"
-mqtt_login agent:e2e-temp "$TEMP_PW" || fail "新登记的环境连不上"
+mqtt_login agent:e2e-temp "$TEMP_PW" || fail "新登记的集群连不上"
 api -X DELETE "$CYCLOPS_URL/api/deploy/environments/e2e-temp/credential" | grep -q '"ok":true' ||
   fail "吊销失败"
 if mqtt_login agent:e2e-temp "$TEMP_PW"; then fail "吊销后还能连上"; fi
@@ -65,7 +65,7 @@ code="$(curl -s -o /dev/null -w '%{http_code}' -H "authorization: Bearer $APP_TO
 [ "$code" = "403" ] || fail "应用 token 部署别的应用没有被拒绝（HTTP $code）"
 code="$(curl -s -o /dev/null -w '%{http_code}' -H "authorization: Bearer $APP_TOKEN" -H "content-type: application/json" \
   -X POST "$CYCLOPS_URL/api/deploy/environments" -d '{"id":"hacked"}')"
-[ "$code" = "403" ] || fail "应用 token 登记环境没有被拒绝（HTTP $code）"
+[ "$code" = "403" ] || fail "应用 token 登记集群没有被拒绝（HTTP $code）"
 code="$(curl -s -o /dev/null -w '%{http_code}' -H "authorization: Bearer not-a-token" "$CYCLOPS_URL/api/deploy/environments")"
 [ "$code" = "401" ] || fail "无效 token 没有被拒绝（HTTP $code）"
 info "ok: 应用 token 只能操作自己的应用"

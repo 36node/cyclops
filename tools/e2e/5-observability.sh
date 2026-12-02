@@ -1,6 +1,6 @@
 #!/bin/bash
 # 阶段 5 验收：观测数据通道（ADR-0002 第 7 条）。
-# Alloy → 同环境的 agent → 网关 → Prometheus / Loki；网关按 agent 凭证强制写上 cluster 标签。
+# Alloy → 同集群的 agent → 网关 → Prometheus / Loki；网关按 agent 凭证强制写上 cluster 标签。
 # 前提：cyclops-web 在运行（just dev-web）。
 source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 
@@ -52,33 +52,33 @@ wait_for "日志到了 Loki" 180 has_logs '{cluster="local-k8s"}'
 # OrbStack 的 kubelet 在 /metrics/cadvisor 里只给机器级指标，没有容器级的（container_*），
 # 所以这里只能确认 kubelet 这一路采集通了；容器级指标要在真实集群上确认
 wait_for "kubelet 指标到了 Prometheus" 180 has_metric 'machine_cpu_cores{cluster="local-k8s"}'
-[ "$(prom_count 'node_cpu_seconds_total{cluster=""}')" = "0" ] || fail "有不带环境标签的指标进了 Prometheus"
+[ "$(prom_count 'node_cpu_seconds_total{cluster=""}')" = "0" ] || fail "有不带集群标签的指标进了 Prometheus"
 
-# ── 环境标签不能伪造 ────────────────────────────────────────────────────────
+# ── 集群标签不能伪造 ────────────────────────────────────────────────────────
 push() { (cd "$ROOT_DIR/apps/gateway" && pnpm -s exec tsx scripts/e2e-push.ts "$@"); }
 OTHER="agent:$OTHER_ENV"
 OTHER_PW="$(agent_password "$OTHER_ENV")"
 METRIC="cyclops_e2e_spoof_$(date +%s)"
 [ "$(push metric "$GATEWAY_URL" "$OTHER" "$OTHER_PW" "$METRIC" local-k8s)" = "204" ] ||
-  fail "用另一个环境的凭证写指标没有成功"
-wait_for "伪造的指标被记在发送方的环境下" 30 has_metric "$METRIC{cluster=\"$OTHER_ENV\"}"
-[ "$(prom_count "$METRIC{cluster=\"local-k8s\"}")" = "0" ] || fail "一个环境冒充另一个环境写入了指标"
+  fail "用另一个集群的凭证写指标没有成功"
+wait_for "伪造的指标被记在发送方的集群下" 30 has_metric "$METRIC{cluster=\"$OTHER_ENV\"}"
+[ "$(prom_count "$METRIC{cluster=\"local-k8s\"}")" = "0" ] || fail "一个集群冒充另一个集群写入了指标"
 
 JOB="e2e-spoof-$(date +%s)"
 [ "$(push log "$GATEWAY_URL" "$OTHER" "$OTHER_PW" "$JOB" local-k8s)" = "204" ] ||
-  fail "用另一个环境的凭证写日志没有成功"
-wait_for "伪造的日志被记在发送方的环境下" 30 has_logs "{job=\"$JOB\", cluster=\"$OTHER_ENV\"}"
-[ "$(loki_count "{job=\"$JOB\", cluster=\"local-k8s\"}")" = "0" ] || fail "一个环境冒充另一个环境写入了日志"
-info "ok: 环境标签由网关按凭证写入，不能伪造"
+  fail "用另一个集群的凭证写日志没有成功"
+wait_for "伪造的日志被记在发送方的集群下" 30 has_logs "{job=\"$JOB\", cluster=\"$OTHER_ENV\"}"
+[ "$(loki_count "{job=\"$JOB\", cluster=\"local-k8s\"}")" = "0" ] || fail "一个集群冒充另一个集群写入了日志"
+info "ok: 集群标签由网关按凭证写入，不能伪造"
 
 # ── 凭证 ────────────────────────────────────────────────────────────────────
 [ "$(push metric "$GATEWAY_URL" "$OTHER" wrong-password x "$OTHER_ENV")" = "401" ] ||
   fail "错误的密码没有被拒绝"
 [ "$(push metric "$GATEWAY_URL" agent:no-such-env whatever x "$OTHER_ENV")" = "401" ] ||
-  fail "没登记的环境没有被拒绝"
+  fail "没登记的集群没有被拒绝"
 [ "$(push metric "$GATEWAY_URL" "$MQTT_USERNAME" "$MQTT_PASSWORD" x "$OTHER_ENV")" = "401" ] ||
   fail "cyclops 的服务账号不应该能写数据"
-info "ok: 错误的凭证、没登记的环境、服务账号都写不进去"
+info "ok: 错误的凭证、没登记的集群、服务账号都写不进去"
 
 # ── 上游中断期间不丢数据 ────────────────────────────────────────────────────
 compose_dev stop prometheus >/dev/null 2>&1

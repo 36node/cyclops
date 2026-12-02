@@ -3,7 +3,7 @@ import z from "zod";
 /** 协议版本。不兼容的改动要加一，agent 拒绝版本不同的指令。 */
 export const PROTOCOL_VERSION = 1;
 
-/** 集群（环境）id、应用 id、profile、helm release 共用的命名规则 */
+/** 集群 id、应用 id、profile、helm release 共用的命名规则 */
 export const nameSchema = z
   .string()
   .regex(
@@ -11,7 +11,7 @@ export const nameSchema = z
     "只能包含小写字母、数字和 -，且不能以 - 开头或结尾"
   );
 
-/** agent 连接 MQTT 的用户名：每个环境一个账号，broker 按它限制能收发的 topic */
+/** agent 连接 MQTT 的用户名：每个集群一个账号，broker 按它限制能收发的 topic */
 export const AGENT_USER_PREFIX = "agent:";
 export const agentUsername = (envId: string) => AGENT_USER_PREFIX + envId;
 
@@ -212,7 +212,7 @@ export const snapshotSchema = z.object({
 });
 export type Snapshot = z.infer<typeof snapshotSchema>;
 
-/** 目标在一个环境内的唯一标识，同时用作 state topic 的最后一段（名字里没有 `.` 和 `/`） */
+/** 目标在一个集群内的唯一标识，同时用作 state topic 的最后一段（名字里没有 `.` 和 `/`） */
 export function targetKey(target: Target): string {
   return `helm.${target.namespace}.${target.release}`;
 }

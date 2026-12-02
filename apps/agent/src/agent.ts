@@ -218,7 +218,7 @@ export function createCommandHandler(deps: CommandHandlerDeps) {
       return "指令已过期，未执行";
     }
     if (command.target.type !== agentType) {
-      return `本环境的 agent 类型是 ${agentType}，不能执行 ${command.target.type} 目标`;
+      return `本集群的 agent 类型是 ${agentType}，不能执行 ${command.target.type} 目标`;
     }
     if (
       command.target.type === "helm" &&

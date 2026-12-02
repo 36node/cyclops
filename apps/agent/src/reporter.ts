@@ -23,7 +23,7 @@ export type ReporterDeps = {
 type Reported = { target: Target; fingerprint: string; at: number };
 
 /**
- * 主动上报本环境里各目标的工作负载状态（ADR-0002：状态由 agent 推送，
+ * 主动上报本集群里各目标的工作负载状态（ADR-0002：状态由 agent 推送，
  * cyclops 不需要为了展示而请求）。每次 tick：发现受管目标 → 查快照 →
  * 有变化或距上次上报超过 REFRESH_MS 就发布（retained）。目标消失时上报未安装并清掉 retained。
  */

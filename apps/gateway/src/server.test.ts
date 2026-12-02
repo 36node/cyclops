@@ -212,7 +212,7 @@ describe("createAuthenticator", () => {
     timeoutMs: 1000,
   };
 
-  it("通过时返回用户名里的环境 id，并缓存", async () => {
+  it("通过时返回用户名里的集群 id，并缓存", async () => {
     const { fake, calls } = hook({ result: "allow", is_superuser: false });
     const authenticate = createAuthenticator({ ...options, fetch: fake });
     expect(await authenticate(basic("agent:k8s-uat", "pw"))).toBe("k8s-uat");

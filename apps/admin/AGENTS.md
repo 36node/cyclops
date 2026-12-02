@@ -23,7 +23,7 @@ Cyclops 管理后台：Next.js 16（App Router、Turbopack）+ React 19 + Tailwi
 
 ## 改之前先读
 
-- 应用部署（环境、版本、agent、部署 API）：`docs/architecture/deploy/overview.md`、`docs/adr/0002-declarative-deploy-with-agents.md`
+- 应用部署（集群、版本、agent、部署 API）：`docs/architecture/deploy/overview.md`、`docs/adr/0002-declarative-deploy-with-agents.md`
 - 监控页面的指标：`docs/architecture/monitoring/*/promql-mapping.md`
 - 消息流：`docs/architecture/tools/message-stream.md`
 - 功能当前的行为和验收标准：`docs/specs/current/`

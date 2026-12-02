@@ -39,8 +39,8 @@ spec:
                 secretKeyRef:
                   name: {{ include "cyclops.name" . }}-secrets
                   key: MQTT_AUTH_HOOK_TOKEN
-            # 认证和授权都委托给 cyclops-web：每个环境的 agent 有自己的凭证，
-            # 只能收发自己环境的 topic；吊销在下一次连接时生效。
+            # 认证和授权都委托给 cyclops-web：每个集群的 agent 有自己的凭证，
+            # 只能收发自己集群的 topic；吊销在下一次连接时生效。
             # $(MQTT_AUTH_HOOK_TOKEN) 由 K8s 展开；${username} 等是 EMQX 的占位符。
             - name: EMQX_AUTHENTICATION
               value: >-

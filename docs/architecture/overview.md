@@ -1,6 +1,6 @@
 # 架构总览
 
-Cyclops 是运维管理平台：为 Prometheus、Alertmanager、Harbor、Kubernetes 等基础设施提供一站式管理界面，并通过各环境里的 agent 部署应用。仓库是 pnpm + Turborepo monorepo，结构遵循《AI-native Monorepo 结构规范》，偏离规范的地方见 [ADR-0001](../adr/0001-monorepo-structure.md)；部署方式的决策见 [ADR-0002](../adr/0002-declarative-deploy-with-agents.md)。
+Cyclops 是运维管理平台：为 Prometheus、Alertmanager、Harbor、Kubernetes 等基础设施提供一站式管理界面，并通过各集群里的 agent 部署应用。仓库是 pnpm + Turborepo monorepo，结构遵循《AI-native Monorepo 结构规范》，偏离规范的地方见 [ADR-0001](../adr/0001-monorepo-structure.md)；部署方式的决策见 [ADR-0002](../adr/0002-declarative-deploy-with-agents.md)。
 
 ## 目录
 
@@ -8,8 +8,8 @@ Cyclops 是运维管理平台：为 Prometheus、Alertmanager、Harbor、Kuberne
 .
 ├── apps/                    # 可部署单元
 │   ├── admin/               # 管理后台（Next.js 16 App Router，端口 3000）
-│   ├── agent/               # 环境 agent：在目标集群里执行 cyclops 下发的部署指令，转发本环境的指标和日志
-│   ├── gateway/             # 观测数据网关：校验 agent 凭证、写上环境标签，再写入 Prometheus / Loki
+│   ├── agent/               # 集群 agent：在目标集群里执行 cyclops 下发的部署指令，转发本集群的指标和日志
+│   ├── gateway/             # 观测数据网关：校验 agent 凭证、写上集群标签，再写入 Prometheus / Loki
 │   ├── cli/                 # cyclops CLI：把应用仓库的 .cyclops/ 发布到 cyclops 并部署
 │   ├── runner/              # 异步任务执行器（BullMQ worker），目前只执行镜像推送
 │   ├── aio/                 # admin + runner + Postgres + Redis 一体化镜像（不含应用部署）
@@ -45,7 +45,7 @@ apps/*  ──>  @repo/services  ──>  @repo/{db, redis, queue, prometheus, l
 - `packages/` 下的包不依赖 `services/` 和 `apps/`。
 - apps 不直接使用数据层和外部系统 client，例外：
   - MQTT 桥：mqtt-producer 用 `@repo/mqtt`，mqtt-subscriber 用 `@repo/mqtt`、`@repo/loki`。
-  - agent 跑在目标环境里，只用 `@repo/mqtt` 和 `@repo/agent-protocol`，不依赖 services 和数据层。
+  - agent 跑在目标集群里，只用 `@repo/mqtt` 和 `@repo/agent-protocol`，不依赖 services 和数据层。
   - cli 只用 `@repo/agent-protocol`，通过 HTTP 调 cyclops。
   - gateway 是独立服务，不依赖 services 和任何 `@repo/*` 包，凭证通过 HTTP 交给 admin 校验。
 - services 的业务域之间只通过对方的 `index.ts` 调用。
@@ -54,7 +54,7 @@ apps/*  ──>  @repo/services  ──>  @repo/{db, redis, queue, prometheus, l
 ## 运行时
 
 ```text
-管理集群                                                         目标环境（K8s 集群）
+管理集群                                                         目标集群
 ┌──────────────┐   MQTT（认证 / 授权回调 admin）   ┌────────┐      ┌──────────────────────────┐
 │  apps/admin  │◀────────────────────────────────▶│  EMQX  │◀─────│ apps/agent（只出站连接）   │
 │  Next.js 16  │                                   └────────┘      │  helm                    │
@@ -67,10 +67,10 @@ apps/*  ──>  @repo/services  ──>  @repo/{db, redis, queue, prometheus, l
                       └───────────────┘
 ```
 
-- **应用部署**：应用仓库用 `.cyclops/` 声明，`apps/cli` 发布成版本；admin 通过 `@repo/services/deploy` 把指令经 MQTT 下发给目标环境的 agent，agent 执行并主动上报状态。详见 [应用部署](./deploy/overview.md)。
+- **应用部署**：应用仓库用 `.cyclops/` 声明，`apps/cli` 发布成版本；admin 通过 `@repo/services/deploy` 把指令经 MQTT 下发给目标集群的 agent，agent 执行并主动上报状态。详见 [应用部署](./deploy/overview.md)。
 - **镜像推送**：admin 写入任务，runner 消费 Redis 中的 BullMQ 任务，用 Docker 把上传的镜像推到 Harbor。
 - **消息流**：mqtt-subscriber 订阅 MQTT topic，把消息通过 `@repo/loki` 写入 Loki；admin 的消息流页面从 Loki 查询。
-- **监控**：admin 通过 `@repo/services/cyclops` 查询 Prometheus、Loki、Kubernetes。其他环境的指标和日志由各环境的 Alloy 采集，经 agent 和 `apps/gateway` 写入同一套 Prometheus / Loki，带 `cluster=<环境 id>` 标签，见 [观测数据通道](./deploy/observability.md)。监控页面还没有按环境过滤。
+- **监控**：admin 通过 `@repo/services/cyclops` 查询 Prometheus、Loki、Kubernetes。其他集群的指标和日志由各集群的 Alloy 采集，经 agent 和 `apps/gateway` 写入同一套 Prometheus / Loki，带 `cluster=<集群 id>` 标签，见 [观测数据通道](./deploy/observability.md)。监控页面还没有按集群过滤。
 - 没有独立的内部 API 服务，业务层在工作区内直接复用。
 
 ## 技术栈

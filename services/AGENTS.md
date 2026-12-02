@@ -4,7 +4,7 @@
 
 ## 结构
 
-- 业务域：`auth/`、`container/`、`cyclops/`（监控和审计：alert、config-audit、glance、node、storage）、`task/`、`tools/`、`deploy/`（声明式部署：环境、版本、部署，经 MQTT 与各环境的 agent 通信，见 ADR-0002）
+- 业务域：`auth/`、`container/`、`cyclops/`（监控和审计：alert、config-audit、glance、node、storage）、`task/`、`tools/`、`deploy/`（声明式部署：集群、版本、部署，经 MQTT 与各集群的 agent 通信，见 ADR-0002）
 - `health/`：汇总 db、redis 的健康检查
 - 本包位于仓库顶层 `services/`，包名仍是 `@repo/services`。外部系统 client 和环境变量都在 `packages/` 下：`@repo/prometheus`、`@repo/kubernetes`、`@repo/loki`、`@repo/ceph`、`@repo/config`
 - `scripts/`：seed / reset 脚本，用 `pnpm --filter @repo/services <脚本名>` 运行

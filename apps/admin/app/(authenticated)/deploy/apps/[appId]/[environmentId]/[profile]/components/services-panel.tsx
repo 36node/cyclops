@@ -199,7 +199,7 @@ export function ServicesPanel({ target, deployed }: ServicesPanelProps) {
   if (!target.live) {
     return (
       <p className="py-6 text-muted-foreground text-sm">
-        还没有收到 agent 上报的状态（环境离线，或刚部署完）。
+        还没有收到 agent 上报的状态（集群离线，或刚部署完）。
       </p>
     );
   }

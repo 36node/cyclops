@@ -32,7 +32,7 @@ const staticRoutes: RouteItem[] = [
     icon: <RocketIcon />,
     children: [
       { title: "应用", href: "/deploy/apps" },
-      { title: "环境与接入", href: "/deploy/environments" },
+      { title: "集群与接入", href: "/deploy/environments" },
     ],
   },
   {

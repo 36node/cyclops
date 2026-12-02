@@ -1,4 +1,4 @@
-# 本集群在 cyclops 里登记的环境 id
+# 本集群在 cyclops 里登记的 id
 envId: ""
 
 image:
@@ -11,12 +11,12 @@ mqtt:
   url: ""
   # 默认 agent:<envId>，一般不用改
   username: ""
-  # 在 cyclops 里登记环境时签发的凭证
+  # 在 cyclops 里登记集群时签发的凭证
   password: ""
   # 使用已有 Secret（key: MQTT_PASSWORD）时填这里，password 留空
   existingSecret: ""
 
-# 观测数据（指标、日志）。gateway.url 填了以后 agent 开本地转发，把同环境 Alloy 写来的数据
+# 观测数据（指标、日志）。gateway.url 填了以后 agent 开本地转发，把同集群 Alloy 写来的数据
 # 带上凭证转给 cyclops 的网关
 gateway:
   # 如 https://cyclops.example.com/gateway
@@ -24,7 +24,7 @@ gateway:
   forwardPort: 9095
 
 # 随 agent 一起装的采集器（每个节点一个）：机器指标、容器指标、Pod 日志。
-# 默认不装：cyclops 现有的监控页面还没有按环境过滤，多个环境的数据进到同一个 Prometheus 后会混在一起显示
+# 默认不装：cyclops 现有的监控页面还没有按集群过滤，多个集群的数据进到同一个 Prometheus 后会混在一起显示
 alloy:
   enabled: false
   image:

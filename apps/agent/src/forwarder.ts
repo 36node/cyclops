@@ -6,7 +6,7 @@ import {
 } from "node:http";
 
 /**
- * 观测数据的本地转发（ADR-0002 第 7 条）：同环境的 Alloy 把指标和日志写到这里，
+ * 观测数据的本地转发（ADR-0002 第 7 条）：同集群的 Alloy 把指标和日志写到这里，
  * agent 带上自己的凭证转给 cyclops 的网关。这样凭证只在 agent 手里，Alloy 不需要。
  * agent 不解析、不缓存数据；网关不可用时返回 5xx，由 Alloy 的 WAL 负责重试。
  */
