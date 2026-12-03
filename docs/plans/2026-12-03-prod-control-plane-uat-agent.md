@@ -166,10 +166,30 @@ helm upgrade --install cyclops ./infra/helm/cyclops -n cyclops --create-namespac
 
 ## 还要确认的
 
-1. **mekong 用哪个仓库、哪个 chart。** 本机有 `mekong-next` 和 `mekong-api` 两个仓库。P4 开始前要看它的 chart 和现在的部署方式。
+1. **mekong-next 的数据库、redis 和 stargate-next 在试点实例里怎么办。** 见下面「试点应用 mekong-next 的现状」。
 2. **mekong 带数据库**（postgresql 随 chart 部署）。并排装的 `mekong-trial` 会是一个空库，要确认空库能不能起来、要不要导一份测试数据。
 3. **通配符证书的 Secret 由谁建。** 证书和私钥我不经手，由你在生产集群建好后告诉我 Secret 名。
 4. **`cyclops.adventurer.tech` 的 DNS** 解析到生产集群的 ingress。
+
+## 试点应用 mekong-next 的现状
+
+仓库 `36node-mekong/mekong-next`（只读看过仓库和 UAT 集群，没有改动）：
+
+- **它现在就是靠 UAT 那套旧 cyclops 部署的。** CI 先 upsert 应用配置（`.github/workflows/mekong-next-app-settings.json`），再调 webhook 触发 playbook（cluster 镜像，`site: mekong`，inventory `z-aliyun-stage`）；PR 关闭时调 webhook 卸载。这也说明旧 cyclops 现在不能动。
+- **chart 是现成的**：`deploy/helm-chart`（`bus-chart`），发版时推到 `oci://harbor.36node.com/mekong-next/bus-chart`。约 18 个组件（admin-web、api、bus-tbox、tbox-consumer、xingxing-robot、cpo-sandbox、若干 Job 和备份任务），values 一千多行。
+- **chart 不是全部。** UAT 的 namespace 里还有 postgresql 和 redis，chart 的模板里没有它们，应该是 playbook 另外装的。playbook 的 `extraVars` 里还有一批配置。模板里引用 Secret 的地方有 43 处。
+- **它依赖另一个应用 stargate-next**（namespace `stargate-next-mekong-uat`，同样由旧 cyclops 部署，有自己的 app settings）。
+
+所以它比一般的试点应用重，P4 前面要加一步盘点：
+
+1. 看 cluster 仓库里 `site: mekong` 的 playbook 除了 `helm install` 还做了什么（装数据库和 redis、建 Secret、传哪些 values）。
+2. 把 `extraVars` 对应成 `.cyclops/values.yaml` 和 `envs/trial.yaml`，把 Secret 列成 `cyclops.yaml` 的 `secrets`。chart 现在怎么读 Secret（自己建还是引用已有的）决定要不要改 chart。
+3. 定试点实例的依赖：
+   - postgresql 和 redis：新链路只装应用的 chart，不会替它装数据库。要么试点实例连一套单独准备的库，要么把它们做进 chart。
+   - stargate-next：试点实例先连 UAT 现有的那套，不迁它。
+4. 试点实例只起一部分组件也可以（例如 admin-web + api），备份和定时 Job 先关掉，避免两个实例同时跑任务。
+
+P3（样例应用冒烟）不依赖这些，可以先做。
 
 ## 风险
 
