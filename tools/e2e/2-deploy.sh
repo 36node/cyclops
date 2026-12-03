@@ -50,21 +50,21 @@ out="$(cyclops deploy --app sample-app --cluster local-k8s --profile uat --versi
 echo "$out"
 echo "$out" | grep -q "STATUS: deployed" || fail "部署日志不完整（没有 helm 的输出）"
 wait_for "sample-app-uat 2 个副本就绪" 120 \
-  k -n sample-app-uat wait --for=condition=Available deploy/sample-app-uat --timeout=1s
-[ "$(k -n sample-app-uat get deploy sample-app-uat -o jsonpath='{.spec.replicas}')" = "2" ] ||
+  k -n sample-app-uat wait --for=condition=Available deploy/sample-app --timeout=1s
+[ "$(k -n sample-app-uat get deploy sample-app -o jsonpath='{.spec.replicas}')" = "2" ] ||
   fail "profile uat 的 replicas 覆盖没有生效"
 info "ok: profile 的 values 覆盖生效（replicas=2）"
 
-pod_token() { k -n "$1" exec "deploy/$1" -- printenv SAMPLE_TOKEN 2>/dev/null; }
+pod_token() { k -n "$1" exec deploy/sample-app -- printenv SAMPLE_TOKEN 2>/dev/null; }
 [ "$(pod_token sample-app-uat)" = "$SECRET_ONE" ] || fail "应用没有通过 Secret 拿到值"
 # 只改 Secret 再部署：注入的校验值变了，Pod 重启后拿到新值
 printf '%s' "$SECRET_TWO" | cyclops secret set "${SECRET_ARGS[@]}" --name SAMPLE_TOKEN >/dev/null
 cyclops deploy "${SECRET_ARGS[@]}" --version "$VERSION" >/dev/null
 token_is_two() { [ "$(pod_token sample-app-uat)" = "$SECRET_TWO" ]; }
 wait_for "只改 Secret 再部署后 Pod 拿到新值" 120 token_is_two
-k -n sample-app-uat rollout status deploy/sample-app-uat --timeout=120s >/dev/null
+k -n sample-app-uat rollout status deploy/sample-app --timeout=120s >/dev/null
 # 校验值会出现在 Pod 的 annotation 里，不能是内容的普通摘要
-checksum="$(k -n sample-app-uat get deploy sample-app-uat -o jsonpath='{.spec.template.metadata.annotations.cyclops\.36node\.com/secret-checksum}')"
+checksum="$(k -n sample-app-uat get deploy sample-app -o jsonpath='{.spec.template.metadata.annotations.cyclops\.36node\.com/secret-checksum}')"
 [ -n "$checksum" ] || fail "values 里没有注入 secretChecksum"
 if uat_secret -o json | python3 -c '
 import base64, hashlib, json, sys
@@ -116,24 +116,24 @@ api -X PUT "$CYCLOPS_URL/api/deploy/targets/variables" -d "{$REF,\"values\":{\"m
   grep -q "VARIABLE_INVALID" || fail "不允许覆盖的变量被接受了"
 api -X PUT "$CYCLOPS_URL/api/deploy/targets/variables" -d "{$REF,\"values\":{\"replicas\":\"3\"}}" >/dev/null
 cyclops deploy --app sample-app --cluster local-k8s --profile uat --version "$VERSION" >/dev/null
-[ "$(k -n sample-app-uat get deploy sample-app-uat -o jsonpath='{.spec.replicas}')" = "3" ] ||
+[ "$(k -n sample-app-uat get deploy sample-app -o jsonpath='{.spec.replicas}')" = "3" ] ||
   fail "变量覆盖没有生效"
 info "ok: 变量覆盖生效（replicas=3），不可覆盖的变量被拒绝"
 
 # 服务操作
-api -X POST "$CYCLOPS_URL/api/deploy/targets/actions" -d "{$REF,\"action\":\"scale\",\"service\":\"sample-app-uat\",\"replicas\":1}" |
+api -X POST "$CYCLOPS_URL/api/deploy/targets/actions" -d "{$REF,\"action\":\"scale\",\"service\":\"sample-app\",\"replicas\":1}" |
   grep -q '"ok":true' || fail "扩缩容失败"
-[ "$(k -n sample-app-uat get deploy sample-app-uat -o jsonpath='{.spec.replicas}')" = "1" ] || fail "扩缩容没有生效"
-api -X POST "$CYCLOPS_URL/api/deploy/targets/actions" -d "{$REF,\"action\":\"restart\",\"service\":\"sample-app-uat\"}" |
+[ "$(k -n sample-app-uat get deploy sample-app -o jsonpath='{.spec.replicas}')" = "1" ] || fail "扩缩容没有生效"
+api -X POST "$CYCLOPS_URL/api/deploy/targets/actions" -d "{$REF,\"action\":\"restart\",\"service\":\"sample-app\"}" |
   grep -q '"ok":true' || fail "重启失败"
 api -X POST "$CYCLOPS_URL/api/deploy/targets/actions" -d "{$REF,\"action\":\"restart\",\"service\":\"coredns\"}" |
   grep -q "AGENT_REQUEST_FAILED" || fail "不属于应用的服务没有被拒绝"
 info "ok: 扩缩容、重启；不属于应用的服务被拒绝"
 
 # 日志
-wait_for "有就绪的实例" 60 k -n sample-app-uat wait --for=condition=Available deploy/sample-app-uat --timeout=1s
-api "$CYCLOPS_URL/api/deploy/targets/logs?$QS&service=sample-app-uat&tail=50" >"${TMPDIR:-/tmp}/cyclops-e2e-logs.json"
-grep -q "sample-app-uat-" "${TMPDIR:-/tmp}/cyclops-e2e-logs.json" || fail "日志接口没有返回实例的日志: $(head -c 300 "${TMPDIR:-/tmp}/cyclops-e2e-logs.json")"
+wait_for "有就绪的实例" 60 k -n sample-app-uat wait --for=condition=Available deploy/sample-app --timeout=1s
+api "$CYCLOPS_URL/api/deploy/targets/logs?$QS&service=sample-app&tail=50" >"${TMPDIR:-/tmp}/cyclops-e2e-logs.json"
+grep -q "\[sample-app-" "${TMPDIR:-/tmp}/cyclops-e2e-logs.json" || fail "日志接口没有返回实例的日志: $(head -c 300 "${TMPDIR:-/tmp}/cyclops-e2e-logs.json")"
 info "ok: 日志"
 
 # 清掉变量覆盖，后面的检查不受影响
@@ -161,7 +161,7 @@ cyclops release --dir "$ROOT_DIR/apps/sample-app" --version "$VERSION-pr" \
 cyclops deploy --app sample-app --cluster local-k8s --profile pr-1 --version "$VERSION-pr" >/dev/null
 h status sample-app-pr-1 -n sample-app-pr-1 >/dev/null 2>&1 || fail "别名 profile 没有部署成 sample-app-pr-1"
 # pr-1 没有录过 Secret：部署时由 agent 在集群内从来源 profile（uat）的 Secret 复制
-k -n sample-app-pr-1 rollout status deploy/sample-app-pr-1 --timeout=120s >/dev/null
+k -n sample-app-pr-1 rollout status deploy/sample-app --timeout=120s >/dev/null
 [ "$(pod_token sample-app-pr-1)" = "$SECRET_TWO" ] || fail "PR 预览没有从来源 profile 复制到 Secret"
 info "ok: PR 预览的 Secret 从来源 profile 在集群内复制"
 # 之后又发布了一个不带 pr-1 的版本（别的 PR 或 main 发的）。卸载 pr-1 不指定版本，

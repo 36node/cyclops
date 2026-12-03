@@ -271,7 +271,7 @@ S6 逐项控制（都是从 cyclops 的 API 发起，再用 `kubectl` 看集群�
 
 发现的问题和留下的东西：
 
-- **日志、重启这些接口里的服务名是工作负载的实际名字。** 样例应用的 `cyclops.yaml` 写的是 `sample-app`，而 chart 生成的 Deployment 叫 `sample-app-smoke`，用声明的名字取日志会得到「服务不属于这个应用」。样例应用的声明或者匹配规则要改一处，这次没改。
+- **日志、重启这些接口里的服务名是工作负载的实际名字。** 样例应用的 `cyclops.yaml` 写的是 `sample-app`，而 chart 生成的 Deployment 叫 `sample-app-smoke`，用声明的名字取日志会得到「服务不属于这个应用」。已修：样例 chart 的资源名固定为 `sample-app`，不再带 release 名；接入手册里写明了这条规则。在 stage 上重跑过，按 `sample-app` 取日志和扩缩容都成功。本机的 e2e 脚本同步改了，但没有重跑。
 - **`set` 传的值会被 profile 里的同名值盖住**（文档里写了的优先级）。第一次测「新版本」时改的是 profile 已经设了的 `TITLE`，没有生效，换成 profile 没设的变量才对。
-- stage 上留下了空的 namespace `sample-app-smoke`（里面只有样例应用的 Secret）；cyclops 里留下了测试用的版本 `3.2.0-pilot.2`、`3.2.0-pilot.3`、样例应用的两个版本，以及一个从没成功过的 profile `prot`。
+- stage 上的 namespace `sample-app-smoke` 已删除；cyclops 里留下了测试用的版本 `3.2.0-pilot.2`、`3.2.0-pilot.3`、样例应用的两个版本，以及一个从没成功过的 profile `prot`。
 - 现在线上跑的是 `3.2.0-pilot.1`，helm revision 7。

@@ -24,12 +24,14 @@ id: my-app                  # 应用 id：小写字母、数字、-
 name: My App
 chart: chart                # chart 目录，相对仓库根目录（action 的 dir）
 services:                   # 在界面上能看日志、重启、扩缩容的工作负载
-  - { name: my-app, type: deployment }
+  - { name: my-app, type: deployment }   # name 是工作负载在集群里的名字
 secrets:                    # 需要的 Secret，只写变量名（见第 3 步）
   - DATABASE_URL
 variables:                  # 允许在界面上改的 values
   replicas: { default: 1, overridable: true, label: 副本数 }
 ```
+
+`services` 里的 `name` 要和 chart 生成的工作负载同名。日志、重启、扩缩容都按这个名字找工作负载，所以 chart 里的名字不要带 release 名（否则每个 profile 的名字都不一样）。
 
 `values.yaml` 是基础 values。`envs/<profile>.yaml` 是每个 profile 的覆盖：
 
