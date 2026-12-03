@@ -64,7 +64,7 @@ kubectl -n cyclops-agent logs deploy/cyclops-agent | grep 公钥指纹
 
 - 只执行固定的几种指令：部署、卸载、查状态、日志、describe、重启、扩缩容、暂停 CronJob、设置和删除应用的 Secret。没有执行任意命令的入口，也没有读出 Secret 值的指令。
 - 日志、重启这类操作只能针对 cyclops 部署的应用里的服务和实例。
-- 不能部署到 `kube-system`、`kube-public`、`kube-node-lease` 和 agent 自己所在的 namespace（`CYCLOPS_PROTECTED_NAMESPACES` 可以加更多）。
+- 不能部署到 `kube-system`、`kube-public`、`kube-node-lease` 和 agent 自己所在的 namespace（安装时用 `--set 'protectedNamespaces={ns1,ns2}'` 加更多）。
 - 不接管别的工具装的 release：同名 release 已经存在、但没有 `cyclops.36node.com/managed=true` 标签时，部署和卸载都会被拒绝。确实要接管时，由人给这个 release 最新一版的 Secret 打上标签：`kubectl -n <namespace> label secret -l owner=helm,name=<release>,status=deployed cyclops.36node.com/managed=true`。
 - broker 按集群限制 topic：一个集群的 agent 收不到、也发不出别的集群的消息。
 - agent 目前绑定 `cluster-admin`（要能在任意 namespace 装任意 chart）。

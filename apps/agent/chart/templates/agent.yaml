@@ -69,6 +69,10 @@ spec:
             - name: MQTT_PASSWORD
               valueFrom:
                 secretKeyRef: { name: {{ $secret }}, key: MQTT_PASSWORD }
+            {{- with .Values.protectedNamespaces }}
+            - name: CYCLOPS_PROTECTED_NAMESPACES
+              value: {{ concat (list "kube-system" "kube-public" "kube-node-lease") . | join "," | quote }}
+            {{- end }}
             - name: CYCLOPS_REGISTRY_PLAIN_HTTP
               value: {{ .Values.registry.plainHttp | quote }}
             - name: HOME
