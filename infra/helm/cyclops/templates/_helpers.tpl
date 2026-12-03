@@ -20,3 +20,33 @@ app.kubernetes.io/component: {{ .component }}
 {{- define "cyclops.mqttUrl" -}}
 {{- if .Values.emqx.enabled -}}mqtt://{{ include "cyclops.name" . }}-emqx:1883{{- else -}}{{ required "emqx.externalUrl is required" .Values.emqx.externalUrl }}{{- end -}}
 {{- end -}}
+
+{{/*
+agent 用的入口：MQTT over WebSocket（wss://<域名>/mqtt），启用 gateway 时还有指标和日志的写入接口（网关校验 agent 凭证）。
+*/}}
+{{- define "cyclops.agentPaths" -}}
+{{- $name := include "cyclops.name" . -}}
+- path: /mqtt
+  pathType: Prefix
+  backend:
+    service:
+      name: {{ $name }}-emqx
+      port:
+        name: ws
+{{- if .Values.gateway.enabled }}
+- path: /api/v1/write
+  pathType: Exact
+  backend:
+    service:
+      name: {{ $name }}-gateway
+      port:
+        name: http
+- path: /loki/api/v1/push
+  pathType: Exact
+  backend:
+    service:
+      name: {{ $name }}-gateway
+      port:
+        name: http
+{{- end }}
+{{- end }}

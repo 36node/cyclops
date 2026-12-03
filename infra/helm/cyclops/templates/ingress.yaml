@@ -1,5 +1,8 @@
 {{- if .Values.ingress.enabled }}
 {{- $name := include "cyclops.name" . }}
+{{- $webHost := required "ingress.webHost is required" .Values.ingress.webHost }}
+{{- /* mqttHost 不填就和界面共用一个域名：/mqtt 和网关的写入接口挂在 webHost 下 */}}
+{{- $mqttHost := default $webHost .Values.ingress.mqttHost }}
 apiVersion: networking.k8s.io/v1
 kind: Ingress
 metadata:
@@ -16,15 +19,18 @@ spec:
   tls:
     - secretName: {{ .Values.ingress.tlsSecretName }}
       hosts:
-        - {{ required "ingress.webHost is required" .Values.ingress.webHost }}
-        {{- if and .Values.emqx.enabled .Values.ingress.mqttHost }}
-        - {{ .Values.ingress.mqttHost }}
+        - {{ $webHost }}
+        {{- if and .Values.emqx.enabled (ne $mqttHost $webHost) }}
+        - {{ $mqttHost }}
         {{- end }}
   {{- end }}
   rules:
-    - host: {{ required "ingress.webHost is required" .Values.ingress.webHost }}
+    - host: {{ $webHost }}
       http:
         paths:
+          {{- if and .Values.emqx.enabled (eq $mqttHost $webHost) }}
+          {{- include "cyclops.agentPaths" . | nindent 10 }}
+          {{- end }}
           - path: /
             pathType: Prefix
             backend:
@@ -32,34 +38,10 @@ spec:
                 name: {{ $name }}-web
                 port:
                   name: http
-    {{- if and .Values.emqx.enabled .Values.ingress.mqttHost }}
-    # agent 经这里用 MQTT over WebSocket 接入（wss://<mqttHost>/mqtt）
-    - host: {{ .Values.ingress.mqttHost }}
+    {{- if and .Values.emqx.enabled (ne $mqttHost $webHost) }}
+    - host: {{ $mqttHost }}
       http:
         paths:
-          - path: /mqtt
-            pathType: Prefix
-            backend:
-              service:
-                name: {{ $name }}-emqx
-                port:
-                  name: ws
-          {{- if .Values.gateway.enabled }}
-          # agent 转发的指标和日志（网关校验 agent 凭证）
-          - path: /api/v1/write
-            pathType: Exact
-            backend:
-              service:
-                name: {{ $name }}-gateway
-                port:
-                  name: http
-          - path: /loki/api/v1/push
-            pathType: Exact
-            backend:
-              service:
-                name: {{ $name }}-gateway
-                port:
-                  name: http
-          {{- end }}
+          {{- include "cyclops.agentPaths" . | nindent 10 }}
     {{- end }}
 {{- end }}
