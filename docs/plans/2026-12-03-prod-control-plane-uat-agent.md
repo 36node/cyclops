@@ -166,7 +166,7 @@ helm upgrade --install cyclops ./infra/helm/cyclops -n cyclops --create-namespac
 
 ## 还要确认的
 
-1. **mekong-next 的数据库、redis 和 stargate-next 在试点实例里怎么办。** 见下面「试点应用 mekong-next 的现状」。
+1. **试点实例连哪套 stargate-next。** 建议先连 UAT 现有的那套（`stargate-next-mekong-uat`），不迁它。数据库和 redis 已定做进 chart，见下面「试点应用 mekong-next 的现状」。
 2. **mekong 带数据库**（postgresql 随 chart 部署）。并排装的 `mekong-trial` 会是一个空库，要确认空库能不能起来、要不要导一份测试数据。
 3. **通配符证书的 Secret 由谁建。** 证书和私钥我不经手，由你在生产集群建好后告诉我 Secret 名。
 4. **`cyclops.adventurer.tech` 的 DNS** 解析到生产集群的 ingress。
@@ -185,7 +185,7 @@ helm upgrade --install cyclops ./infra/helm/cyclops -n cyclops --create-namespac
 1. 看 cluster 仓库里 `site: mekong` 的 playbook 除了 `helm install` 还做了什么（装数据库和 redis、建 Secret、传哪些 values）。
 2. 把 `extraVars` 对应成 `.cyclops/values.yaml` 和 `envs/trial.yaml`，把 Secret 列成 `cyclops.yaml` 的 `secrets`。chart 现在怎么读 Secret（自己建还是引用已有的）决定要不要改 chart。
 3. 定试点实例的依赖：
-   - postgresql 和 redis：新链路只装应用的 chart，不会替它装数据库。要么试点实例连一套单独准备的库，要么把它们做进 chart。
+   - postgresql 和 redis：新链路只装应用的 chart，不会替它装数据库。**已定：做进 chart**，给 `bus-chart` 加可选的 postgresql 和 redis（默认关闭，现有的 UAT 和生产部署不受影响；试点和以后的 PR 预览打开）。
    - stargate-next：试点实例先连 UAT 现有的那套，不迁它。
 4. 试点实例只起一部分组件也可以（例如 admin-web + api），备份和定时 Job 先关掉，避免两个实例同时跑任务。
 
