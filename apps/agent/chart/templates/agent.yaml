@@ -77,6 +77,11 @@ spec:
               value: {{ .Values.registry.plainHttp | quote }}
             - name: HOME
               value: /tmp
+            {{- if .Values.registry.existingSecret }}
+            # helm 拉 OCI chart 时读这个文件里的登录信息
+            - name: HELM_REGISTRY_CONFIG
+              value: /etc/cyclops/registry/.dockerconfigjson
+            {{- end }}
             {{- with .Values.gateway.url }}
             - name: CYCLOPS_GATEWAY_URL
               value: {{ . | quote }}
@@ -89,6 +94,11 @@ spec:
           volumeMounts:
             - name: state
               mountPath: /var/lib/cyclops-agent
+            {{- if .Values.registry.existingSecret }}
+            - name: registry
+              mountPath: /etc/cyclops/registry
+              readOnly: true
+            {{- end }}
           {{- with .Values.resources }}
           resources: {{- toYaml . | nindent 12 }}
           {{- end }}
@@ -96,6 +106,11 @@ spec:
         # 只存去重用的已处理结果；丢失后靠指令过期时间兜底
         - name: state
           emptyDir: {}
+        {{- with .Values.registry.existingSecret }}
+        - name: registry
+          secret:
+            secretName: {{ . }}
+        {{- end }}
 {{- if .Values.gateway.url }}
 ---
 # 同集群的 Alloy 把指标和日志写到这里，agent 带上凭证转给 cyclops 的网关
