@@ -1,6 +1,6 @@
 # 控制端上生产、stage 接 agent、用 cyclops 部署崇明公交：实施计划
 
-> 状态：执行中，S3 卡在 agent 拉 chart 的 registry 凭证上（见最后的「实施记录」）。
+> 状态：S1–S6 已完成并验证（2026-12-03，见最后的「实施记录」）。三个目标都达成；登录崇明页面、GitHub Action 触发不在这次范围内，还没做。
 > 依据：[ADR-0002](../adr/0002-declarative-deploy-with-agents.md)、[ADR-0003](../adr/0003-k8s-only-action-trigger-secrets.md)；前一步：[K8s only、Action、Secret](./2026-12-02-k8s-only-action-secrets.md)。
 > 应用一侧的材料在 [36node-mekong/mekong-next#159](https://github.com/36node-mekong/mekong-next/pull/159)（`.cyclops/`、`chongming` profile、stargate 的 values）。
 
@@ -221,3 +221,57 @@ S2 的验证：
 - `registry.existingSecret`：拉 chart 用的登录 Secret，挂给 helm（`HELM_REGISTRY_CONFIG`）。还没有在集群里验证过。
 
 还没做的：给 agent 一个 Harbor 的只读账号。之后重跑冒烟，再做 S5、S6。
+
+### 2026-12-03 夜：S3 冒烟、S5、S6
+
+registry 凭证：在 Harbor 建了机器人账号 `robot$cyclops-agent-stage`，只能拉 `cyclops` 和 `mekong-next` 两个项目；密码直接写进 stage 的 `cyclops-agent/cyclops-agent-registry`，agent 用 `registry.existingSecret` 挂上。
+
+S3 冒烟（样例应用，namespace `sample-app-smoke`）：
+
+| 验证 | 结果 |
+| --- | --- |
+| 没录 Secret 时部署 | 被拒绝，提示缺 `SAMPLE_TOKEN` |
+| 部署 | `succeeded`；agent 用机器人账号拉到了 chart；2 个 Pod Ready |
+| 状态 | cyclops 返回的实例名、数量、就绪状态和 `kubectl get pods` 一致 |
+| 日志 | 和 `kubectl logs` 是同一批内容 |
+| 受保护的 namespace（`cyclops-uat`） | 录 Secret 和部署都被拒绝；`cyclops-uat` 里的 release 没有变化 |
+| agent 停掉时下发部署 | 集群显示离线，接口返回 409「集群 k8s-stage 的 agent 不在线」；agent 恢复后集群回到在线 |
+| 卸载 | `succeeded`，namespace 里没有 helm release 了 |
+
+S5 部署崇明（应用 `mekong-next`，版本 `3.2.0-pilot.1`，用只勾了 `k8s-stage` 的应用 token）：
+
+| 验证 | 结果 |
+| --- | --- |
+| Secret | 4 个都显示已设置 |
+| 部署 | `succeeded`，helm revision 1，release 带 `cyclops.36node.com/managed=true` |
+| 工作负载 | admin-web、postgresql、redis Ready；迁移 Job 完成；6 个定时任务都在，车辆同步是挂起的 |
+| 域名 | 证书 `Ready=True`；`https://chongming-next.36node.com/` 证书校验通过，落到登录页（200） |
+| admin-web 日志 | 没有报错 |
+
+S6 逐项控制（都是从 cyclops 的 API 发起，再用 `kubectl` 看集群）：
+
+| 项 | 结果 |
+| --- | --- |
+| 状态 | 9 个工作负载和集群里一致 |
+| 日志 | admin-web 的日志和 `kubectl logs` 一致 |
+| 重启 | admin-web 的 Pod 换成了新的，回到 Ready |
+| 扩缩容 | `spec.replicas` 1 → 2 → 1 |
+| 定时任务 | `bus-job-status-snapshot` 的 `suspend` false → true → false |
+| 改 Secret | 把一个变量改成测试值后重新部署：`secret-checksum` 注解变了，Pod 重启，Pod 里的值是新值（比对哈希）。再改回原值：校验值和 Pod 里的值都回到原样 |
+| 新版本和回滚 | 发布 `3.2.0-pilot.3`（多一个环境变量）并部署，Pod 里出现该变量；再部署回 `3.2.0-pilot.1`，变量消失。helm revision 逐次递增 |
+| 权限 | 用 `mekong-next` 的 token 部署 `sample-app`：403 |
+| 不越界 | 三个 stargate release 的 revision 始终是 1；当天 stage 上有变动的 helm release 只有 `chongming-next` 里的四个和 `cyclops-agent` |
+
+没有验证的：
+
+- 浏览器里的界面（控制端登录、应用详情页、界面上录 Secret）。
+- 登录崇明的页面。第一个账号的建法和脚本在 mekong-next 的 PR 里，没有对真实环境跑过。
+- GitHub Action 触发部署。
+- `mekong-next` 的 token 部署到没勾选的集群：现在只有一个集群，测不了。
+
+发现的问题和留下的东西：
+
+- **日志、重启这些接口里的服务名是工作负载的实际名字。** 样例应用的 `cyclops.yaml` 写的是 `sample-app`，而 chart 生成的 Deployment 叫 `sample-app-smoke`，用声明的名字取日志会得到「服务不属于这个应用」。样例应用的声明或者匹配规则要改一处，这次没改。
+- **`set` 传的值会被 profile 里的同名值盖住**（文档里写了的优先级）。第一次测「新版本」时改的是 profile 已经设了的 `TITLE`，没有生效，换成 profile 没设的变量才对。
+- stage 上留下了空的 namespace `sample-app-smoke`（里面只有样例应用的 Secret）；cyclops 里留下了测试用的版本 `3.2.0-pilot.2`、`3.2.0-pilot.3`、样例应用的两个版本，以及一个从没成功过的 profile `prot`。
+- 现在线上跑的是 `3.2.0-pilot.1`，helm revision 7。
