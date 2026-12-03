@@ -1,6 +1,6 @@
 # 控制端上生产、stage 接 agent、用 cyclops 部署崇明公交：实施计划
 
-> 状态：待确认（2026-12-03 改写，原来的 `trial` 试点方向作废）。
+> 状态：执行中，卡在 S2 的证书上（见最后的「实施记录」）。
 > 依据：[ADR-0002](../adr/0002-declarative-deploy-with-agents.md)、[ADR-0003](../adr/0003-k8s-only-action-trigger-secrets.md)；前一步：[K8s only、Action、Secret](./2026-12-02-k8s-only-action-secrets.md)。
 > 应用一侧的材料在 [36node-mekong/mekong-next#159](https://github.com/36node-mekong/mekong-next/pull/159)（`.cyclops/`、`chongming` profile、stargate 的 values）。
 
@@ -172,4 +172,33 @@ values：镜像用 S1 的 tag，`authMode: local`，`postgres.storage: 10Gi`、`
 
 ## 实施记录
 
-还没有开始。
+### 2026-12-03
+
+**根本问题：两个集群现在都访问不了境外的 HTTPS。** 从生产集群的 Pod 里测：`acme-v02.api.letsencrypt.org`、`api.github.com`、`www.cloudflare.com` 都是连接被重置，`www.aliyun.com`、`harbor.36node.com` 正常。stage 上 ARC 连不上 GitHub（CI 不跑）和生产上证书签不出来是同一个原因。
+
+| 步骤 | 结果 |
+| --- | --- |
+| DNS | 完成。照 cluster 仓库 pudong-next 的做法用 `alidns` 模块加了两条 A 记录：`cyclops.adventurer.tech` → 生产入口，`chongming-next.36node.com` → stage 入口。从 stage 的 Pod 里访问 `cyclops.adventurer.tech` 能到控制端 |
+| S1 | 通过。四个镜像 `pilot-a142868` 在 Harbor，都是 amd64。chart 加了 `postgres.storageClass`，不填时渲染不变 |
+| S2 | 装上了，**证书没签出来**。其余验证见下 |
+| S4 | 通过。`chongming-next` 里三个认证 release 都是 `deployed`，stargate-next 就绪（就绪检查是 `/health/ready`），迁移 Job 完成 |
+| S3、S5、S6 | 没开始，等证书 |
+
+S2 的验证：
+
+| 验证 | 结果 |
+| --- | --- |
+| Pod | web、postgres、redis、emqx 都 Ready |
+| PVC | 绑定在 `ceph-block` |
+| 不带 token 调 `GET /api/deploy/environments` | `401`（经端口转发） |
+| 带全局 token 调同一个接口 | `200`，列表为空（经端口转发） |
+| 入口路由 | 直连入口地址、跳过证书校验：`/` 返回 307 到登录页 |
+| WebSocket | 同样方式对 `/mqtt` 发升级请求，返回 `101` |
+| 证书 | **没通过**。cert-manager 连不上 Let's Encrypt，Certificate 一直是 `Ready=False`；入口现在出的是 traefik 的默认证书 |
+| 用错误凭证连 broker 得到「未授权」 | 没做，等证书 |
+
+踩到的问题：
+
+- **生产拉不到 `postgres:17`**（节点的镜像源里没有），values 里改成集群里已经在用的 `postgres:16-alpine`。chart 的默认值没改。
+- 生产的 values 最终是：镜像 tag `pilot-a142868`，`postgres.image: postgres:16-alpine`、`storage: 10Gi`、`storageClass: ceph-block`，ingress `traefik`、`webHost: cyclops.adventurer.tech`、`tlsSecretName: cyclops-tls`、annotation `cert-manager.io/cluster-issuer: letsencrypt-alidns`。
+- 崇明认证的密钥在 mekong-next 工作区的 `deploy/stargate-next/secrets.yaml`（没有提交，值是现场随机生成的，没有显示过）。
