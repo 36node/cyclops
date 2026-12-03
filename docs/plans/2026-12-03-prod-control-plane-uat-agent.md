@@ -1,6 +1,6 @@
 # 控制端上生产、stage 接 agent、用 cyclops 部署崇明公交：实施计划
 
-> 状态：执行中，卡在 S2 的证书上（见最后的「实施记录」）。
+> 状态：执行中，S3 卡在 agent 拉 chart 的 registry 凭证上（见最后的「实施记录」）。
 > 依据：[ADR-0002](../adr/0002-declarative-deploy-with-agents.md)、[ADR-0003](../adr/0003-k8s-only-action-trigger-secrets.md)；前一步：[K8s only、Action、Secret](./2026-12-02-k8s-only-action-secrets.md)。
 > 应用一侧的材料在 [36node-mekong/mekong-next#159](https://github.com/36node-mekong/mekong-next/pull/159)（`.cyclops/`、`chongming` profile、stargate 的 values）。
 
@@ -202,3 +202,22 @@ S2 的验证：
 - **生产拉不到 `postgres:17`**（节点的镜像源里没有），values 里改成集群里已经在用的 `postgres:16-alpine`。chart 的默认值没改。
 - 生产的 values 最终是：镜像 tag `pilot-a142868`，`postgres.image: postgres:16-alpine`、`storage: 10Gi`、`storageClass: ceph-block`，ingress `traefik`、`webHost: cyclops.adventurer.tech`、`tlsSecretName: cyclops-tls`、annotation `cert-manager.io/cluster-issuer: letsencrypt-alidns`。
 - 崇明认证的密钥在 mekong-next 工作区的 `deploy/stargate-next/secrets.yaml`（没有提交，值是现场随机生成的，没有显示过）。
+
+### 2026-12-03 晚：网络恢复之后
+
+出境网络由另一个会话修好（集群出口网关上的代理换了订阅），证书在 21:34 签出。
+
+| 步骤 | 结果 |
+| --- | --- |
+| S2 | 通过。证书 `Ready=True`；`https://cyclops.adventurer.tech/` 证书校验通过，跳到登录页；不带 token 的 API 返回 401；用错误凭证连 `wss://cyclops.adventurer.tech/mqtt`，broker 回 `Not authorized` |
+| S3 装 agent | 通过。集群 `k8s-stage` 在线；agent 日志里的公钥指纹和 API 返回的一致；保护名单加了 `cyclops`、`cyclops-uat`、`arc-runners` |
+| S3 冒烟 | **卡住**。发布成功；没录 Secret 时部署被拒绝并提示缺 `SAMPLE_TOKEN`；录入后部署，agent 拉 chart 时 Harbor 返回 401 |
+
+卡住的原因：Harbor 的 `cyclops` 项目是私有的，agent 的 chart 原来没有配置 registry 登录的地方。stage 集群里也没有现成的 `dockerconfigjson` Secret（节点拉镜像用的是节点上的配置）。
+
+过程中给 agent chart 补了两个参数：
+
+- `protectedNamespaces`：额外的受保护 namespace。原来只能靠环境变量，chart 里没有入口。
+- `registry.existingSecret`：拉 chart 用的登录 Secret，挂给 helm（`HELM_REGISTRY_CONFIG`）。还没有在集群里验证过。
+
+还没做的：给 agent 一个 Harbor 的只读账号。之后重跑冒烟，再做 S5、S6。

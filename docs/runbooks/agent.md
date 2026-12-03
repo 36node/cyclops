@@ -28,6 +28,17 @@ helm upgrade --install cyclops-agent oci://harbor.36node.com/cyclops/charts/cycl
 
 装好后集群在「部署 → 集群」里显示在线。
 
+### chart 仓库需要登录时
+
+agent 用 helm 从 OCI registry 拉应用的 chart。registry 的项目是私有的话，先在 agent 的 namespace 里建一个登录用的 Secret（用只读账号），安装时加 `--set registry.existingSecret=<名字>`：
+
+```bash
+kubectl -n cyclops-agent create secret docker-registry cyclops-agent-registry \
+  --docker-server=harbor.36node.com --docker-username=<只读账号> --docker-password=<密码>
+```
+
+没有配置时，部署会失败并提示 `unauthorized to access repository`。
+
 ### 核对公钥指纹
 
 agent 首次启动时生成一对密钥，用来接收应用的 Secret（见[应用部署](../architecture/deploy/overview.md#secret)）。核对两边显示的指纹一致，再往这个集群录入 Secret：
