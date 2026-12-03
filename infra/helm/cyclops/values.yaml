@@ -27,6 +27,8 @@ postgres:
   enabled: true
   image: postgres:17
   storage: 2Gi
+  # 不填时用集群默认的 StorageClass。集群有多个默认 StorageClass 时要填
+  storageClass: ""
   externalUrl: ""      # enabled=false 时必填
 
 redis:
