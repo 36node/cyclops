@@ -5,7 +5,7 @@
 ## 1. 准备
 
 - 管理集群里的一个 namespace（下面用 `cyclops`）。**不要用 `cyclops-uat`**，那是 UAT 的部署目标。
-- 两个域名：界面和部署 API 一个（下面用 `cyclops.example.com`），MQTT over WebSocket 一个（`cyclops-mqtt.example.com`）。agent 从别的集群连进来，MQTT 域名要能从那些集群访问到。
+- 域名：界面和部署 API 一个（下面用 `cyclops.example.com`）。MQTT over WebSocket 可以另用一个（`cyclops-mqtt.example.com`），也可以不填 `ingress.mqttHost`、和界面共用一个域名（agent 连 `wss://cyclops.example.com/mqtt`）。agent 从别的集群连进来，这个域名要能从那些集群访问到。
 - admin 和 db 镜像、chart 都由发版流程推到 Harbor（`harbor.36node.com/cyclops/charts/cyclops`）。还没发版时用仓库里的 `infra/helm/cyclops` 目录代替 chart 地址，并用 `--set web.image.tag`、`--set db.image.tag` 指定镜像。
 
 ## 2. 安装
@@ -24,7 +24,7 @@ ingress:
   enabled: true
   className: nginx # 按集群实际情况
   webHost: cyclops.example.com
-  mqttHost: cyclops-mqtt.example.com
+  mqttHost: cyclops-mqtt.example.com # 不填就和 webHost 共用
   tlsSecretName: cyclops-tls # 留空表示 TLS 由上游负载均衡终结
 ```
 
@@ -88,7 +88,7 @@ gateway:
   lokiPushUrl: http://<loki>/loki/api/v1/push
 ```
 
-写入接口（`/api/v1/write`、`/loki/api/v1/push`）会挂在 `ingress.mqttHost` 这个域名下，agent 的 `gateway.url` 填 `https://<mqttHost>`。然后按 [agent 手册](./agent.md) 第 3 节在各集群启用采集。
+写入接口（`/api/v1/write`、`/loki/api/v1/push`）会挂在 `ingress.mqttHost` 这个域名下（没填就是 `webHost`），agent 的 `gateway.url` 填 `https://<这个域名>`。然后按 [agent 手册](./agent.md) 第 3 节在各集群启用采集。
 
 ingress 的请求体大小上限要放得下一批数据（建议 8MB 以上，nginx ingress 是 `nginx.ingress.kubernetes.io/proxy-body-size`）：ingress 返回的 413 会让采集端直接丢掉这批数据。
 
