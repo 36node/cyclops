@@ -33,6 +33,10 @@ alloy:
     pullPolicy: IfNotPresent
   resources: {}
 
+# 除 kube-system、kube-public、kube-node-lease 和 agent 自己的 namespace 之外，
+# 还不允许部署到的 namespace
+protectedNamespaces: []
+
 registry:
   # chart 仓库是否是明文 HTTP（仅本地开发）
   plainHttp: false
