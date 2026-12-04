@@ -2,7 +2,11 @@ import type { RouteItem } from "@/types/route";
 
 type BreadcrumbResult = { parent?: string; current: string };
 
-const detailBreadcrumbs: [string, BreadcrumbResult][] = [];
+const detailBreadcrumbs: [string, BreadcrumbResult][] = [
+  ["/monitoring", { parent: "集群监控", current: "监控" }],
+  ["/deploy/environments", { parent: "集群监控", current: "接入" }],
+  ["/deploy/apps", { parent: "集群监控", current: "用 .cyclops/ 发布的应用" }],
+];
 
 function matchesRoute(pathname: string, route: RouteItem): boolean {
   if (
