@@ -638,9 +638,10 @@ export function createHelmExecutor(options: HelmExecutorOptions): Executor {
 
     async chartValues(chart) {
       const args = [...helmContext, "show", "values", chart.ref];
-      if (chart.version) {
-        args.push("--version", chart.version);
-      }
+      // 没指定版本时取最新的，预发布版本也算（helm 默认只看正式版本）
+      args.push(
+        ...(chart.version ? ["--version", chart.version] : ["--devel"])
+      );
       if (options.plainHttp) {
         args.push("--plain-http");
       }

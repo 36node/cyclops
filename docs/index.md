@@ -21,7 +21,7 @@
 - 监控页面按集群查询：[architecture/monitoring/multi-cluster.md](./architecture/monitoring/multi-cluster.md)
 - 应用部署设计：[architecture/deploy/overview.md](./architecture/deploy/overview.md)（`architecture/application/`、`specs/current/application/` 描述的是已下线的旧链路）
 - 结构决策：[adr/0001-monorepo-structure.md](./adr/0001-monorepo-structure.md)
-- 部署架构决策：[adr/0002-declarative-deploy-with-agents.md](./adr/0002-declarative-deploy-with-agents.md)，后续调整见 [adr/0003-k8s-only-action-trigger-secrets.md](./adr/0003-k8s-only-action-trigger-secrets.md)
+- 部署架构决策：[adr/0002-declarative-deploy-with-agents.md](./adr/0002-declarative-deploy-with-agents.md)，后续调整见 [adr/0003-k8s-only-action-trigger-secrets.md](./adr/0003-k8s-only-action-trigger-secrets.md)、[adr/0004-app-is-a-chart-in-a-namespace.md](./adr/0004-app-is-a-chart-in-a-namespace.md)
 
 ## 写文档的约定
 

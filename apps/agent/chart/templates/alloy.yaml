@@ -76,6 +76,8 @@ spec:
                 fieldRef: { fieldPath: spec.nodeName }
             - name: CYCLOPS_FORWARD_URL
               value: "http://{{ .Release.Name }}.{{ .Release.Namespace }}.svc:{{ .Values.gateway.forwardPort }}"
+            - name: CYCLOPS_NAMESPACE_REGEX
+              value: {{ .Values.alloy.namespaces | default ".*" | quote }}
           ports:
             - name: http
               containerPort: 12345

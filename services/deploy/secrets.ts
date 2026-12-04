@@ -51,6 +51,19 @@ const declaredIn = (release: Release | null | undefined): string[] =>
 async function resolveSecretTarget(
   ref: TargetRef
 ): Promise<{ target: Target; declared: string[] }> {
+  // 界面上创建的应用（ADR-0004）：目标就是应用自己的 release，不用从版本里推
+  const app = await db.app.findUnique({ where: { key: ref.appId } });
+  if (app) {
+    if (app.environmentId !== ref.environmentId) {
+      throw new ReleaseNotFoundError(
+        `应用 ${app.id} 不在集群 ${ref.environmentId} 上`
+      );
+    }
+    return {
+      target: { type: "helm", release: app.release, namespace: app.namespace },
+      declared: [],
+    };
+  }
   const [last, latest] = await Promise.all([
     db.deployment.findFirst({
       where: {
