@@ -270,8 +270,10 @@ export async function listSecretClusters(
     target: Target;
   }[]
 > {
+  // 界面上创建的应用（ADR-0004）只在一个集群里
+  const app = await db.app.findUnique({ where: { key: ref.appId } });
   const environments = await db.environment.findMany({
-    where: { revokedAt: null },
+    where: { revokedAt: null, ...(app && { id: app.environmentId }) },
     orderBy: { id: "asc" },
   });
   const clusters = await Promise.all(

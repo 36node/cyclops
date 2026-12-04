@@ -8,7 +8,10 @@ export type AuditResource =
   | "deployment"
   | "deployment-service"
   | "deployment-variables"
-  | "deployment-secrets";
+  | "deployment-secrets"
+  | "namespace"
+  | "app"
+  | "app-values";
 
 const OPERATIONS = {
   create: ConfigAuditOperation.CREATE,

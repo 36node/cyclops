@@ -193,3 +193,20 @@ export async function listAlerts(
 
   return alerts.sort(sortRuleOrAlert);
 }
+
+/** 按标签筛选正在触发或等待中的告警实例（跨全部规则） */
+export async function listAlertsWhere(
+  match: (labels: Record<string, string>) => boolean,
+  cluster?: ClusterScope
+): Promise<Alert[]> {
+  const data = await fetchRules();
+  return data
+    .flatMap((group) => group.rules ?? [])
+    .filter(
+      (rule) => rule.type === "alerting" && rule.labels?.severity !== "none"
+    )
+    .flatMap((rule) => rule.alerts ?? [])
+    .filter((alert) => inCluster(alert, cluster) && match(alert.labels ?? {}))
+    .map(toAlert)
+    .sort(sortRuleOrAlert);
+}
