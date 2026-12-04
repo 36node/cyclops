@@ -5,6 +5,7 @@ import {
   Collapsible,
   CollapsibleContent,
   CollapsibleTrigger,
+  cn,
   Sidebar,
   SidebarContent,
   SidebarFooter,
@@ -26,6 +27,12 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import type { RouteItem } from "@/types/route";
 import { NavUser } from "./nav-user";
 import { SidebarLogo } from "./sidebar-logo";
+
+const STATUS_DOT = {
+  ok: "bg-green-600",
+  bad: "bg-red-600",
+  off: "bg-muted-foreground/40",
+} as const;
 
 /** 按集群显示的页面：在它们之间切换时保留当前选的集群（URL 的 env 参数） */
 const CLUSTER_AWARE_PREFIXES = ["/monitoring", "/deploy/apps"];
@@ -66,6 +73,53 @@ function SidebarMenuContent({ items }: { items: RouteItem[] }) {
   return (
     <SidebarMenu>
       {items.map((item) => {
+        // 自己能点、下面还列着子项的菜单（集群监控、应用管理）：子项一直展开
+        if (item.children && item.href) {
+          const exact = pathname === item.href;
+          return (
+            <SidebarMenuItem key={item.title}>
+              <SidebarMenuButton asChild isActive={exact} tooltip={item.title}>
+                <Link href={item.href} prefetch={false}>
+                  {item.icon}
+                  <span>{item.title}</span>
+                </Link>
+              </SidebarMenuButton>
+              {item.children.length > 0 && (
+                <SidebarMenuSub>
+                  {item.children.map((subItem) => (
+                    <SidebarMenuSubItem key={subItem.href ?? subItem.title}>
+                      <SidebarMenuSubButton
+                        asChild
+                        isActive={isRouteActive(subItem)}
+                      >
+                        <Link href={subItem.href ?? "#"} prefetch={false}>
+                          {subItem.status && (
+                            <span
+                              aria-label={subItem.statusText}
+                              className={cn(
+                                "size-1.5 shrink-0 rounded-full",
+                                STATUS_DOT[subItem.status]
+                              )}
+                              role="img"
+                              title={subItem.statusText}
+                            />
+                          )}
+                          <span className="truncate">{subItem.title}</span>
+                          {subItem.note && (
+                            <span className="ml-auto shrink-0 text-muted-foreground text-xs">
+                              {subItem.note}
+                            </span>
+                          )}
+                        </Link>
+                      </SidebarMenuSubButton>
+                    </SidebarMenuSubItem>
+                  ))}
+                </SidebarMenuSub>
+              )}
+            </SidebarMenuItem>
+          );
+        }
+
         // 有子菜单的情况
         if (item.children) {
           const isParentActive = item.children.some(isRouteActive);

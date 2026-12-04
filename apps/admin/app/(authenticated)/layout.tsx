@@ -9,6 +9,7 @@ import { Suspense } from "react";
 import { Header } from "@/components/header";
 import { AppSidebar } from "@/components/sidebar";
 import { env } from "@/env";
+import { loadViewer } from "@/lib/viewer";
 import { loadSession } from "@/stargate";
 import { getRoutes } from "./routes";
 
@@ -27,7 +28,11 @@ const AppLayout = async ({ children, detail }: AppLayoutProperties) => {
   if (!user) {
     redirect("/sign-in");
   }
-  const routes = await getRoutes();
+  const viewer = await loadViewer();
+  if (!viewer) {
+    redirect("/sign-in");
+  }
+  const routes = await getRoutes(viewer);
   const environments =
     env.CYCLOPS_DEPLOY_ENABLED === "true"
       ? (await listEnvironments()).map(({ id, online }) => ({ id, online }))
