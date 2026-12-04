@@ -27,6 +27,9 @@ gateway:
 # 默认不装：cyclops 现有的监控页面还没有按集群过滤，多个集群的数据进到同一个 Prometheus 后会混在一起显示
 alloy:
   enabled: false
+  # 只上报这些 namespace 的容器指标和 Pod 日志（正则，整串匹配），如 "u-.*"。
+  # 留空表示全部。机器指标不受影响
+  namespaces: ""
   image:
     repository: grafana/alloy
     tag: v1.21.3

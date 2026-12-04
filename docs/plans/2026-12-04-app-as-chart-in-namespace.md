@@ -47,7 +47,7 @@ agent 不再用 `--create-namespace`：命名空间由 agent 按指令先建好�
 
 | 步骤 | 内容 | 验证 |
 | --- | --- | --- |
-| P1 契约 | Prisma 加表（只加不改：`App`、`ClusterNamespace`、`NamespaceSecret`；`Deployment` 加 chart 版本和 values 快照、`releaseId` 改可空）；agent 协议加可选字段（部署前检查、建命名空间、读 chart 默认值），协议版本不变，旧目标照常工作 | `just gen`、协议和 services 的单元测试 |
+| P1 契约 | Prisma 加表（只加不改：`App`、`ClusterNamespace`、`NamespaceSecret`）。`Deployment` 不改：每次部署生成一条 `Release` 存当时的 chart 版本和 values，沿用现有链路；agent 协议加可选字段（部署前检查、建命名空间、读 chart 默认值），协议版本不变，旧目标照常工作 | `just gen`、协议和 services 的单元测试 |
 | P2 chart | mekong-next 的 bus-chart 加资源名前缀（开关控制，关掉时渲染结果和现在逐字一致），发新版本到 Harbor | 打开开关后 `helm template` 的每个资源名都以 release 名开头，没有集群级资源；关掉时和基线 diff 为空 |
 | P3 agent | 部署前检查；建命名空间；按 release 标签发现服务（不再要白名单）；读 chart 默认值；共享 Secrets 和仓库凭证的指令 | agent 单元测试；对样例 chart 的三条约束各有一个被拒绝的用例 |
 | P4 业务层 | `services/deploy` 加应用、命名空间、部署、回滚、values、Secrets 的函数；`services/cyclops` 加按应用查询的指标、日志、警报（都带 `cluster`、`namespace` 和 release 前缀） | 单元测试；`just check` |
