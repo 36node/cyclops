@@ -159,3 +159,39 @@ export class TargetOwnedError extends Error {
     this.name = "TargetOwnedError";
   }
 }
+
+export class AppNotFoundError extends Error {
+  readonly code = "APP_NOT_FOUND";
+
+  constructor(message = "应用不存在，或者你没有它所在命名空间的权限") {
+    super(message);
+    this.name = "AppNotFoundError";
+  }
+}
+
+export class AppInvalidError extends Error {
+  readonly code = "APP_INVALID";
+
+  constructor(message = "应用的内容不合法") {
+    super(message);
+    this.name = "AppInvalidError";
+  }
+}
+
+export class NamespaceForbiddenError extends Error {
+  readonly code = "NAMESPACE_FORBIDDEN";
+
+  constructor(message = "你不能使用这个命名空间") {
+    super(message);
+    this.name = "NamespaceForbiddenError";
+  }
+}
+
+export class NamespaceInvalidError extends Error {
+  readonly code = "NAMESPACE_INVALID";
+
+  constructor(message = "命名空间不合法") {
+    super(message);
+    this.name = "NamespaceInvalidError";
+  }
+}

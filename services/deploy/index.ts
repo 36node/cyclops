@@ -25,6 +25,28 @@ export {
   verifyMqttLogin,
 } from "./access";
 export {
+  type AppDetail,
+  type AppOperation,
+  type AppStatus,
+  type AppSummary,
+  createApp,
+  deleteApp,
+  deployApp,
+  getApp,
+  getChartDefaults,
+  listAppOperations,
+  listApps,
+  listChartVersions,
+  listClusterApps,
+  newAppId,
+  parseChartRef,
+  resolveAppRef,
+  rollbackApp,
+  uninstallApp,
+  updateAppChart,
+  updateAppValues,
+} from "./app";
+export {
   createDeployment,
   getDeployment,
   getRollbackVersion,
@@ -35,6 +57,17 @@ export { listEnvironments } from "./environment";
 export * from "./errors";
 export { getImageTagRefCounts } from "./image-refs";
 export { ensureDeployListener } from "./listener";
+export {
+  type ClusterNamespaceSummary,
+  createSharedNamespace,
+  deleteNamespace,
+  listClusterNamespaces,
+  listUsableNamespaces,
+  personalNamespace,
+  setNamespaceAccount,
+  type UsableNamespace,
+  type Viewer,
+} from "./namespace";
 export { createRelease, listReleases } from "./release";
 export {
   deleteTargetSecrets,

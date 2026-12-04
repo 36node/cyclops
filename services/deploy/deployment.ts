@@ -261,6 +261,24 @@ export async function assertTargetNotOwnedByAnotherApp(
   }
 }
 
+/** 下发前对部署目标的检查和补充 */
+async function prepareDeployTarget(
+  appId: string,
+  environment: Parameters<typeof assertAgentHandlesSecrets>[0],
+  deployTarget: DeployTarget
+): Promise<void> {
+  if ((await db.app.count({ where: { key: appId } })) > 0) {
+    // 界面上创建的应用（ADR-0004）：agent 部署前检查 chart，namespace 由 agent 建
+    deployTarget.policy = { namespacedOnly: true, namePrefix: true };
+  }
+  assertAgentHandlesSecrets(environment, deployTarget);
+  await assertTargetNotOwnedByAnotherApp(
+    appId,
+    environment.id,
+    toTargetRef(deployTarget)
+  );
+}
+
 /** 发起一次部署或卸载：校验集群 → 记录 → 通过 MQTT 下发给集群的 agent。 */
 export async function createDeployment(
   input: CreateDeploymentInput
@@ -304,12 +322,7 @@ export async function createDeployment(
     ? toTargetRef(deployTarget)
     : (deployed?.target as Target);
   if (deployTarget) {
-    assertAgentHandlesSecrets(environment, deployTarget);
-    await assertTargetNotOwnedByAnotherApp(
-      release.appId,
-      environment.id,
-      targetRef
-    );
+    await prepareDeployTarget(release.appId, environment, deployTarget);
   }
   // 先确认能下发，再建记录，避免留下一条发不出去的 pending
   assertBrokerConnected();
