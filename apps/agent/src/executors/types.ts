@@ -52,6 +52,8 @@ export type Executor = {
   list(): Promise<Target[]>;
   logs(target: Target, options: LogsOptions, onLine: LogFn): Promise<void>;
   describe(target: Target, instance: string): Promise<string>;
+  /** chart 自带的默认 values（YAML 原文） */
+  chartValues(chart: { ref: string; version?: string }): Promise<string>;
   restart(target: Target, service: string, log: LogFn): Promise<void>;
   scale(
     target: Target,
@@ -105,5 +107,12 @@ export class UnsupportedError extends Error {
   constructor(message: string) {
     super(message);
     this.name = "UnsupportedError";
+  }
+}
+
+export class ChartPolicyError extends Error {
+  constructor(violations: string[]) {
+    super(`chart 不符合部署约束，没有部署：${violations.join("；")}`);
+    this.name = "ChartPolicyError";
   }
 }

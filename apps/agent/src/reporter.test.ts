@@ -24,6 +24,7 @@ function setup() {
     list: vi.fn(() => Promise.resolve(targets)),
     logs: vi.fn(() => Promise.resolve()),
     describe: vi.fn(() => Promise.resolve("")),
+    chartValues: vi.fn(() => Promise.resolve("")),
     restart: vi.fn(() => Promise.resolve()),
     scale: vi.fn(() => Promise.resolve()),
     suspend: vi.fn(() => Promise.resolve()),
