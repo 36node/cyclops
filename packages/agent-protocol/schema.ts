@@ -68,6 +68,24 @@ const helmDeploySchema = helmTargetSchema.extend({
       copyFrom: helmTargetSchema.optional(),
     })
     .optional(),
+  /**
+   * 部署前检查（ADR-0004）。带上它时 agent 先用 helm template 渲染 chart，不满足就拒绝部署；
+   * 并且不让 helm 建 namespace：namespace 由 agent 自己先建好。不带时和以前一样（.cyclops/ 发布的应用）
+   */
+  policy: z
+    .object({
+      /** 只允许命名空间级的资源，而且不能写别的 namespace */
+      namespacedOnly: z.boolean().default(true),
+      /** 资源名必须等于 release 名或以 `<release>-` 开头 */
+      namePrefix: z.boolean().default(true),
+    })
+    .optional(),
+});
+
+const chartRefSchema = z.object({
+  ref: z.string().regex(/^oci:\/\/[\w.\-:/]+$/, "chart 必须是 oci:// 引用"),
+  /** 不填取最新版本 */
+  version: z.string().min(1).optional(),
 });
 
 const commandBase = {
@@ -178,6 +196,17 @@ export const secretDeleteCommandSchema = z.object({
   all: z.boolean().default(false),
 });
 
+/**
+ * 读 chart 自带的默认 values（helm show values），给界面对照着写覆盖值。
+ * target 只用来确定凭证和权限的范围，不要求已经部署
+ */
+export const chartValuesCommandSchema = z.object({
+  ...commandBase,
+  action: z.literal("chart.values"),
+  target: targetSchema,
+  chart: chartRefSchema,
+});
+
 export const commandSchema = z.discriminatedUnion("action", [
   deployCommandSchema,
   uninstallCommandSchema,
@@ -189,6 +218,7 @@ export const commandSchema = z.discriminatedUnion("action", [
   suspendCommandSchema,
   secretSetCommandSchema,
   secretDeleteCommandSchema,
+  chartValuesCommandSchema,
 ]);
 export const ACTIONS = [
   "deploy",
@@ -201,6 +231,7 @@ export const ACTIONS = [
   "suspend",
   "secret.set",
   "secret.delete",
+  "chart.values",
 ] as const;
 export type Action = (typeof ACTIONS)[number];
 /** 会改变目标的指令：agent 对它们去重，执行后立刻上报状态 */
@@ -287,7 +318,7 @@ export const resultSchema = z.object({
   requestId: z.string(),
   action: z.enum(ACTIONS),
   status: z.enum(["succeeded", "failed"]),
-  /** describe 的输出 */
+  /** describe、chart.values 的输出 */
   output: z.string().optional(),
   /** failed 时的原因；rejected 表示指令没有被执行（过期、不支持、校验失败） */
   error: z.string().optional(),

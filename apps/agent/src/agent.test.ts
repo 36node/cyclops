@@ -30,6 +30,7 @@ function setup(type: Executor["type"] = "helm") {
       return Promise.resolve();
     }),
     describe: vi.fn(() => Promise.resolve("described")),
+    chartValues: vi.fn(() => Promise.resolve("")),
     restart: vi.fn(() => Promise.resolve()),
     scale: vi.fn(() => Promise.resolve()),
     suspend: vi.fn(() => Promise.resolve()),

@@ -197,6 +197,8 @@ export function createCommandHandler(deps: CommandHandlerDeps) {
           log
         );
         return;
+      case "chart.values":
+        return await executor.chartValues(command.chart);
       default:
         return;
     }
@@ -207,7 +209,9 @@ export function createCommandHandler(deps: CommandHandlerDeps) {
       const output = await perform(command, log);
       // 日志和 describe 不需要再查一遍状态
       const snapshot =
-        command.action === "logs" || command.action === "describe"
+        command.action === "logs" ||
+        command.action === "describe" ||
+        command.action === "chart.values"
           ? undefined
           : await deps.executor.status(command.target);
       await finish(command, { status: "succeeded", snapshot, output });
