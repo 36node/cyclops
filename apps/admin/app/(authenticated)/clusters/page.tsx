@@ -26,13 +26,17 @@ export const metadata: Metadata = { title: "运维管理系统 - 集群监控" }
 export const dynamic = "force-dynamic";
 
 /** 「2 个集群，agent 全部在线，1 条告警中」 */
-function summarize(rows: ClusterCardData[]): string {
+function summarize(
+  rows: ClusterCardData[],
+  listedAlerting: number | null
+): string {
   const agents = rows.filter((row) => row.overview.cluster.online !== null);
   const offline = agents.filter((row) => !row.overview.cluster.online).length;
-  const alerting = rows.reduce(
-    (total, row) => total + row.overview.alerts.alerting,
-    0
-  );
+  // 下面「当前警报」里还有不带 cluster 标签的告警（管理集群自己的），
+  // 算不到任何一张集群卡片上；标题按列出来的条数说，避免和表格对不上
+  const alerting =
+    listedAlerting ??
+    rows.reduce((total, row) => total + row.overview.alerts.alerting, 0);
   const parts = [`${rows.length} 个集群`];
   if (agents.length > 0) {
     parts.push(offline > 0 ? `${offline} 个 agent 离线` : "agent 全部在线");
@@ -73,6 +77,10 @@ export default async function ClustersPage() {
     Promise.allSettled([listAlertInstances(), listAlertRules()] as const),
   ]);
   const [instances, rules] = alertResults;
+  const listedAlerting =
+    instances.status === "fulfilled"
+      ? instances.value.filter((alert) => alert.status === "ALERTING").length
+      : null;
   const localClusterId = scopes.find((cluster) => cluster.local)?.id;
 
   return (
@@ -82,7 +90,7 @@ export default async function ClustersPage() {
         <div>
           <h1 className={PAGE_TITLE}>集群监控</h1>
           <p className="mt-1 text-muted-foreground text-sm">
-            {summarize(rows)}
+            {summarize(rows, listedAlerting)}
           </p>
         </div>
         <RegisterClusterButton />
