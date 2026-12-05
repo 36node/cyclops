@@ -28,7 +28,7 @@ export type ListTagsOptions = {
 /** agent 自己的仓库登录信息（HELM_REGISTRY_CONFIG 指向的文件）里这个仓库的那一条 */
 export async function agentRegistryAuth(
   host: string,
-  file = process.env.HELM_REGISTRY_CONFIG
+  file: string | undefined
 ): Promise<string | undefined> {
   if (!file) {
     return;

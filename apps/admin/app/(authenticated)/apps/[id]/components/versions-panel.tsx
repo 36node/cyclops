@@ -25,7 +25,8 @@ import { getDeploymentAction } from "@/features/deploy/action";
 type VersionsPanelProps = {
   app: AppDetail;
   operations: AppOperation[];
-  versions: string[];
+  /** null：还在读 */
+  versions: string[] | null;
   busy: boolean;
 };
 
@@ -41,9 +42,10 @@ function versionAction(app: AppDetail, version: string, index: number) {
 export function VersionsPanel({
   app,
   operations,
-  versions,
+  versions: loaded,
   busy,
 }: VersionsPanelProps) {
+  const versions = loaded ?? [];
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [manual, setManual] = useState("");
@@ -109,9 +111,11 @@ export function VersionsPanel({
         <div className="border-b p-5">
           <h2 className="font-semibold">可用版本</h2>
           <p className="mt-1 text-muted-foreground text-sm">
-            {versions.length > 0
-              ? "从 chart 仓库读到的版本，这个应用可以部署其中任何一个。部署用的是「配置」里当前保存的 values。"
-              : "没有读到这个 chart 的版本列表（集群不在线，或者仓库需要的凭证还没在「凭证与 Secrets」里加），直接填要部署的版本号。"}
+            {loaded === null && "正在经集群读取版本列表…也可以直接填版本号。"}
+            {loaded !== null &&
+              (versions.length > 0
+                ? "从 chart 仓库读到的版本，这个应用可以部署其中任何一个。部署用的是「配置」里当前保存的 values。"
+                : "没有读到这个 chart 的版本列表（集群不在线，或者仓库需要的凭证还没在「凭证与 Secrets」里加），直接填要部署的版本号。")}
           </p>
         </div>
         {versions.length > 0 && (

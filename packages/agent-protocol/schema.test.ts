@@ -158,3 +158,48 @@ describe("chart versions", () => {
     expect(parsed.success).toBe(true);
   });
 });
+
+describe("chooseChartVersion", () => {
+  const list = ["2.0.0", "1.0.0"];
+  it("chart 换了：选最新的；读不到时保留手填的，不带上一个 chart 列表里选的", async () => {
+    const { chooseChartVersion } = await import("./namespace");
+    const changed = { chartChanged: true, pickedFromList: false };
+    expect(
+      chooseChartVersion({ ...changed, current: "1.0.0", versions: list })
+    ).toBe("2.0.0");
+    expect(
+      chooseChartVersion({ ...changed, current: "9.9.9", versions: [] })
+    ).toBe("9.9.9");
+    expect(
+      chooseChartVersion({
+        chartChanged: true,
+        pickedFromList: true,
+        current: "1.0.0",
+        versions: [],
+      })
+    ).toBe("");
+  });
+
+  it("只换了集群或命名空间：已选的、手填的、先不部署都不动", async () => {
+    const { chooseChartVersion } = await import("./namespace");
+    const same = { chartChanged: false, pickedFromList: true };
+    expect(
+      chooseChartVersion({ ...same, current: "1.0.0", versions: list })
+    ).toBe("1.0.0");
+    expect(
+      chooseChartVersion({ ...same, current: "1.0.0", versions: [] })
+    ).toBe("1.0.0");
+    expect(
+      chooseChartVersion({
+        ...same,
+        current: "__none__",
+        versions: list,
+        keep: ["__none__"],
+      })
+    ).toBe("__none__");
+    // 新列表里没有它：下拉框显示不了，换成最新的
+    expect(
+      chooseChartVersion({ ...same, current: "0.1.0", versions: list })
+    ).toBe("2.0.0");
+  });
+});
