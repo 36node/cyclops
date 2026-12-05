@@ -44,5 +44,5 @@ ADR-0002 的应用要在自己的仓库里写 `.cyclops/`，用 CLI 发布版本
 
 - agent 仍然用 `cluster-admin` 执行 helm，隔离靠部署前检查。下一步是让 agent 用只在目标命名空间里有权限的身份执行。
 - helm hook 创建的资源、StatefulSet 的 PVC（名字是 `<模板名>-<Pod 名>`）不在 `helm template` 的检查范围里。
-- 共享 Secrets（一个命名空间里多个应用共用）和按命名空间管理的 chart 仓库凭证：表已经建了（`NamespaceSecret`），agent 指令和界面还没做。私有仓库的凭证目前仍由运维配在 agent 上。
+- 共享 Secrets（一个命名空间里多个应用共用）和按命名空间管理的 chart 仓库凭证已经实现（2026-12-05，见[应用管理规格](../specs/current/apps/index.md)）：各存成命名空间里的一个 K8s Secret，值在浏览器里用集群公钥加密。仓库凭证只在 agent 拉 chart 时用，按 chart 地址里的仓库地址整串匹配；匹配不到时沿用运维配在 agent 上的凭证。共享 Secrets 改动后不会自动重启引用它的应用。
 - 沿用旧接口的操作（日志、服务操作、Secret）只检查了登录，没有按命名空间再查一次权限；现在只有本地管理员一个账号，接入多账号之前要补上。
