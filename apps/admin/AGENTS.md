@@ -9,7 +9,7 @@ Cyclops 管理后台：Next.js 16（App Router、Turbopack）+ React 19 + Tailwi
 - `components/`：跨模块的通用组件
 - `lib/`：`createAction`（server action 包装）、revalidate 工具等
 - `env.ts`：admin 的环境变量（t3 env + Zod）
-- `data/`：本地配置文件（消息流等），路径由环境变量指定
+- `data/`：本地配置文件，路径由环境变量指定
 
 ## 规则
 
@@ -25,7 +25,6 @@ Cyclops 管理后台：Next.js 16（App Router、Turbopack）+ React 19 + Tailwi
 
 - 应用部署（集群、版本、agent、部署 API）：`docs/architecture/deploy/overview.md`、`docs/adr/0002-declarative-deploy-with-agents.md`
 - 监控页面的指标：`docs/architecture/monitoring/*/promql-mapping.md`
-- 消息流：`docs/architecture/tools/message-stream.md`
 - 功能当前的行为和验收标准：`docs/specs/current/`
 - 术语：`docs/glossary.md`
 

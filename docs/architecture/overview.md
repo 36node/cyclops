@@ -66,7 +66,7 @@ apps/*  ──>  @repo/services  ──>  @repo/{db, redis, queue, prometheus, l
 ```
 
 - **应用部署**：应用仓库用 `.cyclops/` 声明，`apps/cli` 发布成版本；admin 通过 `@repo/services/deploy` 把指令经 MQTT 下发给目标集群的 agent，agent 执行并主动上报状态。详见 [应用部署](./deploy/overview.md)。
-- **消息流**：mqtt-subscriber 订阅 MQTT topic，把消息通过 `@repo/loki` 写入 Loki；admin 的消息流页面从 Loki 查询。
+- **MQTT 桥**：mqtt-subscriber 订阅 MQTT topic，把消息通过 `@repo/loki` 写入 Loki。admin 里原来读这些消息的「工具 → 消息」页面已删除（2026-12-05），两个桥还在。
 - **监控**：admin 通过 `@repo/services/cyclops` 查询 Prometheus、Loki、Kubernetes。其他集群的指标和日志由各集群的 Alloy 采集，经 agent 和 `apps/gateway` 写入同一套 Prometheus / Loki，带 `cluster=<集群 id>` 标签，见 [观测数据通道](./deploy/observability.md)。监控页面还没有按集群过滤。
 - 没有独立的内部 API 服务，业务层在工作区内直接复用。
 
@@ -83,5 +83,4 @@ apps/*  ──>  @repo/services  ──>  @repo/{db, redis, queue, prometheus, l
 
 - 部署：[应用部署](./deploy/overview.md)、[观测数据通道](./deploy/observability.md)、[安装和管理 agent](../runbooks/agent.md)
 - 监控：[概览 PromQL](./monitoring/glance/promql-mapping.md)、[节点 PromQL](./monitoring/node/promql-mapping.md)、[节点测试](./monitoring/node/test-harness.md)、[存储 PromQL](./monitoring/storage/promql-mapping.md)、[存储测试](./monitoring/storage/test-harness.md)、[Prometheus 报警](./monitoring/prometheus-alert-rules.md)
-- 工具：[消息流](./tools/message-stream.md)
 - 已下线（历史参考）：`./application/` 下是旧的 runner + Ansible playbook 部署链路的设计

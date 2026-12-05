@@ -15,7 +15,7 @@
 | `STARGATE_ENDPOINT`     | 否   | `https://cyclops-uat-auth.36node.com` | Stargate 服务端点                          |
 | `STARGATE_API_KEY`      | 否   | `abcdefg`                             | Stargate API Key                           |
 | `STARGATE_JWT_SECRET`   | 否   | `abcdefg`                             | Stargate JWT 签名密钥                      |
-| `MQTT_BROKER_URL` / `MQTT_USERNAME` / `MQTT_PASSWORD` | 否 | `mqtt://localhost:1883` / 无 / 无 | cyclops 连 EMQX 用的服务账号（和 agent 通信、消息流） |
+| `MQTT_BROKER_URL` / `MQTT_USERNAME` / `MQTT_PASSWORD` | 否 | `mqtt://localhost:1883` / 无 / 无 | cyclops 连 EMQX 用的服务账号（和 agent 通信） |
 | `MQTT_AUTH_HOOK_TOKEN` | 否 | 无 | EMQX 回调 cyclops 做认证 / 授权时带的 token；不设置则拒绝所有回调 |
 | `TEST_HARNESS_ENABLED`  | 否   | `false`                               | 节点监控 Test Harness 开关                 |
 
