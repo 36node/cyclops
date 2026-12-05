@@ -3,28 +3,40 @@
 import {
   Breadcrumb,
   BreadcrumbItem,
+  BreadcrumbLink,
   BreadcrumbList,
   BreadcrumbPage,
-  BreadcrumbSeparator,
   ModeToggle,
   Separator,
   SidebarTrigger,
 } from "@repo/ui";
+import Link from "next/link";
 import { usePathname } from "next/navigation";
 
 import { findBreadcrumb } from "@/app/(authenticated)/breadcrumb";
 import type { RouteItem } from "@/types/route";
+import {
+  type EnvironmentOption,
+  EnvironmentSwitcher,
+} from "./environment-switcher";
 
 type HeaderProps = {
   routes: RouteItem[];
+  environments: EnvironmentOption[];
+  /** 监控页面可选的集群；只有一个集群（不按集群查询）时为空 */
+  monitoringClusters: EnvironmentOption[];
 };
 
-export function Header({ routes }: HeaderProps) {
+export function Header({
+  routes,
+  environments,
+  monitoringClusters,
+}: HeaderProps) {
   const pathname = usePathname();
   const breadcrumb = findBreadcrumb(pathname, routes);
 
   return (
-    <header className="flex h-12 shrink-0 items-center justify-between border-b px-4 transition-[height] ease-linear group-has-data-[collapsible=icon]/sidebar-wrapper:h-12 md:h-16">
+    <header className="flex h-14 shrink-0 items-center justify-between border-b px-6">
       <div className="flex items-center gap-4">
         <SidebarTrigger className="-ml-1" />
         <Separator
@@ -32,22 +44,40 @@ export function Header({ routes }: HeaderProps) {
           orientation="vertical"
         />
         <Breadcrumb>
-          <BreadcrumbList>
+          <BreadcrumbList className="gap-2 text-sm sm:gap-2">
             {breadcrumb.parent && (
               <>
                 <BreadcrumbItem>
-                  <span>{breadcrumb.parent}</span>
+                  {breadcrumb.parentHref ? (
+                    <BreadcrumbLink asChild>
+                      <Link href={breadcrumb.parentHref}>
+                        {breadcrumb.parent}
+                      </Link>
+                    </BreadcrumbLink>
+                  ) : (
+                    <span>{breadcrumb.parent}</span>
+                  )}
                 </BreadcrumbItem>
-                <BreadcrumbSeparator />
+                <li aria-hidden="true" className="text-muted-foreground">
+                  ›
+                </li>
               </>
             )}
             <BreadcrumbItem>
-              <BreadcrumbPage>{breadcrumb.current}</BreadcrumbPage>
+              <BreadcrumbPage className="font-medium">
+                {breadcrumb.current}
+              </BreadcrumbPage>
             </BreadcrumbItem>
           </BreadcrumbList>
         </Breadcrumb>
       </div>
       <div className="flex items-center gap-2">
+        {pathname.startsWith("/deploy/apps") && (
+          <EnvironmentSwitcher environments={environments} />
+        )}
+        {pathname.startsWith("/monitoring") && (
+          <EnvironmentSwitcher environments={monitoringClusters} />
+        )}
         <ModeToggle />
       </div>
     </header>

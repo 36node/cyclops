@@ -14,8 +14,10 @@
 3. **`@repo/services` 保持一个 package**，内部按业务域分目录（auth、container、cyclops、health、task、tools），域边界由 dependency-cruiser 检查，不拆成每个域一个包。
 4. **依赖方向由机器检查**：`pnpm lint:deps`（dependency-cruiser）在 `just check` 和 CI 里运行；上线时把现有违规记成基线，之后已逐项清空。
 5. **agent 指令按目录放 `AGENTS.md`**，同目录 `CLAUDE.md` 是软链；统一命令入口是 `just`，工具链版本由 `mise.toml` 锁定。
-6. **`apps/sample-app-cluster` 放在 `apps/`**：它是 runner 的部署目标样例，单独构建、单独发版（`cluster` 镜像）。
+6. ~~**`apps/sample-app-cluster` 放在 `apps/`**：它是 runner 的部署目标样例，单独构建、单独发版（`cluster` 镜像）。~~ 已被 [ADR-0002](./0002-declarative-deploy-with-agents.md) 取代：`sample-app-cluster` 和 cluster 镜像已删除，样例应用是 `apps/sample-app`、`apps/sample-app-compose`。
 7. **文档按用途分目录**：`architecture/`、`specs/`、`adr/`、`plans/`、`runbooks/`，加 `glossary.md`；链接由 `tools/docs/check-links.ts` 检查。
+
+> 修订（2026-12-05）：`apps/runner`、`packages/queue`，以及 `@repo/services` 里的 `container`、`task` 两个域已删除，见 [ADR-0005](./0005-no-built-in-registry.md)。上面第 2、3 条里提到它们的地方按此理解。
 
 ## 偏离规范的地方
 

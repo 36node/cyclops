@@ -30,9 +30,9 @@
 │  ┌─────────────────────────────────────────────────────────┐│
 │  │ Checkout + pnpm install                                 ││
 │  │          ↓                                              ││
-│  │ pnpm db:migrate                                         ││
+│  │ pnpm db:migrate（prisma db push）                       ││
 │  │          ↓                                              ││
-│  │ Code check (Biome + typecheck + lint:deps + lint:docs)  ││
+│  │ Biome + typecheck + lint:deps + lint:docs + agent 配置  ││
 │  │          ↓                                              ││
 │  │ turbo test (单元测试，PR 上 --affected)                 ││
 │  └─────────────────────────────────────────────────────────┘│
@@ -48,7 +48,7 @@
 │  │          ↓                                              ││
 │  │ turbo build:ci --summarize                              ││
 │  │          ↓                                              ││
-│  │ Docker metadata: admin + runner + db                    ││
+│  │ Docker metadata: admin db agent gateway cli playground  ││
 │  │          ↓                                              ││
 │  │ Compute image fingerprints                              ││
 │  │          ↓                                              ││
@@ -60,8 +60,8 @@
 ┌─────────────────────────────────────────────────────────────┐
 │  deploy job                                                 │
 │  ┌─────────────────────────────────────────────────────────┐│
-│  │ Cyclops API 部署（stage）                               ││
-│  │ PUT 应用配置 → 获取 webhook → POST deploy → 等待任务    ││
+│  │ .github/actions/deploy：发布 .cyclops/ → 部署 → 等结果  ││
+│  │ 未设置 CYCLOPS_DEPLOY_ENV 时跳过                        ││
 │  │ PR → pr-<number> / main → uat / 其他 → <branch-name>    ││
 │  └─────────────────────────────────────────────────────────┘│
 └─────────────────────────────────────────────────────────────┘
@@ -90,7 +90,7 @@
 
 #### test
 
-执行数据库迁移、代码检查、类型检查和单元测试。PR 上类型检查和单元测试只跑受影响的包（见[关键设计决策 8](#8-pr-上-typecheck--test-只跑受影响的包)）。
+同步数据库 schema（`pnpm db:migrate`，实际执行 `prisma db push`）、代码检查、类型检查、依赖方向、文档链接、agent 配置是否同步（`tools/ai/sync.sh` 之后不能有差异）和单元测试。PR 上类型检查和单元测试只跑受影响的包（见[关键设计决策 8](#8-pr-上-typecheck--test-只跑受影响的包)）。
 
 **Postgres Service**：Job 中启动 Postgres 16 容器，供数据库迁移和测试使用。
 
@@ -100,9 +100,9 @@
 
 构建并推送 Docker 镜像，与 `test` job 并行运行。
 
-**Turbo 构建产物**：先执行 `pnpm turbo build:ci --summarize`，利用远程缓存恢复或生成 `admin`、`runner`、`db` 和 `playground` 所需产物。
+**Turbo 构建产物**：先执行 `pnpm turbo build:ci --summarize`，利用远程缓存恢复或生成各镜像所需的产物。构建并推送的镜像是 `admin`、`db`、`agent`、`gateway`、`cli`、`playground`；`aio` 只在发版时构建（见[发版](./release.md)）。
 
-**镜像输入指纹**：执行 `tools/ci/docker-image-fingerprint.sh`，分别计算 `admin`、`runner`、`db`、`cluster`、`playground` 的输入 SHA。指纹包含 Dockerfile、Docker `COPY` 的运行时输入，以及 Dockerfile `FROM` 基础镜像的 registry manifest。
+**镜像输入指纹**：执行 `tools/ci/docker-image-fingerprint.sh`，分别计算各镜像的输入 SHA。指纹包含 Dockerfile、Docker `COPY` 的运行时输入，以及 Dockerfile `FROM` 基础镜像的 registry manifest。
 
 **远程 retag**：如果 Harbor 中已存在 `input-<sha>` 标签且 TTL 策略未要求重建，使用 `docker buildx imagetools create` 将该 manifest retag 到当前 commit/PR/branch/semver 标签，不重新构建。
 
@@ -112,14 +112,17 @@
 
 #### deploy
 
-通过负责 `stage-cluster` 集群的 Cyclops 控制端 API 部署（地址从 `CYCLOPS_BASE_URL` Secret 读取），不再 SSH 到部署节点：
+用 cyclops 部署 cyclops 自己（[ADR-0002](../adr/0002-declarative-deploy-with-agents.md)），通过本仓库的 action `.github/actions/deploy`（用法见[给应用接入 cyclops](./onboard-app.md)）：
 
-1. **解析部署名**：PR → `pr-<number>`，main → `uat`，其他分支 → `<branch-name>`（`/` 转 `-`）。
-2. **渲染并上报应用配置**：以 `.github/workflows/cyclops-app-settings.json` 为模板，替换 `{{deploy}}` / `{{deploy | uppercase}}` 变量，并将 PR body 中的 `+env:KEY=VALUE` 合并为可覆盖的 `extraVars`，然后 `PUT /api/settings/applications/cyclops-<deploy>`（Bearer `CYCLOPS_CI_RUNNER_API_TOKEN`）幂等 upsert。按应用分组的 `+env:APP:KEY=VALUE`（数组型 extra vars）不再支持。
-3. **触发部署**：`GET .../applications/cyclops-<deploy>/hooks` 获取 webhook token，`POST /api/hooks/<token>/deploy`，overrides 传入 docker job 输出的镜像指纹标签（`cyclops_admin_tag`、`cyclops_playground_tag` 等）。
-4. **等待任务完成**：SSE 流式输出任务日志（`.../tasks/<id>/logs`），流结束后重新查询任务状态作为最终结果；仅 `SUCCEEDED` 视为成功，否则 job 失败。
+1. **解析部署名**：PR → `pr-<number>`，main → `uat`，其他分支 → 分支名（转成小写字母、数字和 `-`）。
+2. **检查是否部署**：仓库变量 `CYCLOPS_DEPLOY_ENV`（目标集群 id）没设置时跳过；部署名是 `uat` 而 `CYCLOPS_DEPLOY_UAT` 不是 `true` 时跳过（UAT 切换前的保护）。
+3. **发布并部署**：action 把仓库根目录的 `.cyclops/` 发布成版本 `0.0.0-<部署名>.<run number>`，profile 是部署名（由 `preview` 复制而来），镜像 tag 用 docker job 输出的指纹标签，然后让目标集群的 agent 部署并等待结果。release 和 namespace 是 `cyclops-<部署名>`。CLI 镜像用同一次构建出来的。
 
-PR 关闭时，`pr-clean.yml` 走同样的 API：`POST /api/hooks/<token>/uninstall` 卸载部署（`APPLICATION_NOT_INSTALLED` 视为已清理），成功后 `DELETE /api/settings/applications/cyclops-pr-<number>` 删除应用配置。
+需要的配置：secret `CYCLOPS_BASE_URL`（控制端地址）、`CYCLOPS_DEPLOY_TOKEN`（应用 `cyclops` 的部署 token，签发时勾选目标集群）、Harbor 账号；仓库变量 `CYCLOPS_DEPLOY_ENV`、`CYCLOPS_DEPLOY_UAT`。
+
+PR 关闭时，`pr-clean.yml` 用同一个 action 卸载 `pr-<number>`（从没部署过不算失败）。它没有构建产物，用的是 main 分支 CI 推的 `cli:main`，所以这个改动合并到 main、CI 跑过一次之后才能工作。
+
+action 的脚本（`.github/actions/deploy/run.sh`）在本机用 `just e2e 6` 验收。
 
 ---
 
@@ -128,8 +131,8 @@ PR 关闭时，`pr-clean.yml` 走同样的 API：`POST /api/hooks/<token>/uninst
 ### 数据库初始化
 
 ```bash
-# 一键初始化：迁移
-pnpm db:migrate
+# 把 Prisma schema 同步到本地库（prisma db push，没有 migration 文件）
+just db-push
 ```
 
 ### 代码检查
@@ -197,7 +200,7 @@ git commit -m "feat: xxx"  # 自动触发 pnpm check
 
 `test` 和 `docker` 分成两个 Job 并行运行，分别负责质量检查/测试和镜像构建/推送。部署阶段依赖两个 Job 都成功。
 
-数据库迁移和测试利用 Postgres service container 提供数据库环境，Redis service container 提供缓存/队列相关测试环境。
+schema 同步和测试用 Postgres service container，Redis service container 供服务测试使用。
 
 ### 2. 使用 Turbo 加速构建产物
 
@@ -212,11 +215,9 @@ git commit -m "feat: xxx"  # 自动触发 pnpm check
 Docker 镜像是否可复用由每个镜像的输入指纹决定，而不是直接依赖 Turbo cache 命中状态：
 
 - `admin` 指纹包含 `apps/admin/Dockerfile`、`.next/standalone`、`.next/static`、`apps/admin/data` 和基础镜像 manifest
-- `runner` 指纹包含 `apps/runner/Dockerfile`、`apps/runner/package.json`、`apps/runner/dist`、`packages/db/generated` 和基础镜像 manifest
 - `db` 指纹包含 `packages/db/Dockerfile`、`packages/db/prisma`、`packages/db/prisma.config.ts`、`packages/db/package.json`、`packages/db/studio-proxy.ts` 和基础镜像 manifest
-- `cluster` 指纹包含 `apps/sample-app-cluster` 下的 runtime image Dockerfile、Ansible 配置、playbooks、roles、inventories、charts 和 Python/collection 依赖声明
-- `mqtt-subscriber` 指纹包含 `apps/mqtt-subscriber/Dockerfile`、`apps/mqtt-subscriber/package.json`、`apps/mqtt-subscriber/dist` 和基础镜像 manifest
-- `mqtt-producer` 指纹包含 `apps/mqtt-producer/Dockerfile`、`apps/mqtt-producer/package.json`、`apps/mqtt-producer/dist` 和基础镜像 manifest
+- `agent`、`gateway`、`cli` 的指纹各自包含 `apps/<名字>/Dockerfile`、`package.json`、`dist` 和基础镜像 manifest
+- `aio` 指纹包含 `apps/aio/Dockerfile`、`package.json`、`dist`、`docker-entrypoint.sh`、`service` 和基础镜像 manifest（脚本会算，但 CI 不构建 aio）
 - `playground` 指纹包含 `apps/playground/Dockerfile`、`apps/playground/.next/standalone`、`apps/playground/.next/static` 和基础镜像 manifest
 - 命中 `input-<sha>` 且 TTL 未过期时只 retag；未命中时只 bake 缺失目标，并推送新的 `input-<sha>` 标签
 - `push` 分支匹配 `IMAGE_REBUILD_BRANCHES` 时会检查指纹标签年龄，超过 `IMAGE_REBUILD_TTL_DAYS` 的镜像强制重建；PR 不检查 TTL
@@ -240,7 +241,7 @@ IMAGE_REBUILD_BRANCHES: "main,milestone/*,release/*"
 
 ### 5. Docker Buildx Bake 统一构建配置
 
-使用 `docker-bake.hcl` 配置文件构建 admin、runner、db、cluster 和 playground 镜像：
+使用 `docker-bake.hcl` 配置文件构建镜像（default 组：admin、db、agent、gateway、cli、playground；另有只在发版时用的 aio）：
 
 - 多个 cache miss 目标可由 Bake 统一调度
 - 统一配置管理
@@ -299,25 +300,28 @@ runner 由 [36node/cluster](https://github.com/36node/cluster) 仓库管理：va
 
 ---
 
-## 需要配置的 Secrets
+## 需要配置的 Secrets 和变量
 
-| Secret                       | 说明                                             |
-| ---------------------------- | ------------------------------------------------ |
-| `HARBOR_USERNAME`            | `harbor.36node.com` 用户名                                    |
-| `HARBOR_PASSWORD`            | `harbor.36node.com` 密码                                      |
-| `CYCLOPS_BASE_URL`           | 负责 `stage-cluster` 部署的 Cyclops 控制端地址|
-| `CYCLOPS_CI_RUNNER_API_TOKEN`| 与 `CYCLOPS_BASE_URL` 控制端匹配的 CI Runner API token（部署/清理）|
-| `FEISHU_APP_ID`              | 飞书应用 App ID                                  |
-| `FEISHU_APP_SECRET`          | 飞书应用 App Secret                              |
-| `FEISHU_CHAT_ID`             | 飞书群聊 ID                                      |
+| Secret | 说明 |
+| --- | --- |
+| `HARBOR_USERNAME` | `harbor.36node.com` 账号，需要 `cyclops` 项目的推送权限 |
+| `HARBOR_PASSWORD` | `harbor.36node.com` 密码或 robot token |
+| `CYCLOPS_BASE_URL` | 负责 PR / UAT 部署的 Cyclops 控制端地址 |
+| `CYCLOPS_DEPLOY_TOKEN` | 应用 `cyclops` 的部署 token，签发时勾选目标集群（见[控制端手册](./control-plane.md)第 3 节） |
+| `FEISHU_APP_ID` | 飞书应用 App ID |
+| `FEISHU_APP_SECRET` | 飞书应用 App Secret |
+| `FEISHU_CHAT_ID` | 飞书群聊 ID |
 
-> `DEPLOY_KEY` / `DEPLOY_HOST` / `DEPLOY_PORT` / `DEPLOY_USERNAME` 等 SSH 部署 secrets 已不再被 `ci.yml` 和 `pr-clean.yml` 使用。
+| 仓库变量 | 说明 |
+| --- | --- |
+| `CYCLOPS_DEPLOY_ENV` | 部署的目标集群 id。不设置时 deploy job 和 PR 清理都跳过 |
+| `CYCLOPS_DEPLOY_UAT` | `true` 时 main 才部署 `uat` |
 
-> 注意：Turbo 缓存相关配置（TURBO_API、TURBO_TOKEN、TURBO_TEAM）已在 runner pod 中预设，无需在 GitHub Secrets 中配置。
+Turbo 缓存相关配置（`TURBO_API`、`TURBO_TOKEN`、`TURBO_TEAM`）在 runner pod 里预设，不用配在 GitHub Secrets 里。
 
 ### 配置 Secrets
 
-`tools/ci/setup-github.sh` 内置了上表的清单，逐个设置到 GitHub。每个值依次从同名环境变量、`.github/.secrets`（gitignore，每行 `KEY=VALUE`）、交互输入（不回显）中取；直接回车表示跳过、保留现有值。默认不删除 GitHub 上的其他 secret。
+`tools/ci/setup-github.sh` 内置了上面 Secret 表的清单，逐个设置到 GitHub（仓库变量要另外在 GitHub 上设）。每个值依次从同名环境变量、`.github/.secrets`（gitignore，每行 `KEY=VALUE`）、交互输入（不回显）中取；直接回车表示跳过、保留现有值。默认不删除 GitHub 上的其他 secret。
 
 ```bash
 tools/ci/setup-github.sh --check   # 查看哪些已配置、哪些缺失，不做修改
@@ -331,37 +335,21 @@ tools/ci/setup-github.sh --prune   # 设置后逐个确认删除清单外的 sec
 
 ## 镜像产物
 
-每个镜像都会推送输入指纹标签，用于部署和缓存复用：
+镜像都推到 `harbor.36node.com/cyclops/`，CI 构建的是 `admin`、`db`、`agent`、`gateway`、`cli`、`playground`。每个镜像有这些标签：
 
-- `harbor.36node.com/cyclops/admin:input-<sha>`
-- `harbor.36node.com/cyclops/runner:input-<sha>`
-- `harbor.36node.com/cyclops/db:input-<sha>`
-- `harbor.36node.com/cyclops/mqtt-subscriber:input-<sha>`
-- `harbor.36node.com/cyclops/mqtt-producer:input-<sha>`
-- `harbor.36node.com/cyclops/playground:input-<sha>`
-
-同时也会推送 Git ref/版本标签，方便人工查看和定位：
-
-- PR: `harbor.36node.com/cyclops/admin:pr-<number>`、`runner:pr-<number>`、`db:pr-<number>`、`mqtt-subscriber:pr-<number>`、`mqtt-producer:pr-<number>`、`playground:pr-<number>`
-- 分支: `harbor.36node.com/cyclops/admin:main`、`runner:main`、`db:main`、`mqtt-subscriber:main`、`mqtt-producer:main`、`playground:main`
-- 版本: `harbor.36node.com/cyclops/admin:<version>`、`runner:<version>`、`db:<version>`、`mqtt-subscriber:<version>`、`mqtt-producer:<version>`、`playground:<version>`
+- `input-<sha>`：输入指纹，部署和缓存复用都用它
+- PR：`pr-<number>`
+- 分支：分支名，如 `main`
+- 版本：`<version>`（发版时，见[发版](./release.md)）
 
 ---
 
 ## 部署地址
 
-main 部署为 `uat`，PR 部署为 `pr-<number>`，通知链接统一使用 HTTPS：
+main 部署为 `uat`，PR 部署为 `pr-<number>`，release 和 namespace 都是 `cyclops-<部署名>`。界面地址是 `https://cyclops-<部署名>.36node.com`（如 `https://cyclops-uat.36node.com`、`https://cyclops-pr-12.36node.com`），由 deploy job 经 `ingress.webHost` 传给 chart，通知里也用它。
 
-| 服务 | UAT | PR（以 #12 为例） |
-| --- | --- | --- |
-| Admin | `https://cyclops-uat.36node.com` | `https://cyclops-pr-12.36node.com` |
-| DB | `https://cyclops-uat-db.36node.com` | `https://cyclops-pr-12-db.36node.com` |
-| Playground | `https://cyclops-uat-playground.36node.com` | `https://cyclops-pr-12-playground.36node.com` |
+## 运行环境
 
-## 新集群迁移前置条件
-
-- CI、Release 镜像构建、PR 清理及飞书线程任务使用 `arc-runners-36node`（由 36node/cluster 仓库的 `playbooks/sites/arc/deploy-36node.yaml` 部署），提供 Docker（dind）和 Turbo 缓存环境；Release Please 仍使用 `ubuntu-latest`。
-- 构建镜像推送至 `harbor.36node.com/cyclops`。Secret 名称保持不变，`HARBOR_USERNAME` / `HARBOR_PASSWORD` 需具备新 Harbor 的相应权限。
-- 应用配置模板使用外部 playbook 镜像 `harbor.36node.com/36node/cluster:main`、inventory `stage-cluster`、site `cyclops`，Helm registry 为 `harbor.36node.com`。外部镜像须包含该 inventory，并配置新镜像仓库、上述 Ingress 域名及 TLS；控制端需具备镜像拉取和新集群部署权限。
-- 部署和 PR 清理共用 `CYCLOPS_BASE_URL` 及 `CYCLOPS_CI_RUNNER_API_TOKEN`，应配置为负责新集群的控制端及匹配的 token，不能直接把 UAT 访问域名当作控制端地址。
-- workflow 中的访问地址仅用于通知，不会修改实际 Ingress。本次配置更新不迁移或清理旧集群资源。
+- CI、发版的镜像构建、PR 清理和飞书话题都跑在 `arc-runners-36node`（由 36node/cluster 仓库的 `playbooks/sites/arc/deploy-36node.yaml` 部署），它提供 Docker（dind）和 Turbo 缓存环境；Release Please 用 `ubuntu-latest`。
+- 部署和 PR 清理共用 `CYCLOPS_BASE_URL` 和 `CYCLOPS_DEPLOY_TOKEN`。`CYCLOPS_BASE_URL` 是下发指令的控制端，不是 UAT 的访问地址：UAT 和 PR 预览是这个控制端的部署目标（见[控制端手册](./control-plane.md)）。
+- 目标集群要装好 agent 并在控制端显示在线（见 [agent 手册](./agent.md)）。

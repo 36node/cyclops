@@ -1,0 +1,139 @@
+#!/bin/bash
+# e2e 脚本公共函数。所有 K8s 和 docker（本地依赖、镜像构建）操作都固定在本机 OrbStack 上，
+# 防止误操作到其他 kube context（如线上集群）。
+
+set -euo pipefail
+
+E2E_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+ROOT_DIR="$(cd "$E2E_DIR/../.." && pwd)"
+export ROOT_DIR
+
+export KUBE_CONTEXT="orbstack"
+export DOCKER_CONTEXT="orbstack"
+export CYCLOPS_REGISTRY="${CYCLOPS_REGISTRY:-localhost:5001}"
+export MQTT_USERNAME="${MQTT_USERNAME:-cyclops}"
+export MQTT_PASSWORD="${MQTT_PASSWORD:-cyclops-dev-mqtt}"
+export MQTT_BROKER_URL="${MQTT_BROKER_URL:-mqtt://localhost:1883}"
+export DATABASE_URL="${DATABASE_URL:-postgresql://postgres:123456@localhost:5432/cyclops?schema=public}"
+export REDIS_URL="${REDIS_URL:-redis://localhost:6379}"
+
+info() { echo -e "\033[0;32m[e2e]\033[0m $*"; }
+fail() { echo -e "\033[0;31m[e2e] FAIL:\033[0m $*" >&2; exit 1; }
+
+k() { kubectl --context "$KUBE_CONTEXT" "$@"; }
+h() { helm --kube-context "$KUBE_CONTEXT" "$@"; }
+
+compose_dev() {
+  # 和 tools/dev/dev-services.sh（just services-up）用同一个 compose 项目，不会重复起一套
+  (cd "$ROOT_DIR" && docker compose --project-directory "$ROOT_DIR" -f infra/docker/compose.dev.yaml "$@")
+}
+
+require_local_cluster() {
+  local server
+  server="$(kubectl config view -o jsonpath="{.clusters[?(@.name==\"$KUBE_CONTEXT\")].cluster.server}")"
+  case "$server" in
+    https://127.0.0.1:*|https://localhost:*|https://k8s.orb.local*) ;;
+    *) fail "kube context '$KUBE_CONTEXT' 不是本机集群（server=$server），拒绝执行" ;;
+  esac
+  k get nodes >/dev/null || fail "本地 K8s 不可用：先在 OrbStack 里启用 Kubernetes"
+}
+
+# wait_for <描述> <超时秒> <命令...>
+wait_for() {
+  local desc="$1" timeout="$2"
+  shift 2
+  local i
+  for ((i = 0; i < timeout; i++)); do
+    if "$@" >/dev/null 2>&1; then
+      info "ok: $desc"
+      return 0
+    fi
+    sleep 1
+  done
+  fail "超时（${timeout}s）: $desc"
+}
+
+http_ok() { [ "$(curl -s -o /dev/null -w '%{http_code}' "$1")" = "200" ]; }
+
+# ── cyclops-web ────────────────────────────────────────────────────────────
+export CYCLOPS_URL="${CYCLOPS_URL:-http://localhost:3000}"
+# 仅本机开发用的全局部署 API token
+export CI_RUNNER_API_TOKEN="${CI_RUNNER_API_TOKEN:-cyclops-local-dev-token-0000}"
+export CYCLOPS_TOKEN="$CI_RUNNER_API_TOKEN"
+export CYCLOPS_DEPLOY_ENABLED=true
+# EMQX 回调 cyclops-web 做认证 / 授权时带的 token，和 compose.dev.yaml 里的默认值一致
+export MQTT_AUTH_HOOK_TOKEN="${MQTT_AUTH_HOOK_TOKEN:-cyclops-local-dev-mqtt-hook-0000}"
+export CYCLOPS_AUTH_MODE="${CYCLOPS_AUTH_MODE:-local}"
+
+cyclops() { (cd "$ROOT_DIR/apps/cli" && pnpm -s exec tsx src/index.ts "$@"); }
+
+# 带全局 token 调 cyclops 的 API
+api() {
+  curl -s -H "authorization: Bearer $CYCLOPS_TOKEN" -H "content-type: application/json" "$@"
+}
+
+require_web() {
+  http_ok "$CYCLOPS_URL/hello" ||
+    fail "cyclops-web 没有运行：先执行 just dev-web（$CYCLOPS_URL）"
+}
+
+# ── agent ──────────────────────────────────────────────────────────────────
+# 集群里访问宿主机上的 EMQX / registry 用的地址。agent 走 MQTT over WebSocket，
+# 和真实环境经 ingress 接入的方式一致
+export AGENT_MQTT_URL="${AGENT_MQTT_URL:-ws://host.docker.internal:8083/mqtt}"
+export CYCLOPS_REGISTRY_PULL="${CYCLOPS_REGISTRY_PULL:-host.docker.internal:5001}"
+export AGENT_IMAGE="${AGENT_IMAGE:-cyclops/agent:dev}"
+E2E_STATE_DIR="${TMPDIR:-/tmp}/cyclops-e2e"
+
+json_field() { python3 -c 'import json,sys; print(json.load(sys.stdin)["credential"][sys.argv[1]])' "$1"; }
+
+# 登记集群并拿到 agent 的 MQTT 密码（已存在就重新签发），密码存到本机临时目录供后面重启 agent 用
+# ensure_environment <集群 id>
+ensure_environment() {
+  local id="$1" response
+  mkdir -p "$E2E_STATE_DIR"
+  response="$(api -X POST "$CYCLOPS_URL/api/deploy/environments" -d "{\"id\":\"$id\"}")"
+  if echo "$response" | grep -q "ENVIRONMENT_EXISTS"; then
+    response="$(api -X POST "$CYCLOPS_URL/api/deploy/environments/$id/credential")"
+  fi
+  echo "$response" | json_field password >"$E2E_STATE_DIR/$id.password" ||
+    fail "登记集群 $id 失败: $response"
+}
+
+agent_password() { cat "$E2E_STATE_DIR/$1.password"; }
+
+# 观测数据：AGENT_GATEWAY_URL 不为空时，agent 开本地转发并带上 Alloy（just e2e 5 用）
+export AGENT_GATEWAY_URL="${AGENT_GATEWAY_URL:-}"
+export PROMETHEUS_URL="${PROMETHEUS_URL:-http://127.0.0.1:9091}"
+export LOKI_URL="${LOKI_URL:-http://127.0.0.1:3101}"
+
+build_agent_image() {
+  (cd "$ROOT_DIR" && pnpm -s --filter agent build >/dev/null &&
+    docker build -q -f apps/agent/Dockerfile -t "$AGENT_IMAGE" . >/dev/null)
+  info "ok: agent 镜像 $AGENT_IMAGE"
+}
+
+# 第二个集群：只登记、拿凭证，不装 agent。用来验证「一个集群不能冒充另一个集群」
+export OTHER_ENV="e2e-other"
+
+# 在本地 K8s 装 agent（集群 local-k8s），并登记第二个集群
+install_agents() {
+  require_web
+  build_agent_image
+  ensure_environment local-k8s
+  ensure_environment "$OTHER_ENV"
+  h upgrade --install cyclops-agent "$ROOT_DIR/apps/agent/chart" \
+    -n cyclops-agent --create-namespace \
+    --set envId=local-k8s \
+    --set image.repository="${AGENT_IMAGE%:*}" --set image.tag="${AGENT_IMAGE##*:}" \
+    --set image.pullPolicy=Never \
+    --set mqtt.url="$AGENT_MQTT_URL" \
+    --set mqtt.password="$(agent_password local-k8s)" \
+    --set registry.plainHttp=true \
+    --set gateway.url="$AGENT_GATEWAY_URL" \
+    --set alloy.enabled="$([ -n "$AGENT_GATEWAY_URL" ] && echo true || echo false)" >/dev/null
+  # 镜像 tag 不变时也要用上新构建的镜像
+  k -n cyclops-agent rollout restart deploy/cyclops-agent >/dev/null
+  k -n cyclops-agent rollout status deploy/cyclops-agent --timeout=120s >/dev/null
+  info "ok: agent 已安装"
+}

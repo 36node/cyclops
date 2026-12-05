@@ -3,6 +3,8 @@
 本文档记录 admin 节点监控页面使用的 Prometheus 查询，以及在 stage Prometheus
 （`http://192.0.2.111:9090`）上的验证结果。
 
+> **多集群**：下面的 PromQL 是不加集群条件时的写法。设置了 `CYCLOPS_LOCAL_CLUSTER_ID` 并且有不止一个集群时，每个选择器都会加上 `cluster` 条件，由 `packages/prometheus/scope.ts` 统一注入；「全部集群」时每个集群各查一次，列表多一列「集群」，趋势图的曲线名是 `<集群>/<节点>`。见[监控页面按集群查询](../multi-cluster.md)。
+
 ## 时间范围
 
 | 范围 | 查询区间 | 步长 |
@@ -21,6 +23,19 @@
 | `lastBootAt` | `node_boot_time_seconds` | 把秒级时间戳转换为 `Date`。 |
 | `diskTotalBytes` | `node_filesystem_size_bytes{fstype=~"ext4\|xfs\|btrfs\|zfs",mountpoint!~"^/run.*"}` | 优先 `mountpoint="/"`，缺失时回退到容量最大的合规挂载点。 |
 | `diskUsedBytes` | `size - node_filesystem_avail_bytes{fstype=~"ext4\|xfs\|btrfs\|zfs",mountpoint!~"^/run.*"}` | 与 `diskTotalBytes` 选用相同的挂载点。 |
+
+### 没有 kube-state-metrics 的集群
+
+`kube_node_info` 没有结果时（经网关上报的集群只采集 node-exporter 和 cAdvisor），节点改从 `node_uname_info` 列出：
+
+| 字段 | 来源 |
+| --- | --- |
+| `name` | `instance` 不是 IP 时用 `instance`（Alloy 把它设成节点名），是 IP 时用 `nodename` label |
+| `internalIp` | `instance` 去掉端口，只用来和 `node_boot_time_seconds`、`node_filesystem_*` 对上 |
+| `status` | 没有数据，显示为 `UNKNOWN` |
+| `ageDays` | 没有数据，显示为 0 |
+
+趋势图的曲线名用同样的规则。
 
 ## 趋势字段
 

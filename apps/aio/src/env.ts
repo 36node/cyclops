@@ -83,64 +83,8 @@ export function configToEnvLines(config: CyclopsConfig): string[] {
     `export CYCLOPS_REDIS_EMBEDDED=${config.redis.embedded}`
   );
 
-  // Queue
-  lines.push(
-    "",
-    "# ── Queue ──",
-    `export BULL_QUEUE_NAME=${config.queue.name}`
-  );
-
-  // Harbor
-  pushAll(
-    lines,
-    "",
-    "# ── Harbor ──",
-    emitIf("HARBOR_ENDPOINT", config.harbor.endpoint),
-    emitIf("HARBOR_HOST", config.harbor.host),
-    emitIf("HARBOR_USERNAME", config.harbor.username),
-    emitIf("HARBOR_PASSWORD", config.harbor.password)
-  );
-
-  // Kubernetes
-  pushAll(
-    lines,
-    "",
-    "# ── Kubernetes ──",
-    emitIf("KUBERNETES_KUBECONFIG_PATH", config.kubernetes.kubeconfigPath)
-  );
-  if (config.kubernetes.context) {
-    lines.push(`export KUBERNETES_CONTEXT=${config.kubernetes.context}`);
-  }
-
-  // Seed
-  lines.push(
-    "",
-    "# ── Seed ──",
-    `export SEED_APPLICATIONS_ENABLED=${config.seed.applications.enabled}`,
-    `export SEED_APPLICATIONS_CONFIG_PATH=${config.seed.applications.configPath}`,
-    `export SEED_APPLICATIONS_MODE=${config.seed.applications.mode}`
-  );
-
-  // Runner
-  lines.push(
-    "",
-    "# ── Runner ──",
-    `export RUNNER_PLAYBOOK_EXECUTOR=${config.runner.ansible.executor}`,
-    `export RUNNER_ANSIBLE_VAULT_PASSWORD_FILE=${config.runner.ansible.vaultPasswordFile}`
-  );
-  if (config.runner.ansible.playbookRoot) {
-    lines.push(
-      `export RUNNER_PLAYBOOK_ROOT=${config.runner.ansible.playbookRoot}`
-    );
-  }
-
-  // Admin
-  lines.push(
-    "",
-    "# ── Admin ──",
-    `export CYCLOPS_CONTAINER_REGISTRY_CONFIG_PATH=${config.admin.containerRegistryConfigPath}`,
-    `export UPLOAD_SIZE_LIMIT=${config.admin.uploadSizeLimit}`
-  );
+  // aio 里没有 MQTT broker，也没有 agent：应用部署功能关闭（见 ADR-0002，aio 的去留待定）
+  lines.push("", "# ── Deploy ──", "export CYCLOPS_DEPLOY_ENABLED=false");
 
   // Observability
   pushAll(

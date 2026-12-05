@@ -9,43 +9,82 @@
       "package-name": "admin",
       "release-type": "node"
     },
-    "apps/runner": {
-      "package-name": "runner",
-      "release-type": "node"
-    },
     "apps/aio": {
       "package-name": "aio",
       "release-type": "node"
     },
-    "apps/mqtt-subscriber": {
-      "package-name": "mqtt-subscriber",
+    "apps/agent": {
+      "package-name": "agent",
       "release-type": "node"
     },
-    "apps/mqtt-producer": {
-      "package-name": "mqtt-producer",
+    "apps/gateway": {
+      "package-name": "gateway",
+      "release-type": "node"
+    },
+    "apps/cli": {
+      "package-name": "cli",
       "release-type": "node"
     },
     "packages/db": {
       "package-name": "db",
       "release-type": "node"
-    },
-    "apps/sample-app-cluster": {
-      "package-name": "cluster",
-      "release-type": "simple"
     }
   },
   "changelog-sections": [
-    { "type": "feat", "section": "Features" },
-    { "type": "fix", "section": "Bug Fixes" },
-    { "type": "perf", "section": "Performance" },
-    { "type": "deps", "section": "Dependencies" },
-    { "type": "revert", "section": "Reverts" },
-    { "type": "docs", "section": "Documentation", "hidden": true },
-    { "type": "style", "section": "Styles", "hidden": true },
-    { "type": "chore", "section": "Miscellaneous", "hidden": true },
-    { "type": "refactor", "section": "Code Refactoring", "hidden": true },
-    { "type": "test", "section": "Tests", "hidden": true },
-    { "type": "build", "section": "Build System", "hidden": true },
-    { "type": "ci", "section": "CI", "hidden": true }
+    {
+      "type": "feat",
+      "section": "Features"
+    },
+    {
+      "type": "fix",
+      "section": "Bug Fixes"
+    },
+    {
+      "type": "perf",
+      "section": "Performance"
+    },
+    {
+      "type": "deps",
+      "section": "Dependencies"
+    },
+    {
+      "type": "revert",
+      "section": "Reverts"
+    },
+    {
+      "type": "docs",
+      "section": "Documentation",
+      "hidden": true
+    },
+    {
+      "type": "style",
+      "section": "Styles",
+      "hidden": true
+    },
+    {
+      "type": "chore",
+      "section": "Miscellaneous",
+      "hidden": true
+    },
+    {
+      "type": "refactor",
+      "section": "Code Refactoring",
+      "hidden": true
+    },
+    {
+      "type": "test",
+      "section": "Tests",
+      "hidden": true
+    },
+    {
+      "type": "build",
+      "section": "Build System",
+      "hidden": true
+    },
+    {
+      "type": "ci",
+      "section": "CI",
+      "hidden": true
+    }
   ]
 }

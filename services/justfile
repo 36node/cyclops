@@ -4,7 +4,7 @@ set shell := ["bash", "-euo", "pipefail", "-c"]
 default:
     @just --list
 
-# services 没有常驻进程，开发时跑 admin 或 runner
+# services 没有常驻进程，开发时跑 admin
 dev:
     @echo "run 'just dev' at the repo root"
 

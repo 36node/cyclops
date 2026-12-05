@@ -1,0 +1,6 @@
+apiVersion: v2
+name: cyclops
+description: Cyclops 控制面（web + postgres + redis + emqx）
+type: application
+version: 0.1.0
+appVersion: "dev"

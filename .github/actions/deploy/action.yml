@@ -1,0 +1,100 @@
+name: 'Cyclops Deploy'
+description: '把应用仓库的 .cyclops/ 发布成一个版本，并让 cyclops 部署到指定集群（或卸载）。内部调用 cyclops CLI 镜像。'
+
+# 用法见 docs/runbooks/onboard-app.md。
+# 前提：runner 上有 docker，并且已经登录能拉取 CLI 镜像的 registry。
+
+inputs:
+  url:
+    description: 'cyclops 的地址，如 https://cyclops.example.com'
+    required: true
+  token:
+    description: '应用的部署 token（在「部署 → 集群」页面按应用签发，限定可部署的集群）'
+    required: true
+  app:
+    description: '应用 id（.cyclops/cyclops.yaml 里的 id）'
+    required: true
+  cluster:
+    description: '目标集群 id'
+    required: true
+  profile:
+    description: 'profile 名（.cyclops/envs/<profile>.yaml，或由 alias 生成的名字）'
+    required: true
+  action:
+    description: 'deploy 或 uninstall'
+    default: 'deploy'
+  version:
+    description: '版本号。deploy 时：publish 为 true 则先把 .cyclops/ 发布成这个版本；不填则部署最新版本。'
+    default: ''
+  publish:
+    description: '部署前是否先发布版本（需要 version）。部署一个已经发布过的版本时设为 false。'
+    default: 'true'
+  alias:
+    description: '把 profile 做成这个已有 profile 的副本（如 preview），用于每个 PR / 分支一个独立实例。只在发布版本时生效。'
+    default: ''
+  set:
+    description: '发布版本时覆盖的 values，每行一个 key=value（如 image.tag=abc123）'
+    default: ''
+  dir:
+    description: '.cyclops/ 所在的目录，相对仓库根目录'
+    default: '.'
+  registry:
+    description: '推送 chart 的 OCI registry（如 harbor.example.com/project）。发布版本时需要。'
+    default: ''
+  registry-username:
+    description: 'registry 账号（填了会先 helm registry login）'
+    default: ''
+  registry-password:
+    description: 'registry 密码'
+    default: ''
+  wait:
+    description: '是否等待部署结果。false 时下发后立即返回，status 输出为 pending。'
+    default: 'true'
+  if-deployed:
+    description: 'uninstall 时：这个 profile 从没部署过不算失败（status 输出为 not-deployed）'
+    default: 'true'
+  cli-image:
+    description: 'cyclops CLI 镜像。版本应当和 cyclops 控制端一致。'
+    default: 'harbor.36node.com/cyclops/cli:latest'
+  plain-http:
+    description: 'registry 是明文 HTTP（仅本地验证用）'
+    default: 'false'
+
+outputs:
+  deployment-id:
+    description: '部署记录的 id（not-deployed 时为空）'
+    value: ${{ steps.run.outputs.deployment-id }}
+  version:
+    description: '实际部署或卸载的版本'
+    value: ${{ steps.run.outputs.version }}
+  status:
+    description: 'succeeded、failed、timeout、pending（没有等待）、not-deployed（没有可卸载的）'
+    value: ${{ steps.run.outputs.status }}
+
+runs:
+  using: 'composite'
+  steps:
+    - name: Run cyclops
+      id: run
+      shell: bash
+      # 输入一律经环境变量传给脚本，不在脚本里展开 ${{ }}，避免注入
+      env:
+        CYCLOPS_URL: ${{ inputs.url }}
+        CYCLOPS_TOKEN: ${{ inputs.token }}
+        CYCLOPS_REGISTRY: ${{ inputs.registry }}
+        CYCLOPS_REGISTRY_USERNAME: ${{ inputs.registry-username }}
+        CYCLOPS_REGISTRY_PASSWORD: ${{ inputs.registry-password }}
+        INPUT_APP: ${{ inputs.app }}
+        INPUT_CLUSTER: ${{ inputs.cluster }}
+        INPUT_PROFILE: ${{ inputs.profile }}
+        INPUT_ACTION: ${{ inputs.action }}
+        INPUT_VERSION: ${{ inputs.version }}
+        INPUT_PUBLISH: ${{ inputs.publish }}
+        INPUT_ALIAS: ${{ inputs.alias }}
+        INPUT_SET: ${{ inputs.set }}
+        INPUT_DIR: ${{ inputs.dir }}
+        INPUT_WAIT: ${{ inputs.wait }}
+        INPUT_IF_DEPLOYED: ${{ inputs.if-deployed }}
+        INPUT_CLI_IMAGE: ${{ inputs.cli-image }}
+        INPUT_PLAIN_HTTP: ${{ inputs.plain-http }}
+      run: bash "$GITHUB_ACTION_PATH/run.sh"

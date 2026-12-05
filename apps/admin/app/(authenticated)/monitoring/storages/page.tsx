@@ -11,6 +11,7 @@ import {
   StorageMetricsCard,
   StoragesTable,
 } from "@/features/monitoring/storages";
+import { loadMonitoringView } from "@/lib/monitoring-view";
 
 export const metadata: Metadata = {
   title: "运维管理系统 - 监控 - 存储",
@@ -22,6 +23,7 @@ export const revalidate = 0;
 
 type MonitoringStoragesPageProps = {
   searchParams?: Promise<{
+    env?: string | string[];
     range?: string | string[];
   }>;
 };
@@ -51,6 +53,16 @@ export default async function MonitoringStoragesPage({
 }: MonitoringStoragesPageProps) {
   const params = await searchParams;
   const range = normalizeRange(params?.range);
+  const view = await loadMonitoringView(params?.env);
+  // 存储（Ceph）只有管理集群有，经网关上报的集群不采集
+  if (view.mode === "cluster" && !view.cluster.local) {
+    return (
+      <div className="rounded-md border bg-muted/40 px-4 py-6 text-muted-foreground text-sm">
+        集群 <span className="font-mono">{view.cluster.id}</span>{" "}
+        没有存储数据：这个集群没有采集存储集群（Ceph）的指标。
+      </div>
+    );
+  }
   const [nodesResult, seriesResult] = await Promise.allSettled([
     listStorageNodes(),
     listStorageCapacitySeries(range),

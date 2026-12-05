@@ -13,7 +13,7 @@ setup:
     pnpm install
     tools/ai/sync.sh
 
-# 启动 admin + runner
+# 启动 admin
 dev:
     pnpm dev
 
@@ -50,7 +50,7 @@ gen:
 build:
     pnpm build
 
-# 启动本地 Postgres、Redis、Bull Board
+# 启动本地 Postgres、Redis、EMQX、OCI registry
 services-up:
     tools/dev/dev-services.sh up
 
@@ -65,3 +65,11 @@ db-push:
 # 启动 Prisma Studio（http://localhost:5555）
 db-studio:
     pnpm db:studio
+
+# 跑阶段验收脚本（tools/e2e/<stage>-*.sh），只在本机 OrbStack 上执行
+e2e stage:
+    bash tools/e2e/{{stage}}-*.sh
+
+# 用本地 agent 链路的配置启动 cyclops-web（端口 3000）
+dev-web:
+    bash tools/e2e/dev-web.sh

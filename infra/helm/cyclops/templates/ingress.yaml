@@ -1,0 +1,47 @@
+{{- if .Values.ingress.enabled }}
+{{- $name := include "cyclops.name" . }}
+{{- $webHost := required "ingress.webHost is required" .Values.ingress.webHost }}
+{{- /* mqttHost 不填就和界面共用一个域名：/mqtt 和网关的写入接口挂在 webHost 下 */}}
+{{- $mqttHost := default $webHost .Values.ingress.mqttHost }}
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: {{ $name }}
+  labels: {{- include "cyclops.labels" . | nindent 4 }}
+  {{- with .Values.ingress.annotations }}
+  annotations: {{- toYaml . | nindent 4 }}
+  {{- end }}
+spec:
+  {{- with .Values.ingress.className }}
+  ingressClassName: {{ . }}
+  {{- end }}
+  {{- if .Values.ingress.tlsSecretName }}
+  tls:
+    - secretName: {{ .Values.ingress.tlsSecretName }}
+      hosts:
+        - {{ $webHost }}
+        {{- if and .Values.emqx.enabled (ne $mqttHost $webHost) }}
+        - {{ $mqttHost }}
+        {{- end }}
+  {{- end }}
+  rules:
+    - host: {{ $webHost }}
+      http:
+        paths:
+          {{- if and .Values.emqx.enabled (eq $mqttHost $webHost) }}
+          {{- include "cyclops.agentPaths" . | nindent 10 }}
+          {{- end }}
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: {{ $name }}-web
+                port:
+                  name: http
+    {{- if and .Values.emqx.enabled (ne $mqttHost $webHost) }}
+    - host: {{ $mqttHost }}
+      http:
+        paths:
+          {{- include "cyclops.agentPaths" . | nindent 10 }}
+    {{- end }}
+{{- end }}

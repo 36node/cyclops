@@ -1,0 +1,68 @@
+{{- if .Values.emqx.enabled }}
+{{- $name := printf "%s-emqx" (include "cyclops.name" .) }}
+{{- $web := printf "http://%s-web:%v" (include "cyclops.name" .) .Values.web.service.port }}
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $name }}
+  labels: {{- include "cyclops.labels" . | nindent 4 }}
+spec:
+  type: {{ .Values.emqx.service.type }}
+  selector: {{- include "cyclops.selector" (dict "Release" .Release "component" "emqx") | nindent 4 }}
+  ports:
+    - name: mqtt
+      port: 1883
+    - name: ws
+      port: 8083
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $name }}
+  labels: {{- include "cyclops.labels" . | nindent 4 }}
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels: {{- include "cyclops.selector" (dict "Release" .Release "component" "emqx") | nindent 6 }}
+  template:
+    metadata:
+      labels: {{- include "cyclops.selector" (dict "Release" .Release "component" "emqx") | nindent 8 }}
+    spec:
+      containers:
+        - name: emqx
+          image: {{ .Values.emqx.image }}
+          env:
+            - name: MQTT_AUTH_HOOK_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "cyclops.name" . }}-secrets
+                  key: MQTT_AUTH_HOOK_TOKEN
+            # 认证和授权都委托给 cyclops-web：每个集群的 agent 有自己的凭证，
+            # 只能收发自己集群的 topic；吊销在下一次连接时生效。
+            # $(MQTT_AUTH_HOOK_TOKEN) 由 K8s 展开；${username} 等是 EMQX 的占位符。
+            - name: EMQX_AUTHENTICATION
+              value: >-
+                [{mechanism = password_based, backend = http, method = post,
+                url = "{{ $web }}/api/mqtt/auth",
+                headers {"content-type" = "application/json", authorization = "Bearer $(MQTT_AUTH_HOOK_TOKEN)"},
+                body {username = "${username}", password = "${password}"}}]
+            - name: EMQX_AUTHORIZATION__NO_MATCH
+              value: deny
+            - name: EMQX_AUTHORIZATION__SOURCES
+              value: >-
+                [{type = http, method = post,
+                url = "{{ $web }}/api/mqtt/acl",
+                headers {"content-type" = "application/json", authorization = "Bearer $(MQTT_AUTH_HOOK_TOKEN)"},
+                body {username = "${username}", topic = "${topic}", action = "${action}"}}]
+            - name: EMQX_AUTHORIZATION__CACHE__ENABLE
+              value: "false"
+          ports:
+            - containerPort: 1883
+            - containerPort: 8083
+          readinessProbe:
+            tcpSocket:
+              port: 1883
+            periodSeconds: 3
+{{- end }}

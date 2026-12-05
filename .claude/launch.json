@@ -1,0 +1,22 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "cyclops-web",
+      "runtimeExecutable": "bash",
+      "runtimeArgs": ["tools/e2e/dev-web.sh"],
+      "port": 3000
+    },
+    {
+      "name": "cyclops-web-multicluster",
+      "runtimeExecutable": "env",
+      "runtimeArgs": [
+        "PROMETHEUS_ENDPOINT=http://127.0.0.1:9091",
+        "CYCLOPS_LOCAL_CLUSTER_ID=mgmt",
+        "bash",
+        "tools/e2e/dev-web.sh"
+      ],
+      "port": 3000
+    }
+  ]
+}

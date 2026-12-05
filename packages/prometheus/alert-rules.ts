@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 
 import { promFetch } from "./client";
+import type { ClusterScope } from "./scope";
 import {
   type Alert,
   type AlertRule,
@@ -38,12 +39,43 @@ function getEarliestActiveAt(alerts?: PrometheusAlert[]): string | null {
   return new Date(Math.min(...timestamps)).toISOString();
 }
 
+/**
+ * 告警实例属于哪个集群看它的 cluster 标签；没有这个标签的算管理集群的
+ * （管理集群自己的数据不经过网关，没有标签）。
+ */
+function inCluster(alert: PrometheusAlert, cluster?: ClusterScope) {
+  if (!cluster) {
+    return true;
+  }
+  const label = alert.labels?.cluster;
+  return label ? label === cluster.id : cluster.local;
+}
+
+/** 规则在这个集群里的状态：只看属于这个集群的告警实例 */
+function ruleStateIn(
+  alerts: PrometheusAlert[]
+): PrometheusRuleState | undefined {
+  if (alerts.some((alert) => alert.state === "firing")) {
+    return "firing";
+  }
+  if (alerts.some((alert) => alert.state === "pending")) {
+    return "pending";
+  }
+  return "inactive";
+}
+
 function toAlertRule(
   rule: PrometheusRule,
-  group: PrometheusRuleGroup
+  group: PrometheusRuleGroup,
+  cluster?: ClusterScope
 ): AlertRule {
-  const { status, statusLabel } = toStatus(rule.state);
-  const occurredAt = getEarliestActiveAt(rule.alerts);
+  const alerts = (rule.alerts ?? []).filter((alert) =>
+    inCluster(alert, cluster)
+  );
+  const { status, statusLabel } = toStatus(
+    cluster ? ruleStateIn(alerts) : rule.state
+  );
+  const occurredAt = getEarliestActiveAt(alerts);
 
   return {
     id: `${group.name}:${rule.name}`,
@@ -93,7 +125,9 @@ async function fetchRules(): Promise<PrometheusRuleGroup[]> {
   return response.data?.groups ?? [];
 }
 
-export async function listAlertRules(): Promise<AlertRule[]> {
+export async function listAlertRules(
+  cluster?: ClusterScope
+): Promise<AlertRule[]> {
   const data = await fetchRules();
 
   const rules =
@@ -102,7 +136,7 @@ export async function listAlertRules(): Promise<AlertRule[]> {
         .filter(
           (rule) => rule.type === "alerting" && rule.labels?.severity !== "none"
         )
-        .map((rule) => toAlertRule(rule, group))
+        .map((rule) => toAlertRule(rule, group, cluster))
     ) ?? [];
 
   return rules.sort(sortRuleOrAlert);
@@ -126,12 +160,18 @@ function toAlert(alert: PrometheusAlert): Alert {
     statusLabel,
     content: alert.annotations?.description,
     occurredAt: alert.activeAt ?? null,
+    object:
+      alert.labels?.pod ??
+      alert.labels?.deployment ??
+      alert.labels?.statefulset ??
+      alert.labels?.job_name,
   };
 }
 
 export async function listAlerts(
   groupName: string,
-  ruleName: string
+  ruleName: string,
+  cluster?: ClusterScope
 ): Promise<Alert[]> {
   const data = await fetchRules();
 
@@ -149,10 +189,29 @@ export async function listAlerts(
 
   const alerts = rules.reduce<Alert[]>((acc, rule) => {
     if (rule.alerts) {
-      acc.push(...rule.alerts.map(toAlert));
+      acc.push(
+        ...rule.alerts.filter((alert) => inCluster(alert, cluster)).map(toAlert)
+      );
     }
     return acc;
   }, []);
 
   return alerts.sort(sortRuleOrAlert);
+}
+
+/** 按标签筛选正在触发或等待中的告警实例（跨全部规则） */
+export async function listAlertsWhere(
+  match: (labels: Record<string, string>) => boolean,
+  cluster?: ClusterScope
+): Promise<Alert[]> {
+  const data = await fetchRules();
+  return data
+    .flatMap((group) => group.rules ?? [])
+    .filter(
+      (rule) => rule.type === "alerting" && rule.labels?.severity !== "none"
+    )
+    .flatMap((rule) => rule.alerts ?? [])
+    .filter((alert) => inCluster(alert, cluster) && match(alert.labels ?? {}))
+    .map(toAlert)
+    .sort(sortRuleOrAlert);
 }

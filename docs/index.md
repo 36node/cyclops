@@ -11,13 +11,17 @@
 
 ## 常用入口
 
-- 部署到 Kubernetes：[runbooks/installation.md](./runbooks/installation.md)
+- 安装总览（组件、依赖、环境变量）：[runbooks/installation.md](./runbooks/installation.md)
 - AIO 一体化镜像：[runbooks/aio.md](./runbooks/aio.md)
+- 安装控制端 cyclops：[runbooks/control-plane.md](./runbooks/control-plane.md)
+- 安装和管理 agent：[runbooks/agent.md](./runbooks/agent.md)
+- 给应用接入 cyclops（`.cyclops/`、Secret、GitHub Action）：[runbooks/onboard-app.md](./runbooks/onboard-app.md)
 - CI 流程与镜像构建：[runbooks/ci.md](./runbooks/ci.md)
 - 发版（release-please）：[runbooks/release.md](./runbooks/release.md)
-- 应用模块的当前规格：[specs/current/application/](./specs/current/application/index.md)
-- 应用部署设计：[architecture/application/deploy.md](./architecture/application/deploy.md)
+- 监控页面按集群查询：[architecture/monitoring/multi-cluster.md](./architecture/monitoring/multi-cluster.md)
+- 应用部署设计：[architecture/deploy/overview.md](./architecture/deploy/overview.md)（旧链路 runner + Ansible playbook 的文档 `architecture/application/`、`specs/current/application/` 已于 2026-12-05 删除，需要时看 git 历史）
 - 结构决策：[adr/0001-monorepo-structure.md](./adr/0001-monorepo-structure.md)
+- 部署架构决策：[adr/0002-declarative-deploy-with-agents.md](./adr/0002-declarative-deploy-with-agents.md)，后续调整见 [adr/0003-k8s-only-action-trigger-secrets.md](./adr/0003-k8s-only-action-trigger-secrets.md)、[adr/0004-app-is-a-chart-in-a-namespace.md](./adr/0004-app-is-a-chart-in-a-namespace.md)；不内置镜像仓库见 [adr/0005-no-built-in-registry.md](./adr/0005-no-built-in-registry.md)
 
 ## 写文档的约定
 

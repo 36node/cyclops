@@ -1,0 +1,52 @@
+{{- define "cyclops.name" -}}{{ .Release.Name }}{{- end -}}
+
+{{- define "cyclops.labels" -}}
+app.kubernetes.io/name: cyclops
+app.kubernetes.io/instance: {{ .Release.Name }}
+app.kubernetes.io/managed-by: {{ .Release.Service }}
+{{- end -}}
+
+{{- define "cyclops.selector" -}}
+app.kubernetes.io/instance: {{ .Release.Name }}
+app.kubernetes.io/component: {{ .component }}
+{{- end -}}
+
+{{- define "cyclops.tag" -}}{{ .tag | default .root.Chart.AppVersion }}{{- end -}}
+
+{{- define "cyclops.redisUrl" -}}
+{{- if .Values.redis.enabled -}}redis://{{ include "cyclops.name" . }}-redis:6379{{- else -}}{{ required "redis.externalUrl is required" .Values.redis.externalUrl }}{{- end -}}
+{{- end -}}
+
+{{- define "cyclops.mqttUrl" -}}
+{{- if .Values.emqx.enabled -}}mqtt://{{ include "cyclops.name" . }}-emqx:1883{{- else -}}{{ required "emqx.externalUrl is required" .Values.emqx.externalUrl }}{{- end -}}
+{{- end -}}
+
+{{/*
+agent 用的入口：MQTT over WebSocket（wss://<域名>/mqtt），启用 gateway 时还有指标和日志的写入接口（网关校验 agent 凭证）。
+*/}}
+{{- define "cyclops.agentPaths" -}}
+{{- $name := include "cyclops.name" . -}}
+- path: /mqtt
+  pathType: Prefix
+  backend:
+    service:
+      name: {{ $name }}-emqx
+      port:
+        name: ws
+{{- if .Values.gateway.enabled }}
+- path: /api/v1/write
+  pathType: Exact
+  backend:
+    service:
+      name: {{ $name }}-gateway
+      port:
+        name: http
+- path: /loki/api/v1/push
+  pathType: Exact
+  backend:
+    service:
+      name: {{ $name }}-gateway
+      port:
+        name: http
+{{- end }}
+{{- end }}

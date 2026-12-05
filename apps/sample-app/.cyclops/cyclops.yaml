@@ -1,0 +1,12 @@
+# 样例应用（helm）：演示应用仓库如何用 .cyclops/ 声明部署，见 ADR-0002
+type: helm
+id: sample-app
+name: Sample App
+chart: chart
+services:
+  - { name: sample-app, type: deployment }
+# 需要的 Secret：只写变量名。值在 cyclops 界面里按集群录入，只保存在目标集群
+secrets:
+  - SAMPLE_TOKEN
+variables:
+  replicas: { default: 1, overridable: true, label: 副本数 }

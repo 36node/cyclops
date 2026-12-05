@@ -9,6 +9,17 @@ export type LokiLabelsResponse = {
   data: string[];
 };
 
+export type LokiLabelValuesResponse = {
+  status: "success";
+  /** 没有值时 Loki 不返回这个字段 */
+  data?: string[];
+};
+
+export type LokiSeriesResponse = {
+  status: "success";
+  data?: Record<string, string>[];
+};
+
 export type LokiDetectedLabel = {
   label: string;
   cardinality: number;

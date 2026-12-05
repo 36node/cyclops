@@ -1,0 +1,192 @@
+# 给应用接入 cyclops
+
+把一个应用交给 cyclops 部署：在应用仓库里写 `.cyclops/`，在 workflow 里加一步。设计见 [应用部署](../architecture/deploy/overview.md)，样例见 [`apps/sample-app`](../../apps/sample-app/README.md)。
+
+前提：目标集群已经[装好 agent](./agent.md) 并显示在线；应用有一个 helm chart；镜像已经由应用自己的 CI 构建并推到集群能拉取的 registry。
+
+## 1. 写 `.cyclops/`
+
+```text
+.cyclops/
+  cyclops.yaml
+  values.yaml
+  envs/
+    uat.yaml
+    prod.yaml
+    preview.yaml      # 可选：PR 预览的模板
+```
+
+`cyclops.yaml`：
+
+```yaml
+type: helm
+id: my-app                  # 应用 id：小写字母、数字、-
+name: My App
+chart: chart                # chart 目录，相对仓库根目录（action 的 dir）
+services:                   # 在界面上能看日志、重启、扩缩容的工作负载
+  - { name: my-app, type: deployment }   # name 是工作负载在集群里的名字
+secrets:                    # 需要的 Secret，只写变量名（见第 3 步）
+  - DATABASE_URL
+variables:                  # 允许在界面上改的 values
+  replicas: { default: 1, overridable: true, label: 副本数 }
+```
+
+`services` 里的 `name` 要和 chart 生成的工作负载同名。日志、重启、扩缩容都按这个名字找工作负载，所以 chart 里的名字不要带 release 名（否则每个 profile 的名字都不一样）。
+
+`values.yaml` 是基础 values。`envs/<profile>.yaml` 是每个 profile 的覆盖：
+
+```yaml
+# 不写 release / namespace 时都是 <id>-<profile>，如 my-app-prod
+values:
+  replicas: 3
+  ingress:
+    host: my-app.example.com
+```
+
+values 的优先级：界面上的变量覆盖 > profile > 基础 values（包括 workflow 里用 `set` 传的）。镜像 tag 这类每次构建都变的值不要写进 profile，留给 `set`。
+
+## 2. 签发部署 token
+
+「集群监控」里进任意一个集群，在「接入」页的「应用 token」里填应用 id，勾选这个 token 可以部署到哪些集群（一个应用只有一个 token，重新签发会换掉原来的，所以集群要勾全）。token 只显示一次，存成应用仓库的 secret（下面叫 `CYCLOPS_TOKEN`）。
+
+这个 token 只能发布这一个应用、只能部署到勾选的集群。建议 UAT 和生产各签一个，生产的那个放在受保护的 GitHub environment 里。
+
+## 3. 录入 Secret
+
+`cyclops.yaml` 里声明了 `secrets` 的应用，部署前要先把值录进目标集群，缺任何一个都会被拒绝部署。值只保存在目标集群里，cyclops 看不到（见[应用部署的 Secret 一节](../architecture/deploy/overview.md#secret)）。
+
+- 界面：应用详情页（集群 × profile）的「Secret」一栏。详情页在第一次部署之后才有（失败的也算），所以第一次可以先跑一遍 workflow，看到「缺少 Secret」后再录。只当模板用、自己从不部署的 profile（如下面的 `preview`）没有详情页，用命令行录。
+- 命令行：`printf '%s' "$VALUE" | cyclops secret set --app my-app --cluster k8s-prod --profile prod --name DATABASE_URL`
+
+chart 里这样用：
+
+```yaml
+spec:
+  template:
+    metadata:
+      annotations:
+        # 只改 Secret 再部署时，这个值会变，Pod 才会重启
+        {{- with (.Values.cyclops).secretChecksum }}
+        cyclops.36node.com/secret-checksum: {{ . | quote }}
+        {{- end }}
+    spec:
+      containers:
+        - name: app
+          {{- with (.Values.cyclops).secretName }}
+          envFrom:
+            - secretRef: { name: {{ . }} }
+          {{- end }}
+```
+
+## 4. 加 workflow
+
+用本仓库的 action（`36node/cyclops/.github/actions/deploy`）。它在 runner 上用 docker 运行 cyclops CLI 镜像，所以 runner 要有 docker，并且先登录能拉到 CLI 镜像的 registry。cyclops 仓库是私有的，要在它的 Settings → Actions → General → Access 里允许组织内的其他仓库使用，别的仓库才能 `uses` 这个 action。
+
+```yaml
+jobs:
+  deploy:
+    runs-on: arc-runners-36node
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: docker/login-action@v3
+        with:
+          registry: harbor.36node.com
+          username: ${{ secrets.HARBOR_USERNAME }}
+          password: ${{ secrets.HARBOR_PASSWORD }}
+
+      - uses: 36node/cyclops/.github/actions/deploy@main
+        with:
+          url: ${{ secrets.CYCLOPS_URL }}
+          token: ${{ secrets.CYCLOPS_TOKEN }}
+          app: my-app
+          cluster: k8s-uat
+          profile: uat
+          version: 1.4.0-${{ github.run_number }}
+          set: |
+            image.tag=${{ github.sha }}
+          registry: harbor.36node.com/my-project
+          registry-username: ${{ secrets.HARBOR_USERNAME }}
+          registry-password: ${{ secrets.HARBOR_PASSWORD }}
+```
+
+这一步做两件事：把 `.cyclops/` 和 chart 发布成版本 `version`（chart 推到 `registry`），再让 `cluster` 里的 agent 部署 `profile`，等到有结果。失败时这一步失败，日志里有 helm 的输出。
+
+### 输入
+
+| 输入 | 说明 |
+| --- | --- |
+| `url`、`token` | cyclops 的地址和应用的部署 token |
+| `app`、`cluster`、`profile` | 应用 id、目标集群 id、profile |
+| `action` | `deploy`（默认）或 `uninstall` |
+| `version` | 版本号：字母、数字、`.`、`+`、`-`，最长 63 个字符。不是 semver 时 chart 版本会转成 `0.0.0-<版本号>`。不填时部署最新发布的版本，不发布新版本 |
+| `publish` | 默认 `true`：部署前先发布 `version`。部署一个已经发布过的版本时设为 `false` |
+| `set` | 发布时覆盖的基础 values，每行一个 `key=value` |
+| `alias` | 把 `profile` 做成这个已有 profile 的副本，见下面的 PR 预览 |
+| `dir` | `.cyclops/` 所在的目录，默认仓库根目录 |
+| `registry`、`registry-username`、`registry-password` | 推 chart 的 OCI registry |
+| `wait` | 默认 `true`。`false` 时下发后立即返回 |
+| `if-deployed` | 卸载时，从没部署过不算失败。默认 `true` |
+| `cli-image` | CLI 镜像，默认 `harbor.36node.com/cyclops/cli:latest`（CLI 发版时更新）。应当和 cyclops 控制端的版本一致：比控制端旧的 CLI 可能不认识 action 传的参数 |
+
+输出：`deployment-id`、`version`、`status`（`succeeded`、`failed`、`timeout`、`pending`、`not-deployed`）。
+
+### 生产：部署已经验证过的版本
+
+UAT 发布过的版本可以原样部署到生产，不重新打包：
+
+```yaml
+      - uses: 36node/cyclops/.github/actions/deploy@main
+        with:
+          url: ${{ secrets.CYCLOPS_URL }}
+          token: ${{ secrets.CYCLOPS_PROD_TOKEN }}
+          app: my-app
+          cluster: k8s-prod
+          profile: prod
+          version: ${{ inputs.version }}
+          publish: false
+```
+
+也可以不走 workflow：在 cyclops 的应用详情页上选版本部署、回滚。
+
+### PR 预览：每个 PR 一个实例
+
+写一个 `envs/preview.yaml` 当模板，用 `alias` 给每个 PR 复制出一个 profile。release 和 namespace 是 `<id>-pr-<编号>`，Secret 由 agent 在集群里从 `preview` 的目标复制，不用每个 PR 录一遍（所以要先给 `preview` 录好）。
+
+```yaml
+      - uses: 36node/cyclops/.github/actions/deploy@main
+        with:
+          # url、token、app、cluster、registry 同上
+          profile: pr-${{ github.event.pull_request.number }}
+          alias: preview
+          version: 0.0.0-pr-${{ github.event.pull_request.number }}.${{ github.run_number }}
+          set: |
+            image.tag=${{ github.event.pull_request.head.sha }}
+            ingress.host=my-app-pr-${{ github.event.pull_request.number }}.example.com
+```
+
+PR 关闭时卸载（`on: pull_request: types: [closed]`）：
+
+```yaml
+      - uses: 36node/cyclops/.github/actions/deploy@main
+        with:
+          action: uninstall
+          url: ${{ secrets.CYCLOPS_URL }}
+          token: ${{ secrets.CYCLOPS_TOKEN }}
+          app: my-app
+          cluster: k8s-uat
+          profile: pr-${{ github.event.pull_request.number }}
+```
+
+profile 名会用作 release 和 namespace，只能是小写字母、数字和 `-`。用分支名时要先转换（本仓库 `ci.yml` 的「Resolve deploy name」一步有现成的写法）。
+
+## 5. 排查
+
+| 现象 | 原因 |
+| --- | --- |
+| `401` / `403` | token 不对；或 token 不是这个应用的；或签发时没有勾选这个集群 |
+| 「集群 … 的 agent 不在线」 | 看 [agent 手册](./agent.md#7-排查) |
+| 「缺少 Secret：…」 | 第 3 步没有录全 |
+| 「… 已经属于应用 …」 | profile 里的 release / namespace 和别的应用撞了 |
+| 拒绝接管已有的 release | 集群里已经有同名的 helm release，不是 cyclops 装的。迁移办法见 [agent 手册](./agent.md#4-agent-能做什么不能做什么) |
+| 部署成功但 Pod 没起来 | action 只等到 helm 执行完。在 cyclops 的应用详情页看实例状态和日志 |

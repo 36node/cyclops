@@ -1,0 +1,77 @@
+# Cyclops 控制面。postgres / redis / emqx 默认随 chart 部署（单实例，适合 UAT）；
+# 生产环境把对应的 enabled 关掉并填 external 地址。
+
+web:
+  image:
+    repository: harbor.36node.com/cyclops/admin
+    tag: ""            # 默认用 Chart.appVersion
+    pullPolicy: IfNotPresent
+  replicas: 1
+  # local：内置管理员账号；stargate：接 Stargate 认证
+  authMode: local
+  localUsername: admin
+  service:
+    type: ClusterIP
+    port: 3000
+  extraEnv: {}
+  resources: {}
+
+# 数据库迁移，作为 web 的 initContainer 执行 prisma db push
+db:
+  image:
+    repository: harbor.36node.com/cyclops/db
+    tag: ""
+    pullPolicy: IfNotPresent
+
+postgres:
+  enabled: true
+  image: postgres:17
+  storage: 2Gi
+  # 不填时用集群默认的 StorageClass。集群有多个默认 StorageClass 时要填
+  storageClass: ""
+  externalUrl: ""      # enabled=false 时必填
+
+redis:
+  enabled: true
+  image: redis:7-alpine
+  externalUrl: ""
+
+emqx:
+  enabled: true
+  image: emqx/emqx:5.8
+  # cyclops-web 连 broker 用的服务账号；agent 用各自集群的凭证（agent:<集群 id>）
+  username: cyclops
+  externalUrl: ""
+  service:
+    type: ClusterIP
+
+# 观测数据网关（ADR-0002 第 7 条）：各集群的 agent 把指标和日志发到这里，网关校验 agent 凭证、
+# 按集群强制写上 cluster 标签，再写入下面的 Prometheus / Loki。默认不部署。
+gateway:
+  enabled: false
+  image:
+    repository: harbor.36node.com/cyclops/gateway
+    tag: ""
+    pullPolicy: IfNotPresent
+  replicas: 1
+  # Prometheus 的 remote write 地址（Prometheus 要开 --web.enable-remote-write-receiver），
+  # 如 http://prometheus-operated.monitoring:9090/api/v1/write
+  prometheusRemoteWriteUrl: ""
+  # Loki 的 push 地址，如 http://loki-gateway.loki/loki/api/v1/push
+  lokiPushUrl: ""
+  lokiTenant: ""
+  resources: {}
+
+# 对外入口。agent 只出站连接：web 是界面和部署 API；mqttHost 是给 agent 用的域名，
+# /mqtt 是 MQTT over WebSocket（wss://<mqttHost>/mqtt），启用 gateway 时指标和日志的写入接口也在这个域名下。
+# mqttHost 留空表示和界面共用 webHost（wss://<webHost>/mqtt）
+ingress:
+  enabled: false
+  className: ""
+  annotations: {}
+  webHost: ""
+  mqttHost: ""
+  # 两个域名共用的证书 Secret；留空则不配置 TLS（由上游负载均衡终结）
+  tlsSecretName: ""
+
+imagePullSecrets: []

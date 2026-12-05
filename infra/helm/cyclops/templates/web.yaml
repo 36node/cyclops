@@ -1,0 +1,81 @@
+{{- $name := printf "%s-web" (include "cyclops.name" .) }}
+{{- $secrets := printf "%s-secrets" (include "cyclops.name" .) }}
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $name }}
+  labels: {{- include "cyclops.labels" . | nindent 4 }}
+spec:
+  type: {{ .Values.web.service.type }}
+  selector: {{- include "cyclops.selector" (dict "Release" .Release "component" "web") | nindent 4 }}
+  ports:
+    - name: http
+      port: {{ .Values.web.service.port }}
+      targetPort: 3000
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $name }}
+  labels: {{- include "cyclops.labels" . | nindent 4 }}
+spec:
+  replicas: {{ .Values.web.replicas }}
+  selector:
+    matchLabels: {{- include "cyclops.selector" (dict "Release" .Release "component" "web") | nindent 6 }}
+  template:
+    metadata:
+      labels: {{- include "cyclops.selector" (dict "Release" .Release "component" "web") | nindent 8 }}
+    spec:
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets: {{- toYaml . | nindent 8 }}
+      {{- end }}
+      initContainers:
+        # 同步数据库 schema；数据库没就绪时失败重试
+        - name: db-push
+          image: "{{ .Values.db.image.repository }}:{{ include "cyclops.tag" (dict "tag" .Values.db.image.tag "root" .) }}"
+          imagePullPolicy: {{ .Values.db.image.pullPolicy }}
+          command: ["node_modules/.bin/prisma", "db", "push"]
+          env:
+            - name: DATABASE_URL
+              valueFrom:
+                secretKeyRef: { name: {{ $secrets }}, key: DATABASE_URL }
+      containers:
+        - name: web
+          image: "{{ .Values.web.image.repository }}:{{ include "cyclops.tag" (dict "tag" .Values.web.image.tag "root" .) }}"
+          imagePullPolicy: {{ .Values.web.image.pullPolicy }}
+          ports:
+            - containerPort: 3000
+          env:
+            - name: KUBE_NAMESPACE
+              valueFrom:
+                fieldRef: { fieldPath: metadata.namespace }
+            - name: REDIS_URL
+              value: {{ include "cyclops.redisUrl" . | quote }}
+            - name: MQTT_BROKER_URL
+              value: {{ include "cyclops.mqttUrl" . | quote }}
+            - name: MQTT_USERNAME
+              value: {{ .Values.emqx.username | quote }}
+            - name: CYCLOPS_DEPLOY_ENABLED
+              value: "true"
+            - name: CYCLOPS_AUTH_MODE
+              value: {{ .Values.web.authMode | quote }}
+            - name: LOCAL_USERNAME
+              value: {{ .Values.web.localUsername | quote }}
+            {{- range $key := list "DATABASE_URL" "MQTT_PASSWORD" "MQTT_AUTH_HOOK_TOKEN" "CI_RUNNER_API_TOKEN" "LOCAL_PASSWORD" "STARGATE_JWT_SECRET" }}
+            - name: {{ $key }}
+              valueFrom:
+                secretKeyRef: { name: {{ $secrets }}, key: {{ $key }} }
+            {{- end }}
+            {{- range $key, $value := .Values.web.extraEnv }}
+            - name: {{ $key }}
+              value: {{ $value | quote }}
+            {{- end }}
+          livenessProbe:
+            httpGet: { path: /hello, port: 3000 }
+            initialDelaySeconds: 10
+          readinessProbe:
+            httpGet: { path: /health, port: 3000 }
+            periodSeconds: 5
+          {{- with .Values.web.resources }}
+          resources: {{- toYaml . | nindent 12 }}
+          {{- end }}

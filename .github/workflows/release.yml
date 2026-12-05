@@ -21,16 +21,14 @@ jobs:
       releases_created: ${{ steps.release.outputs.releases_created }}
       admin_released: ${{ steps.release.outputs['apps/admin--release_created'] }}
       admin_tag: ${{ steps.release.outputs['apps/admin--tag_name'] }}
-      runner_released: ${{ steps.release.outputs['apps/runner--release_created'] }}
-      runner_tag: ${{ steps.release.outputs['apps/runner--tag_name'] }}
-      mqtt_sub_released: ${{ steps.release.outputs['apps/mqtt-subscriber--release_created'] }}
-      mqtt_sub_tag: ${{ steps.release.outputs['apps/mqtt-subscriber--tag_name'] }}
-      mqtt_pub_released: ${{ steps.release.outputs['apps/mqtt-producer--release_created'] }}
-      mqtt_pub_tag: ${{ steps.release.outputs['apps/mqtt-producer--tag_name'] }}
+      agent_released: ${{ steps.release.outputs['apps/agent--release_created'] }}
+      gateway_released: ${{ steps.release.outputs['apps/gateway--release_created'] }}
+      cli_released: ${{ steps.release.outputs['apps/cli--release_created'] }}
+      agent_tag: ${{ steps.release.outputs['apps/agent--tag_name'] }}
+      gateway_tag: ${{ steps.release.outputs['apps/gateway--tag_name'] }}
+      cli_tag: ${{ steps.release.outputs['apps/cli--tag_name'] }}
       db_released: ${{ steps.release.outputs['packages/db--release_created'] }}
       db_tag: ${{ steps.release.outputs['packages/db--tag_name'] }}
-      cluster_released: ${{ steps.release.outputs['apps/sample-app-cluster--release_created'] }}
-      cluster_tag: ${{ steps.release.outputs['apps/sample-app-cluster--tag_name'] }}
       aio_released: ${{ steps.release.outputs['apps/aio--release_created'] }}
       aio_tag: ${{ steps.release.outputs['apps/aio--tag_name'] }}
     steps:
@@ -45,16 +43,14 @@ jobs:
           echo "releases_created: ${{ steps.release.outputs.releases_created }}"
           echo "admin released: ${{ steps.release.outputs['apps/admin--release_created'] }}"
           echo "admin tag: ${{ steps.release.outputs['apps/admin--tag_name'] }}"
-          echo "runner released: ${{ steps.release.outputs['apps/runner--release_created'] }}"
-          echo "runner tag: ${{ steps.release.outputs['apps/runner--tag_name'] }}"
-          echo "mqtt-subscriber released: ${{ steps.release.outputs['apps/mqtt-subscriber--release_created'] }}"
-          echo "mqtt-subscriber tag: ${{ steps.release.outputs['apps/mqtt-subscriber--tag_name'] }}"
-          echo "mqtt-producer released: ${{ steps.release.outputs['apps/mqtt-producer--release_created'] }}"
-          echo "mqtt-producer tag: ${{ steps.release.outputs['apps/mqtt-producer--tag_name'] }}"
+          echo "agent released: ${{ steps.release.outputs['apps/agent--release_created'] }}"
+          echo "gateway released: ${{ steps.release.outputs['apps/gateway--release_created'] }}"
+          echo "cli released: ${{ steps.release.outputs['apps/cli--release_created'] }}"
+          echo "agent tag: ${{ steps.release.outputs['apps/agent--tag_name'] }}"
+          echo "gateway tag: ${{ steps.release.outputs['apps/gateway--tag_name'] }}"
+          echo "cli tag: ${{ steps.release.outputs['apps/cli--tag_name'] }}"
           echo "db released: ${{ steps.release.outputs['packages/db--release_created'] }}"
           echo "db tag: ${{ steps.release.outputs['packages/db--tag_name'] }}"
-          echo "cluster released: ${{ steps.release.outputs['apps/sample-app-cluster--release_created'] }}"
-          echo "cluster tag: ${{ steps.release.outputs['apps/sample-app-cluster--tag_name'] }}"
           echo "aio released: ${{ steps.release.outputs['apps/aio--release_created'] }}"
           echo "aio tag: ${{ steps.release.outputs['apps/aio--tag_name'] }}"
 
@@ -138,11 +134,10 @@ jobs:
           }
 
           plan_image "admin" "admin" "$ADMIN_RELEASED" "$ADMIN_TAG" "admin_tags"
-          plan_image "runner" "runner" "$RUNNER_RELEASED" "$RUNNER_TAG" "runner_tags"
           plan_image "db" "db" "$DB_RELEASED" "$DB_TAG" "db_tags"
-          plan_image "cluster" "cluster" "$CLUSTER_RELEASED" "$CLUSTER_TAG" "cluster_tags"
-          plan_image "mqtt-subscriber" "mqtt-subscriber" "$MQTT_SUB_RELEASED" "$MQTT_SUB_TAG" "mqtt_sub_tags"
-          plan_image "mqtt-producer" "mqtt-producer" "$MQTT_PUB_RELEASED" "$MQTT_PUB_TAG" "mqtt_pub_tags"
+          plan_image "agent" "agent" "$AGENT_RELEASED" "$AGENT_TAG" "agent_tags"
+          plan_image "gateway" "gateway" "$GATEWAY_RELEASED" "$GATEWAY_TAG" "gateway_tags"
+          plan_image "cli" "cli" "$CLI_RELEASED" "$CLI_TAG" "cli_tags"
           plan_image "aio" "aio" "$AIO_RELEASED" "$AIO_TAG" "aio_tags"
 
           if [ "${#bake_targets[@]}" -gt 0 ]; then
@@ -155,16 +150,14 @@ jobs:
         env:
           ADMIN_RELEASED: ${{ needs.release-please.outputs.admin_released }}
           ADMIN_TAG: ${{ needs.release-please.outputs.admin_tag }}
-          RUNNER_RELEASED: ${{ needs.release-please.outputs.runner_released }}
-          RUNNER_TAG: ${{ needs.release-please.outputs.runner_tag }}
           DB_RELEASED: ${{ needs.release-please.outputs.db_released }}
           DB_TAG: ${{ needs.release-please.outputs.db_tag }}
-          CLUSTER_RELEASED: ${{ needs.release-please.outputs.cluster_released }}
-          CLUSTER_TAG: ${{ needs.release-please.outputs.cluster_tag }}
-          MQTT_SUB_RELEASED: ${{ needs.release-please.outputs.mqtt_sub_released }}
-          MQTT_SUB_TAG: ${{ needs.release-please.outputs.mqtt_sub_tag }}
-          MQTT_PUB_RELEASED: ${{ needs.release-please.outputs.mqtt_pub_released }}
-          MQTT_PUB_TAG: ${{ needs.release-please.outputs.mqtt_pub_tag }}
+          AGENT_RELEASED: ${{ needs.release-please.outputs.agent_released }}
+          GATEWAY_RELEASED: ${{ needs.release-please.outputs.gateway_released }}
+          CLI_RELEASED: ${{ needs.release-please.outputs.cli_released }}
+          AGENT_TAG: ${{ needs.release-please.outputs.agent_tag }}
+          GATEWAY_TAG: ${{ needs.release-please.outputs.gateway_tag }}
+          CLI_TAG: ${{ needs.release-please.outputs.cli_tag }}
           AIO_RELEASED: ${{ needs.release-please.outputs.aio_released }}
           AIO_TAG: ${{ needs.release-please.outputs.aio_tag }}
 
@@ -178,12 +171,36 @@ jobs:
           targets: ${{ steps.image-plan.outputs.bake_targets }}
         env:
           ADMIN_TAGS: ${{ steps.image-plan.outputs.admin_tags }}
-          RUNNER_TAGS: ${{ steps.image-plan.outputs.runner_tags }}
           DB_TAGS: ${{ steps.image-plan.outputs.db_tags }}
-          CLUSTER_TAGS: ${{ steps.image-plan.outputs.cluster_tags }}
-          MQTT_SUB_TAGS: ${{ steps.image-plan.outputs.mqtt_sub_tags }}
-          MQTT_PUB_TAGS: ${{ steps.image-plan.outputs.mqtt_pub_tags }}
+          AGENT_TAGS: ${{ steps.image-plan.outputs.agent_tags }}
+          GATEWAY_TAGS: ${{ steps.image-plan.outputs.gateway_tags }}
+          CLI_TAGS: ${{ steps.image-plan.outputs.cli_tags }}
           AIO_TAGS: ${{ steps.image-plan.outputs.aio_tags }}
+
+      # chart 跟随组件发版：agent 的安装包跟 agent 版本，cyclops 自己的 chart 跟 admin 版本
+      - name: Publish helm charts
+        if: needs.release-please.outputs.agent_released == 'true' || needs.release-please.outputs.admin_released == 'true'
+        env:
+          AGENT_RELEASED: ${{ needs.release-please.outputs.agent_released }}
+          AGENT_TAG: ${{ needs.release-please.outputs.agent_tag }}
+          ADMIN_RELEASED: ${{ needs.release-please.outputs.admin_released }}
+          ADMIN_TAG: ${{ needs.release-please.outputs.admin_tag }}
+          CHART_REPO: oci://${{ env.HARBOR_DOMAIN }}/${{ env.HARBOR_PROJECT }}/charts
+        run: |
+          set -euo pipefail
+
+          publish() {
+            local dir="$1" tag="$2"
+            local version="${tag##*-v}"
+            helm package "$dir" --version "$version" --app-version "$version" -d /tmp/charts
+          }
+
+          mkdir -p /tmp/charts
+          if [ "$AGENT_RELEASED" = "true" ]; then publish apps/agent/chart "$AGENT_TAG"; fi
+          if [ "$ADMIN_RELEASED" = "true" ]; then publish infra/helm/cyclops "$ADMIN_TAG"; fi
+          for chart in /tmp/charts/*.tgz; do
+            helm push "$chart" "$CHART_REPO"
+          done
 
       - name: Release image summary
         if: always()

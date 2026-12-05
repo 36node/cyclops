@@ -142,11 +142,10 @@ jobs:
 
     outputs:
       admin_image_tag: input-${{ steps.image-fingerprints.outputs.admin_sha }}
-      runner_image_tag: input-${{ steps.image-fingerprints.outputs.runner_sha }}
       db_image_tag: input-${{ steps.image-fingerprints.outputs.db_sha }}
-      cluster_image_tag: input-${{ steps.image-fingerprints.outputs.cluster_sha }}
-      mqtt_sub_image_tag: input-${{ steps.image-fingerprints.outputs.mqtt_sub_sha }}
-      mqtt_pub_image_tag: input-${{ steps.image-fingerprints.outputs.mqtt_pub_sha }}
+      agent_image_tag: input-${{ steps.image-fingerprints.outputs.agent_sha }}
+      gateway_image_tag: input-${{ steps.image-fingerprints.outputs.gateway_sha }}
+      cli_image_tag: input-${{ steps.image-fingerprints.outputs.cli_sha }}
       playground_image_tag: input-${{ steps.image-fingerprints.outputs.playground_sha }}
 
     steps:
@@ -193,16 +192,6 @@ jobs:
             type=ref,event=pr
             type=semver,pattern={{version}}
 
-      - name: Docker meta for runner
-        id: meta-runner
-        uses: docker/metadata-action@v5
-        with:
-          images: ${{ env.HARBOR_DOMAIN }}/${{ env.HARBOR_PROJECT }}/runner
-          tags: |
-            type=ref,event=branch
-            type=ref,event=pr
-            type=semver,pattern={{version}}
-
       - name: Docker meta for db
         id: meta-db
         uses: docker/metadata-action@v5
@@ -213,31 +202,31 @@ jobs:
             type=ref,event=pr
             type=semver,pattern={{version}}
 
-      - name: Docker meta for cluster
-        id: meta-cluster
+      - name: Docker meta for agent
+        id: meta-agent
         uses: docker/metadata-action@v5
         with:
-          images: ${{ env.HARBOR_DOMAIN }}/${{ env.HARBOR_PROJECT }}/cluster
+          images: ${{ env.HARBOR_DOMAIN }}/${{ env.HARBOR_PROJECT }}/agent
           tags: |
             type=ref,event=branch
             type=ref,event=pr
             type=semver,pattern={{version}}
 
-      - name: Docker meta for mqtt-subscriber
-        id: meta-mqtt-sub
+      - name: Docker meta for gateway
+        id: meta-gateway
         uses: docker/metadata-action@v5
         with:
-          images: ${{ env.HARBOR_DOMAIN }}/${{ env.HARBOR_PROJECT }}/mqtt-subscriber
+          images: ${{ env.HARBOR_DOMAIN }}/${{ env.HARBOR_PROJECT }}/gateway
           tags: |
             type=ref,event=branch
             type=ref,event=pr
             type=semver,pattern={{version}}
 
-      - name: Docker meta for mqtt-producer
-        id: meta-mqtt-pub
+      - name: Docker meta for cli
+        id: meta-cli
         uses: docker/metadata-action@v5
         with:
-          images: ${{ env.HARBOR_DOMAIN }}/${{ env.HARBOR_PROJECT }}/mqtt-producer
+          images: ${{ env.HARBOR_DOMAIN }}/${{ env.HARBOR_PROJECT }}/cli
           tags: |
             type=ref,event=branch
             type=ref,event=pr
@@ -383,11 +372,10 @@ jobs:
           }
 
           plan_image "admin" "$ADMIN_SHA" "$ADMIN_META_TAGS"
-          plan_image "runner" "$RUNNER_SHA" "$RUNNER_META_TAGS"
           plan_image "db" "$DB_SHA" "$DB_META_TAGS"
-          plan_image "cluster" "$CLUSTER_SHA" "$CLUSTER_META_TAGS"
-          plan_image "mqtt-subscriber" "$MQTT_SUB_SHA" "$MQTT_SUB_META_TAGS"
-          plan_image "mqtt-producer" "$MQTT_PUB_SHA" "$MQTT_PUB_META_TAGS"
+          plan_image "agent" "$AGENT_SHA" "$AGENT_META_TAGS"
+          plan_image "gateway" "$GATEWAY_SHA" "$GATEWAY_META_TAGS"
+          plan_image "cli" "$CLI_SHA" "$CLI_META_TAGS"
           plan_image "playground" "$PLAYGROUND_SHA" "$PLAYGROUND_META_TAGS"
 
           if [ "${#bake_targets[@]}" -gt 0 ]; then
@@ -399,18 +387,16 @@ jobs:
           write_output "bake_targets" "$joined_targets"
         env:
           ADMIN_SHA: ${{ steps.image-fingerprints.outputs.admin_sha }}
-          RUNNER_SHA: ${{ steps.image-fingerprints.outputs.runner_sha }}
           DB_SHA: ${{ steps.image-fingerprints.outputs.db_sha }}
-          CLUSTER_SHA: ${{ steps.image-fingerprints.outputs.cluster_sha }}
-          MQTT_SUB_SHA: ${{ steps.image-fingerprints.outputs.mqtt_sub_sha }}
-          MQTT_PUB_SHA: ${{ steps.image-fingerprints.outputs.mqtt_pub_sha }}
+          AGENT_SHA: ${{ steps.image-fingerprints.outputs.agent_sha }}
+          GATEWAY_SHA: ${{ steps.image-fingerprints.outputs.gateway_sha }}
+          CLI_SHA: ${{ steps.image-fingerprints.outputs.cli_sha }}
           PLAYGROUND_SHA: ${{ steps.image-fingerprints.outputs.playground_sha }}
           ADMIN_META_TAGS: ${{ steps.meta-admin.outputs.tags }}
-          RUNNER_META_TAGS: ${{ steps.meta-runner.outputs.tags }}
           DB_META_TAGS: ${{ steps.meta-db.outputs.tags }}
-          CLUSTER_META_TAGS: ${{ steps.meta-cluster.outputs.tags }}
-          MQTT_SUB_META_TAGS: ${{ steps.meta-mqtt-sub.outputs.tags }}
-          MQTT_PUB_META_TAGS: ${{ steps.meta-mqtt-pub.outputs.tags }}
+          AGENT_META_TAGS: ${{ steps.meta-agent.outputs.tags }}
+          GATEWAY_META_TAGS: ${{ steps.meta-gateway.outputs.tags }}
+          CLI_META_TAGS: ${{ steps.meta-cli.outputs.tags }}
           PLAYGROUND_META_TAGS: ${{ steps.meta-playground.outputs.tags || '' }}
           HARBOR_USERNAME: ${{ secrets.HARBOR_USERNAME }}
           HARBOR_PASSWORD: ${{ secrets.HARBOR_PASSWORD }}
@@ -425,11 +411,10 @@ jobs:
           targets: ${{ steps.image-plan.outputs.bake_targets }}
         env:
           ADMIN_TAGS: ${{ steps.image-plan.outputs.admin_tags }}
-          RUNNER_TAGS: ${{ steps.image-plan.outputs.runner_tags }}
           DB_TAGS: ${{ steps.image-plan.outputs.db_tags }}
-          CLUSTER_TAGS: ${{ steps.image-plan.outputs.cluster_tags }}
-          MQTT_SUB_TAGS: ${{ steps.image-plan.outputs.mqtt-subscriber_tags }}
-          MQTT_PUB_TAGS: ${{ steps.image-plan.outputs.mqtt-producer_tags }}
+          AGENT_TAGS: ${{ steps.image-plan.outputs.agent_tags }}
+          GATEWAY_TAGS: ${{ steps.image-plan.outputs.gateway_tags }}
+          CLI_TAGS: ${{ steps.image-plan.outputs.cli_tags }}
           PLAYGROUND_TAGS: ${{ steps.image-plan.outputs.playground_tags }}
 
       # ===========================================
@@ -443,11 +428,10 @@ jobs:
           echo "| 应用 | 状态 | 镜像地址 | 指纹标签 |" >> $GITHUB_STEP_SUMMARY
           echo "|------|------|----------|----------|" >> $GITHUB_STEP_SUMMARY
           echo "| Admin | \`${{ steps.image-plan.outputs.admin_status || 'not-planned' }}\` | \`${{ env.HARBOR_DOMAIN }}/${{ env.HARBOR_PROJECT }}/admin:${{ steps.meta-admin.outputs.version }}\` | \`${{ steps.image-plan.outputs.admin_fingerprint_tag || 'unavailable' }}\` |" >> $GITHUB_STEP_SUMMARY
-          echo "| Runner | \`${{ steps.image-plan.outputs.runner_status || 'not-planned' }}\` | \`${{ env.HARBOR_DOMAIN }}/${{ env.HARBOR_PROJECT }}/runner:${{ steps.meta-runner.outputs.version }}\` | \`${{ steps.image-plan.outputs.runner_fingerprint_tag || 'unavailable' }}\` |" >> $GITHUB_STEP_SUMMARY
           echo "| DB | \`${{ steps.image-plan.outputs.db_status || 'not-planned' }}\` | \`${{ env.HARBOR_DOMAIN }}/${{ env.HARBOR_PROJECT }}/db:${{ steps.meta-db.outputs.version }}\` | \`${{ steps.image-plan.outputs.db_fingerprint_tag || 'unavailable' }}\` |" >> $GITHUB_STEP_SUMMARY
-          echo "| Cluster | \`${{ steps.image-plan.outputs.cluster_status || 'not-planned' }}\` | \`${{ env.HARBOR_DOMAIN }}/${{ env.HARBOR_PROJECT }}/cluster:${{ steps.meta-cluster.outputs.version }}\` | \`${{ steps.image-plan.outputs.cluster_fingerprint_tag || 'unavailable' }}\` |" >> $GITHUB_STEP_SUMMARY
-          echo "| MQTT Subscriber | \`${{ steps.image-plan.outputs.mqtt-subscriber_status || 'not-planned' }}\` | \`${{ env.HARBOR_DOMAIN }}/${{ env.HARBOR_PROJECT }}/mqtt-subscriber:${{ steps.meta-mqtt-sub.outputs.version }}\` | \`${{ steps.image-plan.outputs.mqtt-subscriber_fingerprint_tag || 'unavailable' }}\` |" >> $GITHUB_STEP_SUMMARY
-          echo "| MQTT Producer | \`${{ steps.image-plan.outputs.mqtt-producer_status || 'not-planned' }}\` | \`${{ env.HARBOR_DOMAIN }}/${{ env.HARBOR_PROJECT }}/mqtt-producer:${{ steps.meta-mqtt-pub.outputs.version }}\` | \`${{ steps.image-plan.outputs.mqtt-producer_fingerprint_tag || 'unavailable' }}\` |" >> $GITHUB_STEP_SUMMARY
+          echo "| Agent | \`${{ steps.image-plan.outputs.agent_status || 'not-planned' }}\` | \`${{ env.HARBOR_DOMAIN }}/${{ env.HARBOR_PROJECT }}/agent:${{ steps.meta-agent.outputs.version }}\` | \`${{ steps.image-plan.outputs.agent_fingerprint_tag || 'unavailable' }}\` |" >> $GITHUB_STEP_SUMMARY
+          echo "| Gateway | \`${{ steps.image-plan.outputs.gateway_status || 'not-planned' }}\` | \`${{ env.HARBOR_DOMAIN }}/${{ env.HARBOR_PROJECT }}/gateway:${{ steps.meta-gateway.outputs.version }}\` | \`${{ steps.image-plan.outputs.gateway_fingerprint_tag || 'unavailable' }}\` |" >> $GITHUB_STEP_SUMMARY
+          echo "| CLI | \`${{ steps.image-plan.outputs.cli_status || 'not-planned' }}\` | \`${{ env.HARBOR_DOMAIN }}/${{ env.HARBOR_PROJECT }}/cli:${{ steps.meta-cli.outputs.version }}\` | \`${{ steps.image-plan.outputs.cli_fingerprint_tag || 'unavailable' }}\` |" >> $GITHUB_STEP_SUMMARY
           echo "| Playground | \`${{ steps.image-plan.outputs.playground_status || 'not-planned' }}\` | \`${{ env.HARBOR_DOMAIN }}/${{ env.HARBOR_PROJECT }}/playground:${{ steps.meta-playground.outputs.version }}\` | \`${{ steps.image-plan.outputs.playground_fingerprint_tag || 'unavailable' }}\` |" >> $GITHUB_STEP_SUMMARY
 
   # ===========================================
@@ -460,11 +444,9 @@ jobs:
     timeout-minutes: 30
 
     outputs:
-      deploy_outcome: ${{ steps.deploy.outputs.outcome }}
+      deploy_outcome: ${{ steps.deploy.outcome }}
       deploy_name: ${{ steps.deploy-name.outputs.deploy_name }}
       admin_url: ${{ steps.deploy-urls.outputs.admin_url }}
-      db_url: ${{ steps.deploy-urls.outputs.db_url }}
-      playground_url: ${{ steps.deploy-urls.outputs.playground_url }}
 
     steps:
       - name: Checkout
@@ -489,161 +471,80 @@ jobs:
             if [ "$BRANCH_NAME" = "main" ]; then
               DEPLOY_NAME="uat"
             else
-              DEPLOY_NAME="$(echo "$BRANCH_NAME" | tr '/' '-')"
+              DEPLOY_NAME="$BRANCH_NAME"
             fi
           fi
 
+          # 部署名会用作 profile、helm release 和 namespace：只能是小写字母、数字和 -
+          DEPLOY_NAME="$(echo "$DEPLOY_NAME" | tr '[:upper:]' '[:lower:]' | sed -E 's/[^a-z0-9]+/-/g; s/^-+//; s/-+$//' | cut -c1-40 | sed -E 's/-+$//')"
+
           echo "deploy_name=$DEPLOY_NAME" >> $GITHUB_OUTPUT
 
-      - name: Upsert Cyclops app settings
+      # 部署步骤要从 Harbor 拉 CLI 镜像
+      - name: Login to Harbor
+        uses: docker/login-action@v3
+        with:
+          registry: ${{ env.HARBOR_DOMAIN }}
+          username: ${{ secrets.HARBOR_USERNAME }}
+          password: ${{ secrets.HARBOR_PASSWORD }}
+
+      # 用 cyclops 自己部署自己（ADR-0002）：把仓库根目录的 .cyclops/ 发布成一个版本，
+      # 再让目标集群里的 agent 部署。每个 PR / 分支一个 profile（由 preview 复制而来），
+      # release 和 namespace 是 cyclops-<deploy_name>。
+      # 需要：仓库变量 CYCLOPS_DEPLOY_ENV（目标集群 id），secret CYCLOPS_DEPLOY_TOKEN（应用 cyclops 的部署 token）。
+      - name: Check deploy target
+        id: deploy-gate
         env:
           DEPLOY_NAME: ${{ steps.deploy-name.outputs.deploy_name }}
-          PR_ENV_JSON: ${{ steps.pr-env.outputs.env || '{}' }}
-          CYCLOPS_CI_RUNNER_API_TOKEN: ${{ secrets.CYCLOPS_CI_RUNNER_API_TOKEN }}
+          CYCLOPS_DEPLOY_ENV: ${{ vars.CYCLOPS_DEPLOY_ENV }}
+          CYCLOPS_DEPLOY_UAT: ${{ vars.CYCLOPS_DEPLOY_UAT }}
         run: |
           set -euo pipefail
 
-          DEPLOY_UPPER="$(echo "$DEPLOY_NAME" | tr '[:lower:]' '[:upper:]')"
-
-          # 渲染模板变量 {{deploy}} / {{deploy | uppercase}}
-          sed -e "s/{{deploy}}/${DEPLOY_NAME}/g" \
-              -e "s/{{deploy *| *uppercase}}/${DEPLOY_UPPER}/g" \
-            .github/workflows/cyclops-app-settings.json > /tmp/app-settings.json
-
-          # 将 PR body 中的 +env:KEY=VALUE 合并为可覆盖的 extraVars
-          jq --argjson envs "$PR_ENV_JSON" \
-            '.playbook.extraVars += ($envs | with_entries(.value = {default: .value, overridable: true}))' \
-            /tmp/app-settings.json > /tmp/app-settings.final.json
-
-          HTTP_CODE="$(curl -sS -o /tmp/upsert-response.json -w '%{http_code}' \
-            -X PUT "$CYCLOPS_BASE_URL/api/settings/applications/cyclops-${DEPLOY_NAME}" \
-            -H "Authorization: Bearer $CYCLOPS_CI_RUNNER_API_TOKEN" \
-            -H "Content-Type: application/json" \
-            --data-binary @/tmp/app-settings.final.json)"
-
-          if [ "$HTTP_CODE" != "200" ] && [ "$HTTP_CODE" != "201" ]; then
-            cat /tmp/upsert-response.json
-            echo "::error::Upsert app settings failed with HTTP $HTTP_CODE"
-            exit 1
+          if [ -z "$CYCLOPS_DEPLOY_ENV" ]; then
+            echo "::warning::仓库变量 CYCLOPS_DEPLOY_ENV 未设置，跳过部署"
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+            exit 0
           fi
 
-          echo "App settings upserted (HTTP $HTTP_CODE)"
+          # 现有的 UAT 是旧链路部署的，release 和 namespace 也叫 cyclops-uat。
+          # 切换是一次有准备的操作（迁移计划「切换 UAT」），做完后把仓库变量 CYCLOPS_DEPLOY_UAT 设为 true。
+          if [ "$DEPLOY_NAME" = "uat" ] && [ "$CYCLOPS_DEPLOY_UAT" != "true" ]; then
+            echo "::warning::仓库变量 CYCLOPS_DEPLOY_UAT 不是 true，跳过 UAT 部署"
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
 
+          echo "enabled=true" >> "$GITHUB_OUTPUT"
+
+      # CLI 镜像用这次构建出来的，和要部署的 cyclops 版本一致
       - name: Deploy stage
         id: deploy
-        env:
-          DEPLOY_NAME: ${{ steps.deploy-name.outputs.deploy_name }}
-          CYCLOPS_CI_RUNNER_API_TOKEN: ${{ secrets.CYCLOPS_CI_RUNNER_API_TOKEN }}
-          ADMIN_IMAGE_TAG: ${{ needs.docker.outputs.admin_image_tag }}
-          RUNNER_IMAGE_TAG: ${{ needs.docker.outputs.runner_image_tag }}
-          DB_IMAGE_TAG: ${{ needs.docker.outputs.db_image_tag }}
-          MQTT_SUB_IMAGE_TAG: ${{ needs.docker.outputs.mqtt_sub_image_tag }}
-          MQTT_PUB_IMAGE_TAG: ${{ needs.docker.outputs.mqtt_pub_image_tag }}
-          PLAYGROUND_IMAGE_TAG: ${{ needs.docker.outputs.playground_image_tag }}
-        run: |
-          set -euo pipefail
-
-          APP_ID="cyclops-${DEPLOY_NAME}"
-
-          fail() {
-            echo "outcome=failure" >> "$GITHUB_OUTPUT"
-            echo "::error::$1"
-            exit 1
-          }
-
-          # 获取 webhook token
-          HTTP_CODE="$(curl -sS -o /tmp/hooks.json -w '%{http_code}' \
-            "$CYCLOPS_BASE_URL/api/settings/applications/$APP_ID/hooks" \
-            -H "Authorization: Bearer $CYCLOPS_CI_RUNNER_API_TOKEN")"
-
-          if [ "$HTTP_CODE" != "200" ]; then
-            cat /tmp/hooks.json
-            fail "Get webhook token failed with HTTP $HTTP_CODE"
-          fi
-
-          TOKEN="$(jq -r '.token' /tmp/hooks.json)"
-          if [ -z "$TOKEN" ] || [ "$TOKEN" = "null" ]; then
-            fail "Webhook token missing in hooks response"
-          fi
-          echo "::add-mask::$TOKEN"
-
-          # 触发部署
-          jq -n \
-            --arg admin "$ADMIN_IMAGE_TAG" \
-            --arg runner "$RUNNER_IMAGE_TAG" \
-            --arg db "$DB_IMAGE_TAG" \
-            --arg mqtt_sub "$MQTT_SUB_IMAGE_TAG" \
-            --arg mqtt_pub "$MQTT_PUB_IMAGE_TAG" \
-            --arg playground "$PLAYGROUND_IMAGE_TAG" \
-            '{
-              overrides: {
-                cyclops_admin_tag: $admin,
-                cyclops_runner_tag: $runner,
-                cyclops_db_tag: $db,
-                cyclops_mqtt_sub_tag: $mqtt_sub,
-                cyclops_mqtt_pub_tag: $mqtt_pub,
-                cyclops_playground_tag: $playground
-              }
-            }' > /tmp/deploy-overrides.json
-
-          HTTP_CODE="$(curl -sS -o /tmp/deploy-trigger.json -w '%{http_code}' \
-            -X POST "$CYCLOPS_BASE_URL/api/hooks/$TOKEN/deploy" \
-            -H "Content-Type: application/json" \
-            --data-binary @/tmp/deploy-overrides.json)"
-
-          if [ "$HTTP_CODE" != "202" ]; then
-            cat /tmp/deploy-trigger.json
-            fail "Trigger deploy failed with HTTP $HTTP_CODE"
-          fi
-
-          TASK_ID="$(jq -r '.task.id' /tmp/deploy-trigger.json)"
-          if [ -z "$TASK_ID" ] || [ "$TASK_ID" = "null" ]; then
-            fail "Task id missing in deploy trigger response"
-          fi
-
-          STATUS_URL="$CYCLOPS_BASE_URL/api/hooks/$TOKEN/tasks/$TASK_ID"
-          LOGS_URL="$STATUS_URL/logs"
-
-          # SSE 日志流：任务终态时服务端发送 done 事件并关闭连接
-          # 只输出 event: log 的 data 内容，隐藏 status/done/keepalive 等事件
-          # 用 bash read 逐行处理，避免 mawk 输入缓冲导致日志不实时
-          echo "Streaming deploy logs for task $TASK_ID"
-          timeout 1500 curl -NsS "$LOGS_URL" | {
-            current=""
-            while IFS= read -r line; do
-              case "$line" in
-                "event: "*) current="${line#event: }" ;;
-                "data: "*)  if [ "$current" = "log" ]; then printf '%s\n' "${line#data: }"; fi ;;
-                "data:"*)   if [ "$current" = "log" ]; then printf '%s\n' "${line#data:}"; fi ;;
-              esac
-            done
-          } || echo "::warning::Log stream ended unexpectedly"
-
-          # SSE 结束后以任务状态为准；若流提前断开则轮询等待终态
-          STATUS=""
-          for _ in $(seq 1 60); do
-            STATUS="$(curl -fsS "$STATUS_URL" | jq -r '.status' || echo '')"
-            case "$STATUS" in
-              SUCCEEDED|ERROR) break ;;
-            esac
-            echo "Task status: ${STATUS:-unknown}; waiting..."
-            sleep 10
-          done
-
-          if [ "$STATUS" = "SUCCEEDED" ]; then
-            echo "Deploy task $TASK_ID succeeded"
-            echo "outcome=success" >> "$GITHUB_OUTPUT"
-          else
-            fail "Deploy task $TASK_ID finished with status: ${STATUS:-unknown}"
-          fi
+        if: ${{ steps.deploy-gate.outputs.enabled == 'true' }}
+        uses: ./.github/actions/deploy
+        with:
+          url: ${{ env.CYCLOPS_BASE_URL }}
+          token: ${{ secrets.CYCLOPS_DEPLOY_TOKEN }}
+          app: cyclops
+          cluster: ${{ vars.CYCLOPS_DEPLOY_ENV }}
+          profile: ${{ steps.deploy-name.outputs.deploy_name }}
+          alias: preview
+          version: 0.0.0-${{ steps.deploy-name.outputs.deploy_name }}.${{ github.run_number }}
+          set: |
+            web.image.tag=${{ needs.docker.outputs.admin_image_tag }}
+            ingress.enabled=true
+            ingress.webHost=cyclops-${{ steps.deploy-name.outputs.deploy_name }}.36node.com
+            db.image.tag=${{ needs.docker.outputs.db_image_tag }}
+          registry: ${{ env.HARBOR_DOMAIN }}/${{ env.HARBOR_PROJECT }}
+          registry-username: ${{ secrets.HARBOR_USERNAME }}
+          registry-password: ${{ secrets.HARBOR_PASSWORD }}
+          cli-image: ${{ env.HARBOR_DOMAIN }}/${{ env.HARBOR_PROJECT }}/cli:${{ needs.docker.outputs.cli_image_tag }}
 
       - name: Build deploy URLs
         id: deploy-urls
         run: |
           DEPLOY_NAME="${{ steps.deploy-name.outputs.deploy_name }}"
           echo "admin_url=https://cyclops-${DEPLOY_NAME}.36node.com" >> $GITHUB_OUTPUT
-          echo "db_url=https://cyclops-${DEPLOY_NAME}-db.36node.com" >> $GITHUB_OUTPUT
-          echo "playground_url=https://cyclops-${DEPLOY_NAME}-playground.36node.com" >> $GITHUB_OUTPUT
 
   # ===========================================
   # 通知 (飞书 + PR comment)
@@ -669,9 +570,7 @@ jobs:
           deploy_result: ${{ needs.deploy.result }}
           deploy_urls: >-
             [
-              {"name": "Admin", "url": "${{ needs.deploy.outputs.admin_url }}"},
-              {"name": "DB", "url": "${{ needs.deploy.outputs.db_url }}"},
-              {"name": "Playground", "url": "${{ needs.deploy.outputs.playground_url }}"}
+              {"name": "Admin", "url": "${{ needs.deploy.outputs.admin_url }}"}
             ]
           run_url: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
 

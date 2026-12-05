@@ -1,0 +1,50 @@
+# 本集群在 cyclops 里登记的 id
+envId: ""
+
+image:
+  repository: harbor.36node.com/cyclops/agent
+  tag: ""
+  pullPolicy: IfNotPresent
+
+mqtt:
+  # 如 wss://cyclops.example.com/mqtt 或 mqtt://emqx:1883
+  url: ""
+  # 默认 agent:<envId>，一般不用改
+  username: ""
+  # 在 cyclops 里登记集群时签发的凭证
+  password: ""
+  # 使用已有 Secret（key: MQTT_PASSWORD）时填这里，password 留空
+  existingSecret: ""
+
+# 观测数据（指标、日志）。gateway.url 填了以后 agent 开本地转发，把同集群 Alloy 写来的数据
+# 带上凭证转给 cyclops 的网关
+gateway:
+  # 如 https://cyclops.example.com/gateway
+  url: ""
+  forwardPort: 9095
+
+# 随 agent 一起装的采集器（每个节点一个）：机器指标、容器指标、Pod 日志。
+# 默认不装：cyclops 现有的监控页面还没有按集群过滤，多个集群的数据进到同一个 Prometheus 后会混在一起显示
+alloy:
+  enabled: false
+  # 只上报这些 namespace 的容器指标和 Pod 日志（正则，整串匹配），如 "u-.*"。
+  # 留空表示全部。机器指标不受影响
+  namespaces: ""
+  image:
+    repository: grafana/alloy
+    tag: v1.21.3
+    pullPolicy: IfNotPresent
+  resources: {}
+
+# 除 kube-system、kube-public、kube-node-lease 和 agent 自己的 namespace 之外，
+# 还不允许部署到的 namespace
+protectedNamespaces: []
+
+registry:
+  # 整个集群的默认仓库凭证（可选）：一个 kubernetes.io/dockerconfigjson 类型的 Secret 名
+  # （和 agent 在同一个 namespace）。命名空间里没有匹配的仓库凭证时才用它；都没有就匿名
+  existingSecret: ""
+  # chart 仓库是否是明文 HTTP（仅本地开发）
+  plainHttp: false
+
+resources: {}

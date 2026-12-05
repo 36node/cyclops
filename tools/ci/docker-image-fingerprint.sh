@@ -127,15 +127,6 @@ admin_sha="$(
     "apps/admin/data"
 )"
 
-runner_sha="$(
-  fingerprint \
-    "apps/runner/Dockerfile" \
-    "apps/runner/package.json" \
-    "apps/runner/data" \
-    "apps/runner/dist" \
-    "packages/db/generated"
-)"
-
 db_sha="$(
   fingerprint \
     "packages/db/Dockerfile" \
@@ -145,33 +136,25 @@ db_sha="$(
     "packages/db/studio-proxy.ts"
 )"
 
-mqtt_sub_sha="$(
+agent_sha="$(
   fingerprint \
-    "apps/mqtt-subscriber/Dockerfile" \
-    "apps/mqtt-subscriber/package.json" \
-    "apps/mqtt-subscriber/dist"
+    "apps/agent/Dockerfile" \
+    "apps/agent/package.json" \
+    "apps/agent/dist"
 )"
 
-mqtt_pub_sha="$(
+gateway_sha="$(
   fingerprint \
-    "apps/mqtt-producer/Dockerfile" \
-    "apps/mqtt-producer/package.json" \
-    "apps/mqtt-producer/dist"
+    "apps/gateway/Dockerfile" \
+    "apps/gateway/package.json" \
+    "apps/gateway/dist"
 )"
 
-cluster_sha="$(
+cli_sha="$(
   fingerprint \
-    "apps/sample-app-cluster/Dockerfile" \
-    "apps/sample-app-cluster/.dockerignore" \
-    "apps/sample-app-cluster/ansible.cfg" \
-    "apps/sample-app-cluster/charts" \
-    "apps/sample-app-cluster/docker-entrypoint.sh" \
-    "apps/sample-app-cluster/inventories/stage-cluster/group_vars/all/main.yaml" \
-    "apps/sample-app-cluster/inventories/stage-cluster/hosts" \
-    "apps/sample-app-cluster/playbooks" \
-    "apps/sample-app-cluster/python-requirements.txt" \
-    "apps/sample-app-cluster/requirements.yaml" \
-    "apps/sample-app-cluster/roles"
+    "apps/cli/Dockerfile" \
+    "apps/cli/package.json" \
+    "apps/cli/dist"
 )"
 
 aio_sha="$(
@@ -192,11 +175,10 @@ playground_sha="$(
 
 cat <<EOF
 admin_sha=$admin_sha
-runner_sha=$runner_sha
 db_sha=$db_sha
-cluster_sha=$cluster_sha
-mqtt_sub_sha=$mqtt_sub_sha
-mqtt_pub_sha=$mqtt_pub_sha
+agent_sha=$agent_sha
+gateway_sha=$gateway_sha
+cli_sha=$cli_sha
 aio_sha=$aio_sha
 playground_sha=$playground_sha
 EOF
