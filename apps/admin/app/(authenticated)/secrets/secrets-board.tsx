@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  REGISTRY_SECRET_NAME,
   registryCredentialContext,
   SHARED_SECRET_NAME,
   sharedSecretContext,
@@ -527,7 +528,7 @@ export function SecretsBoard({
       title: `删除 ${name}？`,
       description:
         kind === "registry"
-          ? "删除后，这个命名空间里的应用再拉这个仓库的 chart 时不带凭证。正在运行的应用不受影响。"
+          ? "删除后，这个命名空间里的应用再拉这个仓库的 chart 和镜像时不带凭证。正在运行的 Pod 不受影响，之后新建或重启的 Pod 可能拉不到镜像。"
           : "值只保存在集群里，删除后找不回来。还在引用它的应用下次重启时会因为缺少这个值而启动失败。",
       confirmText: "删除",
     });
@@ -624,8 +625,11 @@ export function SecretsBoard({
         <TabsContent className="mt-4" value="registry">
           <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
             <p className="max-w-3xl text-muted-foreground text-sm">
-              拉取 chart 和读版本列表时用。按 chart
-              地址里的仓库地址自动匹配；匹配不到时用集群管理员给整个集群配的默认凭证，也没有就按不需要登录处理。公开仓库不用加。
+              拉
+              chart、读版本列表和拉镜像时用，按仓库地址自动匹配，公开仓库不用加。拉镜像是通过这个命名空间的
+              default 服务账号生效的，只对之后新建的 Pod 起作用；chart
+              用了自己的服务账号时，要在 Helm values 里把拉取凭证指向 Secret{" "}
+              <span className="font-mono">{REGISTRY_SECRET_NAME}</span>。
             </p>
             <Button
               disabled={disabled}

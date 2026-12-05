@@ -21,6 +21,10 @@ import { ForeignSecretError, type LogFn } from "./types";
  * - 读取 Secret 的命令失败时，错误信息只取 stderr；
  * - 仓库密码交给 helm 时只通过一个只有自己能读的临时文件，用完就删；
  * - 日志里只出现变量名、仓库地址和用户名。
+ *
+ * 仓库凭证还用于拉镜像：凭证 Secret 登记在 namespace 的 default 服务账号上（imagePullSecrets），
+ * 用这个账号的新 Pod 会自动带上它，kubelet 按镜像的仓库地址在里面找登录信息。
+ * chart 自己建了服务账号的不在此列，要在 values 里引用这个 Secret。
  */
 
 const MANAGED_LABEL = "cyclops.36node.com/managed";
@@ -184,6 +188,62 @@ export function createNamespaceSecretStore(options: {
     });
   }
 
+  /**
+   * 让 default 服务账号的 imagePullSecrets 里有（或没有）仓库凭证的 Secret。
+   * 只增删这一项，别人登记的不动。办不成不算失败：下次部署还会再对一遍。
+   */
+  async function linkImagePull(namespace: string, wanted: boolean, log: LogFn) {
+    try {
+      const result = await run("kubectl", [
+        ...context,
+        "get",
+        "serviceaccount",
+        "default",
+        "-n",
+        namespace,
+        "-o",
+        "json",
+      ]);
+      if (result.code !== 0) {
+        // namespace 刚建好时 default 服务账号可能还没出现
+        log("default 服务账号还没有，拉镜像的凭证留到下次部署时登记");
+        return;
+      }
+      const account = JSON.parse(result.stdout) as {
+        imagePullSecrets?: { name?: string }[];
+      };
+      const current = account.imagePullSecrets ?? [];
+      const linked = current.some((item) => item.name === REGISTRY_SECRET_NAME);
+      if (linked === wanted) {
+        return;
+      }
+      const next = wanted
+        ? [...current, { name: REGISTRY_SECRET_NAME }]
+        : current.filter((item) => item.name !== REGISTRY_SECRET_NAME);
+      await runOrThrow("kubectl", [
+        ...context,
+        "patch",
+        "serviceaccount",
+        "default",
+        "-n",
+        namespace,
+        "--type",
+        "merge",
+        "-p",
+        JSON.stringify({ imagePullSecrets: next }),
+      ]);
+      log(
+        wanted
+          ? "仓库凭证已登记到 default 服务账号，新建的 Pod 拉镜像时会用它"
+          : "已从 default 服务账号上撤掉仓库凭证"
+      );
+    } catch (error) {
+      log(
+        `登记拉镜像的凭证没有成功：${lastLine(error instanceof Error ? error.message : String(error))}`
+      );
+    }
+  }
+
   /** 这个命名空间给这个仓库配的登录信息（base64 的「用户名:密码」）；没配就是 undefined */
   async function authFor(
     namespace: string,
@@ -197,6 +257,16 @@ export function createNamespaceSecretStore(options: {
 
   return {
     authFor,
+
+    /** 部署前对一遍：凭证是早先录入的、或者录入时服务账号还没出现，都在这里补上 */
+    async syncImagePull(namespace: string, log: LogFn) {
+      const secret = await read(namespace, "registry");
+      // 同名但不是 cyclops 建的 Secret：登记与否都不是我们的事
+      if (secret && !isOwn(secret, "registry")) {
+        return;
+      }
+      await linkImagePull(namespace, secret !== null, log);
+    },
 
     /** 这个命名空间现有的共享 Secret 名和仓库凭证（不含值）。不是 cyclops 建的同名 Secret 当作没有 */
     async list(namespace: string): Promise<NamespaceSecrets> {
@@ -277,6 +347,7 @@ export function createNamespaceSecretStore(options: {
       };
       await writeRegistry(namespace, config, existing !== null);
       log(`已设置仓库凭证：${credential.host}（用户 ${credential.username}）`);
+      await linkImagePull(namespace, true, log);
     },
 
     async deleteRegistry(namespace: string, host: string, log: LogFn) {
@@ -289,6 +360,7 @@ export function createNamespaceSecretStore(options: {
       delete config.auths[host];
       await writeRegistry(namespace, config, true);
       log(`已删除仓库凭证：${host}`);
+      await linkImagePull(namespace, Object.keys(config.auths).length > 0, log);
     },
 
     /**
