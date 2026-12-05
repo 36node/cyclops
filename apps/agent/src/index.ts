@@ -58,6 +58,7 @@ async function main() {
   const executor = createHelmExecutor({
     kubeContext,
     plainHttp: config.CYCLOPS_REGISTRY_PLAIN_HTTP,
+    registryConfigFile: config.HELM_REGISTRY_CONFIG,
     secretChecksumKey:
       keyPair?.privateKey ?? randomBytes(32).toString("base64"),
   });

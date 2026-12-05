@@ -59,43 +59,6 @@ model ConfigAuditLog {
 // 异步任务执行
 // ============================================
 
-enum TaskType {
-  CONTAINER_IMAGE_PUSH   @map("container-image-push")
-  ANSIBLE_PLAYBOOK_APPLY @map("ansible-playbook-apply")
-}
-
-enum TaskStatus {
-  PENDING   @map("pending")
-  RUNNING   @map("running")
-  SUCCEEDED @map("succeeded")
-  ERROR     @map("error")
-}
-
-/// 任务历史与状态
-model Task {
-  id         String     @id @default(cuid())
-  jobId      String     @map("job_id")
-  type       TaskType
-  parameters Json
-  status     TaskStatus @default(PENDING)
-  startedAt  DateTime?  @map("started_at") @db.Timestamptz
-  finishedAt DateTime?  @map("finished_at") @db.Timestamptz
-  createdAt  DateTime   @default(now()) @map("created_at") @db.Timestamptz
-  updatedAt  DateTime   @updatedAt @map("updated_at") @db.Timestamptz
-}
-
-/// 任务审计日志
-model TaskLog {
-  taskId    String   @id @map("task_id")
-  logs      Json
-  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
-  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz
-}
-
-// ============================================
-// 声明式部署（ADR-0002）
-// ============================================
-
 enum DeployType {
   HELM    @map("helm")
   COMPOSE @map("compose")
@@ -234,4 +197,60 @@ model AppToken {
   clusters  String[] @default([]) /// 允许部署到的集群 id。空表示哪个集群都不能部署（ADR-0003 之前签发的 token）
   createdBy String?  @map("created_by")
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
+}
+
+// ============================================
+// 应用 = 命名空间里的一个 chart（ADR-0004）
+// ============================================
+
+/// 在界面上创建的应用：一个 helm chart 在一个集群的一个命名空间里的一次安装。
+/// 每次部署把当时的 chart 版本和 values 存成一条 Release（appId = key，profile 固定为 default），
+/// 之后的下发、状态、日志、回滚都走 ADR-0002 原有的 Deployment 链路
+model App {
+  id            String   @id /// 展示用的 id：app_ 加 6 位小写字母数字，创建前生成，不可修改
+  key           String   @unique /// 内部标识 app-<同样 6 位>：Release.appId、Deployment.appId、集群里 Secret 的标签都用它（这些地方不允许下划线）
+  name          String /// 用户填的名称，可以重名
+  environmentId String   @map("environment_id")
+  namespace     String
+  release       String /// helm release 名：<name>-<id 后 6 位>
+  chartRef      String   @map("chart_ref") /// oci:// 地址
+  values        String   @default("") /// Helm values 的 YAML 原文（覆盖 chart 默认值的部分）
+  valuesUpdatedBy String? @map("values_updated_by")
+  valuesUpdatedAt DateTime? @map("values_updated_at") @db.Timestamptz
+  createdBy     String?  @map("created_by")
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt     DateTime @updatedAt @map("updated_at") @db.Timestamptz
+
+  @@unique([environmentId, namespace, release])
+  @@index([environmentId, namespace])
+}
+
+enum NamespaceKind {
+  PERSONAL @map("personal")
+  SHARED   @map("shared")
+}
+
+/// 集群里由 cyclops 管理的命名空间，隔离和权限的单位：accounts 里的账号能看到并操作其中全部应用
+model ClusterNamespace {
+  environmentId String        @map("environment_id")
+  name          String
+  kind          NamespaceKind
+  accounts      String[]      @default([]) /// 账号的 username
+  createdBy     String?       @map("created_by")
+  createdAt     DateTime      @default(now()) @map("created_at") @db.Timestamptz
+
+  @@id([environmentId, name])
+}
+
+/// 挂在「集群 × 命名空间」上的仓库凭证和共享 Secret 的登记：只有名称、修改人和时间，值只在集群里
+model NamespaceSecret {
+  environmentId String   @map("environment_id")
+  namespace     String
+  kind          String /// registry（name 是仓库地址）或 shared（name 是变量名）
+  name          String
+  username      String? /// 仓库凭证的用户名，不是秘密
+  updatedBy     String?  @map("updated_by")
+  updatedAt     DateTime @updatedAt @map("updated_at") @db.Timestamptz
+
+  @@id([environmentId, namespace, kind, name])
 }

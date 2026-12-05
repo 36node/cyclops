@@ -8,3 +8,5 @@ export type {
   AlertStatus,
 } from "@repo/prometheus";
 export { listAlertRules, listAlerts } from "@repo/prometheus";
+
+export * from "./instances";

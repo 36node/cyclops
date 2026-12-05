@@ -38,6 +38,11 @@
 
 配置文件是 `apps/agent/chart/files/config.alloy`。K8s 对象的状态（kube-state-metrics）不在采集范围内。
 
+## 谁在读
+
+- 指标：监控页面和应用的「监控」页，见[监控页面按集群查询](../monitoring/multi-cluster.md)。
+- 日志：应用「日志」页的历史模式（`services/cyclops/app/logs.ts`），按 `cluster` + `namespace` + Pod 名前缀查。行为见[应用管理的规格](../../specs/current/apps/index.md)。
+
 ## 失败处理
 
 | 情况 | 行为 |

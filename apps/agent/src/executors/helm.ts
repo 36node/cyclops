@@ -9,11 +9,16 @@ import type {
   Target,
   Workload,
 } from "@repo/agent-protocol";
+import { chartLocation, pickChartVersions } from "@repo/agent-protocol";
 import { parseAllDocuments } from "yaml";
 
 import { run, runOrThrow } from "../exec";
+import { mergeByTime } from "./log-merge";
+import { createNamespaceSecretStore } from "./namespace-secrets";
+import { agentRegistryAuth, listRegistryTags } from "./registry-tags";
 import { createSecretStore } from "./secrets";
 import {
+  ChartPolicyError,
   type Executor,
   ForeignReleaseError,
   type LogsOptions,
@@ -22,6 +27,7 @@ import {
 } from "./types";
 
 /** cyclops 部署的 release 都带这个标签，agent 据此发现自己管理的目标（不需要本地状态） */
+const WHITESPACE = /\s+/;
 const MANAGED_LABEL = "cyclops.36node.com/managed=true";
 
 const WORKLOAD_KINDS = new Set([
@@ -38,6 +44,8 @@ type HelmExecutorOptions = {
   /** 不在集群内运行时使用的 kube context；集群内留空，用 ServiceAccount */
   kubeContext?: string;
   plainHttp: boolean;
+  /** agent 自己的仓库登录信息文件（集群的默认凭证），没配就没有 */
+  registryConfigFile?: string;
   /** 计算 secretChecksum 用的密钥（取自 agent 的私钥）。没有密钥对时用随机值，重启后 Pod 会多重启一次 */
   secretChecksumKey: string;
 };
@@ -158,6 +166,49 @@ function toWorkload(item: KubeWorkload, pods: KubePod[]): Workload {
   };
 }
 
+type RenderedResource = {
+  kind?: string;
+  metadata?: { name?: string; namespace?: string };
+};
+
+/**
+ * 部署前检查渲染结果（ADR-0004）。纯函数，方便测试。
+ * namespacedKinds 是集群里命名空间级资源的 kind 集合。
+ */
+export function checkRendered(
+  resources: RenderedResource[],
+  target: { release: string; namespace: string },
+  policy: { namespacedOnly: boolean; namePrefix: boolean },
+  namespacedKinds: Set<string>
+): string[] {
+  const violations: string[] = [];
+  for (const resource of resources) {
+    const kind = resource.kind ?? "";
+    const name = resource.metadata?.name ?? "";
+    const label = `${kind}/${name}`;
+    if (policy.namespacedOnly) {
+      if (!namespacedKinds.has(kind)) {
+        violations.push(`${label} 是集群级资源，只允许命名空间里的资源`);
+        continue;
+      }
+      const namespace = resource.metadata?.namespace;
+      if (namespace && namespace !== target.namespace) {
+        violations.push(`${label} 写在别的命名空间 ${namespace} 里`);
+      }
+    }
+    if (
+      policy.namePrefix &&
+      name !== target.release &&
+      !name.startsWith(`${target.release}-`)
+    ) {
+      violations.push(`${label} 的名字没有以 ${target.release} 开头`);
+    }
+  }
+  return violations;
+}
+
+const MAX_VIOLATIONS = 10;
+
 export function createHelmExecutor(options: HelmExecutorOptions): Executor {
   const helmContext = options.kubeContext
     ? ["--kube-context", options.kubeContext]
@@ -169,6 +220,7 @@ export function createHelmExecutor(options: HelmExecutorOptions): Executor {
     kubectlContext,
     checksumKey: options.secretChecksumKey,
   });
+  const namespaceSecrets = createNamespaceSecretStore({ kubectlContext });
   const kubectl = (namespace: string, args: string[]) => [
     ...kubectlContext,
     ...args,
@@ -294,6 +346,114 @@ export function createHelmExecutor(options: HelmExecutorOptions): Executor {
     }
   }
 
+  let namespacedKinds: Promise<Set<string>> | undefined;
+  /** 集群里命名空间级资源的 kind。装了新的 CRD 要重启 agent 才看得到 */
+  function loadNamespacedKinds(): Promise<Set<string>> {
+    namespacedKinds ??= runOrThrow("kubectl", [
+      ...kubectlContext,
+      "api-resources",
+      "--namespaced=true",
+      "--no-headers",
+    ])
+      .then(({ stdout }) => {
+        const kinds = new Set<string>();
+        for (const line of stdout.split("\n")) {
+          const kind = line.trim().split(WHITESPACE).at(-1);
+          if (kind) {
+            kinds.add(kind);
+          }
+        }
+        return kinds;
+      })
+      .catch((error: unknown) => {
+        namespacedKinds = undefined;
+        throw error;
+      });
+    return namespacedKinds;
+  }
+
+  /** 渲染 chart 并检查约束，不通过就抛 ChartPolicyError，集群里什么都不改 */
+  async function assertPolicy(
+    target: HelmDeployTarget,
+    valuesFile: string,
+    log: (line: string) => void
+  ) {
+    if (!target.policy) {
+      return;
+    }
+    log("检查 chart 是否符合部署约束");
+    const args = [
+      ...helmContext,
+      "template",
+      target.release,
+      target.chart.ref,
+      "--version",
+      target.chart.version,
+      "-n",
+      target.namespace,
+      "-f",
+      valuesFile,
+    ];
+    if (options.plainHttp) {
+      args.push("--plain-http");
+    }
+    const { stdout } = await namespaceSecrets.withRegistryConfig(
+      target.namespace,
+      target.chart.ref,
+      (registryArgs) => runOrThrow("helm", [...args, ...registryArgs])
+    );
+    const resources = parseAllDocuments(stdout)
+      .map((doc) => doc.toJS() as RenderedResource | null)
+      .filter((resource): resource is RenderedResource =>
+        Boolean(resource?.kind)
+      );
+    const violations = checkRendered(
+      resources,
+      target,
+      target.policy,
+      await loadNamespacedKinds()
+    );
+    if (violations.length > 0) {
+      const shown = violations.slice(0, MAX_VIOLATIONS);
+      if (violations.length > shown.length) {
+        shown.push(`另有 ${violations.length - shown.length} 处`);
+      }
+      throw new ChartPolicyError(shown);
+    }
+  }
+
+  /** namespace 由 agent 建，不交给 helm：chart 不能借机建别的 namespace */
+  async function ensureNamespace(
+    namespace: string,
+    log: (line: string) => void
+  ) {
+    const exists = await run("kubectl", [
+      ...kubectlContext,
+      "get",
+      "namespace",
+      namespace,
+      "-o",
+      "name",
+    ]);
+    if (exists.code === 0) {
+      return;
+    }
+    log(`创建命名空间 ${namespace}`);
+    await runOrThrow("kubectl", [
+      ...kubectlContext,
+      "create",
+      "namespace",
+      namespace,
+    ]);
+    await runOrThrow("kubectl", [
+      ...kubectlContext,
+      "label",
+      "namespace",
+      namespace,
+      MANAGED_LABEL,
+    ]);
+  }
+
   async function installChart(
     target: HelmDeployTarget,
     log: (line: string) => void
@@ -301,10 +461,15 @@ export function createHelmExecutor(options: HelmExecutorOptions): Executor {
     const dir = await mkdtemp(join(tmpdir(), "cyclops-helm-"));
     try {
       const valuesFile = join(dir, "values.json");
+      if (target.policy) {
+        await ensureNamespace(target.namespace, log);
+        await namespaceSecrets.syncImagePull(target.namespace, log);
+      }
       await writeFile(
         valuesFile,
         JSON.stringify(await secrets.prepare(target, log))
       );
+      await assertPolicy(target, valuesFile, log);
 
       const args = [
         ...helmContext,
@@ -316,7 +481,7 @@ export function createHelmExecutor(options: HelmExecutorOptions): Executor {
         target.chart.version,
         "-n",
         target.namespace,
-        "--create-namespace",
+        ...(target.policy ? [] : ["--create-namespace"]),
         "--labels",
         MANAGED_LABEL,
         "-f",
@@ -328,7 +493,12 @@ export function createHelmExecutor(options: HelmExecutorOptions): Executor {
       log(
         `helm upgrade --install ${target.release} ${target.chart.ref}@${target.chart.version} -n ${target.namespace}`
       );
-      await runOrThrow("helm", args, { onLine: log });
+      await namespaceSecrets.withRegistryConfig(
+        target.namespace,
+        target.chart.ref,
+        (registryArgs) =>
+          runOrThrow("helm", [...args, ...registryArgs], { onLine: log })
+      );
     } finally {
       await rm(dir, { recursive: true, force: true });
     }
@@ -459,19 +629,45 @@ export function createHelmExecutor(options: HelmExecutorOptions): Executor {
         .filter((pod) => workloads.some((item) => belongsTo(pod, item)))
         .map((pod) => pod.metadata.name);
 
-      await Promise.all(
-        names.map((name) =>
-          runOrThrow(
+      const failed = (name: string, error: unknown) =>
+        `[${name}] 读取日志失败: ${error instanceof Error ? error.message : String(error)}`;
+
+      // 持续跟随时来一行发一行，没法排序
+      if (logOptions.followSeconds > 0) {
+        await Promise.all(
+          names.map((name) =>
+            runOrThrow(
+              "kubectl",
+              kubectl(target.namespace, ["logs", name, ...logArgs(logOptions)]),
+              { ...runOptions, onLine: (line) => onLine(`[${name}] ${line}`) }
+            ).catch((error: unknown) => onLine(failed(name, error)))
+          )
+        );
+        return;
+      }
+
+      // 各实例都取最后 tail 行，合在一起按时间排，再留最后 tail 行：
+      // 结果是整个服务（应用）最新的 tail 行，不是每个实例各 tail 行
+      const errors: string[] = [];
+      const sources = await Promise.all(
+        names.map(async (name) => {
+          const lines: string[] = [];
+          await runOrThrow(
             "kubectl",
             kubectl(target.namespace, ["logs", name, ...logArgs(logOptions)]),
-            { ...runOptions, onLine: (line) => onLine(`[${name}] ${line}`) }
+            { ...runOptions, onLine: (line) => lines.push(line) }
           ).catch((error: unknown) => {
-            onLine(
-              `[${name}] 读取日志失败: ${error instanceof Error ? error.message : String(error)}`
-            );
-          })
-        )
+            errors.push(failed(name, error));
+          });
+          return { name, lines };
+        })
       );
+      for (const line of [
+        ...mergeByTime(sources, logOptions.tail),
+        ...errors,
+      ]) {
+        onLine(line);
+      }
     },
 
     async describe(target, instance) {
@@ -482,6 +678,50 @@ export function createHelmExecutor(options: HelmExecutorOptions): Executor {
       );
       return stdout.slice(0, MAX_DESCRIBE_CHARS);
     },
+
+    async chartValues(chart, namespace) {
+      const args = [...helmContext, "show", "values", chart.ref];
+      // 没指定版本时取最新的，预发布版本也算（helm 默认只看正式版本）
+      args.push(
+        ...(chart.version ? ["--version", chart.version] : ["--devel"])
+      );
+      if (options.plainHttp) {
+        args.push("--plain-http");
+      }
+      const { stdout } = await namespaceSecrets.withRegistryConfig(
+        namespace,
+        chart.ref,
+        (registryArgs) => runOrThrow("helm", [...args, ...registryArgs])
+      );
+      return stdout.slice(0, MAX_DESCRIBE_CHARS);
+    },
+
+    async chartVersions(chart, namespace) {
+      const location = chartLocation(chart.ref);
+      if (!location) {
+        throw new Error("chart 地址不合规，读不到版本");
+      }
+      // 和拉 chart 时一样：这个命名空间配了就用它的，没配用 agent 自己的，都没有就匿名
+      const auth =
+        (await namespaceSecrets.authFor(namespace, location.host)) ??
+        (await agentRegistryAuth(location.host, options.registryConfigFile));
+      const tags = await listRegistryTags({
+        ...location,
+        auth,
+        plainHttp: options.plainHttp,
+      });
+      return pickChartVersions(tags);
+    },
+
+    namespaceSecrets: (namespace) => namespaceSecrets.list(namespace),
+    setSharedSecrets: (namespace, values, log) =>
+      namespaceSecrets.setShared(namespace, values, log),
+    deleteSharedSecrets: (namespace, names, log) =>
+      namespaceSecrets.deleteShared(namespace, names, log),
+    setRegistryCredential: (namespace, credential, log) =>
+      namespaceSecrets.setRegistry(namespace, credential, log),
+    deleteRegistryCredential: (namespace, host, log) =>
+      namespaceSecrets.deleteRegistry(namespace, host, log),
 
     async restart(target, service, log) {
       const { workload } = await findWorkload(target, service);

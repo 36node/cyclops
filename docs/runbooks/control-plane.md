@@ -51,8 +51,8 @@ kubectl -n cyclops get secret cyclops-secrets -o jsonpath='{.data.CI_RUNNER_API_
 
 ## 3. 接入集群和 CI
 
-1. 按 [agent 手册](./agent.md) 登记集群、在目标集群装 agent，`mqtt.url` 填 `wss://cyclops-mqtt.example.com/mqtt`。集群在「部署 → 集群」里显示在线才算接通。
-2. 在「部署 → 集群」页面给应用 `cyclops` 签发应用 token，勾选它可以部署到的集群（至少一个；以后要部署到新的集群就重新签发）。
+1. 按 [agent 手册](./agent.md) 登记集群、在目标集群装 agent，`mqtt.url` 填 `wss://cyclops-mqtt.example.com/mqtt`。集群在「集群监控」里显示在线才算接通。
+2. 进任意一个集群的「接入」页，在「应用 token」里给应用 `cyclops` 签发 token，勾选它可以部署到的集群（至少一个；以后要部署到新的集群就重新签发）。
 3. 在 GitHub 仓库里设置：
 
    | 名称 | 类型 | 值 |
@@ -66,7 +66,7 @@ kubectl -n cyclops get secret cyclops-secrets -o jsonpath='{.data.CI_RUNNER_API_
 
 网关默认不部署。启用前确认：
 
-- 目标 Prometheus 开了 remote write 接收（启动参数 `--web.enable-remote-write-receiver`，默认是关的）。**现有的中心 Prometheus 有没有开，需要先确认。**
+- 目标 Prometheus 开了 remote write 接收（启动参数 `--web.enable-remote-write-receiver`，默认是关的）。**现有的中心 Prometheus 有没有开，需要先确认。** 用 kube-prometheus-stack 时是 Prometheus 资源上的 `spec.enableRemoteWriteReceiver: true`（Prometheus 会重启一次）；要同时写进这个 chart 的 values（`prometheus.prometheusSpec.enableRemoteWriteReceiver`），只用 `kubectl patch` 改的话，下次 `helm upgrade` 会被改回去。
 - 告诉 cyclops 管理集群叫什么，监控页面才会按集群查询（否则其他集群的数据写进同一个 Prometheus 之后，概览、节点页面会把多个集群混在一起）：
 
   ```yaml
@@ -100,6 +100,19 @@ helm upgrade cyclops oci://harbor.36node.com/cyclops/charts/cyclops \
 ```
 
 先升控制端，再升各集群的 agent。升级期间 web 和 EMQX 会重启，agent 会自动重连。升级要避开正在进行的部署：重启期间完成的部署，结果能不能补报上来没有验证过。
+
+### 从带任务表的版本升级（2026-12-05 之后的 db 镜像）
+
+新的 schema 删掉了 `Task`、`TaskLog` 两张表（[ADR-0005](../adr/0005-no-built-in-registry.md)）。web 的 initContainer 执行的是不带确认参数的 `prisma db push`：两张表是空的会直接删掉；有数据时它会停下来报「会丢数据」，新的 web Pod 起不来（旧 Pod 继续服务）。
+
+升级 db 镜像前先看行数；有数据就先确认可以丢弃，再手工删表：
+
+```bash
+kubectl -n cyclops exec <postgres pod> -- psql -U <用户> -d <库> -c 'select count(*) from "Task"; select count(*) from "TaskLog";'
+kubectl -n cyclops exec <postgres pod> -- psql -U <用户> -d <库> -c 'drop table "TaskLog"; drop table "Task";'
+```
+
+新版 admin 不读这两张表，所以也可以只升 web 镜像、暂时不升 db 镜像。
 
 ## 已知限制
 

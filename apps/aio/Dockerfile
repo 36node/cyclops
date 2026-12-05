@@ -1,6 +1,6 @@
 # ===========================================
 # Cyclops AIO (All-in-One) Dockerfile
-# Bundles PostgreSQL, Redis, Admin, Runner
+# Bundles PostgreSQL, Redis, Admin
 # Managed by runit supervisor
 # ===========================================
 
@@ -13,8 +13,6 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     postgresql postgresql-client \
     # Redis
     redis-server \
-    # Docker CLI (for runner image operations)
-    docker.io \
     # Supervisor
     runit runit-helper \
     # Runtime utilities
@@ -37,9 +35,8 @@ RUN mkdir -p \
 COPY apps/aio/service/postgres /etc/service/postgres
 COPY apps/aio/service/redis /etc/service/redis
 COPY apps/aio/service/admin /etc/service/admin
-COPY apps/aio/service/runner /etc/service/runner
 
-RUN for svc in postgres redis admin runner; do \
+RUN for svc in postgres redis admin; do \
       chmod +x "/etc/service/$svc/run" && \
       mkdir -p "/etc/service/$svc/log" "/var/log/cyclops/$svc" && \
       printf '#!/bin/bash\nexec svlogd -tt /var/log/cyclops/%s\n' "$svc" > "/etc/service/$svc/log/run" && \
@@ -47,17 +44,12 @@ RUN for svc in postgres redis admin runner; do \
     done
 
 # ── Copy application artifacts ───────────────────────────────────────────────
-# Requires CI to build admin and runner first.
+# Requires CI to build admin first.
 
 # Admin (Next.js standalone)
 COPY apps/admin/.next/standalone /app/admin
 COPY apps/admin/.next/static /app/admin/apps/admin/.next/static
 COPY apps/admin/data /app/admin/apps/admin/data
-
-# Runner (tsup dist)
-COPY apps/runner/dist /app/runner/dist
-COPY apps/runner/package.json /app/runner/package.json
-COPY packages/db/generated /app/runner/packages/db/generated
 
 # DB package (for migrate/seed at runtime)
 COPY packages/db /app/packages/db

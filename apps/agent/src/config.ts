@@ -20,6 +20,8 @@ const configSchema = z.object({
   /** 保存已处理指令的结果，用于去重 */
   CYCLOPS_AGENT_WORKDIR: z.string().default("/var/lib/cyclops-agent"),
   /** 拉取 chart 的 registry 是否是明文 HTTP（仅本地开发） */
+  /** 整个集群的默认仓库登录信息（docker config 格式的文件）。helm 自己也读这个变量 */
+  HELM_REGISTRY_CONFIG: z.string().optional(),
   CYCLOPS_REGISTRY_PLAIN_HTTP: z
     .enum(["true", "false"])
     .default("false")

@@ -10,4 +10,10 @@ export type RouteItem = {
    * 如 ["/applications/"] 匹配 "/applications/example" 等详情页路径
    */
   detailPrefixes?: string[];
+  /** 名字前的状态点：集群的 agent 是否在线、应用是否正常 */
+  status?: "ok" | "bad" | "off";
+  /** 状态点的文字说明（给读屏和悬停提示用） */
+  statusText?: string;
+  /** 名字后面的小字，如应用所在的集群 */
+  note?: string;
 };

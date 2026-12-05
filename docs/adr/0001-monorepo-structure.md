@@ -17,6 +17,8 @@
 6. ~~**`apps/sample-app-cluster` 放在 `apps/`**：它是 runner 的部署目标样例，单独构建、单独发版（`cluster` 镜像）。~~ 已被 [ADR-0002](./0002-declarative-deploy-with-agents.md) 取代：`sample-app-cluster` 和 cluster 镜像已删除，样例应用是 `apps/sample-app`、`apps/sample-app-compose`。
 7. **文档按用途分目录**：`architecture/`、`specs/`、`adr/`、`plans/`、`runbooks/`，加 `glossary.md`；链接由 `tools/docs/check-links.ts` 检查。
 
+> 修订（2026-12-05）：`apps/runner`、`packages/queue`，以及 `@repo/services` 里的 `container`、`task` 两个域已删除，见 [ADR-0005](./0005-no-built-in-registry.md)。上面第 2、3 条里提到它们的地方按此理解。
+
 ## 偏离规范的地方
 
 规范是通用模板，下面几处是有意为之，**不要照着规范改回去**：
