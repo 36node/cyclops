@@ -1,4 +1,5 @@
 import {
+  type AlertInstance,
   getClusterOverview,
   listAlertInstances,
   listAlertRules,
@@ -45,6 +46,28 @@ function summarize(
   return parts.join("，");
 }
 
+/** 把卡片上的告警中、判定中换成这个集群的告警实例数；不带 cluster 标签的算管理集群的 */
+function withInstanceCounts(
+  row: ClusterCardData,
+  instances: AlertInstance[],
+  localClusterId: string | undefined
+): ClusterCardData {
+  const own = instances.filter(
+    (alert) => (alert.cluster ?? localClusterId) === row.overview.cluster.id
+  );
+  return {
+    ...row,
+    overview: {
+      ...row.overview,
+      alerts: {
+        ...row.overview.alerts,
+        alerting: own.filter((alert) => alert.status === "ALERTING").length,
+        pending: own.filter((alert) => alert.status === "PENDING").length,
+      },
+    },
+  };
+}
+
 export default async function ClustersPage() {
   const viewer = await requireViewer();
   if (!viewer.isOps) {
@@ -82,6 +105,14 @@ export default async function ClustersPage() {
       ? instances.value.filter((alert) => alert.status === "ALERTING").length
       : null;
   const localClusterId = scopes.find((cluster) => cluster.local)?.id;
+  // 卡片上的告警数和下面的表用同一份数据（告警实例），不用规则数：
+  // 一条规则可以同时在多个对象上告警，两种算法的数字对不上
+  const cards =
+    instances.status === "fulfilled"
+      ? rows.map((row) =>
+          withInstanceCounts(row, instances.value, localClusterId)
+        )
+      : rows;
 
   return (
     <div className={PAGE_WIDE}>
@@ -96,7 +127,7 @@ export default async function ClustersPage() {
         <RegisterClusterButton />
       </div>
       <div className="mt-5 grid grid-cols-[repeat(auto-fit,minmax(340px,1fr))] gap-4">
-        {rows.map((row) => (
+        {cards.map((row) => (
           <ClusterCard key={row.overview.cluster.id} {...row} />
         ))}
       </div>
