@@ -91,7 +91,7 @@ just e2e 6          # GitHub Action（.github/actions/deploy）的脚本，用�
 要点：
 
 - 本地 EMQX 的认证和授权委托给 cyclops（`/api/mqtt/auth`、`/api/mqtt/acl`），所以要先 `just dev-web`，agent 和其他 MQTT 客户端才连得上。
-- cyclops 自己连 EMQX 用 `MQTT_USERNAME` / `MQTT_PASSWORD`；EMQX 回调 cyclops 时带 `MQTT_AUTH_HOOK_TOKEN`；`CYCLOPS_DEPLOY_ENABLED=true` 才显示导航里的「部署」。本地默认值见 `tools/e2e/lib.sh`。
+- cyclops 自己连 EMQX 用 `MQTT_USERNAME` / `MQTT_PASSWORD`；EMQX 回调 cyclops 时带 `MQTT_AUTH_HOOK_TOKEN`；`CYCLOPS_DEPLOY_ENABLED=false` 时启动不连 broker，界面也不列出登记的集群。本地默认值见 `tools/e2e/lib.sh`。
 - 验收脚本只在 kube context `orbstack` 上执行，遇到其他 context 会拒绝。
 - 在真实集群安装 agent 见 [docs/runbooks/agent.md](docs/runbooks/agent.md)。
 

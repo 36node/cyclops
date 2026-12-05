@@ -47,7 +47,7 @@ values 的优先级：界面上的变量覆盖 > profile > 基础 values（包�
 
 ## 2. 签发部署 token
 
-「部署 → 集群」页面的「应用 token」：填应用 id，勾选这个 token 可以部署到哪些集群。token 只显示一次，存成应用仓库的 secret（下面叫 `CYCLOPS_TOKEN`）。
+「集群监控」里进任意一个集群，在「接入」页的「应用 token」里填应用 id，勾选这个 token 可以部署到哪些集群（一个应用只有一个 token，重新签发会换掉原来的，所以集群要勾全）。token 只显示一次，存成应用仓库的 secret（下面叫 `CYCLOPS_TOKEN`）。
 
 这个 token 只能发布这一个应用、只能部署到勾选的集群。建议 UAT 和生产各签一个，生产的那个放在受保护的 GitHub environment 里。
 
