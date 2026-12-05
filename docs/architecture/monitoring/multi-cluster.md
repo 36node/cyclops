@@ -57,7 +57,8 @@ sum(rate(node_cpu_seconds_total{mode="idle"}[5m]))
 ## 不按集群的
 
 - **存储（Ceph）**：`ceph_*` 查询不加集群条件。只有管理集群有 Ceph，查询已经用 `job="rook-ceph-mgr"` 限定。
-- **部署页面的日志和状态**：来自 agent（MQTT），本来就是按集群的，不查 Prometheus / Loki。
+- **应用的状态和实时日志**：来自 agent（MQTT），本来就是按集群的，不查 Prometheus / Loki。
+- **应用的历史日志**：查 Loki，总是带 `cluster="<集群 id>"`。和指标不同，这里不把「没有标签」算作管理集群：日志都经网关写入，都带标签，而同一个 Loki 里可能还有别的来源写进来的、不带 `cluster` 标签的日志。管理集群的应用要有历史日志，它的日志也要经网关写入。
 
 ## 当前集群怎么传
 

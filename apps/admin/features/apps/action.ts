@@ -1,9 +1,13 @@
 "use server";
 
 import {
+  type AppLogsCursor,
+  type AppLogsRange,
   type AppMetricsRange,
+  getAppLogs,
   getAppMetrics,
   listAppAlerts,
+  listAppLogPods,
 } from "@repo/services/cyclops";
 import {
   createApp,
@@ -141,6 +145,53 @@ export const appMetricsAction = createAction(
   async (input: { id: string; range: AppMetricsRange }) => {
     const app = await getApp(await requireViewer(), input.id);
     return await getAppMetrics(
+      {
+        clusterId: app.environmentId,
+        namespace: app.namespace,
+        release: app.release,
+      },
+      input.range
+    );
+  }
+);
+
+/**
+ * 历史日志（Loki）。集群、namespace、release 都从应用记录里取，
+ * 调用方只能在这个应用的范围里选服务、实例和关键字。
+ */
+export const appLogsAction = createAction(
+  async (input: {
+    id: string;
+    range: AppLogsRange;
+    service?: string;
+    instance?: string;
+    keyword?: string;
+    cursor?: AppLogsCursor;
+  }) => {
+    const app = await getApp(await requireViewer(), input.id);
+    return await getAppLogs(
+      {
+        clusterId: app.environmentId,
+        namespace: app.namespace,
+        release: app.release,
+      },
+      {
+        range: input.range,
+        service: input.service,
+        instance: input.instance,
+        keyword: input.keyword,
+        cursor: input.cursor,
+        workloads: (app.live?.workloads ?? []).map((item) => item.name),
+      }
+    );
+  }
+);
+
+/** 这段时间里有历史日志的实例，包括已经不存在的 */
+export const appLogPodsAction = createAction(
+  async (input: { id: string; range: AppLogsRange }) => {
+    const app = await getApp(await requireViewer(), input.id);
+    return await listAppLogPods(
       {
         clusterId: app.environmentId,
         namespace: app.namespace,
