@@ -13,14 +13,6 @@
       "package-name": "aio",
       "release-type": "node"
     },
-    "apps/mqtt-subscriber": {
-      "package-name": "mqtt-subscriber",
-      "release-type": "node"
-    },
-    "apps/mqtt-producer": {
-      "package-name": "mqtt-producer",
-      "release-type": "node"
-    },
     "apps/agent": {
       "package-name": "agent",
       "release-type": "node"

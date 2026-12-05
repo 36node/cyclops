@@ -15,8 +15,6 @@ release-please 按路径识别组件，配置在 `release-please-config.json`，
 | --- | --- | --- |
 | `apps/admin` | `admin-vX.Y.Z` | `cyclops/admin`；同时把 `infra/helm/cyclops` 推到 `cyclops/charts/cyclops` |
 | `apps/aio` | `aio-vX.Y.Z` | `cyclops/aio` |
-| `apps/mqtt-subscriber` | `mqtt-subscriber-vX.Y.Z` | `cyclops/mqtt-subscriber` |
-| `apps/mqtt-producer` | `mqtt-producer-vX.Y.Z` | `cyclops/mqtt-producer` |
 | `packages/db` | `db-vX.Y.Z` | `cyclops/db` |
 | `apps/agent` | `agent-vX.Y.Z` | `cyclops/agent`；同时把 `apps/agent/chart` 推到 `cyclops/charts/cyclops-agent` |
 | `apps/cli` | `cli-vX.Y.Z` | `cyclops/cli` |

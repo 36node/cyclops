@@ -29,8 +29,6 @@ push conventional commits 到 main
 | Runner | `runner-v1.0.0` | `harbor.36node.com/cyclops/runner:1.0.0` |
 | DB | `db-v1.0.0` | `harbor.36node.com/cyclops/db:1.0.0` |
 | Cluster runtime | `cluster-v1.0.0` | `harbor.36node.com/cyclops/cluster:1.0.0` |
-| MQTT Subscriber | `mqtt-subscriber-v1.0.0` | `harbor.36node.com/cyclops/mqtt-subscriber:1.0.0` |
-| MQTT Producer | `mqtt-producer-v1.0.0` | `harbor.36node.com/cyclops/mqtt-producer:1.0.0` |
 
 ## Commit 规范
 
@@ -45,8 +43,6 @@ push conventional commits 到 main
 - `admin`：管理后台
 - `db`：Prisma/数据库工具镜像
 - `cluster`：示例集群 Ansible runtime image
-- `mqtt-subscriber`：MQTT 订阅器
-- `mqtt-producer`：MQTT 生产器
 - 不写 scope：公共包或根目录变更，可能影响多个 package
 
 ## 配置文件
@@ -73,10 +69,4 @@ harbor.36node.com/cyclops/db:latest
 
 harbor.36node.com/cyclops/cluster:<version>
 harbor.36node.com/cyclops/cluster:latest
-
-harbor.36node.com/cyclops/mqtt-subscriber:<version>
-harbor.36node.com/cyclops/mqtt-subscriber:latest
-
-harbor.36node.com/cyclops/mqtt-producer:<version>
-harbor.36node.com/cyclops/mqtt-producer:latest
 ```

@@ -32,7 +32,6 @@ export const env = createEnv({
     MQTT_BROKER_URL: z.string().default("mqtt://localhost:1883"),
     MQTT_USERNAME: z.string().optional(),
     MQTT_PASSWORD: z.string().optional(),
-    MQTT_CLIENT_ID: z.string().optional(),
     /** EMQX 回调 cyclops 做认证和授权时带的 token，两边配成一样 */
     MQTT_AUTH_HOOK_TOKEN: z.string().min(20).optional(),
     /**
@@ -67,7 +66,6 @@ export const env = createEnv({
     MQTT_BROKER_URL: process.env.MQTT_BROKER_URL,
     MQTT_USERNAME: process.env.MQTT_USERNAME,
     MQTT_PASSWORD: process.env.MQTT_PASSWORD,
-    MQTT_CLIENT_ID: process.env.MQTT_CLIENT_ID,
     MQTT_AUTH_HOOK_TOKEN: process.env.MQTT_AUTH_HOOK_TOKEN,
   },
 });

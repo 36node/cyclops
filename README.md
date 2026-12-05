@@ -66,17 +66,8 @@ pnpm dev
 
 也可以单独启动某个应用或辅助服务：
 
-| 应用                        | 地址/说明                             |
-| --------------------------- | ------------------------------------- |
-| mqtt-subscriber MQTT 订阅器 | 订阅 MQTT topic 并将消息写入 Loki     |
-| mqtt-producer MQTT 生产者   | 按固定间隔向 MQTT Broker 发布心跳消息 |
-
 ```bash
 pnpm --filter admin dev
-
-# mqtt-subscriber 和 mqtt-producer 只能单独启动
-pnpm --filter mqtt-subscriber dev
-pnpm --filter mqtt-producer dev
 
 pnpm db:studio
 ```
@@ -163,9 +154,7 @@ pnpm db:migrate
 | `REDIS_URL`                     | `redis://localhost:6379`                                                  | Redis 连接                                                                  |
 | `NODE_MONITORING_REFRESH_MS`    | `30000`                                                                   | 节点监控页面自动刷新间隔（毫秒）                                            |
 | `STORAGE_MONITORING_REFRESH_MS` | `30000`                                                                   | 存储监控页面自动刷新间隔（毫秒）                                            |
-| `MQTT_BROKER_URL`               | `mqtt://localhost:1883`                                                   | MQTT Broker 连接地址（subscriber / producer 共用）                          |
-| `MQTT_TOPICS`                   | -                                                                         | 以 `;` 分隔的订阅模式列表，仅 subscriber 必填；admin 改用消息流配置文件     |
-| `MQTT_TOPIC`                    | `cyclops-test/heartbeat/<ns>/<svc>/<inst>`                                | producer 发布的目标 topic                                                   |
+| `MQTT_BROKER_URL`               | `mqtt://localhost:1883`                                                   | cyclops 连 EMQX 的地址（和各集群的 agent 通信）                             |
 | `STARGATE_ENDPOINT`             | `https://cyclops-uat-auth.36node.com`                                     | Stargate 认证服务端点                                                       |
 | `STARGATE_API_KEY`              | `abcdefg`                                                                 | Stargate API Key                                                            |
 | `STARGATE_JWT_SECRET`           | `abcdefg`                                                                 | Stargate JWT 签名密钥                                                       |
@@ -173,11 +162,9 @@ pnpm db:migrate
 | `PASSWORD_RSA_PUBLIC_KEY_PATH`  | -                                                                         | 登录密码传输公钥文件路径；配置后优先于 `PASSWORD_RSA_PUBLIC_KEY`            |
 | `PASSWORD_RSA_PRIVATE_KEY`      | 开发内置密钥                                                              | 登录密码传输私钥；未配置 path 时使用                                        |
 | `PASSWORD_RSA_PUBLIC_KEY`       | 开发内置密钥                                                              | 登录密码传输公钥；未配置 path 时使用                                        |
-| `KUBE_NAMESPACE`                | `cyclops`                                                                 | Kubernetes 命名空间，subscriber / producer / admin 用于 Loki 标签与查询过滤 |
-| `KUBE_SERVICE`                  | 各应用名                                                                  | Kubernetes 服务名，写入 Loki stream label `app`                             |
-| `KUBE_INSTANCE`                 | `instance-1`                                                              | producer 实例标识，写入发布消息的 `producer.instance` 字段                  |
+| `KUBE_NAMESPACE`                | `cyclops`                                                                 | Kubernetes 命名空间，admin 用于 Loki 查询过滤                                |
 
-KUBE_NAMESPACE、KUBE_SERVICE、KUBE_INSTANCE在部署时会通过pod自动注入。
+KUBE_NAMESPACE 在部署时会通过 pod 自动注入。
 
 生产环境请通过部署平台注入真实值。
 
@@ -200,7 +187,7 @@ PASSWORD_RSA_PUBLIC_KEY_PATH=../../.secrets/password-rsa/password_rsa_public_key
 ```
 
 根目录 `.env` 会通过 `tools/dev/setup-env.sh` 软链到 `apps/*/.env` 和需要的
-`packages/*/.env`。因此 Admin、mqtt-subscriber、mqtt-producer 等 workspace app 启动时，会从自己的
+`packages/*/.env`。因此 Admin 等 workspace app 启动时，会从自己的
 工作目录读取同一份环境变量；上面的 `../../.secrets/...` 路径是从这些
 workspace 目录回到仓库根目录。
 Admin 的 `dev` / `build` / `build:ci` / `start` 脚本会设置
@@ -249,11 +236,9 @@ pnpm build:ci
 项目采用各工作区自己的 Dockerfile 构建镜像：
 
 - `apps/admin/Dockerfile` 构建 Next.js 管理后台
-- `apps/mqtt-subscriber/Dockerfile` 构建 MQTT 订阅器
-- `apps/mqtt-producer/Dockerfile` 构建 MQTT 生产者
 - `packages/db/Dockerfile` 可用于运行 Prisma Studio
 
-CI 构建使用 `build:ci`，其中 Admin 使用 Next.js `compile` 模式，mqtt-subscriber、mqtt-producer 等使用 `tsup` 打包。
+CI 构建使用 `build:ci`，其中 Admin 使用 Next.js `compile` 模式，agent、gateway、cli 等使用 `tsup` 打包。
 
 ## License
 
