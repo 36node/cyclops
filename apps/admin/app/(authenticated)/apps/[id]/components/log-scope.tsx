@@ -9,7 +9,7 @@ import {
   SelectValue,
 } from "@repo/ui";
 
-import { CONTROL } from "./log-view";
+import { CONTROL, shortName } from "./log-view";
 
 /**
  * 日志看哪一部分：整个应用、一个服务（它的全部实例）或者一个实例。
@@ -62,7 +62,7 @@ const ITEM =
   "pr-2 pl-8 [&>[data-slot=select-item-indicator]]:right-auto [&>[data-slot=select-item-indicator]]:left-2";
 const INSTANCE_ITEM = cn(ITEM, "pl-12 font-mono text-[12.5px]");
 
-function instanceItems(group: ScopeGroup) {
+function instanceItems(group: ScopeGroup, release: string) {
   return (
     <>
       {group.instances.map((instance) => (
@@ -71,14 +71,14 @@ function instanceItems(group: ScopeGroup) {
           key={instance.name}
           value={instanceScope(instance.name)}
         >
-          {instance.name}
+          {shortName(instance.name, release)}
           {instance.note}
         </SelectItem>
       ))}
       {group.hidden ? (
         <div className="py-1.5 pr-2 pl-12 text-muted-foreground text-xs">
           另外 {group.hidden} 个已不存在的实例没有列出，
-          {group.service ? "选服务" : "选「全部服务和实例」"}可以看到它们的日志
+          {group.service ? "选服务" : "选「全部服务」"}可以看到它们的日志
         </div>
       ) : null}
     </>
@@ -88,21 +88,30 @@ function instanceItems(group: ScopeGroup) {
 /** 服务和实例合在一起的筛选框：选服务看它的全部实例，选实例只看这一个 */
 export function ScopeSelect({
   groups,
+  release,
   value,
   onChange,
 }: {
   groups: ScopeGroup[];
+  /** 应用名：显示服务和实例时去掉这个前缀 */
+  release: string;
   value: string;
   onChange: (value: string) => void;
 }) {
   return (
     <Select onValueChange={onChange} value={value}>
-      <SelectTrigger aria-label="服务和实例" className={cn(CONTROL, "w-72")}>
+      <SelectTrigger
+        aria-label="服务和实例"
+        className={cn(
+          CONTROL,
+          "w-auto min-w-[120px] shrink @max-[640px]:grow grow-0 @max-[640px]:basis-[140px] basis-[180px] [&>[data-slot=select-value]]:block [&>[data-slot=select-value]]:truncate"
+        )}
+      >
         <SelectValue />
       </SelectTrigger>
       <SelectContent className="max-w-[min(36rem,90vw)]">
         <SelectItem className={ITEM} value={ALL_SCOPE}>
-          全部服务和实例
+          全部服务
         </SelectItem>
         {groups.map((group) =>
           group.service ? (
@@ -111,14 +120,14 @@ export function ScopeSelect({
                 className={cn(ITEM, "font-medium")}
                 value={serviceScope(group.service)}
               >
-                {group.service}
+                {shortName(group.service, release)}
               </SelectItem>
-              {instanceItems(group)}
+              {instanceItems(group, release)}
             </SelectGroup>
           ) : (
             <SelectGroup key="">
               <SelectLabel className="pl-8">其他实例</SelectLabel>
-              {instanceItems(group)}
+              {instanceItems(group, release)}
             </SelectGroup>
           )
         )}

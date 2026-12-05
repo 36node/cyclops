@@ -1,9 +1,8 @@
 "use client";
 
 import type { AppDetail, Workload } from "@repo/services/deploy";
-import { Button, cn, Input } from "@repo/ui";
-import { Rows3Icon } from "lucide-react";
-import { type ReactNode, useEffect, useMemo, useState } from "react";
+import { cn, Input } from "@repo/ui";
+import { useEffect, useMemo, useState } from "react";
 
 import { readLogsAction } from "@/features/deploy/action";
 import { HistoryLogs } from "./history-logs";
@@ -18,14 +17,16 @@ import {
   serviceScope,
 } from "./log-scope";
 import {
-  ACTION,
   CONTROL,
+  FOOTER,
   INSTANCE_COLORS,
   LOG_AREA,
+  LOGS_ROOT,
   LogRow,
+  LogsMenu,
   type LogsMode,
-  ModeSwitch,
-  OptionMenu,
+  SEARCH_BOX,
+  shortName,
 } from "./log-view";
 
 const REFRESH_MS = 3000;
@@ -105,12 +106,14 @@ function LogView({
   loaded,
   colors,
   fallbackInstance,
+  release,
 }: {
   lines: string[];
   error: string | null;
   loaded: boolean;
   colors: Map<string, number>;
   fallbackInstance: string | null;
+  release: string;
 }) {
   const parsed = useMemo(
     () => lines.map((line) => parseLogLine(line, fallbackInstance)),
@@ -123,7 +126,7 @@ function LogView({
   const empty = loaded ? "（没有日志）" : "加载中…";
 
   return (
-    <pre className={LOG_AREA}>
+    <div className={LOG_AREA}>
       {error && `读取失败：${error}`}
       {!error && parsed.length === 0 && empty}
       {!error &&
@@ -132,19 +135,25 @@ function LogView({
             color={colorOf(line.instance)}
             // biome-ignore lint/suspicious/noArrayIndexKey: 日志行没有编号，内容也可能重复
             key={index}
-            line={line}
+            line={{
+              ...line,
+              instance: line.instance && shortName(line.instance, release),
+            }}
           />
         ))}
-    </pre>
+    </div>
   );
 }
+
+type ModeProps = { mode: LogsMode; onModeChange: (mode: LogsMode) => void };
 
 function RealtimeLogs({
   app,
   initialService,
   initialInstance,
-  modeSwitch,
-}: LogsPanelProps & { modeSwitch: ReactNode }) {
+  mode,
+  onModeChange,
+}: LogsPanelProps & ModeProps) {
   const workloads = app.live?.workloads ?? [];
   const [scope, setScope] = useState(() => {
     if (initialInstance) {
@@ -211,7 +220,9 @@ function RealtimeLogs({
   if (app.status === "not-deployed" || app.status === "uninstalled") {
     return (
       <div>
-        {modeSwitch}
+        <div className="flex">
+          <LogsMenu mode={mode} onModeChange={onModeChange} />
+        </div>
         <div className="mt-3 rounded-[10px] border border-dashed px-6 py-12 text-center text-muted-foreground text-sm">
           应用没有部署在集群里，没有实时日志。以前的日志可以在「历史」里看。
         </div>
@@ -220,44 +231,38 @@ function RealtimeLogs({
   }
 
   return (
-    <div>
+    <div className={LOGS_ROOT}>
       <div className="flex flex-wrap items-center gap-2">
-        {modeSwitch}
-        <ScopeSelect groups={groups} onChange={setScope} value={scope} />
-        <div className="min-w-[200px] flex-1">
+        <ScopeSelect
+          groups={groups}
+          onChange={setScope}
+          release={app.release}
+          value={scope}
+        />
+        <div className={SEARCH_BOX}>
           <Input
-            aria-label="搜索日志"
+            aria-label="在已显示的日志里筛选"
             className={cn(CONTROL, "w-full")}
             onChange={(event) => setKeyword(event.target.value)}
-            placeholder="关键字，如 error 或 timeout"
+            placeholder="在已显示的行里筛选"
             value={keyword}
           />
         </div>
-        <Button
-          className={ACTION}
-          onClick={() => setPaused(!paused)}
-          variant="outline"
-        >
-          {paused ? "继续刷新" : "暂停刷新"}
-        </Button>
-        <OptionMenu
-          icon={<Rows3Icon className="size-4" />}
-          label="行数"
-          onChange={(value) => setTail(Number(value))}
-          options={TAILS.map((count) => ({
-            value: String(count),
-            label: `最近 ${count} 行`,
-          }))}
-          value={String(tail)}
+        <LogsMenu
+          amount={{
+            label: "行数",
+            value: String(tail),
+            options: TAILS.map((count) => ({
+              value: String(count),
+              label: `最近 ${count} 行`,
+            })),
+            onChange: (value) => setTail(Number(value)),
+          }}
+          mode={mode}
+          onDownload={shown.length > 0 ? download : undefined}
+          onModeChange={onModeChange}
+          pause={{ paused, onToggle: () => setPaused(!paused) }}
         />
-        <Button
-          className={ACTION}
-          disabled={shown.length === 0}
-          onClick={download}
-          variant="outline"
-        >
-          下载
-        </Button>
       </div>
       <LogView
         colors={colors}
@@ -265,10 +270,11 @@ function RealtimeLogs({
         fallbackInstance={instance}
         lines={shown}
         loaded={loaded}
+        release={app.release}
       />
-      <div className="mt-2 text-muted-foreground text-xs">
-        {paused ? "已暂停刷新" : "每 3 秒刷新"} · 日志由集群里的 agent
-        直接读取，只能看到实例还保留着的部分
+      <div className={FOOTER}>
+        实时 · 最近 {tail} 行 · {paused ? "已暂停刷新" : "每 3 秒刷新"} ·
+        最新的在下
       </div>
     </div>
   );
@@ -277,7 +283,6 @@ function RealtimeLogs({
 export function LogsPanel(props: LogsPanelProps) {
   const [mode, setMode] = useState<LogsMode>("realtime");
   const { app, initialService } = props;
-  const modeSwitch = <ModeSwitch mode={mode} onChange={setMode} />;
   const service = (app.live?.workloads ?? []).some(
     (item) => item.name === initialService
   )
@@ -288,10 +293,10 @@ export function LogsPanel(props: LogsPanelProps) {
     <HistoryLogs
       app={app}
       initialService={service}
-      modeSwitch={modeSwitch}
-      onRealtime={() => setMode("realtime")}
+      mode={mode}
+      onModeChange={setMode}
     />
   ) : (
-    <RealtimeLogs {...props} modeSwitch={modeSwitch} />
+    <RealtimeLogs {...props} mode={mode} onModeChange={setMode} />
   );
 }
