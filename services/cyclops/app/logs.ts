@@ -74,8 +74,13 @@ const RANGE_MS: Record<AppLogsRange, number> = {
 /** Loki 单次查询默认最多 5000 行，这里留足余量 */
 const PAGE_SIZE = 500;
 const MAX_KEYWORD_LENGTH = 200;
-/** 判断集群有没有在采集时至少往回看这么久：范围选得很短时，安静的集群也可能刚好没有日志 */
-const PROBE_MIN_MS = 24 * HOUR_MS;
+/**
+ * 判断集群和 namespace 有没有在采集时，总是往回看能选的最长范围：
+ * 一个 namespace 安静了几天不等于没有采集（卸载了的应用就是这样）。
+ */
+const PROBE_MS = RANGE_MS["30d"];
+/** 同一纳秒上已经给过的行数的上限：加上一页的行数不能超过 Loki 单次 5000 行的限制 */
+const MAX_SEEN = 4000;
 
 // 集群 id 是登记时填的，Pod 和工作负载名来自集群；都只允许名字里会出现的字符
 const CLUSTER_ID_PATTERN = /^[A-Za-z0-9]([A-Za-z0-9._-]{0,251}[A-Za-z0-9])?$/;
@@ -166,6 +171,10 @@ export function buildAppLogQuery(
 }
 
 function windowOf(range: AppLogsRange, now: Date) {
+  // 调用方传进来的值不一定在类型里（server action 的入参来自浏览器）
+  if (!Object.hasOwn(RANGE_MS, range)) {
+    throw new AppMonitoringError("时间范围不合法");
+  }
   const endMs = now.getTime();
   return {
     startNs: `${endMs - RANGE_MS[range]}000000`,
@@ -179,7 +188,7 @@ function assertCursor(cursor: AppLogsCursor): void {
       NS_PATTERN.test(cursor.tsNs) &&
       Number.isInteger(cursor.seen) &&
       cursor.seen >= 0 &&
-      cursor.seen <= PAGE_SIZE
+      cursor.seen <= MAX_SEEN
     )
   ) {
     throw new AppMonitoringError("翻页位置不合法");
@@ -202,13 +211,12 @@ function nextCursor(
 
 async function probeCoverage(
   target: AppMonitoringTarget,
-  range: AppLogsRange,
   now: Date
 ): Promise<AppLogsCoverage> {
   const endMs = now.getTime();
   const namespaces = await listLabelValues("namespace", {
     query: `{${clusterMatcher(target.clusterId)}}`,
-    startNs: `${endMs - Math.max(RANGE_MS[range], PROBE_MIN_MS)}000000`,
+    startNs: `${endMs - PROBE_MS}000000`,
     endNs: `${endMs}000000`,
   });
   if (namespaces.length === 0) {
@@ -264,7 +272,7 @@ export async function getAppLogs(
     return {
       lines,
       next: null,
-      coverage: await probeCoverage(target, query.range, now),
+      coverage: await probeCoverage(target, now),
     };
   }
   return {

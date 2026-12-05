@@ -191,6 +191,28 @@ describe("getAppLogs", () => {
     expect(page.next).toEqual({ tsNs: "1000", seen: 502 });
   });
 
+  it("同一个时间上超过一页时，带着累加的行数还能接着翻", async () => {
+    loki.queryRange.mockResolvedValue([entry("900", "older")]);
+
+    const page = await getAppLogs(
+      target,
+      { range: "1h", cursor: { tsNs: "1000", seen: 502 } },
+      NOW
+    );
+
+    expect(loki.queryRange).toHaveBeenCalledWith(
+      expect.objectContaining({ limit: 1002 })
+    );
+    expect(page.lines.map((line) => line.text)).toEqual(["older"]);
+  });
+
+  it("拒绝不认识的时间范围", async () => {
+    await expect(
+      getAppLogs(target, { range: "100y" as never }, NOW)
+    ).rejects.toThrow("时间范围不合法");
+    expect(loki.queryRange).not.toHaveBeenCalled();
+  });
+
   it("拒绝不合法的翻页位置", async () => {
     await expect(
       getAppLogs(target, { range: "1h", cursor: { tsNs: "1e9", seen: 0 } }, NOW)
@@ -205,22 +227,16 @@ describe("getAppLogs", () => {
     expect((await getAppLogs(target, { range: "1h" }, NOW)).coverage).toBe(
       "empty"
     );
-    // 范围不到一天时，探测至少往回看 24 小时
+    // 不管选的范围多短，探测都往回看 30 天：安静了几天的 namespace 不算没采集
     expect(loki.listLabelValues).toHaveBeenLastCalledWith("namespace", {
       query: '{cluster="k8s-stage"}',
-      startNs: `${NOW.getTime() - 86_400_000}000000`,
+      startNs: `${NOW.getTime() - 30 * 86_400_000}000000`,
       endNs: NOW_NS,
     });
 
     loki.listLabelValues.mockResolvedValueOnce(["u-other"]);
     expect((await getAppLogs(target, { range: "7d" }, NOW)).coverage).toBe(
       "namespace-not-collected"
-    );
-    expect(loki.listLabelValues).toHaveBeenLastCalledWith(
-      "namespace",
-      expect.objectContaining({
-        startNs: `${NOW.getTime() - 7 * 86_400_000}000000`,
-      })
     );
 
     loki.listLabelValues.mockResolvedValueOnce([]);

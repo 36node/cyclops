@@ -17,6 +17,7 @@ import {
   type ReactNode,
   useEffect,
   useMemo,
+  useRef,
   useState,
 } from "react";
 
@@ -87,9 +88,12 @@ function request(appId: string, filter: Filter) {
 function useHistoryLogs(appId: string, filter: Filter) {
   const [state, setState] = useState<LogsState>(EMPTY);
   const { range, service, instance, keyword } = filter;
+  // 每换一次条件加一：还在路上的「加载更早的」回来时发现对不上，就不往上接
+  const generation = useRef(0);
 
   useEffect(() => {
     let stopped = false;
+    generation.current += 1;
     setState(EMPTY);
     appLogsAction(request(appId, { range, service, instance, keyword })).then(
       (result) => {
@@ -113,8 +117,12 @@ function useHistoryLogs(appId: string, filter: Filter) {
     if (!cursor || state.loading) {
       return;
     }
+    const started = generation.current;
     setState((current) => ({ ...current, loading: true }));
     const result = await appLogsAction({ ...request(appId, filter), cursor });
+    if (generation.current !== started) {
+      return;
+    }
     setState((current) =>
       result.success
         ? {
