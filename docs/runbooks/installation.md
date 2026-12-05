@@ -41,10 +41,11 @@ Prometheus、Loki 不在 chart 里，用集群里已有的。
 | --- | --- | --- |
 | 集群监控（概览、节点、存储、警报） | `PROMETHEUS_ENDPOINT` 指向的 Prometheus 里有下面列的指标和警报规则 | 对应的卡片和页面显示没有数据或报错，不影响应用部署 |
 | 应用管理（部署、启停、日志、版本） | EMQX、目标集群里在线的 agent | 集群显示离线，指令发不出去 |
+| 应用的历史日志 | `LOKI_ENDPOINT` 指向的 Loki 里有该应用所在集群的 Pod 日志 | 历史日志页提示没有启用采集，实时日志照常 |
 | 应用的 CPU、内存、网络曲线 | Prometheus 里有该应用所在集群的容器指标（cAdvisor） | 曲线没有数据 |
 | 凭证与 Secrets | 目标集群里在线的 agent；控制端走 HTTPS（值在浏览器里用目标集群的公钥加密，控制端只转发密文，见 [ADR-0003](../adr/0003-k8s-only-action-trigger-secrets.md)） | 无法录入 |
 
-应用日志是经 agent 从目标集群实时读的，不查 Loki。代码里目前没有页面查询 Loki，`LOKI_*` 变量设不设都不影响现有功能；网关写进 Loki 的日志要用 Grafana 等工具看。
+应用的日志有两种来源：实时日志经 agent 从目标集群读，不需要 Loki；历史日志查 `LOKI_ENDPOINT` 指向的 Loki，要求目标集群启用了日志采集、控制端启用了网关（日志带 `cluster`、`namespace`、`pod`、`container` 标签）。没有 Loki 或没有采集时，历史日志页会提示，其他功能不受影响。
 
 ### 指标要求
 
@@ -152,7 +153,9 @@ GET <PROMETHEUS_ENDPOINT>/api/v1/rules
 | `PROMETHEUS_ENDPOINT` | extraEnv | 默认 `http://prometheus-kube-prometheus-prometheus.monitoring:9090`，Prometheus 不在这个地址时要改。 |
 | `PROMETHEUS_TIMEOUT_MS` | extraEnv | 查询超时。 |
 | `CYCLOPS_LOCAL_CLUSTER_ID` | extraEnv | 管理集群的集群 id。有其他集群的数据写进同一个 Prometheus 时必须设置，见[监控页面按集群查询](../architecture/monitoring/multi-cluster.md)。 |
-| `LOKI_ENDPOINT`、`LOKI_TIMEOUT_MS`、`LOKI_BASIC_AUTH`、`LOKI_TAIL_SSE_*` | extraEnv | 目前没有页面用到。 |
+| `LOKI_ENDPOINT` | extraEnv | 应用的历史日志从这里查。默认 `http://loki-gateway.loki`，Loki 不在这个地址时要改。 |
+| `LOKI_TIMEOUT_MS`、`LOKI_BASIC_AUTH` | extraEnv | 查询超时；Loki 开了 basic auth 时的 `用户:密码`。 |
+| `LOKI_TAIL_SSE_*` | extraEnv | 目前没有用到。 |
 | `GLANCE_REFRESH_MS`、`NODE_MONITORING_REFRESH_MS`、`STORAGE_MONITORING_REFRESH_MS`、`APPLICATION_REFRESH_MS` | extraEnv | 各页面自动刷新的间隔。 |
 | `PASSWORD_RSA_PRIVATE_KEY`、`PASSWORD_RSA_PUBLIC_KEY`（或对应的 `*_PATH`） | extraEnv | 登录时加密密码用的 RSA 密钥。不设置时用代码里内置的开发密钥，见已知限制。 |
 

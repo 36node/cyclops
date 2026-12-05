@@ -36,6 +36,22 @@ function levelOf(text: string): LogLine["level"] {
   return WARN.test(text) ? "warn" : null;
 }
 
+/** 历史日志（Loki）的一行：时间和实例是单独的字段，不用从文本里拆 */
+export function entryToLogLine(entry: {
+  tsNs: string;
+  pod: string;
+  text: string;
+}): LogLine {
+  // 纳秒时间戳超出 Number 的精度，先去掉后六位变成毫秒
+  const ms = Number(entry.tsNs.slice(0, -6));
+  return {
+    time: Number.isFinite(ms) ? localTime(new Date(ms).toISOString()) : null,
+    instance: entry.pod || null,
+    text: entry.text,
+    level: levelOf(entry.text),
+  };
+}
+
 /** fallbackInstance：只看一个实例时行里不带实例名，用选中的那个 */
 export function parseLogLine(
   line: string,

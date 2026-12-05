@@ -7,18 +7,17 @@ import {
   promQueryRange,
 } from "@repo/prometheus";
 
+import { type AppMonitoringTarget, assertTarget } from "./target";
+
+export * from "./logs";
+export { AppMonitoringError, type AppMonitoringTarget } from "./target";
+
 /**
  * 一个应用（一个 helm release）的监控数据：容器指标和告警。
  *
  * 应用的 Pod 名都以 release 名开头（ADR-0004 的 chart 约束），所以按
  * 「集群 + namespace + Pod 名前缀」限定，不需要 chart 配合打标签。
  */
-
-export type AppMonitoringTarget = {
-  clusterId: string;
-  namespace: string;
-  release: string;
-};
 
 export type AppMetricsRange = "1h" | "6h" | "24h" | "7d";
 
@@ -42,25 +41,8 @@ const RANGES: Record<AppMetricsRange, { durationMs: number; step: string }> = {
   "7d": { durationMs: 7 * 24 * 60 * 60 * 1000, step: "30m" },
 };
 
-// 拼进 PromQL 的值只允许 K8s 名字的字符
-const K8S_NAME_PATTERN = /^[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?$/;
-
-export class AppMonitoringError extends Error {
-  constructor(message: string) {
-    super(message);
-    this.name = "AppMonitoringError";
-  }
-}
-
 function selector(target: AppMonitoringTarget): string {
-  if (
-    !(
-      K8S_NAME_PATTERN.test(target.namespace) &&
-      K8S_NAME_PATTERN.test(target.release)
-    )
-  ) {
-    throw new AppMonitoringError("namespace 或 release 名不合法");
-  }
+  assertTarget(target);
   return `namespace="${target.namespace}",pod=~"${target.release}-.*"`;
 }
 

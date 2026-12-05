@@ -11,27 +11,25 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@repo/ui";
-import { useEffect, useMemo, useState } from "react";
+import { type ReactNode, useEffect, useMemo, useState } from "react";
 
-import { FIELD } from "@/components/design/styles";
 import { readLogsAction } from "@/features/deploy/action";
-import { type LogLine, parseLogLine } from "./log-lines";
+import { HistoryLogs } from "./history-logs";
+import { parseLogLine } from "./log-lines";
+import {
+  ACTION,
+  CONTROL,
+  INSTANCE_COLORS,
+  LOG_AREA,
+  LogRow,
+  type LogsMode,
+  ModeSwitch,
+} from "./log-view";
 
 const REFRESH_MS = 3000;
 const ALL = "__all__";
 const TAILS = [200, 500, 2000];
 const APP_PROFILE = "default";
-/** 实例名的颜色按它属于第几个服务轮着用；日志区在两种主题下都是深色底 */
-const INSTANCE_COLORS = [
-  "text-blue-300",
-  "text-violet-300",
-  "text-emerald-300",
-  "text-pink-300",
-  "text-cyan-300",
-];
-const LEVEL_COLORS = { warn: "text-amber-300", error: "text-red-300" };
-const CONTROL = cn(FIELD, "h-[34px]");
-const ACTION = "h-[34px] rounded-lg px-2.5 text-[13px] shadow-none";
 
 type LogsPanelProps = {
   app: AppDetail;
@@ -49,19 +47,6 @@ function colorIndex(workloads: Workload[]): Map<string, number> {
     }
   });
   return index;
-}
-
-function LogRow({ line, color }: { line: LogLine; color: string }) {
-  return (
-    <div>
-      {line.time && <span>{line.time} </span>}
-      {line.instance && <span className={color}>{line.instance}</span>}
-      {line.instance && "  "}
-      <span className={line.level ? LEVEL_COLORS[line.level] : undefined}>
-        {line.text}
-      </span>
-    </div>
-  );
 }
 
 /** 按固定间隔重新取最近的日志；暂停时不取 */
@@ -136,7 +121,7 @@ function LogView({
   const empty = loaded ? "（没有日志）" : "加载中…";
 
   return (
-    <pre className="scrollbar-custom mt-3 h-[28rem] overflow-auto whitespace-pre rounded-[10px] bg-neutral-950 px-4 py-3.5 font-mono text-[12.5px] text-neutral-200 leading-5 dark:border">
+    <pre className={LOG_AREA}>
       {error && `读取失败：${error}`}
       {!error && parsed.length === 0 && empty}
       {!error &&
@@ -152,11 +137,12 @@ function LogView({
   );
 }
 
-export function LogsPanel({
+function RealtimeLogs({
   app,
   initialService,
   initialInstance,
-}: LogsPanelProps) {
+  modeSwitch,
+}: LogsPanelProps & { modeSwitch: ReactNode }) {
   const workloads = app.live?.workloads ?? [];
   const known = (name: string | null | undefined) =>
     name && workloads.some((item) => item.name === name) ? name : ALL;
@@ -205,8 +191,11 @@ export function LogsPanel({
 
   if (app.status === "not-deployed" || app.status === "uninstalled") {
     return (
-      <div className="rounded-[10px] border border-dashed px-6 py-12 text-center text-muted-foreground text-sm">
-        应用没有部署在集群里，没有日志可看。
+      <div>
+        {modeSwitch}
+        <div className="mt-3 rounded-[10px] border border-dashed px-6 py-12 text-center text-muted-foreground text-sm">
+          应用没有部署在集群里，没有实时日志。以前的日志可以在「历史」里看。
+        </div>
       </div>
     );
   }
@@ -214,6 +203,7 @@ export function LogsPanel({
   return (
     <div>
       <div className="flex flex-wrap items-center gap-2">
+        {modeSwitch}
         <Select
           onValueChange={(value) => {
             setService(value);
@@ -298,5 +288,27 @@ export function LogsPanel({
         直接读取，只能看到实例还保留着的部分
       </div>
     </div>
+  );
+}
+
+export function LogsPanel(props: LogsPanelProps) {
+  const [mode, setMode] = useState<LogsMode>("realtime");
+  const { app, initialService } = props;
+  const modeSwitch = <ModeSwitch mode={mode} onChange={setMode} />;
+  const service = (app.live?.workloads ?? []).some(
+    (item) => item.name === initialService
+  )
+    ? (initialService ?? ALL)
+    : ALL;
+
+  return mode === "history" ? (
+    <HistoryLogs
+      app={app}
+      initialService={service}
+      modeSwitch={modeSwitch}
+      onRealtime={() => setMode("realtime")}
+    />
+  ) : (
+    <RealtimeLogs {...props} modeSwitch={modeSwitch} />
   );
 }
