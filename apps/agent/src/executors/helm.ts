@@ -43,6 +43,8 @@ type HelmExecutorOptions = {
   /** 不在集群内运行时使用的 kube context；集群内留空，用 ServiceAccount */
   kubeContext?: string;
   plainHttp: boolean;
+  /** agent 自己的仓库登录信息文件（集群的默认凭证），没配就没有 */
+  registryConfigFile?: string;
   /** 计算 secretChecksum 用的密钥（取自 agent 的私钥）。没有密钥对时用随机值，重启后 Pod 会多重启一次 */
   secretChecksumKey: string;
 };
@@ -674,7 +676,7 @@ export function createHelmExecutor(options: HelmExecutorOptions): Executor {
       // 和拉 chart 时一样：这个命名空间配了就用它的，没配用 agent 自己的，都没有就匿名
       const auth =
         (await namespaceSecrets.authFor(namespace, location.host)) ??
-        (await agentRegistryAuth(location.host));
+        (await agentRegistryAuth(location.host, options.registryConfigFile));
       const tags = await listRegistryTags({
         ...location,
         auth,

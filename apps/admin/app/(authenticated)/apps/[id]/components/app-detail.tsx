@@ -84,10 +84,13 @@ function summarizeServices(app: AppDetail) {
   };
 }
 
-function versionNote(app: AppDetail, versions: string[]): string {
+function versionNote(app: AppDetail, versions: string[] | null): string {
+  if (versions === null) {
+    return "正在读取版本列表…";
+  }
   const latest = versions[0];
   if (!latest) {
-    return "这个仓库读不到版本列表";
+    return "没有读到版本列表";
   }
   if (!app.chartVersion) {
     return `最新 ${latest}`;
@@ -154,11 +157,11 @@ export function AppDetailView({ app, operations, target }: AppDetailViewProps) {
   const status = APP_STATUS[app.status];
   const busy = pending || app.status === "deploying";
   // 版本列表要经集群的 agent 去问仓库，慢而且可能读不到：页面先出来，列表在浏览器里再取
-  const [versions, setVersions] = useState<string[]>([]);
+  const [versions, setVersions] = useState<string[] | null>(null);
   const { environmentId, namespace, chartRef } = app;
   useEffect(() => {
     let stale = false;
-    setVersions([]);
+    setVersions(null);
     chartVersionsAction({ environmentId, namespace, chartRef }).then(
       (result) => {
         if (!stale) {
@@ -170,7 +173,7 @@ export function AppDetailView({ app, operations, target }: AppDetailViewProps) {
       stale = true;
     };
   }, [environmentId, namespace, chartRef]);
-  const latest = versions[0];
+  const latest = versions?.[0];
   const last = app.lastOperation;
   const services = summarizeServices(app);
   const deployed =

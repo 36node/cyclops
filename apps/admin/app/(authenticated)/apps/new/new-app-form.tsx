@@ -1,5 +1,6 @@
 "use client";
 
+import { chooseChartVersion } from "@repo/agent-protocol/namespace";
 import { sealSecret } from "@repo/agent-protocol/secret";
 import type { UsableNamespace } from "@repo/services/deploy";
 import {
@@ -269,6 +270,7 @@ export function NewAppForm({ id: initialId, namespaces }: NewAppFormProps) {
   const [versions, setVersions] = useState<string[] | null>(null);
   const [version, setVersion] = useState("");
   const listed = useRef(false);
+  const loadedChart = useRef("");
   const [values, setValues] = useState("");
   const [secrets, setSecrets] = useState<SecretRow[]>([]);
   const [editing, setEditing] = useState(false);
@@ -297,10 +299,19 @@ export function NewAppForm({ id: initialId, namespaces }: NewAppFormProps) {
       }
       const list = result.success ? result.data : [];
       setVersions(list);
-      // 读不到版本列表时保留手填的版本号；上一个 chart 列表里选的版本不带到新 chart
-      const fromList = listed.current;
+      const chartChanged = loadedChart.current !== chartRef;
+      const pickedFromList = listed.current;
+      loadedChart.current = chartRef;
       listed.current = list.length > 0;
-      setVersion((current) => list[0] ?? (fromList ? "" : current));
+      setVersion((current) =>
+        chooseChartVersion({
+          current,
+          versions: list,
+          chartChanged,
+          pickedFromList,
+          keep: [NO_DEPLOY],
+        })
+      );
     }, 400);
     return () => {
       stale = true;

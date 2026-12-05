@@ -170,3 +170,28 @@ export function pickChartVersions(tags: readonly string[]): string[] {
 export const chartVersionsSchema = z
   .array(z.string().regex(VERSION))
   .max(MAX_CHART_VERSIONS);
+
+/**
+ * 版本列表重新读回来之后，表单里该选哪个版本。
+ * - chart 换了：选最新的；读不到列表时保留手填的，但上一个 chart 列表里选的不带过来。
+ * - chart 没换（只是换了集群或命名空间）：不动用户已经定的，除非它不在新列表里。
+ * keep 里的值（比如「先不部署」）永远保留。
+ */
+export function chooseChartVersion(input: {
+  current: string;
+  versions: readonly string[];
+  chartChanged: boolean;
+  /** 当前值是不是从上一份列表里选的 */
+  pickedFromList: boolean;
+  keep?: readonly string[];
+}): string {
+  const { current, versions, chartChanged, pickedFromList } = input;
+  if (input.keep?.includes(current)) {
+    return current;
+  }
+  const latest = versions[0];
+  if (latest === undefined) {
+    return chartChanged && pickedFromList ? "" : current;
+  }
+  return !chartChanged && versions.includes(current) ? current : latest;
+}
