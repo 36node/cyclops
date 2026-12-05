@@ -178,9 +178,11 @@ P1 到 P9 都做了，下面「没做完的」除外。
 
 上线后在 chongming-uat 上看过（pilot-xxxxxxx，2026-12-05）：实时日志行和去前缀的名字、行数切换、齿轮菜单、切到历史；历史筛选框里每个服务最多列 5 个已不存在的实例，后面有「另外 14 个已不存在的实例没有列出」，已删掉的工作负载的实例列在「其他实例」下；集群监控只列 k8s-stage。没看的：「看历史日志」按钮（线上没有未部署的应用）、窄宽度。
 
-## 实时日志按时间合并（2026-12-05 追加，agent 未上线）
+## 实时日志按时间合并（2026-12-05 追加，agent 已升级到 pilot-xxxxxxx）
 
 以前看整个应用或一个服务的实时日志时，agent 对每个 Pod 各跑一次 `kubectl logs --tail=N`，按到达顺序拼起来：界面上一个实例一段，行数是各实例 N 行之和。现在 agent 把各实例的行按行首的时间戳排好，只回最新的 N 行（`apps/agent/src/executors/log-merge.ts`）。持续跟随（`followSeconds > 0`）仍然来一行发一行。只看一个实例时不变。
 
 这是 agent 的改动，要发新的 agent 镜像并升级集群里的 agent 才生效；admin 不用改。
+
+上线后在 chongming-uat 上看过（agent pilot-xxxxxxx，stage-cluster 的 cyclops-agent helm rev 8，2026-12-05）：「全部服务」「最近 200 行」正好 200 行，时间从早到晚，4 个实例的行交错在一起。
 
