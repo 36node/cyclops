@@ -134,8 +134,8 @@ P1 到 P9 都做了，下面「没做完的」除外。
 - 共享 Secrets 和仓库凭证：2026-12-05 随 `agent:pilot-e0478d8`（stage `cyclops-agent` helm revision 6）和 `admin:pilot-e0478d8`（生产 `cyclops` helm revision 6）上线。线上页面验证过：在 stage 的 `u-admin` 添加一个测试用的共享 Secret，集群里出现带管理标签的 `shared-secrets`、内容和录入的一致，删除后 Secret 被删掉；没有命名空间凭证时，崇明 UAT 的 chart 默认值仍能读到（沿用 agent 上的凭证）。**仓库凭证还没有在真实集群上录入过**，「命名空间凭证优先、能拉私有 chart」只在本机对一个带密码的临时仓库验证过 helm 的 `--registry-config`。旧版 agent 不认识新指令，不会回应：页面等几秒后把状态显示成「未知」，写入会超时，所以升级顺序是先 agent、后 admin。
 - 命名空间由录入应用 Secret 先建出来时没有打管理标签（由部署、或由录入共享 Secret / 仓库凭证建出来时有）。`u-admin` 现在就没有这个标签；不影响采集（Alloy 按名字过滤）。
 - 旧的服务操作接口（日志、重启等）还没有按命名空间检查权限，只在新的应用入口上检查。
-- chart 版本列表原来只对已配置读取的 Harbor 项目可用。2026-12-05 按 [ADR-0005](../adr/0005-no-built-in-registry.md) 改成由 agent 去问仓库，并去掉了「镜像仓库」页；代码已完成，**还没有上线**（要发新的 agent 和 admin 镜像，先 agent 后 admin）。本地验证：agent 的仓库客户端用 stage 的机器人账号对真实 Harbor 列出了 bus-chart 的四个版本，匿名被拒；页面在 agent 离线时显示手填。
-- 仓库凭证也用于拉镜像（2026-12-05）：agent 把凭证 Secret 登记到命名空间 `default` 服务账号上。代码和单元测试已完成，**没有上线，也没有在真实集群上拉过私有镜像**。
-- 镜像推送任务、runner、队列、任务表和控制端的 Harbor 配置已删除（2026-12-05，ADR-0005）。代码已完成，**没有上线**；线上数据库里的 `Task`、`TaskLog` 两张表还在，滚 db 镜像前要先处理。
+- chart 版本列表原来只对已配置读取的 Harbor 项目可用。2026-12-05 按 [ADR-0005](../adr/0005-no-built-in-registry.md) 改成由 agent 去问仓库，并去掉了「镜像仓库」页，随 `agent:pilot-e78742b`（stage `cyclops-agent` helm revision 7）和 `admin:pilot-e78742b`（生产 `cyclops` helm revision 7）上线。线上页面验证过：崇明 UAT 的版本页和新建页都列出 bus-chart 的四个版本（`u-admin` 没有命名空间凭证，走的是 agent 上的集群默认凭证），菜单里没有「镜像仓库」，`/resources` 不再是页面。**没有在线上验证的**：新建页切换命名空间不改已选的版本（当前账号只有一个命名空间可选，只有单元测试）；命名空间凭证优先于集群默认凭证读版本列表（只有单元测试）。
+- 仓库凭证也用于拉镜像（2026-12-05）：agent 把凭证 Secret 登记到命名空间 `default` 服务账号上。已随 `agent:pilot-e78742b` 上线，**还没有在真实集群上录入过仓库凭证，也没有拉过私有镜像**：`u-admin` 的 `default` 服务账号上目前没有 `imagePullSecrets`。实测时不要在 `u-admin` 加 `harbor.36node.com` 的凭证，除非它能拉到崇明 UAT 用的全部镜像。
+- 镜像推送任务、runner、队列、任务表和控制端的 Harbor 配置已删除（2026-12-05，ADR-0005），随 `admin:pilot-e78742b`、`db:pilot-e78742b` 上线。生产库的 `Task`、`TaskLog` 两张表上线前是空的，升级后已不存在；线上本来就没有部署 runner。Redis 现在只剩健康检查在用，去留未决。根目录 `.env.example` 里的 `HARBOR_*`、`SHARE_PATH`、`UPLOAD_SIZE_LIMIT`、`BULL_QUEUE_NAME`、`CYCLOPS_CONTAINER_REGISTRY_CONFIG_PATH` 还没删（要手工删）。
 - 界面小问题：Helm values 输入框会撑到全文高度；Secrets 表里沿用了旧文案「最新版本没有声明」；重启和回滚没有二次确认；监控图坐标轴在数值很小时刻度重复。
 - agent 仍是 `cluster-admin`（见「不在这次范围里」）。
