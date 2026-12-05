@@ -27,6 +27,9 @@ gateway:
 # 默认不装：cyclops 现有的监控页面还没有按集群过滤，多个集群的数据进到同一个 Prometheus 后会混在一起显示
 alloy:
   enabled: false
+  # 只上报这些 namespace 的容器指标和 Pod 日志（正则，整串匹配），如 "u-.*"。
+  # 留空表示全部。机器指标不受影响
+  namespaces: ""
   image:
     repository: grafana/alloy
     tag: v1.21.3
@@ -38,8 +41,8 @@ alloy:
 protectedNamespaces: []
 
 registry:
-  # 拉取 chart 的 registry 需要登录时，填一个 kubernetes.io/dockerconfigjson 类型的 Secret 名
-  # （和 agent 在同一个 namespace）。不填时匿名拉取
+  # 整个集群的默认仓库凭证（可选）：一个 kubernetes.io/dockerconfigjson 类型的 Secret 名
+  # （和 agent 在同一个 namespace）。命名空间里没有匹配的仓库凭证时才用它；都没有就匿名
   existingSecret: ""
   # chart 仓库是否是明文 HTTP（仅本地开发）
   plainHttp: false

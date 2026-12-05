@@ -83,34 +83,8 @@ export function configToEnvLines(config: CyclopsConfig): string[] {
     `export CYCLOPS_REDIS_EMBEDDED=${config.redis.embedded}`
   );
 
-  // Queue
-  lines.push(
-    "",
-    "# ── Queue ──",
-    `export BULL_QUEUE_NAME=${config.queue.name}`
-  );
-
-  // Harbor
-  pushAll(
-    lines,
-    "",
-    "# ── Harbor ──",
-    emitIf("HARBOR_ENDPOINT", config.harbor.endpoint),
-    emitIf("HARBOR_HOST", config.harbor.host),
-    emitIf("HARBOR_USERNAME", config.harbor.username),
-    emitIf("HARBOR_PASSWORD", config.harbor.password)
-  );
-
   // aio 里没有 MQTT broker，也没有 agent：应用部署功能关闭（见 ADR-0002，aio 的去留待定）
   lines.push("", "# ── Deploy ──", "export CYCLOPS_DEPLOY_ENABLED=false");
-
-  // Admin
-  lines.push(
-    "",
-    "# ── Admin ──",
-    `export CYCLOPS_CONTAINER_REGISTRY_CONFIG_PATH=${config.admin.containerRegistryConfigPath}`,
-    `export UPLOAD_SIZE_LIMIT=${config.admin.uploadSizeLimit}`
-  );
 
   // Observability
   pushAll(

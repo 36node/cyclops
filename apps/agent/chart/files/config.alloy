@@ -50,6 +50,16 @@ prometheus.scrape "cadvisor" {
 	tls_config {
 		ca_file = "/var/run/secrets/kubernetes.io/serviceaccount/ca.crt"
 	}
+	forward_to = [prometheus.relabel.cadvisor.receiver]
+}
+
+// 只上报指定 namespace 的容器指标（alloy.namespaces，默认全部）
+prometheus.relabel "cadvisor" {
+	rule {
+		source_labels = ["namespace"]
+		regex         = sys.env("CYCLOPS_NAMESPACE_REGEX")
+		action        = "keep"
+	}
 	forward_to = [prometheus.remote_write.agent.receiver]
 }
 
@@ -71,6 +81,13 @@ discovery.kubernetes "pods" {
 
 discovery.relabel "pod_logs" {
 	targets = discovery.kubernetes.pods.targets
+
+	// 只采集指定 namespace 的日志（alloy.namespaces，默认全部）
+	rule {
+		source_labels = ["__meta_kubernetes_namespace"]
+		regex         = sys.env("CYCLOPS_NAMESPACE_REGEX")
+		action        = "keep"
+	}
 
 	rule {
 		source_labels = ["__meta_kubernetes_namespace"]

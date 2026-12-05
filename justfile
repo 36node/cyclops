@@ -13,7 +13,7 @@ setup:
     pnpm install
     tools/ai/sync.sh
 
-# 启动 admin + runner
+# 启动 admin
 dev:
     pnpm dev
 
@@ -50,7 +50,7 @@ gen:
 build:
     pnpm build
 
-# 启动本地 Postgres、Redis、Bull Board、EMQX、OCI registry
+# 启动本地 Postgres、Redis、EMQX、OCI registry
 services-up:
     tools/dev/dev-services.sh up
 

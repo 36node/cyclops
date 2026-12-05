@@ -127,15 +127,6 @@ admin_sha="$(
     "apps/admin/data"
 )"
 
-runner_sha="$(
-  fingerprint \
-    "apps/runner/Dockerfile" \
-    "apps/runner/package.json" \
-    "apps/runner/data" \
-    "apps/runner/dist" \
-    "packages/db/generated"
-)"
-
 db_sha="$(
   fingerprint \
     "packages/db/Dockerfile" \
@@ -143,20 +134,6 @@ db_sha="$(
     "packages/db/prisma.config.ts" \
     "packages/db/package.json" \
     "packages/db/studio-proxy.ts"
-)"
-
-mqtt_sub_sha="$(
-  fingerprint \
-    "apps/mqtt-subscriber/Dockerfile" \
-    "apps/mqtt-subscriber/package.json" \
-    "apps/mqtt-subscriber/dist"
-)"
-
-mqtt_pub_sha="$(
-  fingerprint \
-    "apps/mqtt-producer/Dockerfile" \
-    "apps/mqtt-producer/package.json" \
-    "apps/mqtt-producer/dist"
 )"
 
 agent_sha="$(
@@ -198,10 +175,7 @@ playground_sha="$(
 
 cat <<EOF
 admin_sha=$admin_sha
-runner_sha=$runner_sha
 db_sha=$db_sha
-mqtt_sub_sha=$mqtt_sub_sha
-mqtt_pub_sha=$mqtt_pub_sha
 agent_sha=$agent_sha
 gateway_sha=$gateway_sha
 cli_sha=$cli_sha

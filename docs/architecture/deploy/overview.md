@@ -2,6 +2,8 @@
 
 应用在自己仓库的 `.cyclops/` 里声明怎么部署；cyclops 把部署指令通过 MQTT 下发给目标集群里的 agent，agent 执行 `helm upgrade --install`。决策和取舍见 [ADR-0002](../../adr/0002-declarative-deploy-with-agents.md) 和 [ADR-0003](../../adr/0003-k8s-only-action-trigger-secrets.md)（只支持 K8s 集群和 helm），安装 agent 见 [runbook](../../runbooks/agent.md)。
 
+> 2026-12-04 起，应用也可以直接在界面上创建（一个 chart 装进一个命名空间，[ADR-0004](../../adr/0004-app-is-a-chart-in-a-namespace.md)），见本文最后的「界面上创建的应用」。下面先讲两种应用共用的链路。
+
 ## 组成
 
 ```text
@@ -32,7 +34,7 @@
 | 目标（target） | 集群里的一个实例：release + namespace。默认名 `<应用 id>-<profile>`。一个目标只能属于一个应用 |
 | 部署（Deployment） | 一次部署或卸载：应用 × 版本 × 集群 × profile。它的 id 就是下发给 agent 的 requestId |
 
-界面上，「部署 → 应用」按顶栏选中的集群列出目标；选「全部集群」并且有不止一个集群时，先显示一张「应用 × 集群」的总表（每格是这个应用在这个集群里各 profile 的版本和状态），下面是每个目标的明细和操作。
+界面上，「应用管理」列出各 namespace 里的应用和实例。旧的应用列表（`/deploy/apps`，从集群「接入」页的「用 .cyclops/ 发布的应用（旧）」进入）按顶栏选中的集群列出目标；选「全部集群」并且有不止一个集群时，先显示一张「应用 × 集群」的总表（每格是这个应用在这个集群里各 profile 的版本和状态），下面是每个目标的明细和操作。
 
 ## `.cyclops/` 目录
 
@@ -69,13 +71,14 @@ values 的优先级：界面上的变量覆盖 > profile > 基础 values。只�
 
 - **声明**：`cyclops.yaml` 的 `secrets: [DATABASE_URL, …]` 列出应用需要的变量名，随版本记录。
 - **粒度**：应用 × 集群 × profile，对应集群里的一个目标。K8s Secret 叫 `<release>-cyclops-secrets`，在目标的 namespace 里，带 `cyclops.36node.com/app=<应用 id>` 标签；已经存在、但不是 cyclops 为这个应用建的同名 Secret，agent 拒绝改动。
-- **集群密钥对**：agent 首次启动时生成（RSA-OAEP 3072），私钥存在 agent 所在 namespace 的 K8s Secret `cyclops-agent-keypair` 里。公钥随在线状态上报，cyclops 存在集群记录上。「部署 → 集群」和 agent 启动日志都显示公钥指纹，接入时人工核对。
+- **集群密钥对**：agent 首次启动时生成（RSA-OAEP 3072），私钥存在 agent 所在 namespace 的 K8s Secret `cyclops-agent-keypair` 里。公钥随在线状态上报，cyclops 存在集群记录上。集群的「接入」页和 agent 启动日志都显示公钥指纹，接入时人工核对。
 - **加密**：每个变量一个信封。随机 AES-256-GCM 密钥加密值，再用集群公钥加密这把密钥。集群、应用、namespace、release、变量名和录入时间是附加认证数据，密文挪到别的目标或别的变量名下解不开；信封只在录入后 10 分钟内有效，过了这段时间旧密文不能再重放（10 分钟内重放只会把值写成同一个密文里的值）。代码在 `@repo/agent-protocol/secret`（只用 WebCrypto），浏览器、CLI、agent 共用。
 - **录入**：应用详情页的「Secret」一栏，或 `cyclops secret set|list|delete`（值从标准输入读，在本机加密）。可以在第一次部署之前录入，但应用详情页要有过一次部署记录才存在（失败的也算），在那之前用 CLI 或 API。录入后任何地方都看不到值，只能覆盖。界面要在 HTTPS（或 localhost）下才能加密。
 - **cyclops 存什么**：`TargetSecret` 表里的变量名、修改人、修改时间；审计记录里也只有变量名。「已设置」以 agent 上报的为准（状态快照里带目标 Secret 现有的变量名，不含值）。
 - **部署**：指令里带上版本声明的变量名。集群的 agent 还没有上报公钥（旧版本）时，cyclops 拒绝部署声明了 Secret 的版本。目标 Secret 里缺任何一个，agent 拒绝部署并说明缺哪个。都在时，agent 往 values 里注入 `cyclops.secretName`（chart 用 `envFrom` 引用）和 `cyclops.secretChecksum`（放进 Pod 的 annotation，只改 Secret 再部署时 Pod 才会重启）。校验值是用 agent 私钥做密钥的 HMAC，不是内容的直接摘要，不能拿来猜值。写法见 `apps/sample-app`。没有声明 Secret 的应用不受影响。
 - **卸载**：保留录入的 Secret，重新部署不用再录；界面上的「清除全部」或 `cyclops secret delete --all` 才会删。
 - **PR 预览**：`--alias` 生成的 profile 记着来源 profile。部署时 agent 把来源目标 Secret 里缺的变量复制过来（同一个应用、同一个集群内，值不经过 cyclops）；这样复制出来的 Secret 在卸载时一起删掉。
+- **命名空间级的 Secret**（[ADR-0004](../../adr/0004-app-is-a-chart-in-a-namespace.md)）：共享 Secrets 存在命名空间的 `shared-secrets` 里，chart 仓库凭证存在 `cyclops-registry-credentials` 里，都不属于任何 release，卸载应用不会动它们。加密方式和应用的 Secret 相同，cyclops 只在 `NamespaceSecret` 表里记名字、用户名、修改人。agent 拉 chart 时，只把仓库地址和 chart 地址完全相同的那一条凭证写成临时文件交给 helm。代码在 `services/deploy/namespace-secret.ts` 和 `apps/agent/src/executors/namespace-secrets.ts`。
 - **边界**：Secret 的值对目标集群里有权限读 Secret 的人、对 agent 是可见的；能发布这个应用的人可以让 chart 把值打印出来。这套设计保证的是 cyclops 不保存、也看不到值（库里、日志里、MQTT 上都没有明文）。它不能防住控制端被攻破：agent 是 `cluster-admin`、chart 的内容不受限（见下面「安全」的边界一条），攻破 cyclops 的人可以下发一个读 Secret 的 chart，也可以让之后录入的人用错误的公钥加密。所以公钥指纹要在接入时核对，需要更强的隔离时要收紧 agent 的 RBAC。
 
 ## 安全
@@ -100,3 +103,23 @@ values 的优先级：界面上的变量覆盖 > profile > 基础 values。只�
 ## 验收
 
 本机用 OrbStack 的 K8s 和 docker：`just e2e 0`–`6`（见 `tools/e2e/`）。阶段 5 是[观测数据通道](./observability.md)，阶段 6 是 GitHub Action 的脚本。阶段 3 用仓库根目录的 `.cyclops/` 把 cyclops 自己部署成 UAT。
+
+## 界面上创建的应用
+
+决策见 [ADR-0004](../../adr/0004-app-is-a-chart-in-a-namespace.md)。代码在 `services/deploy/app.ts`、`namespace.ts`，页面在 admin 的 `/apps`、`/clusters`、`/secrets`。
+
+| 概念 | 存在哪 | 说明 |
+| --- | --- | --- |
+| 应用 | `App` 表 | id `app_xxxxxx`、名称、集群、命名空间、release 名、chart 的 `oci://` 地址、Helm values 的 YAML 原文 |
+| 命名空间 | `ClusterNamespace` 表 | 「集群 × 名称」，个人或共享，带能用它的账号 |
+| 一次部署 | `Release` + `Deployment` | 每次部署先写一条 `Release`：`appId` 是应用的内部标识 `app-xxxxxx`（协议里的名字不能有下划线），版本号 `r1`、`r2`……，profile 固定 `default`，带当时的 chart 版本和 values；再走上面的 `createDeployment` |
+
+和 `.cyclops/` 应用的差别只有三处：
+
+1. `createDeployment` 发现 `appId` 属于一个 `App` 时，在部署指令里带上 `policy`。agent 看到 `policy` 才会先建命名空间、渲染 chart 检查三条约束，并且不用 `--create-namespace`。
+2. Secret 的目标直接取应用自己的 release 和命名空间，所以没部署过也能先录 Secret；部署时带上已经录过的变量名。
+3. 回滚不是找「上一个版本」，而是按用户选的一条成功的部署记录，用那条 `Release` 里的 chart 版本和 values 再部署一次，并把 `App.values` 改回去。
+
+状态、日志、服务操作沿用同一套 `TargetRef`（`appId` = 内部标识，`profile` = `default`）。
+
+监控：`services/cyclops/app` 按 `cluster`、`namespace` 和 Pod 名前缀 `<release>-` 查容器指标（CPU、内存、容器启动时间的变化次数、网络）和告警实例。数据来自目标集群的 Alloy，经 agent 和网关写进控制端的 Prometheus，见[观测数据](./observability.md)。

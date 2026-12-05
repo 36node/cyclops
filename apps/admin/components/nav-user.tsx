@@ -17,17 +17,18 @@ import {
   SidebarMenuItem,
   useSidebar,
 } from "@repo/ui";
-import { EllipsisVertical, UserIcon } from "lucide-react";
 import { useCallback, useEffect } from "react";
 
 import { logoutAction } from "@/app/action";
 
 type NavUserProps = {
   user: User;
+  isOps: boolean;
 };
 
-export function NavUser({ user }: NavUserProps) {
+export function NavUser({ user, isOps }: NavUserProps) {
   const { open } = useSidebar();
+  const displayName = user.name || user.username;
 
   const handleSignOut = useCallback(async () => {
     await logoutAction();
@@ -59,20 +60,17 @@ export function NavUser({ user }: NavUserProps) {
             >
               <Avatar className="size-8 rounded-lg">
                 <AvatarImage alt={user.username} src={user.avatar} />
-                <AvatarFallback className="rounded-lg bg-sidebar-primary text-sidebar-primary-foreground">
-                  <UserIcon className="size-4" />
+                <AvatarFallback className="rounded-lg bg-sidebar-primary font-semibold text-[13px] text-sidebar-primary-foreground">
+                  {displayName.slice(0, 1).toUpperCase()}
                 </AvatarFallback>
               </Avatar>
               {open && (
-                <>
-                  <div className="grid flex-1 text-left text-sm leading-tight">
-                    <span className="truncate font-semibold">运维人员</span>
-                    <span className="truncate text-muted-foreground text-xs">
-                      {user.username}
-                    </span>
-                  </div>
-                  <EllipsisVertical className="ml-auto size-4" />
-                </>
+                <div className="grid flex-1 text-left text-sm leading-tight">
+                  <span className="truncate font-medium">{displayName}</span>
+                  <span className="truncate text-muted-foreground text-xs">
+                    {isOps ? "平台运维" : "普通用户"}
+                  </span>
+                </div>
               )}
             </SidebarMenuButton>
           </DropdownMenuTrigger>

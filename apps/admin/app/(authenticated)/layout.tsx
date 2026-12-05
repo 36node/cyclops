@@ -9,6 +9,7 @@ import { Suspense } from "react";
 import { Header } from "@/components/header";
 import { AppSidebar } from "@/components/sidebar";
 import { env } from "@/env";
+import { loadViewer } from "@/lib/viewer";
 import { loadSession } from "@/stargate";
 import { getRoutes } from "./routes";
 
@@ -27,21 +28,26 @@ const AppLayout = async ({ children, detail }: AppLayoutProperties) => {
   if (!user) {
     redirect("/sign-in");
   }
-  const routes = await getRoutes();
+  const viewer = await loadViewer();
+  if (!viewer) {
+    redirect("/sign-in");
+  }
+  const routes = await getRoutes(viewer);
   const environments =
     env.CYCLOPS_DEPLOY_ENABLED === "true"
       ? (await listEnvironments()).map(({ id, online }) => ({ id, online }))
       : [];
   const monitoringView = resolveMonitoringView(environments);
   const monitoringClusters =
-    monitoringView.mode === "single"
+    // 只有一个集群时没有可切换的
+    monitoringView.mode === "single" || monitoringView.clusters.length < 2
       ? []
       : monitoringView.clusters.map(({ id, online }) => ({ id, online }));
 
   return (
     <SidebarProvider>
       <Suspense>
-        <AppSidebar routes={routes} user={user} />
+        <AppSidebar isOps={viewer.isOps} routes={routes} user={user} />
       </Suspense>
       <SidebarInset className="h-svh min-w-0 overflow-hidden">
         <Suspense>
@@ -52,7 +58,7 @@ const AppLayout = async ({ children, detail }: AppLayoutProperties) => {
           />
         </Suspense>
         <div className="relative flex-1 overflow-hidden">
-          <main className="scrollbar-custom h-full overflow-y-auto p-6">
+          <main className="scrollbar-custom h-full overflow-y-auto px-8 py-7">
             <Suspense>{children}</Suspense>
           </main>
           <Suspense>{detail}</Suspense>

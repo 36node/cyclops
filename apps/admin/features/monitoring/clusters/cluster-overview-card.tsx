@@ -49,7 +49,7 @@ function UsageRow({
 }
 
 function OnlineBadge({ online }: { online: boolean | null }) {
-  // 没有登记 agent 的管理集群：没有在线状态可言
+  // 没有 agent 状态时不显示
   if (online === null) {
     return null;
   }
@@ -77,7 +77,6 @@ export function ClusterOverviewCard({
         <CardHeader>
           <CardTitle className="flex flex-wrap items-center gap-2">
             <span className="font-mono">{cluster.id}</span>
-            {cluster.local && <Badge variant="outline">管理集群</Badge>}
             <OnlineBadge online={cluster.online} />
           </CardTitle>
         </CardHeader>

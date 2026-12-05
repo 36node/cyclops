@@ -61,4 +61,38 @@ describe("alert rules by cluster", () => {
       "PENDING"
     );
   });
+
+  it("names the pod or workload an alert is about", async () => {
+    const withLabels = (labels: Record<string, string>) => ({
+      state: "firing" as const,
+      activeAt: "2026-12-01T00:00:00Z",
+      labels: { alertname: "HighCpu", ...labels },
+    });
+    vi.mocked(promFetch).mockResolvedValue({
+      status: "success",
+      data: {
+        groups: [
+          {
+            name: "node",
+            rules: [
+              {
+                name: "HighCpu",
+                type: "alerting",
+                state: "firing",
+                alerts: [
+                  withLabels({ pod: "web-1", deployment: "web" }),
+                  withLabels({ deployment: "worker" }),
+                  withLabels({ severity: "warning" }),
+                ],
+              },
+            ],
+          },
+        ],
+      },
+    });
+    const objects = (await listAlerts("node", "HighCpu")).map(
+      (item) => item.object
+    );
+    expect(objects.sort()).toEqual(["web-1", "worker", undefined]);
+  });
 });

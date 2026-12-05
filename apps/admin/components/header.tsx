@@ -3,13 +3,14 @@
 import {
   Breadcrumb,
   BreadcrumbItem,
+  BreadcrumbLink,
   BreadcrumbList,
   BreadcrumbPage,
-  BreadcrumbSeparator,
   ModeToggle,
   Separator,
   SidebarTrigger,
 } from "@repo/ui";
+import Link from "next/link";
 import { usePathname } from "next/navigation";
 
 import { findBreadcrumb } from "@/app/(authenticated)/breadcrumb";
@@ -35,7 +36,7 @@ export function Header({
   const breadcrumb = findBreadcrumb(pathname, routes);
 
   return (
-    <header className="flex h-12 shrink-0 items-center justify-between border-b px-4 transition-[height] ease-linear group-has-data-[collapsible=icon]/sidebar-wrapper:h-12 md:h-16">
+    <header className="flex h-14 shrink-0 items-center justify-between border-b px-6">
       <div className="flex items-center gap-4">
         <SidebarTrigger className="-ml-1" />
         <Separator
@@ -43,17 +44,29 @@ export function Header({
           orientation="vertical"
         />
         <Breadcrumb>
-          <BreadcrumbList>
+          <BreadcrumbList className="gap-2 text-sm sm:gap-2">
             {breadcrumb.parent && (
               <>
                 <BreadcrumbItem>
-                  <span>{breadcrumb.parent}</span>
+                  {breadcrumb.parentHref ? (
+                    <BreadcrumbLink asChild>
+                      <Link href={breadcrumb.parentHref}>
+                        {breadcrumb.parent}
+                      </Link>
+                    </BreadcrumbLink>
+                  ) : (
+                    <span>{breadcrumb.parent}</span>
+                  )}
                 </BreadcrumbItem>
-                <BreadcrumbSeparator />
+                <li aria-hidden="true" className="text-muted-foreground">
+                  ›
+                </li>
               </>
             )}
             <BreadcrumbItem>
-              <BreadcrumbPage>{breadcrumb.current}</BreadcrumbPage>
+              <BreadcrumbPage className="font-medium">
+                {breadcrumb.current}
+              </BreadcrumbPage>
             </BreadcrumbItem>
           </BreadcrumbList>
         </Breadcrumb>

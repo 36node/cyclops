@@ -2,9 +2,7 @@
 
 import type { User } from "@repo/services/auth";
 import {
-  Collapsible,
-  CollapsibleContent,
-  CollapsibleTrigger,
+  cn,
   Sidebar,
   SidebarContent,
   SidebarFooter,
@@ -17,29 +15,57 @@ import {
   SidebarMenuSub,
   SidebarMenuSubButton,
   SidebarMenuSubItem,
-  useSidebar,
 } from "@repo/ui";
-import { ChevronRightIcon } from "lucide-react";
 import Link from "next/link";
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 
 import type { RouteItem } from "@/types/route";
 import { NavUser } from "./nav-user";
 import { SidebarLogo } from "./sidebar-logo";
+
+const STATUS_DOT = {
+  ok: "bg-green-600",
+  bad: "bg-red-600",
+  off: "bg-muted-foreground/40",
+} as const;
+
+/** 一级菜单：34px 高，选不选中都是 500 */
+const TOP_ITEM = "h-[34px] font-medium";
+
+function StatusDot({
+  item,
+  className,
+}: {
+  item: RouteItem;
+  className?: string;
+}) {
+  if (!item.status) {
+    return null;
+  }
+  return (
+    <span
+      aria-label={item.statusText}
+      className={cn(
+        "size-2 shrink-0 rounded-full",
+        STATUS_DOT[item.status],
+        className
+      )}
+      role="img"
+      title={item.statusText}
+    />
+  );
+}
 
 /** 按集群显示的页面：在它们之间切换时保留当前选的集群（URL 的 env 参数） */
 const CLUSTER_AWARE_PREFIXES = ["/monitoring", "/deploy/apps"];
 
 function SidebarMenuContent({ items }: { items: RouteItem[] }) {
   const pathname = usePathname();
-  const router = useRouter();
   const cluster = useSearchParams().get("env");
   const withCluster = (href: string) =>
     cluster && CLUSTER_AWARE_PREFIXES.some((prefix) => href.startsWith(prefix))
       ? `${href}?env=${encodeURIComponent(cluster)}`
       : href;
-  const { state, setOpen, isMobile } = useSidebar();
-  const isCollapsed = state === "collapsed";
 
   const isRouteActive = (item: RouteItem) =>
     Boolean(
@@ -48,75 +74,59 @@ function SidebarMenuContent({ items }: { items: RouteItem[] }) {
         item.detailPrefixes?.some((prefix) => pathname.startsWith(prefix))
     );
 
-  // 处理收缩状态下点击有子菜单的父级菜单
-  const handleCollapsedMenuClick = (item: RouteItem) => {
-    if (item.children && item.children.length > 0) {
-      // 找到第一个有 href 的子菜单
-      const firstChild = item.children.find((child) => child.href);
-      if (firstChild?.href) {
-        router.push(withCluster(firstChild.href));
-        // PC 端展开侧边栏，手机端不自动展开
-        if (!isMobile) {
-          setOpen(true);
-        }
-      }
-    }
-  };
-
   return (
-    <SidebarMenu>
-      {items.map((item) => {
-        // 有子菜单的情况
-        if (item.children) {
-          const isParentActive = item.children.some(isRouteActive);
-
+    <SidebarMenu className="gap-0.5">
+      {items.map((item, index) => {
+        // 自己能点、下面还列着子项的菜单（集群监控、应用管理）：子项一直展开
+        if (item.children && item.href) {
+          // 在这个菜单下、但不是哪个子项的页面（如 /apps/new）也算在父项上
+          const exact =
+            pathname === item.href ||
+            (pathname.startsWith(`${item.href}/`) &&
+              !item.children.some(isRouteActive));
           return (
-            <Collapsible
-              asChild
-              className="group/collapsible"
-              defaultOpen={isParentActive}
+            <SidebarMenuItem
+              className={index > 0 ? "mt-2.5" : undefined}
               key={item.title}
             >
-              <SidebarMenuItem>
-                <CollapsibleTrigger asChild>
-                  <SidebarMenuButton
-                    onClick={
-                      isCollapsed
-                        ? () => handleCollapsedMenuClick(item)
-                        : undefined
-                    }
-                    tooltip={item.title}
-                  >
-                    {item.icon}
-                    <span>{item.title}</span>
-                    <ChevronRightIcon className="ml-auto size-4 transition-transform duration-200 group-data-[state=open]/collapsible:rotate-90" />
-                  </SidebarMenuButton>
-                </CollapsibleTrigger>
-                <CollapsibleContent>
-                  <SidebarMenuSub>
-                    {item.children.map((subItem) => {
-                      if (!subItem.href) {
-                        return null;
-                      }
-                      const isActive = isRouteActive(subItem);
-
-                      return (
-                        <SidebarMenuSubItem key={subItem.title}>
-                          <SidebarMenuSubButton asChild isActive={isActive}>
-                            <Link
-                              href={withCluster(subItem.href)}
-                              prefetch={false}
-                            >
-                              <span>{subItem.title}</span>
-                            </Link>
-                          </SidebarMenuSubButton>
-                        </SidebarMenuSubItem>
-                      );
-                    })}
-                  </SidebarMenuSub>
-                </CollapsibleContent>
-              </SidebarMenuItem>
-            </Collapsible>
+              <SidebarMenuButton
+                asChild
+                className={TOP_ITEM}
+                isActive={exact}
+                tooltip={item.title}
+              >
+                <Link href={item.href} prefetch={false}>
+                  {item.icon}
+                  <span>{item.title}</span>
+                </Link>
+              </SidebarMenuButton>
+              {item.children.length > 0 && (
+                <SidebarMenuSub className="mr-0 gap-0.5 py-0 pr-0">
+                  {item.children.map((subItem) => (
+                    <SidebarMenuSubItem key={subItem.href ?? subItem.title}>
+                      <SidebarMenuSubButton
+                        asChild
+                        className="h-8 data-[active=true]:font-semibold"
+                        isActive={isRouteActive(subItem)}
+                      >
+                        <Link href={subItem.href ?? "#"} prefetch={false}>
+                          {/* 应用：状态点在名字前；集群：没有小字，状态点在最右 */}
+                          {subItem.note && <StatusDot item={subItem} />}
+                          <span className="truncate">{subItem.title}</span>
+                          {subItem.note ? (
+                            <span className="ml-auto shrink-0 rounded bg-[#ededed] px-1.5 font-mono font-normal text-[11px] text-neutral-600 leading-[18px] dark:bg-neutral-800 dark:text-neutral-300">
+                              {subItem.note}
+                            </span>
+                          ) : (
+                            <StatusDot className="ml-auto" item={subItem} />
+                          )}
+                        </Link>
+                      </SidebarMenuSubButton>
+                    </SidebarMenuSubItem>
+                  ))}
+                </SidebarMenuSub>
+              )}
+            </SidebarMenuItem>
           );
         }
 
@@ -124,9 +134,13 @@ function SidebarMenuContent({ items }: { items: RouteItem[] }) {
         const isActive = isRouteActive(item);
 
         return (
-          <SidebarMenuItem key={item.title}>
+          <SidebarMenuItem
+            className={index > 0 ? "mt-2.5" : undefined}
+            key={item.title}
+          >
             <SidebarMenuButton
               asChild
+              className={TOP_ITEM}
               isActive={!!isActive}
               tooltip={item.title}
             >
@@ -145,23 +159,25 @@ function SidebarMenuContent({ items }: { items: RouteItem[] }) {
 type AppSidebarProps = {
   routes: RouteItem[];
   user: User;
+  /** 平台运维还是普通用户，显示在底部用户名下面 */
+  isOps: boolean;
 };
 
-export function AppSidebar({ routes, user }: AppSidebarProps) {
+export function AppSidebar({ routes, user, isOps }: AppSidebarProps) {
   return (
     <Sidebar collapsible="icon">
-      <SidebarHeader>
+      <SidebarHeader className="px-3 pt-3 group-data-[collapsible=icon]:px-2">
         <SidebarLogo />
       </SidebarHeader>
       <SidebarContent className="scrollbar-custom">
-        <SidebarGroup>
+        <SidebarGroup className="px-3 group-data-[collapsible=icon]:px-2">
           <SidebarGroupContent>
             <SidebarMenuContent items={routes} />
           </SidebarGroupContent>
         </SidebarGroup>
       </SidebarContent>
-      <SidebarFooter>
-        <NavUser user={user} />
+      <SidebarFooter className="px-3 group-data-[collapsible=icon]:px-2">
+        <NavUser isOps={isOps} user={user} />
       </SidebarFooter>
     </Sidebar>
   );

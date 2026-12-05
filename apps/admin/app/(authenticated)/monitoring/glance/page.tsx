@@ -202,7 +202,7 @@ async function ClusterGlance({
       <ClusterNote view={view}>
         这个集群只上报机器指标和容器指标，没有 K8s
         对象的状态。容器状态、节点的就绪状态、Requests / Limits / Allocatable
-        没有数据，存储只在管理集群。
+        和存储没有数据。
       </ClusterNote>
 
       <SummaryCard

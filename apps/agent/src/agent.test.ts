@@ -22,6 +22,13 @@ function setup(type: Executor["type"] = "helm") {
     }),
     setSecrets: vi.fn(() => Promise.resolve()),
     deleteSecrets: vi.fn(() => Promise.resolve()),
+    namespaceSecrets: vi.fn(() =>
+      Promise.resolve({ shared: [], registry: [] })
+    ),
+    setSharedSecrets: vi.fn(() => Promise.resolve()),
+    deleteSharedSecrets: vi.fn(() => Promise.resolve()),
+    setRegistryCredential: vi.fn(() => Promise.resolve()),
+    deleteRegistryCredential: vi.fn(() => Promise.resolve()),
     uninstall: vi.fn(() => Promise.resolve()),
     list: vi.fn(() => Promise.resolve([])),
     logs: vi.fn((_target, _options, onLine) => {
@@ -30,6 +37,8 @@ function setup(type: Executor["type"] = "helm") {
       return Promise.resolve();
     }),
     describe: vi.fn(() => Promise.resolve("described")),
+    chartValues: vi.fn(() => Promise.resolve("")),
+    chartVersions: vi.fn(() => Promise.resolve(["1.2.0", "1.1.0"])),
     restart: vi.fn(() => Promise.resolve()),
     scale: vi.fn(() => Promise.resolve()),
     suspend: vi.fn(() => Promise.resolve()),

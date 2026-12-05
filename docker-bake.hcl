@@ -2,19 +2,7 @@ variable "ADMIN_TAGS" {
   default = ""
 }
 
-variable "RUNNER_TAGS" {
-  default = ""
-}
-
 variable "DB_TAGS" {
-  default = ""
-}
-
-variable "MQTT_SUB_TAGS" {
-  default = ""
-}
-
-variable "MQTT_PUB_TAGS" {
   default = ""
 }
 
@@ -40,7 +28,7 @@ variable "PLAYGROUND_TAGS" {
 
 # 默认构建所有目标（AIO 镜像体积大，仅 release 时构建，不加入 default）
 group "default" {
-  targets = ["admin", "runner", "db", "mqtt-subscriber", "mqtt-producer", "agent", "gateway", "cli", "playground"]
+  targets = ["admin", "db", "agent", "gateway", "cli", "playground"]
 }
 
 target "admin" {
@@ -49,28 +37,10 @@ target "admin" {
   tags       = ADMIN_TAGS != "" ? split("\n", trimspace(ADMIN_TAGS)) : []
 }
 
-target "runner" {
-  context    = "."
-  dockerfile = "apps/runner/Dockerfile"
-  tags       = RUNNER_TAGS != "" ? split("\n", trimspace(RUNNER_TAGS)) : []
-}
-
 target "db" {
   context    = "."
   dockerfile = "packages/db/Dockerfile"
   tags       = DB_TAGS != "" ? split("\n", trimspace(DB_TAGS)) : []
-}
-
-target "mqtt-subscriber" {
-  context    = "."
-  dockerfile = "apps/mqtt-subscriber/Dockerfile"
-  tags       = MQTT_SUB_TAGS != "" ? split("\n", trimspace(MQTT_SUB_TAGS)) : []
-}
-
-target "mqtt-producer" {
-  context    = "."
-  dockerfile = "apps/mqtt-producer/Dockerfile"
-  tags       = MQTT_PUB_TAGS != "" ? split("\n", trimspace(MQTT_PUB_TAGS)) : []
 }
 
 target "agent" {

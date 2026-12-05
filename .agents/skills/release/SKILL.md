@@ -14,10 +14,7 @@ release-please 按路径识别组件，配置在 `release-please-config.json`，
 | 路径 | 组件 / tag | 镜像 |
 | --- | --- | --- |
 | `apps/admin` | `admin-vX.Y.Z` | `cyclops/admin`；同时把 `infra/helm/cyclops` 推到 `cyclops/charts/cyclops` |
-| `apps/runner` | `runner-vX.Y.Z` | `cyclops/runner` |
 | `apps/aio` | `aio-vX.Y.Z` | `cyclops/aio` |
-| `apps/mqtt-subscriber` | `mqtt-subscriber-vX.Y.Z` | `cyclops/mqtt-subscriber` |
-| `apps/mqtt-producer` | `mqtt-producer-vX.Y.Z` | `cyclops/mqtt-producer` |
 | `packages/db` | `db-vX.Y.Z` | `cyclops/db` |
 | `apps/agent` | `agent-vX.Y.Z` | `cyclops/agent`；同时把 `apps/agent/chart` 推到 `cyclops/charts/cyclops-agent` |
 | `apps/cli` | `cli-vX.Y.Z` | `cyclops/cli` |
@@ -28,7 +25,7 @@ release-please 按路径识别组件，配置在 `release-please-config.json`，
 
 - `feat` / `fix` / `perf` 会让改动路径所在的组件发版；`refactor` / `chore` / `docs` / `ci` / `test` 不会。
 - 纯结构调整、搬目录用 `refactor` 或 `chore`，避免误发版。
-- scope 写组件名：`feat(admin): ...`、`fix(runner): ...`、`feat(db): ...`、`feat(agent): ...`。
+- scope 写组件名：`feat(admin): ...`、`feat(db): ...`、`feat(agent): ...`。
 
 ## 改了组件路径或 release 配置时
 

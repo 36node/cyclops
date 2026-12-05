@@ -2,7 +2,7 @@
 
 本项目使用 Release Please 做版本管理和发布。
 
-Release Please 使用 `ubuntu-latest`，镜像构建使用 `arc-runners-36node`，产物推送至 `harbor.36node.com/cyclops`。沿用 `HARBOR_USERNAME` / `HARBOR_PASSWORD` Secret 名称，凭据需具备新仓库的推送权限。runner 和控制端的迁移要求见 [CI 新集群迁移前置条件](ci.md#新集群迁移前置条件)。
+Release Please 跑在 `ubuntu-latest`，镜像构建跑在 `arc-runners-36node`，产物推到 `harbor.36node.com/cyclops`，用 `HARBOR_USERNAME` / `HARBOR_PASSWORD` 登录（需要推送权限）。runner 的情况见 [CI 的运行环境](ci.md#运行环境)。
 
 ## 工作原理
 
@@ -13,24 +13,36 @@ push conventional commits 到 main
               ↓
         合并 Release PR
               ↓
-   ├─ 创建 Git Tag (admin-v1.0.0 / runner-v1.0.0 / cluster-v1.0.0)
+   ├─ 创建 Git Tag (admin-v1.0.0 / agent-v1.0.0 …)
    ├─ 创建 GitHub Release
    ├─ 更新 CHANGELOG
-   └─ 构建并推送 Docker 镜像
+   ├─ 构建并推送这次发了版的组件的镜像
+   └─ 推送 helm chart（agent 或 admin 发版时）
 ```
 
 ## 版本管理
 
-项目采用独立版本号策略。
+各组件的版本号各自独立。一次合并可能只发其中几个，没发版的组件不会重新构建。
 
-| 应用 | Tag 格式 | 产物 |
-| --- | --- | --- |
-| Admin | `admin-v1.0.0` | `harbor.36node.com/cyclops/admin:1.0.0` |
-| Runner | `runner-v1.0.0` | `harbor.36node.com/cyclops/runner:1.0.0` |
-| DB | `db-v1.0.0` | `harbor.36node.com/cyclops/db:1.0.0` |
-| Cluster runtime | `cluster-v1.0.0` | `harbor.36node.com/cyclops/cluster:1.0.0` |
-| MQTT Subscriber | `mqtt-subscriber-v1.0.0` | `harbor.36node.com/cyclops/mqtt-subscriber:1.0.0` |
-| MQTT Producer | `mqtt-producer-v1.0.0` | `harbor.36node.com/cyclops/mqtt-producer:1.0.0` |
+| 组件 | 目录 | Tag 格式 | 镜像 |
+| --- | --- | --- | --- |
+| admin | `apps/admin` | `admin-v1.0.0` | `harbor.36node.com/cyclops/admin:1.0.0` |
+| db | `packages/db` | `db-v1.0.0` | `harbor.36node.com/cyclops/db:1.0.0` |
+| agent | `apps/agent` | `agent-v1.0.0` | `harbor.36node.com/cyclops/agent:1.0.0` |
+| gateway | `apps/gateway` | `gateway-v1.0.0` | `harbor.36node.com/cyclops/gateway:1.0.0` |
+| cli | `apps/cli` | `cli-v1.0.0` | `harbor.36node.com/cyclops/cli:1.0.0` |
+| aio | `apps/aio` | `aio-v1.0.0` | `harbor.36node.com/cyclops/aio:1.0.0` |
+
+每个镜像同时推 `<version>` 和 `latest` 两个标签。
+
+helm chart 跟着组件发版，推到 `oci://harbor.36node.com/cyclops/charts`：
+
+| chart | 目录 | 什么时候推 | 版本 |
+| --- | --- | --- | --- |
+| `cyclops`（控制端） | `infra/helm/cyclops` | admin 发版时 | admin 的版本 |
+| `cyclops-agent` | `apps/agent/chart` | agent 发版时 | agent 的版本 |
+
+控制端的 chart 版本只跟 admin 走。db 和 gateway 的版本号和它不一样，安装时要显式填 `db.image.tag`、`gateway.image.tag`（见[控制端手册](./control-plane.md)）。
 
 ## Commit 规范
 
@@ -40,44 +52,18 @@ push conventional commits 到 main
 <type>(<scope>): <description>
 ```
 
-常用 scope：
+`feat`、`fix` 会触发发版；`docs`、`chore`、`refactor` 等不会。哪个组件发版由改动的文件所在的目录决定，不看 scope。scope 只是给人看的，常用的：
 
 - `admin`：管理后台
-- `runner`：任务执行器
-- `db`：Prisma/数据库工具镜像
-- `cluster`：示例集群 Ansible runtime image
-- `mqtt-subscriber`：MQTT 订阅器
-- `mqtt-producer`：MQTT 生产器
-- 不写 scope：公共包或根目录变更，可能影响多个 package
+- `db`：Prisma schema 和数据库工具镜像
+- `agent`、`gateway`、`cli`、`aio`：对应的组件
+- 不写 scope：公共包或根目录的变更
 
 ## 配置文件
 
 | 文件 | 说明 |
 | --- | --- |
-| `release-please-config.json` | Release Please 配置 |
-| `.release-please-manifest.json` | 当前版本清单 |
+| `release-please-config.json` | Release Please 配置（组件清单、CHANGELOG 分节） |
+| `.release-please-manifest.json` | 各组件当前的版本 |
 | `.github/workflows/release.yml` | Release workflow |
-
-## 产物
-
-发布时推送：
-
-```text
-harbor.36node.com/cyclops/admin:<version>
-harbor.36node.com/cyclops/admin:latest
-
-harbor.36node.com/cyclops/runner:<version>
-harbor.36node.com/cyclops/runner:latest
-
-harbor.36node.com/cyclops/db:<version>
-harbor.36node.com/cyclops/db:latest
-
-harbor.36node.com/cyclops/cluster:<version>
-harbor.36node.com/cyclops/cluster:latest
-
-harbor.36node.com/cyclops/mqtt-subscriber:<version>
-harbor.36node.com/cyclops/mqtt-subscriber:latest
-
-harbor.36node.com/cyclops/mqtt-producer:<version>
-harbor.36node.com/cyclops/mqtt-producer:latest
-```
+| `docker-bake.hcl` | 镜像的构建配置，和 CI 共用 |
