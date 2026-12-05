@@ -77,7 +77,8 @@ function instanceItems(group: ScopeGroup) {
       ))}
       {group.hidden ? (
         <div className="py-1.5 pr-2 pl-12 text-muted-foreground text-xs">
-          另外 {group.hidden} 个已不存在的实例没有列出，选服务可以看到它们的日志
+          另外 {group.hidden} 个已不存在的实例没有列出，
+          {group.service ? "选服务" : "选「全部服务和实例」"}可以看到它们的日志
         </div>
       ) : null}
     </>

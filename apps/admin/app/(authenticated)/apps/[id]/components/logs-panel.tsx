@@ -233,6 +233,13 @@ function RealtimeLogs({
             value={keyword}
           />
         </div>
+        <Button
+          className={ACTION}
+          onClick={() => setPaused(!paused)}
+          variant="outline"
+        >
+          {paused ? "继续刷新" : "暂停刷新"}
+        </Button>
         <OptionMenu
           icon={<Rows3Icon className="size-4" />}
           label="行数"
@@ -243,13 +250,6 @@ function RealtimeLogs({
           }))}
           value={String(tail)}
         />
-        <Button
-          className={ACTION}
-          onClick={() => setPaused(!paused)}
-          variant="outline"
-        >
-          {paused ? "继续刷新" : "暂停刷新"}
-        </Button>
         <Button
           className={ACTION}
           disabled={shown.length === 0}
