@@ -243,7 +243,7 @@ cyclops 的 CI 现在用旧链路给每个 PR 部署预览环境（应用 id `cy
 
 - **runner、`packages/queue`、Redis、`Task` / `TaskLog` 表、任务日志接口都还在**：镜像推送还依赖 runner 和 Docker。要去掉它们得先把镜像推送改成直接调 registry API，这次没有做。
 - **数据库表没有删**：`Application`、`ApplicationHook` 表和 `ANSIBLE_PLAYBOOK_APPLY` 枚举值保留（已经没有代码读写），按改 schema 的约定下一个版本再删。
-- `docs/runbooks/ci.md`、`aio.md`、`release.md` 里关于旧链路的内容只在开头加了提示，没有改写。`docs/runbooks/installation.md` 已按现在的 chart 重写成安装总览（2026-12-05）；`docs/architecture/application/`、`docs/specs/current/application/` 已删除（2026-12-05）。
+- `docs/runbooks/ci.md`、`aio.md`、`release.md` 里关于旧链路的内容已清理并按现在的代码改写（2026-12-05）。`docs/runbooks/installation.md` 已按现在的 chart 重写成安装总览（2026-12-05）；`docs/architecture/application/`、`docs/specs/current/application/` 已删除（2026-12-05）。
 - `apps/playground` 里还是旧「应用」页面的 mock。
 - aio 的去留没有定：现在的 aio 关闭了应用部署功能（它没有 broker 和 agent）。
 - `.env.example` 没有更新（本会话没有权限读写）：要删旧变量（`RUNNER_ANSIBLE_VAULT_PASSWORD_FILE` 等），加 `MQTT_USERNAME`、`MQTT_PASSWORD`、`MQTT_AUTH_HOOK_TOKEN`、`CYCLOPS_DEPLOY_ENABLED`。
