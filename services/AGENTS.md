@@ -13,7 +13,7 @@
 
 - 对外入口只有 `package.json` 的 `exports`。新增给 apps 用的函数，从对应域的 `index.ts` 导出。
 - 域之间只通过对方的 `index.ts` 调用，不要 import 别的域的内部文件；不要引入循环依赖。
-- 环境变量只从 `@repo/config` 读，新代码不直接读 `process.env`；新增变量写进 `packages/config/env.ts`，同时更新根目录 `.env.example` 和 `packages/config/README.md`。
+- 环境变量只从 `@repo/config` 读，新代码不直接读 `process.env`；新增变量写进 `packages/config/env.ts`，同时更新根目录 `env.example` 和 `packages/config/README.md`。
 - 外部系统只经由对应的 client 包访问，业务域里不要直接 `fetch` Prometheus / Loki / Kubernetes。
 - 错误：业务错误定义成具名的 `Error` 子类，放在域内的 `errors.ts`（如 `cyclops/application/errors.ts`），由 apps 转成用户可见的提示；不要返回 `null` 吞掉错误。
 - 测试和代码放在同一目录，命名 `*.test.ts`（vitest）；连真实数据库的测试命名 `*.integration.test.ts`，跑之前要先 `just services-up` 和 `just db-push`。

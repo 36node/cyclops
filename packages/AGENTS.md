@@ -14,7 +14,7 @@
 
 | 包 | 说明 | 注意 |
 |---|---|---|
-| `config` | 环境变量（t3 env + Zod），导出 `env` | 新增变量同时更新根目录 `.env.example` 和本包 README |
+| `config` | 环境变量（t3 env + Zod），导出 `env` | 新增变量同时更新根目录 `env.example` 和本包 README |
 | `prometheus`、`loki`、`kubernetes`、`ceph`、`mqtt` | 外部系统 client，没有业务含义 | `kubernetes`、`ceph` 依赖 `prometheus` |
 | `db` | Prisma schema 与 client | 改 `prisma/schema.prisma` 后跑 `just gen`、`just db-push`；`generated/` 不手改 |
 | `redis` | 共享 ioredis 客户端 | 读 `REDIS_URL` |

@@ -16,7 +16,7 @@ print_warning() { echo -e "${YELLOW}[WARNING]${NC} $1"; }
 print_error()   { echo -e "${RED}[ERROR]${NC} $1"; }
 
 ROOT_ENV=".env"
-ROOT_ENV_EXAMPLE=".env.example"
+ROOT_ENV_EXAMPLE="env.example"
 
 if [ ! -f "$ROOT_ENV" ]; then
   if [ -f "$ROOT_ENV_EXAMPLE" ]; then

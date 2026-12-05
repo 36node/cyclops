@@ -39,7 +39,7 @@ docs/         architecture/ 架构与模块设计，specs/ 产品规格，adr/ �
 - lint 和格式化用 Biome（ultracite 预设），不要引入 ESLint / Prettier。
 - 不要手改生成产物：`packages/db/generated/`、`.next/`、`dist/`、`packages/ui/components/shadcn/`（用 `pnpm bump-ui` 更新）、`.codex/config.toml`。
 - agent 配置的正本是各级 `AGENTS.md`、`.agents/skills/`、`.mcp.json`；`CLAUDE.md`、`.claude/skills`、`.codex/config.toml` 由 `tools/ai/sync.sh` 生成。新增单元的 `AGENTS.md` 后执行 `just setup`。
-- 不要读取或输出 `.env`、`.secrets/` 下的内容；需要变量名时看 `.env.example`。
+- 不要读取或输出 `.env`、`.secrets/` 下的内容；需要变量名时看 `env.example`。
 - 新单元如需使用非 TS 语言，先在 `docs/` 写决策记录。
 - 提交信息用 Conventional Commits（release-please 据此发版）：`feat`/`fix` 会触发发版，纯结构调整用 `refactor`/`chore`。
 
