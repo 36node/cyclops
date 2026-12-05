@@ -59,7 +59,7 @@ export default async function MonitoringStoragesPage({
     return (
       <div className="rounded-md border bg-muted/40 px-4 py-6 text-muted-foreground text-sm">
         集群 <span className="font-mono">{view.cluster.id}</span>{" "}
-        没有存储数据：存储集群（Ceph）的指标只在管理集群采集。
+        没有存储数据：这个集群没有采集存储集群（Ceph）的指标。
       </div>
     );
   }

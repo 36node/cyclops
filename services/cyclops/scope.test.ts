@@ -38,11 +38,25 @@ describe("resolveMonitoringView", () => {
     });
   });
 
-  it("includes a management cluster that has no agent registered", () => {
-    const view = resolveMonitoringView([registered[1]], "mgmt", "mgmt");
-    expect(view).toMatchObject({
+  it("leaves out the Prometheus host cluster when it is not registered", () => {
+    const view = resolveMonitoringView(registered, undefined, "mgmt");
+    expect(view).toEqual({
+      mode: "all",
+      clusters: [
+        { id: "k8s-mgmt", local: false, online: true },
+        { id: "k8s-prod", local: false, online: false },
+      ],
+    });
+    expect(resolveMonitoringView(registered, "mgmt", "mgmt").mode).toBe("all");
+  });
+
+  it("still scopes queries to the only registered cluster when the host cluster is not registered", () => {
+    // 不限定的话，Prometheus 所在集群自己的数据（没有 cluster 标签）会混进来
+    const cluster = { id: "k8s-prod", local: false, online: false };
+    expect(resolveMonitoringView([registered[1]], undefined, "mgmt")).toEqual({
       mode: "cluster",
-      cluster: { id: "mgmt", local: true, online: null },
+      cluster,
+      clusters: [cluster],
     });
   });
 

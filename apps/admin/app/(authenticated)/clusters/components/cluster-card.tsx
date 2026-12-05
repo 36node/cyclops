@@ -19,13 +19,13 @@ export type ClusterCardData = {
   overview: ClusterOverview;
   /** 这个集群上的应用数 */
   apps: number;
-  /** 登记的信息；没有登记 agent 的管理集群没有 */
+  /** 登记的信息 */
   environment?: EnvironmentSummary;
   storage: DiskTotals | null;
 };
 
 function AgentTag({ online }: { online: boolean | null }) {
-  // 没有登记 agent 的管理集群：没有在线状态可言
+  // 没有 agent 状态时不显示
   if (online === null) {
     return null;
   }
@@ -107,14 +107,13 @@ export function ClusterCard({
           <span className="truncate font-mono font-semibold text-base">
             {cluster.id}
           </span>
-          {cluster.local && <Tag>管理集群</Tag>}
         </span>
         <AgentTag online={cluster.online} />
       </div>
       <div className="mt-1 text-muted-foreground text-xs">
         {environment
           ? `agent ${environment.agentVersion ?? "—"} · 心跳 ${relativeTime(environment.lastSeenAt)}`
-          : "没有登记 agent"}
+          : "agent 没有登记"}
       </div>
       <div className="mt-4 grid grid-cols-4 gap-2">
         <Figure label="节点" value={overview.nodes} />

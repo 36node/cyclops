@@ -39,7 +39,8 @@ const AppLayout = async ({ children, detail }: AppLayoutProperties) => {
       : [];
   const monitoringView = resolveMonitoringView(environments);
   const monitoringClusters =
-    monitoringView.mode === "single"
+    // 只有一个集群时没有可切换的
+    monitoringView.mode === "single" || monitoringView.clusters.length < 2
       ? []
       : monitoringView.clusters.map(({ id, online }) => ({ id, online }));
 

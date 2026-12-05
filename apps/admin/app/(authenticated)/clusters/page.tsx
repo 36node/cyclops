@@ -33,8 +33,7 @@ function summarize(
 ): string {
   const agents = rows.filter((row) => row.overview.cluster.online !== null);
   const offline = agents.filter((row) => !row.overview.cluster.online).length;
-  // 下面「当前警报」里还有不带 cluster 标签的告警（管理集群自己的），
-  // 算不到任何一张集群卡片上；标题按列出来的条数说，避免和表格对不上
+  // 标题按下面「当前警报」列出来的条数说，避免和表格对不上
   const alerting =
     listedAlerting ??
     rows.reduce((total, row) => total + row.overview.alerts.alerting, 0);
@@ -46,7 +45,7 @@ function summarize(
   return parts.join("，");
 }
 
-/** 把卡片上的告警中、判定中换成这个集群的告警实例数；不带 cluster 标签的算管理集群的 */
+/** 把卡片上的告警中、判定中换成这个集群的告警实例数；不带 cluster 标签的算 Prometheus 所在的集群的 */
 function withInstanceCounts(
   row: ClusterCardData,
   instances: AlertInstance[],
@@ -99,12 +98,24 @@ export default async function ClustersPage() {
     ),
     Promise.allSettled([listAlertInstances(), listAlertRules()] as const),
   ]);
-  const [instances, rules] = alertResults;
+  const [allInstances, rules] = alertResults;
+  const localClusterId = scopes.find((cluster) => cluster.local)?.id;
+  // 只算列出来的这些集群的告警。Prometheus 所在的集群没有登记时，
+  // 它自己的告警（没有 cluster 标签）不属于这里的任何一个集群
+  const listed = new Set(scopes.map((cluster) => cluster.id));
+  const instances: typeof allInstances =
+    allInstances.status === "fulfilled" && view.mode !== "single"
+      ? {
+          status: "fulfilled",
+          value: allInstances.value.filter((alert) =>
+            listed.has(alert.cluster ?? localClusterId ?? "")
+          ),
+        }
+      : allInstances;
   const listedAlerting =
     instances.status === "fulfilled"
       ? instances.value.filter((alert) => alert.status === "ALERTING").length
       : null;
-  const localClusterId = scopes.find((cluster) => cluster.local)?.id;
   // 卡片上的告警数和下面的表用同一份数据（告警实例），不用规则数：
   // 一条规则可以同时在多个对象上告警，两种算法的数字对不上
   const cards =
