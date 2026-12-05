@@ -2,7 +2,7 @@
 
 import type { AppDetail, Workload } from "@repo/services/deploy";
 import { Button, cn, Input } from "@repo/ui";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 
 import { readLogsAction } from "@/features/deploy/action";
 import { HistoryLogs } from "./history-logs";
@@ -33,6 +33,8 @@ import {
 const REFRESH_MS = 3000;
 const TAILS = [200, 500, 2000];
 const APP_PROFILE = "default";
+/** 离底部这么近就算停在底部 */
+const BOTTOM_SLACK_PX = 24;
 
 type LogsPanelProps = {
   app: AppDetail;
@@ -133,8 +135,28 @@ function LogView({
     ] ?? "";
   const empty = loaded ? "（没有日志）" : "加载中…";
 
+  // 最新的在最下面：停在底部时跟着新日志往下滚；往上翻了就不动，翻回底部再继续跟
+  const area = useRef<HTMLDivElement>(null);
+  const atBottom = useRef(true);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: 行变了才需要重新滚
+  useLayoutEffect(() => {
+    const node = area.current;
+    if (node && atBottom.current) {
+      node.scrollTop = node.scrollHeight;
+    }
+  }, [parsed]);
+
   return (
-    <div className={LOG_AREA}>
+    <div
+      className={LOG_AREA}
+      onScroll={(event) => {
+        const node = event.currentTarget;
+        atBottom.current =
+          node.scrollHeight - node.scrollTop - node.clientHeight <
+          BOTTOM_SLACK_PX;
+      }}
+      ref={area}
+    >
       {error && `读取失败：${error}`}
       {!error && parsed.length === 0 && empty}
       {!error &&
