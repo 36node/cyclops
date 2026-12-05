@@ -134,6 +134,7 @@ P1 到 P9 都做了，下面「没做完的」除外。
 - 共享 Secrets 和仓库凭证：2026-12-05 随 `agent:pilot-e0478d8`（stage `cyclops-agent` helm revision 6）和 `admin:pilot-e0478d8`（生产 `cyclops` helm revision 6）上线。线上页面验证过：在 stage 的 `u-admin` 添加一个测试用的共享 Secret，集群里出现带管理标签的 `shared-secrets`、内容和录入的一致，删除后 Secret 被删掉；没有命名空间凭证时，崇明 UAT 的 chart 默认值仍能读到（沿用 agent 上的凭证）。**仓库凭证还没有在真实集群上录入过**，「命名空间凭证优先、能拉私有 chart」只在本机对一个带密码的临时仓库验证过 helm 的 `--registry-config`。旧版 agent 不认识新指令，不会回应：页面等几秒后把状态显示成「未知」，写入会超时，所以升级顺序是先 agent、后 admin。
 - 命名空间由录入应用 Secret 先建出来时没有打管理标签（由部署、或由录入共享 Secret / 仓库凭证建出来时有）。`u-admin` 现在就没有这个标签；不影响采集（Alloy 按名字过滤）。
 - 旧的服务操作接口（日志、重启等）还没有按命名空间检查权限，只在新的应用入口上检查。
-- chart 版本列表只对已配置读取的 Harbor 项目可用，`mekong-next` 不在其中，所以崇明 UAT 的版本是手填的。
+- chart 版本列表原来只对已配置读取的 Harbor 项目可用。2026-12-05 按 [ADR-0005](../adr/0005-no-built-in-registry.md) 改成由 agent 去问仓库，并去掉了「镜像仓库」页；代码已完成，**还没有上线**（要发新的 agent 和 admin 镜像，先 agent 后 admin）。本地验证：agent 的仓库客户端用 stage 的机器人账号对真实 Harbor 列出了 bus-chart 的四个版本，匿名被拒；页面在 agent 离线时显示手填。
+- 镜像推送任务的入口随「镜像仓库」页去掉了，`services/container`、runner、任务表、`HARBOR_*` 配置还在，去留未决（见 ADR-0005）。
 - 界面小问题：Helm values 输入框会撑到全文高度；Secrets 表里沿用了旧文案「最新版本没有声明」；重启和回滚没有二次确认；监控图坐标轴在数值很小时刻度重复。
 - agent 仍是 `cluster-admin`（见「不在这次范围里」）。

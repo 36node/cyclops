@@ -28,7 +28,7 @@ helm upgrade --install cyclops-agent oci://harbor.36node.com/cyclops/charts/cycl
 
 装好后集群在「部署 → 集群」里显示在线。
 
-### chart 仓库需要登录时
+### 集群的默认仓库凭证（可选）
 
 agent 用 helm 从 OCI registry 拉应用的 chart。registry 的项目是私有的话，先在 agent 的 namespace 里建一个登录用的 Secret（用只读账号），安装时加 `--set registry.existingSecret=<名字>`：
 
@@ -78,7 +78,7 @@ kubectl -n cyclops-agent logs deploy/cyclops-agent | grep 公钥指纹
 
 ## 4. agent 能做什么、不能做什么
 
-- 只执行固定的几种指令：部署、卸载、查状态、日志、describe、重启、扩缩容、暂停 CronJob、读 chart 默认 values、设置和删除应用的 Secret、列出 / 设置 / 删除命名空间的共享 Secrets（`shared-secrets`）和仓库凭证（`cyclops-registry-credentials`）。没有执行任意命令的入口，也没有读出 Secret 值的指令。
+- 只执行固定的几种指令：部署、卸载、查状态、日志、describe、重启、扩缩容、暂停 CronJob、读 chart 默认 values、列 chart 版本（直接问仓库的标签列表接口，只读）、设置和删除应用的 Secret、列出 / 设置 / 删除命名空间的共享 Secrets（`shared-secrets`）和仓库凭证（`cyclops-registry-credentials`）。没有执行任意命令的入口，也没有读出 Secret 值的指令。
 - 日志、重启这类操作只能针对 cyclops 部署的应用里的服务和实例。
 - 不能部署到 `kube-system`、`kube-public`、`kube-node-lease` 和 agent 自己所在的 namespace（安装时用 `--set 'protectedNamespaces={ns1,ns2}'` 加更多）。
 - 不接管别的工具装的 release：同名 release 已经存在、但没有 `cyclops.36node.com/managed=true` 标签时，部署和卸载都会被拒绝。确实要接管时，由人给这个 release 最新一版的 Secret 打上标签：`kubectl -n <namespace> label secret -l owner=helm,name=<release>,status=deployed cyclops.36node.com/managed=true`。
