@@ -1,8 +1,10 @@
 "use client";
 
 import { Button, Input } from "@repo/ui";
-import { type ReactNode, useEffect, useMemo, useState } from "react";
+import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { parse } from "yaml";
+
+import { Tag } from "@/components/design/tag";
 
 /** values 的 YAML 是否能用：空，或者最外层是键值对。返回错误说明，没问题返回 null */
 export function checkValuesYaml(text: string): string | null {
@@ -33,7 +35,7 @@ export type ChartDefaults =
 type ValuesEditorProps = {
   open: boolean;
   /** 标题下面的一行说明：应用名、chart、版本 */
-  subtitle: string;
+  subtitle: ReactNode;
   initial: string;
   defaults: ChartDefaults;
   onCancel: () => void;
@@ -41,50 +43,103 @@ type ValuesEditorProps = {
   actions: (text: string, valid: boolean) => ReactNode;
 };
 
-function DefaultsPane({ defaults }: { defaults: ChartDefaults }) {
-  const [search, setSearch] = useState("");
-  const lines = useMemo(() => {
-    if (defaults.state !== "ready") {
-      return [];
-    }
-    const keyword = search.trim().toLowerCase();
-    const all = defaults.text.split("\n");
-    return keyword
-      ? all.filter((line) => line.toLowerCase().includes(keyword))
-      : all;
-  }, [defaults, search]);
+const PANE_HEAD =
+  "flex h-12 shrink-0 items-center justify-between gap-2 border-b px-6 font-medium text-[13px]";
+const PANE_BODY = "px-6 py-4 font-mono text-[13px] leading-[22px]";
+
+/** 默认值全文，搜索时把匹配的行标出来并滚到第一处 */
+function DefaultsText({ text, keyword }: { text: string; keyword: string }) {
+  const first = useRef<HTMLSpanElement>(null);
+  const lines = useMemo(() => text.split("\n"), [text]);
+  const firstMatch = keyword
+    ? lines.findIndex((line) => line.toLowerCase().includes(keyword))
+    : -1;
+
+  // biome-ignore lint/correctness/useExhaustiveDependencies: 关键词变了要重新滚到第一处匹配
+  useEffect(() => {
+    first.current?.scrollIntoView({ block: "center" });
+  }, [keyword, firstMatch]);
 
   return (
-    <div className="flex min-h-0 min-w-0 flex-1 flex-col border-l">
-      <div className="flex items-center justify-between gap-3 border-b px-4 py-2">
-        <span className="font-medium text-sm">
+    <pre
+      className={`scrollbar-custom m-0 min-h-0 flex-1 overflow-auto text-neutral-600 dark:text-neutral-400 ${PANE_BODY}`}
+    >
+      {lines.map((line, index) => {
+        const hit = keyword !== "" && line.toLowerCase().includes(keyword);
+        return (
+          <span
+            className={
+              hit
+                ? "block bg-amber-100 text-foreground dark:bg-amber-900/50"
+                : "block"
+            }
+            // biome-ignore lint/suspicious/noArrayIndexKey: 行没有别的标识，顺序也不会变
+            key={index}
+            ref={index === firstMatch ? first : undefined}
+          >
+            {line || " "}
+          </span>
+        );
+      })}
+    </pre>
+  );
+}
+
+function DefaultsPane({ defaults }: { defaults: ChartDefaults }) {
+  const [search, setSearch] = useState("");
+  const keyword = search.trim().toLowerCase();
+  const missing =
+    defaults.state === "ready" &&
+    keyword !== "" &&
+    !defaults.text.toLowerCase().includes(keyword);
+
+  return (
+    <div className="flex min-h-0 min-w-0 flex-1 flex-col bg-neutral-50 dark:bg-neutral-900">
+      <div className={PANE_HEAD}>
+        <span>
           chart 默认值{" "}
           <span className="font-normal text-muted-foreground">只读</span>
         </span>
-        <Input
-          aria-label="在默认值里搜索"
-          className="h-8 max-w-52"
-          onChange={(event) => setSearch(event.target.value)}
-          placeholder="搜索"
-          value={search}
-        />
+        <span className="flex items-center gap-2">
+          {missing && (
+            <span className="font-normal text-muted-foreground text-xs">
+              没有匹配的行
+            </span>
+          )}
+          <Input
+            aria-label="在默认值里搜索"
+            className="h-7 w-40 rounded-lg bg-background px-2.5 text-[13px] shadow-none md:text-[13px]"
+            onChange={(event) => setSearch(event.target.value)}
+            placeholder="搜索"
+            value={search}
+          />
+        </span>
       </div>
       {defaults.state === "loading" && (
-        <div className="p-4 text-muted-foreground text-sm">
+        <div className="px-6 py-4 text-[13px] text-muted-foreground">
           正在从集群读取 chart 的默认值…
         </div>
       )}
       {defaults.state === "error" && (
-        <div className="p-4 text-muted-foreground text-sm">
+        <div className="px-6 py-4 text-[13px] text-muted-foreground">
           读不到 chart 的默认值：{defaults.message}
         </div>
       )}
       {defaults.state === "ready" && (
-        <pre className="scrollbar-custom min-h-0 flex-1 overflow-auto bg-muted/40 p-4 font-mono text-xs leading-5">
-          {lines.join("\n") || "（没有匹配的行）"}
-        </pre>
+        <DefaultsText keyword={keyword} text={defaults.text} />
       )}
     </div>
+  );
+}
+
+function YamlStatus({ problem }: { problem: string | null }) {
+  if (problem === null) {
+    return <Tag tone="ok">YAML 格式正确</Tag>;
+  }
+  return (
+    <Tag className="max-w-md shrink overflow-hidden" tone="bad">
+      <span className="truncate">YAML 有问题：{problem}</span>
+    </Tag>
   );
 }
 
@@ -111,26 +166,20 @@ export function ValuesEditor({
 
   return (
     <div
-      aria-label="Helm values 编辑器"
+      aria-label="编辑 Helm values"
       aria-modal="true"
       className="fixed inset-0 z-50 flex flex-col bg-background"
       role="dialog"
     >
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b px-5 py-3">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b px-6 py-3.5">
         <div className="min-w-0">
-          <div className="font-semibold">Helm values</div>
-          <div className="truncate text-muted-foreground text-sm">
+          <div className="font-semibold text-base">Helm values</div>
+          <div className="mt-0.5 text-[13px] text-muted-foreground">
             {subtitle} · 左边只写要覆盖的项，右边是 chart 的默认值，可以对照着抄
           </div>
         </div>
-        <div className="flex items-center gap-2">
-          <span
-            className={
-              problem ? "text-destructive text-sm" : "text-green-700 text-sm"
-            }
-          >
-            {problem ? `YAML 有问题：${problem}` : "YAML 格式正确"}
-          </span>
+        <div className="flex min-w-0 items-center gap-2">
+          <YamlStatus problem={problem} />
           <Button onClick={onCancel} variant="outline">
             取消
           </Button>
@@ -138,12 +187,10 @@ export function ValuesEditor({
         </div>
       </div>
       <div className="flex min-h-0 flex-1 flex-col md:flex-row">
-        <label className="flex min-h-0 min-w-0 flex-1 flex-col">
-          <span className="border-b px-4 py-3 font-medium text-sm">
-            你的覆盖值
-          </span>
+        <label className="flex min-h-0 min-w-0 flex-1 flex-col border-b md:border-r md:border-b-0">
+          <span className={PANE_HEAD}>你的覆盖值</span>
           <textarea
-            className="scrollbar-custom min-h-0 flex-1 resize-none bg-background p-4 font-mono text-xs leading-5 outline-none"
+            className={`scrollbar-custom min-h-0 flex-1 resize-none bg-background outline-none ${PANE_BODY}`}
             onChange={(event) => setText(event.target.value)}
             spellCheck={false}
             value={text}

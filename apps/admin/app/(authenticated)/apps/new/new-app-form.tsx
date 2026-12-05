@@ -2,16 +2,17 @@
 
 import { chooseChartVersion } from "@repo/agent-protocol/namespace";
 import { sealSecret } from "@repo/agent-protocol/secret";
-import type { UsableNamespace } from "@repo/services/deploy";
+import type {
+  NamespaceSecretsView,
+  UsableNamespace,
+} from "@repo/services/deploy";
 import {
   Button,
   Input,
   Label,
   Select,
   SelectContent,
-  SelectGroup,
   SelectItem,
-  SelectLabel,
   SelectTrigger,
   SelectValue,
   Tabs,
@@ -20,11 +21,23 @@ import {
   TabsTrigger,
   toast,
 } from "@repo/ui";
-import { Maximize2Icon, PlusIcon, Trash2Icon } from "lucide-react";
+import { Maximize2Icon, XIcon } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState, useTransition } from "react";
+import {
+  type ReactNode,
+  useEffect,
+  useRef,
+  useState,
+  useTransition,
+} from "react";
 
+import {
+  FIELD,
+  HINT,
+  TABS_LIST,
+  TABS_TRIGGER,
+} from "@/components/design/styles";
 import {
   type ChartDefaults,
   checkValuesYaml,
@@ -36,10 +49,16 @@ import {
   createAppAction,
   deployAppAction,
 } from "@/features/apps/action";
+import { ScopePicker, scopeValue } from "@/features/common/scope-picker";
 import {
   listSecretClustersAction,
   setTargetSecretsAction,
 } from "@/features/deploy/action";
+import { getNamespaceSecretsAction } from "@/features/secrets/action";
+import {
+  chartRegistryHost,
+  RegistryCredentialDialog,
+} from "@/features/secrets/registry-credential-dialog";
 
 type NewAppFormProps = { id: string; namespaces: UsableNamespace[] };
 
@@ -50,91 +69,115 @@ const CHART_PATTERN = /^oci:\/\/[\w.\-:/]+$/;
 const SECRET_NAME_PATTERN = /^[A-Za-z_][A-Za-z0-9_]{0,127}$/;
 const NO_DEPLOY = "__none__";
 const APP_PROFILE = "default";
-const PREVIEW_LINES = 8;
 
-const scopeValue = (item: UsableNamespace) =>
-  `${item.environmentId}/${item.name}`;
+const MONO_INPUT = `${FIELD} px-2.5 font-mono text-[13px] md:text-[13px]`;
+const TEXT_INPUT = `${FIELD} px-2.5`;
+/** 设计稿里的小按钮：30px 高、13px 字、8px 圆角 */
+const SMALL_BUTTON = "h-[30px] rounded-lg px-2.5 text-[13px]";
+const BUTTON = "rounded-lg shadow-none";
 
-function groupByCluster(namespaces: UsableNamespace[]) {
-  const groups = new Map<string, UsableNamespace[]>();
-  for (const item of namespaces) {
-    groups.set(item.environmentId, [
-      ...(groups.get(item.environmentId) ?? []),
-      item,
-    ]);
-  }
-  return [...groups.entries()];
+const deployable = (version: string) => version !== "" && version !== NO_DEPLOY;
+
+function Hint({ children }: { children: ReactNode }) {
+  return <span className={HINT}>{children}</span>;
 }
 
-function Hint({ children }: { children: React.ReactNode }) {
-  return <p className="text-muted-foreground text-sm">{children}</p>;
+function Field({ children }: { children: ReactNode }) {
+  return <div className="flex flex-col gap-1.5">{children}</div>;
 }
+
+function Mono({ children }: { children: ReactNode }) {
+  return <span className="font-mono">{children}</span>;
+}
+
+type SecretsFieldsProps = {
+  rows: SecretRow[];
+  secretName: string;
+  suffix: string;
+  onChange: (rows: SecretRow[]) => void;
+};
 
 function SecretsFields({
   rows,
   secretName,
+  suffix,
   onChange,
-}: {
-  rows: SecretRow[];
-  secretName: string;
-  onChange: (rows: SecretRow[]) => void;
-}) {
+}: SecretsFieldsProps) {
   const update = (key: number, patch: Partial<SecretRow>) =>
     onChange(rows.map((row) => (row.key === key ? { ...row, ...patch } : row)));
   return (
-    <div className="space-y-3">
+    <Field>
       <Hint>
         可以不填。值在创建时用集群公钥加密后直接写进集群，这里不保存，之后也看不到。
       </Hint>
-      {rows.map((row) => (
-        <div className="flex gap-2" key={row.key}>
-          <Input
-            aria-label="Secret 名称"
-            className="font-mono"
-            onChange={(event) => update(row.key, { name: event.target.value })}
-            placeholder="名称，如 DATABASE_URL"
-            value={row.name}
-          />
-          <Input
-            aria-label="Secret 值"
-            autoComplete="new-password"
-            onChange={(event) => update(row.key, { value: event.target.value })}
-            placeholder="值"
-            type="password"
-            value={row.value}
-          />
+      <div className="flex flex-col gap-2">
+        {rows.map((row) => (
+          <div className="flex items-center gap-2" key={row.key}>
+            <div className="min-w-0 flex-1">
+              <Input
+                aria-label="Secrets 名称"
+                className={MONO_INPUT}
+                onChange={(event) =>
+                  update(row.key, { name: event.target.value })
+                }
+                placeholder="名称，如 DATABASE_URL"
+                value={row.name}
+              />
+            </div>
+            <div className="min-w-0 flex-[1.4]">
+              <Input
+                aria-label="Secret 的值"
+                autoComplete="new-password"
+                className={TEXT_INPUT}
+                onChange={(event) =>
+                  update(row.key, { value: event.target.value })
+                }
+                placeholder="值"
+                type="password"
+                value={row.value}
+              />
+            </div>
+            <Button
+              aria-label="删除这一行"
+              className="size-[30px] rounded-lg text-muted-foreground"
+              onClick={() =>
+                onChange(rows.filter((item) => item.key !== row.key))
+              }
+              size="icon-sm"
+              type="button"
+              variant="ghost"
+            >
+              <XIcon className="size-3.5" />
+            </Button>
+          </div>
+        ))}
+        <div>
           <Button
-            aria-label="删除这一行"
+            className={`${SMALL_BUTTON} shadow-none`}
             onClick={() =>
-              onChange(rows.filter((item) => item.key !== row.key))
+              onChange([...rows, { key: Date.now(), name: "", value: "" }])
             }
-            size="icon"
+            size="sm"
             type="button"
-            variant="ghost"
+            variant="outline"
           >
-            <Trash2Icon />
+            添加一行
           </Button>
         </div>
-      ))}
-      <Button
-        onClick={() =>
-          onChange([...rows, { key: Date.now(), name: "", value: "" }])
-        }
-        size="sm"
-        type="button"
-        variant="outline"
-      >
-        <PlusIcon />
-        添加一行
-      </Button>
+      </div>
       <Hint>
-        只给这个应用用，全部存进 Secret{" "}
-        <span className="font-mono text-foreground">{secretName}</span>
-        ，在 Helm values 里按这个名字引用（chart 支持时由 cyclops 自动填进{" "}
-        <span className="font-mono">cyclops.secretName</span>
-        ）。
+        只给这个应用用，全部存进 Secret <Mono>{secretName}</Mono>，在 Helm
+        values 里按这个名字引用。名字里的 <Mono>{suffix}</Mono>{" "}
+        是已经为这个应用生成的 id，用来和重名的应用区分。多个应用共用的放到
+        <Link
+          className="text-foreground hover:underline"
+          href="/secrets?tab=shared"
+        >
+          「凭证与 Secrets」
+        </Link>
+        里的共享 Secrets。
       </Hint>
-    </div>
+    </Field>
   );
 }
 
@@ -209,22 +252,36 @@ function validate(input: {
   return broken ? "Secret 的名称要是字母、数字、下划线，并且值不能为空" : null;
 }
 
+type VersionFieldProps = {
+  versions: string[] | null;
+  version: string;
+  loading: boolean;
+  onChange: (value: string) => void;
+};
+
+function versionHint(listed: boolean, loading: boolean): string {
+  if (listed) {
+    return "版本列表从上面的 chart 地址读取。";
+  }
+  if (loading) {
+    return "正在经集群读取这个 chart 的版本列表…";
+  }
+  return "没有读到版本列表时直接填版本号。私有仓库要先给这个命名空间添加仓库凭证。";
+}
+
 function VersionField({
   versions,
   version,
+  loading,
   onChange,
-}: {
-  versions: string[] | null;
-  version: string;
-  onChange: (value: string) => void;
-}) {
+}: VersionFieldProps) {
   const listed = versions !== null && versions.length > 0;
   return (
-    <div className="space-y-2">
+    <Field>
       <Label htmlFor="app-version">首次部署的版本</Label>
       {listed ? (
         <Select onValueChange={onChange} value={version}>
-          <SelectTrigger className="w-full" id="app-version">
+          <SelectTrigger className={`${FIELD} w-full`} id="app-version">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -239,66 +296,54 @@ function VersionField({
         </Select>
       ) : (
         <Input
-          className="font-mono"
+          className={MONO_INPUT}
           id="app-version"
           onChange={(event) => onChange(event.target.value.trim())}
           placeholder="chart 版本号，如 1.4.2；留空就先不部署"
           value={version === NO_DEPLOY ? "" : version}
         />
       )}
-      <Hint>
-        {listed
-          ? "版本列表从上面的 chart 地址读取。"
-          : "没有读到版本列表时直接填版本号。私有仓库要先在「凭证与 Secrets」里给这个命名空间加仓库凭证。"}
-      </Hint>
-    </div>
+      <Hint>{versionHint(listed, loading)}</Hint>
+    </Field>
   );
 }
 
-export function NewAppForm({ id: initialId, namespaces }: NewAppFormProps) {
-  // 页面重新渲染时服务端会再生成一个 id，这里只认第一次拿到的
-  const [id] = useState(initialId);
-  const router = useRouter();
-  const [pending, startTransition] = useTransition();
-  const [tab, setTab] = useState("basic");
-  const [name, setName] = useState("");
-  const [chartRef, setChartRef] = useState("");
-  const firstOnline = namespaces.find((item) => item.online) ?? namespaces[0];
-  const [scope, setScope] = useState(
-    firstOnline ? scopeValue(firstOnline) : ""
-  );
+/** chart 地址和命名空间定下来后，经那个集群的 agent 读版本；读不到就手填 */
+function useChartVersions(
+  chartRef: string,
+  environmentId: string,
+  namespace: string,
+  /** 变了就重读一次：刚加了仓库凭证之后 */
+  reload: number
+) {
   const [versions, setVersions] = useState<string[] | null>(null);
   const [version, setVersion] = useState("");
+  const [loading, setLoading] = useState(false);
   const listed = useRef(false);
   const loadedChart = useRef("");
-  const [values, setValues] = useState("");
-  const [secrets, setSecrets] = useState<SecretRow[]>([]);
-  const [editing, setEditing] = useState(false);
-  const [defaults, setDefaults] = useState<ChartDefaults>({ state: "loading" });
 
-  const suffix = id.slice("app_".length);
-  const release = `${name || "<名称>"}-${suffix}`;
-  const [environmentId = "", namespace = ""] = scope.split("/");
-  const chartValid = CHART_PATTERN.test(chartRef);
-
-  // chart 地址和命名空间定下来后，经那个集群的 agent 读版本；读不到就手填
+  // biome-ignore lint/correctness/useExhaustiveDependencies: reload 只用来触发重读
   useEffect(() => {
     if (!(CHART_PATTERN.test(chartRef) && environmentId && namespace)) {
       setVersions(null);
+      setLoading(false);
       return;
     }
     let stale = false;
+    setLoading(true);
     const timer = setTimeout(async () => {
-      const result = await chartVersionsAction({
+      const list = await chartVersionsAction({
         environmentId,
         namespace,
         chartRef,
-      });
+      })
+        .then((result) => (result.success ? result.data : []))
+        .catch(() => []);
       if (stale) {
         return;
       }
-      const list = result.success ? result.data : [];
       setVersions(list);
+      setLoading(false);
       const chartChanged = loadedChart.current !== chartRef;
       const pickedFromList = listed.current;
       loadedChart.current = chartRef;
@@ -317,11 +362,261 @@ export function NewAppForm({ id: initialId, namespaces }: NewAppFormProps) {
       stale = true;
       clearTimeout(timer);
     };
-  }, [chartRef, environmentId, namespace]);
+  }, [chartRef, environmentId, namespace, reload]);
+
+  return { versions, version, setVersion, loading };
+}
+
+/** 选中的命名空间里已有的仓库凭证和集群公钥；读不到就当没有 */
+function useNamespaceView(environmentId: string, namespace: string) {
+  const [view, setView] = useState<NamespaceSecretsView | null>(null);
+
+  useEffect(() => {
+    setView(null);
+    if (!(environmentId && namespace)) {
+      return;
+    }
+    let stale = false;
+    getNamespaceSecretsAction({ environmentId, namespace })
+      .then((result) => {
+        if (!stale && result.success) {
+          setView(result.data);
+        }
+      })
+      .catch(() => {
+        // 读不到只是不提示「已添加凭证」，不影响创建
+      });
+    return () => {
+      stale = true;
+    };
+  }, [environmentId, namespace]);
+
+  return [view, setView] as const;
+}
+
+type ChartFieldProps = {
+  chartRef: string;
+  onChange: (value: string) => void;
+  environmentId: string;
+  namespace: string;
+  view: NamespaceSecretsView | null;
+  onViewChange: (view: NamespaceSecretsView) => void;
+};
+
+function ChartField({
+  chartRef,
+  onChange,
+  environmentId,
+  namespace,
+  view,
+  onViewChange,
+}: ChartFieldProps) {
+  const [adding, setAdding] = useState(false);
+  // 刚在这里保存过的那一条：集群还没回报之前也算已添加
+  const [savedKey, setSavedKey] = useState("");
+  const host = chartRegistryHost(chartRef);
+  const key = `${environmentId}/${namespace}/${host}`;
+  const saved =
+    savedKey === key ||
+    (view?.registry.some((item) => item.host === host && item.set !== false) ??
+      false);
+
+  const openDialog = () => {
+    if (!CHART_PATTERN.test(chartRef)) {
+      toast.error("先填好 Chart 地址，凭证是给地址里的仓库加的");
+      return;
+    }
+    if (!environmentId) {
+      toast.error("请选择集群与命名空间");
+      return;
+    }
+    setAdding(true);
+  };
+
+  return (
+    <Field>
+      <Label htmlFor="chart-ref">Chart 地址</Label>
+      <div className="flex gap-2">
+        <div className="min-w-0 flex-1">
+          <Input
+            className={MONO_INPUT}
+            id="chart-ref"
+            onChange={(event) => onChange(event.target.value.trim())}
+            placeholder="oci://仓库地址/路径/chart 名"
+            value={chartRef}
+          />
+        </div>
+        <Button
+          className={BUTTON}
+          onClick={openDialog}
+          type="button"
+          variant="outline"
+        >
+          添加凭证
+        </Button>
+      </div>
+      <Hint>
+        helm chart 在 OCI 仓库里的地址，以 oci://
+        开头。哪家的仓库都可以，只要目标集群能访问到。私有仓库要先添加凭证，公开仓库不用。
+      </Hint>
+      {saved && (
+        <span className="text-green-800 text-xs dark:text-green-400">
+          已为 <Mono>{host}</Mono> 添加凭证，拉取这个 chart 时会用上。
+        </span>
+      )}
+      {adding && (
+        <RegistryCredentialDialog
+          host={host}
+          mode="chart"
+          onClose={() => setAdding(false)}
+          onSaved={(next) => {
+            setSavedKey(key);
+            onViewChange(next);
+          }}
+          publicKey={view?.publicKey ?? null}
+          scope={{ environmentId, namespace }}
+        />
+      )}
+    </Field>
+  );
+}
+
+function ValuesSummary({
+  values,
+  lines,
+  onOpen,
+}: {
+  values: string;
+  lines: number;
+  onOpen: () => void;
+}) {
+  return (
+    <Field>
+      <Hint>
+        覆盖 chart 默认值的 YAML，可以留空，留空就全部用 chart
+        的默认值。创建后在「配置」里还能改。
+      </Hint>
+      <div className="overflow-hidden rounded-lg border">
+        <div className="flex items-center justify-between gap-2 border-b bg-neutral-50 py-2 pr-2 pl-3 dark:bg-neutral-900">
+          <Hint>{lines === 0 ? "还没有填" : `已填 ${lines} 行`}</Hint>
+          <Button
+            className={`${SMALL_BUTTON} shadow-none`}
+            onClick={onOpen}
+            size="sm"
+            type="button"
+            variant="outline"
+          >
+            <Maximize2Icon className="size-3.5" />
+            打开编辑器
+          </Button>
+        </div>
+        <pre className="m-0 max-h-[264px] overflow-hidden whitespace-pre-wrap px-3 py-2.5 font-mono text-[13px] text-neutral-700 leading-5 dark:text-neutral-300">
+          {lines === 0 ? "（空，全部使用 chart 默认值）" : values.trim()}
+        </pre>
+      </div>
+    </Field>
+  );
+}
+
+type CreateInput = {
+  id: string;
+  name: string;
+  chartRef: string;
+  environmentId: string;
+  namespace: string;
+  values: string;
+  secrets: SecretRow[];
+  deployVersion: string | undefined;
+};
+
+type CreateOutcome = { ok: boolean; message: string; href: string | null };
+
+/** 创建应用、保存 Secret、下发部署；返回要提示的话和要去的页面 */
+async function createApp(input: CreateInput): Promise<CreateOutcome> {
+  const { id, secrets, deployVersion, ...app } = input;
+  const created = await createAppAction({ id, ...app });
+  if (!created.success) {
+    return { ok: false, message: created.error.message, href: null };
+  }
+  const secretProblem = await saveSecrets(
+    created.data.key,
+    app.environmentId,
+    secrets.filter((row) => row.name)
+  );
+  if (secretProblem) {
+    return {
+      ok: false,
+      message: `应用已创建，但 Secret 没有保存：${secretProblem}`,
+      href: `/apps/${id}?tab=config`,
+    };
+  }
+  const href = `/apps/${id}`;
+  if (!deployVersion) {
+    return { ok: true, message: "应用已创建", href };
+  }
+  const deployed = await deployAppAction({ id, chartVersion: deployVersion });
+  return deployed.success
+    ? { ok: true, message: "应用已创建，已下发部署", href }
+    : {
+        ok: false,
+        message: `应用已创建，但部署没有下发：${deployed.error.message}`,
+        href,
+      };
+}
+
+function submitLabel(waiting: boolean, version: string): string {
+  if (waiting) {
+    return "正在读取版本…";
+  }
+  return deployable(version) ? "创建并部署" : "创建";
+}
+
+function TabNote({ children }: { children: ReactNode }) {
+  return (
+    <span className="font-normal text-muted-foreground text-xs">
+      {children}
+    </span>
+  );
+}
+
+export function NewAppForm({ id: initialId, namespaces }: NewAppFormProps) {
+  // 页面重新渲染时服务端会再生成一个 id，这里只认第一次拿到的
+  const [id] = useState(initialId);
+  const router = useRouter();
+  const [pending, startTransition] = useTransition();
+  const [tab, setTab] = useState("basic");
+  const [name, setName] = useState("");
+  const [chartRef, setChartRef] = useState("");
+  const firstOnline = namespaces.find((item) => item.online) ?? namespaces[0];
+  const [scope, setScope] = useState(
+    firstOnline ? scopeValue(firstOnline) : ""
+  );
+  const [values, setValues] = useState("");
+  const [secrets, setSecrets] = useState<SecretRow[]>([
+    { key: 0, name: "", value: "" },
+  ]);
+  const [editing, setEditing] = useState(false);
+  const [defaults, setDefaults] = useState<ChartDefaults>({ state: "loading" });
+
+  const suffix = id.slice("app_".length);
+  const release = `${name || "<名称>"}-${suffix}`;
+  const [environmentId = "", namespace = ""] = scope.split("/");
+  const [reload, setReload] = useState(0);
+  const { versions, version, setVersion, loading } = useChartVersions(
+    chartRef,
+    environmentId,
+    namespace,
+    reload
+  );
+  const [view, setView] = useNamespaceView(environmentId, namespace);
+  const online =
+    namespaces.find((item) => scopeValue(item) === scope)?.online ?? false;
+  // 版本还没读回来、也没手填时，按钮不能悄悄变成只创建不部署；集群离线时读不到，不拦
+  const waiting = loading && version === "" && online;
 
   const openEditor = () => {
     setEditing(true);
-    if (!(chartValid && environmentId)) {
+    if (!(CHART_PATTERN.test(chartRef) && environmentId)) {
       setDefaults({
         state: "error",
         message: "先在「基本信息」里填好 chart 地址和集群",
@@ -334,7 +629,7 @@ export function NewAppForm({ id: initialId, namespaces }: NewAppFormProps) {
         environmentId,
         namespace,
         chartRef,
-        ...(version && version !== NO_DEPLOY && { chartVersion: version }),
+        ...(deployable(version) && { chartVersion: version }),
       });
       setDefaults(
         result.success
@@ -356,169 +651,124 @@ export function NewAppForm({ id: initialId, namespaces }: NewAppFormProps) {
       toast.error(problem);
       return;
     }
-    const deployVersion =
-      version && version !== NO_DEPLOY ? version : undefined;
     startTransition(async () => {
-      const created = await createAppAction({
+      const outcome = await createApp({
         id,
         name,
         chartRef,
         environmentId,
         namespace,
         values,
+        secrets,
+        deployVersion: deployable(version) ? version : undefined,
       });
-      if (!created.success) {
-        toast.error(created.error.message);
-        return;
-      }
-      const secretProblem = await saveSecrets(
-        created.data.key,
-        environmentId,
-        secrets.filter((row) => row.name)
-      );
-      if (secretProblem) {
-        toast.error(`应用已创建，但 Secret 没有保存：${secretProblem}`);
-        router.push(`/apps/${id}?tab=config`);
-        return;
-      }
-      if (deployVersion) {
-        const deployed = await deployAppAction({
-          id,
-          chartVersion: deployVersion,
-        });
-        if (deployed.success) {
-          toast.success("应用已创建，已下发部署");
-        } else {
-          toast.error(`应用已创建，但部署没有下发：${deployed.error.message}`);
-        }
+      if (outcome.ok) {
+        toast.success(outcome.message);
       } else {
-        toast.success("应用已创建");
+        toast.error(outcome.message);
       }
-      router.push(`/apps/${id}`);
+      if (outcome.href) {
+        router.push(outcome.href);
+      }
     });
   };
 
-  const valueLines = values.trim() === "" ? [] : values.split("\n");
+  const valueLines =
+    values.trim() === "" ? 0 : values.trim().split("\n").length;
+  const namedSecrets = secrets.filter((row) => row.name.trim() !== "").length;
 
   return (
-    <div className="mt-6 rounded-lg border">
-      <Tabs onValueChange={setTab} value={tab}>
-        <TabsList className="m-4 mb-0">
-          <TabsTrigger value="basic">基本信息</TabsTrigger>
-          <TabsTrigger value="values">Helm values（可选）</TabsTrigger>
-          <TabsTrigger value="secrets">Secrets（可选）</TabsTrigger>
+    <div className="mt-5 flex flex-col gap-[18px]">
+      <Tabs className="gap-[18px]" onValueChange={setTab} value={tab}>
+        <TabsList className={`${TABS_LIST} flex-wrap`}>
+          <TabsTrigger className={TABS_TRIGGER} value="basic">
+            基本信息
+          </TabsTrigger>
+          <TabsTrigger className={`${TABS_TRIGGER} gap-2`} value="values">
+            Helm values
+            <TabNote>{valueLines === 0 ? "未填" : `${valueLines} 行`}</TabNote>
+          </TabsTrigger>
+          <TabsTrigger className={`${TABS_TRIGGER} gap-2`} value="secrets">
+            Secrets
+            <TabNote>
+              {namedSecrets === 0 ? "未填" : `${namedSecrets} 项`}
+            </TabNote>
+          </TabsTrigger>
         </TabsList>
 
-        <TabsContent className="space-y-5 p-5" value="basic">
-          <div className="space-y-2">
+        <TabsContent className="flex flex-col gap-[18px]" value="basic">
+          <Field>
             <Label htmlFor="app-name">应用名称</Label>
             <Input
+              className={TEXT_INPUT}
               id="app-name"
               onChange={(event) => setName(event.target.value)}
-              placeholder="如 chongming-uat"
               value={name}
             />
             <Hint>
-              小写字母、数字和连字符。可以和已有应用重名，系统用自动生成的 id{" "}
-              <span className="font-mono text-foreground">{id}</span> 区分。
+              小写字母、数字和连字符。可以和已有应用重名，系统用自动生成的 id
+              区分。
             </Hint>
-          </div>
-          <div className="space-y-2">
-            <Label htmlFor="chart-ref">Chart 地址</Label>
-            <Input
-              className="font-mono"
-              id="chart-ref"
-              onChange={(event) => setChartRef(event.target.value.trim())}
-              placeholder="oci://仓库地址/路径/chart 名"
-              value={chartRef}
+          </Field>
+          <ChartField
+            chartRef={chartRef}
+            environmentId={environmentId}
+            namespace={namespace}
+            onChange={setChartRef}
+            onViewChange={(next) => {
+              setView(next);
+              setReload((count) => count + 1);
+            }}
+            view={view}
+          />
+          <Field>
+            <Label htmlFor="app-scope">集群与命名空间</Label>
+            <ScopePicker
+              id="app-scope"
+              namespaces={namespaces}
+              onChange={setScope}
+              value={scope}
             />
             <Hint>
-              helm chart 在 OCI 仓库里的地址，以 oci://
-              开头。哪家的仓库都可以，只要目标集群能访问到；需要登录的，在「凭证与
-              Secrets」里给这个命名空间加仓库凭证。
+              应用装到哪个集群的哪个命名空间。默认是你的个人命名空间。创建后不能更换，要换就新建另一个应用。
             </Hint>
-          </div>
-          <div className="space-y-2">
-            <Label htmlFor="app-scope">集群与命名空间</Label>
-            <Select onValueChange={setScope} value={scope}>
-              <SelectTrigger className="w-full font-mono" id="app-scope">
-                <SelectValue placeholder="没有可用的集群" />
-              </SelectTrigger>
-              <SelectContent>
-                {groupByCluster(namespaces).map(([cluster, items]) => (
-                  <SelectGroup key={cluster}>
-                    <SelectLabel>
-                      {cluster}
-                      {items[0]?.online ? "" : "（agent 离线）"}
-                    </SelectLabel>
-                    {items.map((item) => (
-                      <SelectItem
-                        className="font-mono"
-                        key={scopeValue(item)}
-                        value={scopeValue(item)}
-                      >
-                        {item.environmentId} / {item.name}
-                        {item.kind === "personal" ? "（个人）" : ""}
-                      </SelectItem>
-                    ))}
-                  </SelectGroup>
-                ))}
-              </SelectContent>
-            </Select>
-            <Hint>
-              应用装到哪个集群的哪个命名空间。默认是你的个人命名空间。创建后不能更换，要换就新建另一个应用。集群里的资源名都以{" "}
-              <span className="font-mono text-foreground">{release}</span>{" "}
-              开头。
-            </Hint>
-          </div>
+          </Field>
           <VersionField
+            loading={loading}
             onChange={setVersion}
             version={version}
             versions={versions}
           />
         </TabsContent>
 
-        <TabsContent className="space-y-3 p-5" value="values">
-          <Hint>
-            覆盖 chart 默认值的 YAML，可以留空，留空就全部用 chart
-            的默认值。创建后在「配置」里还能改。
-          </Hint>
-          <div className="rounded-md border">
-            <div className="flex items-center justify-between border-b px-3 py-2">
-              <span className="text-muted-foreground text-sm">
-                {valueLines.length === 0
-                  ? "还没有覆盖值"
-                  : `${valueLines.length} 行`}
-              </span>
-              <Button onClick={openEditor} size="sm" variant="outline">
-                <Maximize2Icon />
-                打开编辑器
-              </Button>
-            </div>
-            <pre className="min-h-24 overflow-auto p-3 font-mono text-xs leading-5">
-              {valueLines.length === 0
-                ? "# 全部使用 chart 的默认值"
-                : valueLines.slice(0, PREVIEW_LINES).join("\n") +
-                  (valueLines.length > PREVIEW_LINES ? "\n…" : "")}
-            </pre>
-          </div>
+        <TabsContent value="values">
+          <ValuesSummary
+            lines={valueLines}
+            onOpen={openEditor}
+            values={values}
+          />
         </TabsContent>
 
-        <TabsContent className="p-5" value="secrets">
+        <TabsContent value="secrets">
           <SecretsFields
             onChange={setSecrets}
             rows={secrets}
             secretName={`${release}-cyclops-secrets`}
+            suffix={suffix}
           />
         </TabsContent>
       </Tabs>
 
-      <div className="flex justify-end gap-2 border-t px-5 py-4">
-        <Button asChild variant="outline">
+      <div className="flex justify-end gap-2">
+        <Button asChild className={BUTTON} variant="outline">
           <Link href="/apps">取消</Link>
         </Button>
-        <Button disabled={pending} onClick={submit}>
-          {version && version !== NO_DEPLOY ? "创建并部署" : "创建"}
+        <Button
+          className={BUTTON}
+          disabled={pending || waiting}
+          onClick={submit}
+        >
+          {submitLabel(waiting, version)}
         </Button>
       </div>
 
@@ -538,7 +788,13 @@ export function NewAppForm({ id: initialId, namespaces }: NewAppFormProps) {
         initial={values}
         onCancel={() => setEditing(false)}
         open={editing}
-        subtitle={`${name || "新应用"} · ${chartRef || "还没填 chart"}${version && version !== NO_DEPLOY ? ` ${version}` : ""}`}
+        subtitle={
+          <>
+            {name || "新应用"} ·{" "}
+            <Mono>{chartRef.split("/").pop() || "还没填 chart"}</Mono>
+            {deployable(version) ? ` ${version}` : ""}
+          </>
+        }
       />
     </div>
   );

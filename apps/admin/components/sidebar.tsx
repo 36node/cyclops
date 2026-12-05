@@ -166,17 +166,17 @@ type AppSidebarProps = {
 export function AppSidebar({ routes, user, isOps }: AppSidebarProps) {
   return (
     <Sidebar collapsible="icon">
-      <SidebarHeader className="px-3 pt-3">
+      <SidebarHeader className="px-3 pt-3 group-data-[collapsible=icon]:px-2">
         <SidebarLogo />
       </SidebarHeader>
       <SidebarContent className="scrollbar-custom">
-        <SidebarGroup className="px-3">
+        <SidebarGroup className="px-3 group-data-[collapsible=icon]:px-2">
           <SidebarGroupContent>
             <SidebarMenuContent items={routes} />
           </SidebarGroupContent>
         </SidebarGroup>
       </SidebarContent>
-      <SidebarFooter className="px-3">
+      <SidebarFooter className="px-3 group-data-[collapsible=icon]:px-2">
         <NavUser isOps={isOps} user={user} />
       </SidebarFooter>
     </Sidebar>

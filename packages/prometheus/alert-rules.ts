@@ -160,6 +160,11 @@ function toAlert(alert: PrometheusAlert): Alert {
     statusLabel,
     content: alert.annotations?.description,
     occurredAt: alert.activeAt ?? null,
+    object:
+      alert.labels?.pod ??
+      alert.labels?.deployment ??
+      alert.labels?.statefulset ??
+      alert.labels?.job_name,
   };
 }
 

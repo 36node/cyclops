@@ -2,34 +2,16 @@
 
 import {
   REGISTRY_SECRET_NAME,
-  registryCredentialContext,
   SHARED_SECRET_NAME,
-  sharedSecretContext,
 } from "@repo/agent-protocol/namespace";
-import { sealSecret } from "@repo/agent-protocol/secret";
 import type {
   NamespaceSecretsView,
   UsableNamespace,
 } from "@repo/services/deploy";
 import {
-  Badge,
   Button,
+  cn,
   confirm,
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-  Input,
-  Label,
-  Select,
-  SelectContent,
-  SelectGroup,
-  SelectItem,
-  SelectLabel,
-  SelectTrigger,
-  SelectValue,
   Tabs,
   TabsContent,
   TabsList,
@@ -44,18 +26,38 @@ import {
   TableHeader,
   TableRow,
 } from "@repo/ui/components/shadcn/table";
-import { Textarea } from "@repo/ui/components/shadcn/textarea";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useRef, useState, useTransition } from "react";
+import {
+  Fragment,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  useTransition,
+} from "react";
 
+import {
+  PAGE_TITLE,
+  TABLE_FIRST,
+  TABLE_FRAME,
+  TABLE_LAST,
+  TABLE_ROW,
+  TABS_LIST,
+  TABS_TRIGGER,
+  TD,
+  TH,
+} from "@/components/design/styles";
+import { Tag } from "@/components/design/tag";
+import { formatTime } from "@/features/apps";
+import { ScopePicker } from "@/features/common/scope-picker";
 import {
   deleteRegistryCredentialAction,
   deleteSharedSecretAction,
   getNamespaceSecretsAction,
-  setRegistryCredentialAction,
-  setSharedSecretsAction,
 } from "@/features/secrets/action";
+import { RegistryCredentialDialog } from "@/features/secrets/registry-credential-dialog";
+import { SharedSecretDialog } from "@/features/secrets/shared-secret-dialog";
 
 type TabValue = "registry" | "shared";
 
@@ -68,23 +70,17 @@ type SecretsBoardProps = {
 /** 正在录入的东西。name 为空表示新增；重新设置时名字不能改 */
 type Editing = { kind: TabValue; name: string; username: string };
 
-const HOST_PATTERN = /^[a-z0-9]([a-z0-9.-]*[a-z0-9])?(:\d{1,5})?$/;
-const USERNAME_PATTERN = /^[^\s:]+$/;
-const NAME_PATTERN = /^[A-Za-z_][A-Za-z0-9_]{0,127}$/;
+/** 设计稿里的小按钮：30px 高、13px 字、8px 圆角 */
+const SMALL_BUTTON = "h-[30px] rounded-lg px-2.5 text-[13px]";
+const CELL = cn(TD, "text-[13px]");
+const NAME_CELL = cn(CELL, TABLE_FIRST, "font-mono font-semibold");
+const INTRO = "max-w-[640px] text-[13px] text-muted-foreground";
 
-function formatTime(value: string | null): string {
-  return value ? new Date(value).toLocaleString() : "—";
-}
-
-function StatusBadge({ set }: { set: boolean | null }) {
+function StatusTag({ set }: { set: boolean | null }) {
   if (set === null) {
-    return <Badge variant="outline">未知</Badge>;
+    return <Tag tone="warn">未知</Tag>;
   }
-  return set ? (
-    <Badge variant="secondary">已设置</Badge>
-  ) : (
-    <Badge variant="destructive">集群里没有</Badge>
-  );
+  return set ? <Tag tone="ok">已设置</Tag> : <Tag tone="bad">集群里没有</Tag>;
 }
 
 function UsedBy({ apps }: { apps: { id: string; name: string }[] }) {
@@ -92,211 +88,16 @@ function UsedBy({ apps }: { apps: { id: string; name: string }[] }) {
     return <span className="text-muted-foreground">—</span>;
   }
   return (
-    <span className="flex flex-wrap gap-x-2 gap-y-1">
-      {apps.map((app) => (
-        <Link className="underline" href={`/apps/${app.id}`} key={app.id}>
-          {app.name}
-        </Link>
+    <span className="whitespace-normal">
+      {apps.map((app, index) => (
+        <Fragment key={app.id}>
+          {index > 0 && "、"}
+          <Link className="hover:underline" href={`/apps/${app.id}`}>
+            {app.name}
+          </Link>
+        </Fragment>
       ))}
     </span>
-  );
-}
-
-function validate(editing: Editing, name: string, username: string) {
-  if (editing.kind === "shared") {
-    return NAME_PATTERN.test(name)
-      ? null
-      : "名称只能包含字母、数字和下划线，且不能以数字开头";
-  }
-  if (!HOST_PATTERN.test(name)) {
-    return "仓库地址只填主机名，可以带端口，如 ghcr.io";
-  }
-  return USERNAME_PATTERN.test(username)
-    ? null
-    : "用户名不能为空，不能有空白和冒号";
-}
-
-type EditDialogProps = {
-  editing: Editing | null;
-  view: NamespaceSecretsView | null;
-  onClose: () => void;
-  onSaved: (view: NamespaceSecretsView) => void;
-};
-
-/** 录入一个值：在浏览器里用这个集群的公钥加密后才提交 */
-function EditDialog({ editing, view, onClose, onSaved }: EditDialogProps) {
-  const [pending, startTransition] = useTransition();
-  const [name, setName] = useState("");
-  const [username, setUsername] = useState("");
-  const [value, setValue] = useState("");
-
-  useEffect(() => {
-    setName(editing?.name ?? "");
-    setUsername(editing?.username ?? "");
-    setValue("");
-  }, [editing]);
-
-  if (!(editing && view)) {
-    return null;
-  }
-  const registry = editing.kind === "registry";
-  const isNew = editing.name === "";
-  const scope = {
-    environmentId: view.environmentId,
-    namespace: view.namespace,
-  };
-
-  const submit = () => {
-    const target = registry ? name.trim().toLowerCase() : name.trim();
-    const user = username.trim();
-    const problem = validate(editing, target, user);
-    if (problem) {
-      toast.error(problem);
-      return;
-    }
-    if (!value) {
-      toast.error(registry ? "密码不能为空" : "值不能为空");
-      return;
-    }
-    if (!view.publicKey) {
-      toast.error("这个集群还没有上报公钥，不能录入");
-      return;
-    }
-    const publicKey = view.publicKey;
-    startTransition(async () => {
-      const result = registry
-        ? await setRegistryCredentialAction({
-            scope,
-            host: target,
-            username: user,
-            sealed: await sealSecret(
-              publicKey,
-              registryCredentialContext(
-                scope.environmentId,
-                scope.namespace,
-                target
-              ),
-              value
-            ),
-          })
-        : await setSharedSecretsAction({
-            scope,
-            items: [
-              {
-                name: target,
-                sealed: await sealSecret(
-                  publicKey,
-                  sharedSecretContext(
-                    scope.environmentId,
-                    scope.namespace,
-                    target
-                  ),
-                  value
-                ),
-              },
-            ],
-          });
-      setValue("");
-      if (result.success) {
-        toast.success(`已保存 ${target}`);
-        onSaved(result.data);
-        onClose();
-      } else {
-        toast.error(result.error.message);
-      }
-    });
-  };
-
-  const noun = registry ? "仓库凭证" : "Secret";
-  return (
-    <Dialog
-      onOpenChange={(open) => {
-        if (!open) {
-          onClose();
-        }
-      }}
-      open
-    >
-      <DialogContent>
-        <DialogHeader>
-          <DialogTitle>
-            {isNew ? `添加${noun}` : `重新设置 ${editing.name}`}
-          </DialogTitle>
-          <DialogDescription>
-            值在浏览器里用集群 {scope.environmentId}{" "}
-            的公钥加密后提交，只保存在这个集群的命名空间 {scope.namespace}{" "}
-            里。提交后不能再查看，只能覆盖。
-          </DialogDescription>
-        </DialogHeader>
-        <div className="space-y-4">
-          <div className="space-y-2">
-            <Label htmlFor="ns-secret-name">
-              {registry ? "仓库地址" : "名称"}
-            </Label>
-            <Input
-              autoComplete="off"
-              className="font-mono"
-              disabled={!isNew}
-              id="ns-secret-name"
-              onChange={(event) => setName(event.target.value)}
-              placeholder={registry ? "ghcr.io" : "SENTRY_DSN"}
-              value={name}
-            />
-            {registry && (
-              <p className="text-muted-foreground text-xs">
-                只填主机名，可以带端口；和 chart 地址里 oci://
-                后面的第一段完全相同才会用上。
-              </p>
-            )}
-          </div>
-          {registry && (
-            <div className="space-y-2">
-              <Label htmlFor="ns-secret-username">用户名</Label>
-              <Input
-                autoComplete="off"
-                className="font-mono"
-                id="ns-secret-username"
-                onChange={(event) => setUsername(event.target.value)}
-                value={username}
-              />
-            </div>
-          )}
-          <div className="space-y-2">
-            <Label htmlFor="ns-secret-value">
-              {registry ? "密码或访问令牌" : "值"}
-            </Label>
-            {registry ? (
-              <Input
-                autoComplete="new-password"
-                className="font-mono"
-                id="ns-secret-value"
-                onChange={(event) => setValue(event.target.value)}
-                type="password"
-                value={value}
-              />
-            ) : (
-              <Textarea
-                autoComplete="off"
-                className="font-mono"
-                id="ns-secret-value"
-                onChange={(event) => setValue(event.target.value)}
-                rows={3}
-                spellCheck={false}
-                value={value}
-              />
-            )}
-          </div>
-        </div>
-        <DialogFooter>
-          <Button disabled={pending} onClick={onClose} variant="outline">
-            取消
-          </Button>
-          <Button disabled={pending} onClick={submit}>
-            加密并保存
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
   );
 }
 
@@ -308,12 +109,18 @@ type RowActionsProps = {
 
 function RowActions({ disabled, onReset, onDelete }: RowActionsProps) {
   return (
-    <span className="flex justify-end gap-1">
-      <Button disabled={disabled} onClick={onReset} size="sm" variant="ghost">
+    <span className="flex justify-end">
+      <Button
+        className={SMALL_BUTTON}
+        disabled={disabled}
+        onClick={onReset}
+        size="sm"
+        variant="ghost"
+      >
         重新设置
       </Button>
       <Button
-        className="text-destructive"
+        className={cn(SMALL_BUTTON, "text-destructive hover:text-destructive")}
         disabled={disabled}
         onClick={onDelete}
         size="sm"
@@ -329,7 +136,7 @@ function EmptyRow({ columns, text }: { columns: number; text: string }) {
   return (
     <TableRow>
       <TableCell
-        className="py-10 text-center text-muted-foreground"
+        className="py-10 text-center text-[13px] text-muted-foreground"
         colSpan={columns}
       >
         {text}
@@ -355,36 +162,37 @@ function RegistryTable({
 }: TableProps) {
   const rows = view?.registry ?? [];
   return (
-    <div className="overflow-x-auto rounded-lg border">
-      <Table>
+    <div className={cn(TABLE_FRAME, "overflow-x-auto")}>
+      <Table className="min-w-[760px]">
         <TableHeader>
-          <TableRow>
-            <TableHead>仓库地址</TableHead>
-            <TableHead>用户名</TableHead>
-            <TableHead>状态</TableHead>
-            <TableHead>正在使用的应用</TableHead>
-            <TableHead>最后修改</TableHead>
-            <TableHead className="text-right">操作</TableHead>
+          <TableRow className="hover:bg-transparent">
+            <TableHead className={cn(TH, TABLE_FIRST)}>仓库地址</TableHead>
+            <TableHead className={TH}>用户名</TableHead>
+            <TableHead className={TH}>状态</TableHead>
+            <TableHead className={TH}>正在使用的应用</TableHead>
+            <TableHead className={cn(TH, "w-[150px]")}>最后修改</TableHead>
+            <TableHead className={cn(TH, TABLE_LAST, "w-[140px]")}>
+              操作
+            </TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>
           {rows.map((row) => (
-            <TableRow key={row.host}>
-              <TableCell className="font-medium font-mono">
-                {row.host}
+            <TableRow className={TABLE_ROW} key={row.host}>
+              <TableCell className={NAME_CELL}>{row.host}</TableCell>
+              <TableCell className={cn(CELL, "font-mono")}>
+                {row.username || "—"}
               </TableCell>
-              <TableCell className="font-mono">{row.username || "—"}</TableCell>
-              <TableCell>
-                <StatusBadge set={row.set} />
+              <TableCell className={CELL}>
+                <StatusTag set={row.set} />
               </TableCell>
-              <TableCell>
+              <TableCell className={CELL}>
                 <UsedBy apps={row.usedBy} />
               </TableCell>
-              <TableCell className="text-muted-foreground">
+              <TableCell className={cn(CELL, "text-muted-foreground")}>
                 {formatTime(row.updatedAt)}
-                {row.updatedBy ? ` · ${row.updatedBy}` : ""}
               </TableCell>
-              <TableCell>
+              <TableCell className={cn(TD, TABLE_LAST, "py-0")}>
                 <RowActions
                   disabled={disabled}
                   onDelete={() => onDelete("registry", row.host)}
@@ -420,35 +228,35 @@ function SharedTable({
 }: TableProps) {
   const rows = view?.shared ?? [];
   return (
-    <div className="overflow-x-auto rounded-lg border">
-      <Table>
+    <div className={cn(TABLE_FRAME, "overflow-x-auto")}>
+      <Table className="min-w-[760px]">
         <TableHeader>
-          <TableRow>
-            <TableHead>名称</TableHead>
-            <TableHead>状态</TableHead>
-            <TableHead>提到它的应用</TableHead>
-            <TableHead>最后修改</TableHead>
-            <TableHead>修改人</TableHead>
-            <TableHead className="text-right">操作</TableHead>
+          <TableRow className="hover:bg-transparent">
+            <TableHead className={cn(TH, TABLE_FIRST)}>名称</TableHead>
+            <TableHead className={TH}>状态</TableHead>
+            <TableHead className={TH}>引用它的应用</TableHead>
+            <TableHead className={cn(TH, "w-[150px]")}>最后修改</TableHead>
+            <TableHead className={cn(TH, "w-[120px]")}>修改人</TableHead>
+            <TableHead className={cn(TH, TABLE_LAST, "w-[140px]")}>
+              操作
+            </TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>
           {rows.map((row) => (
-            <TableRow key={row.name}>
-              <TableCell className="font-medium font-mono">
-                {row.name}
+            <TableRow className={TABLE_ROW} key={row.name}>
+              <TableCell className={NAME_CELL}>{row.name}</TableCell>
+              <TableCell className={CELL}>
+                <StatusTag set={row.set} />
               </TableCell>
-              <TableCell>
-                <StatusBadge set={row.set} />
-              </TableCell>
-              <TableCell>
+              <TableCell className={CELL}>
                 <UsedBy apps={row.usedBy} />
               </TableCell>
-              <TableCell className="text-muted-foreground">
+              <TableCell className={cn(CELL, "text-muted-foreground")}>
                 {formatTime(row.updatedAt)}
               </TableCell>
-              <TableCell>{row.updatedBy ?? "—"}</TableCell>
-              <TableCell>
+              <TableCell className={CELL}>{row.updatedBy ?? "—"}</TableCell>
+              <TableCell className={cn(TD, TABLE_LAST, "py-0")}>
                 <RowActions
                   disabled={disabled}
                   onDelete={() => onDelete("shared", row.name)}
@@ -471,6 +279,45 @@ function SharedTable({
   );
 }
 
+type EditDialogProps = {
+  editing: Editing | null;
+  view: NamespaceSecretsView | null;
+  onClose: () => void;
+  onSaved: (view: NamespaceSecretsView) => void;
+};
+
+function EditDialog({ editing, view, onClose, onSaved }: EditDialogProps) {
+  if (!(editing && view)) {
+    return null;
+  }
+  const scope = {
+    environmentId: view.environmentId,
+    namespace: view.namespace,
+  };
+  if (editing.kind === "shared") {
+    return (
+      <SharedSecretDialog
+        name={editing.name}
+        onClose={onClose}
+        onSaved={onSaved}
+        publicKey={view.publicKey}
+        scope={scope}
+      />
+    );
+  }
+  return (
+    <RegistryCredentialDialog
+      host={editing.name}
+      mode={editing.name === "" ? "new" : "reset"}
+      onClose={onClose}
+      onSaved={onSaved}
+      publicKey={view.publicKey}
+      scope={scope}
+      username={editing.username}
+    />
+  );
+}
+
 export function SecretsBoard({
   namespaces,
   initialScope,
@@ -485,7 +332,6 @@ export function SecretsBoard({
   const [editing, setEditing] = useState<Editing | null>(null);
 
   const [environmentId = "", namespace = ""] = scope.split("/");
-  const clusters = [...new Set(namespaces.map((item) => item.environmentId))];
   const current = namespaces.find(
     (item) => item.environmentId === environmentId && item.name === namespace
   );
@@ -559,57 +405,31 @@ export function SecretsBoard({
     <>
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="min-w-0">
-          <h1 className="font-semibold text-xl leading-8">凭证与 Secrets</h1>
-          <p className="mt-1 max-w-2xl text-muted-foreground text-sm">
+          <h1 className={PAGE_TITLE}>凭证与 Secrets</h1>
+          <p className="mt-1 max-w-[620px] text-muted-foreground text-sm">
             按命名空间保存，配一次，这个命名空间里的应用都能用。每个集群的每个命名空间各存一份；值只保存在集群里，这里看不到。
           </p>
         </div>
-        <Select
-          onValueChange={(value) => {
+        <ScopePicker
+          namespaces={namespaces}
+          onChange={(value) => {
             setScope(value);
             remember(value, tab);
           }}
+          size="page"
           value={scope}
-        >
-          <SelectTrigger aria-label="集群与命名空间" className="min-w-56">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            {clusters.map((cluster) => (
-              <SelectGroup key={cluster}>
-                <SelectLabel className="font-mono">{cluster}</SelectLabel>
-                {namespaces
-                  .filter((item) => item.environmentId === cluster)
-                  .map((item) => (
-                    <SelectItem
-                      key={`${cluster}/${item.name}`}
-                      value={`${cluster}/${item.name}`}
-                    >
-                      {cluster} / {item.name}（
-                      {item.kind === "personal" ? "个人" : "共享"}）
-                    </SelectItem>
-                  ))}
-              </SelectGroup>
-            ))}
-          </SelectContent>
-        </Select>
+        />
       </div>
 
       {offline && (
-        <p className="mt-4 rounded-md border border-destructive/40 px-4 py-3 text-destructive text-sm">
+        <p className="mt-4 rounded-lg border border-destructive/40 px-4 py-3 text-destructive text-sm">
           集群 {environmentId} 的 agent
           不在线，现在只能看登记过的名字，不能修改。
         </p>
       )}
-      {view?.publicKeyFingerprint && (
-        <p className="mt-4 text-muted-foreground text-xs">
-          集群公钥指纹{" "}
-          <span className="font-mono">{view.publicKeyFingerprint}</span>
-        </p>
-      )}
 
       <Tabs
-        className="mt-4"
+        className="mt-6 gap-0"
         onValueChange={(value) => {
           const next = value === "shared" ? "shared" : "registry";
           setTab(next);
@@ -617,14 +437,18 @@ export function SecretsBoard({
         }}
         value={tab}
       >
-        <TabsList>
-          <TabsTrigger value="registry">仓库凭证</TabsTrigger>
-          <TabsTrigger value="shared">共享 Secrets</TabsTrigger>
+        <TabsList className={TABS_LIST}>
+          <TabsTrigger className={TABS_TRIGGER} value="registry">
+            仓库凭证
+          </TabsTrigger>
+          <TabsTrigger className={TABS_TRIGGER} value="shared">
+            共享 Secrets
+          </TabsTrigger>
         </TabsList>
 
         <TabsContent className="mt-4" value="registry">
-          <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
-            <p className="max-w-3xl text-muted-foreground text-sm">
+          <div className="mb-3 flex flex-wrap items-start justify-between gap-3">
+            <p className={INTRO}>
               拉
               chart、读版本列表和拉镜像时用，按仓库地址自动匹配，公开仓库不用加。拉镜像是通过这个命名空间的
               default 服务账号生效的，只对之后新建的 Pod 起作用；chart
@@ -633,6 +457,7 @@ export function SecretsBoard({
               。注意：加了某个仓库的凭证后，这个命名空间里来自该仓库的镜像都改用它拉，所以它要能拉到这里用到的全部镜像。
             </p>
             <Button
+              className={SMALL_BUTTON}
               disabled={disabled}
               onClick={() =>
                 setEditing({ kind: "registry", name: "", username: "" })
@@ -652,14 +477,15 @@ export function SecretsBoard({
         </TabsContent>
 
         <TabsContent className="mt-4" value="shared">
-          <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
-            <p className="max-w-3xl text-muted-foreground text-sm">
+          <div className="mb-3 flex flex-wrap items-start justify-between gap-3">
+            <p className={INTRO}>
               这个命名空间里多个应用共用的 Secrets，全部存进 Secret{" "}
               <span className="font-mono">{SHARED_SECRET_NAME}</span>
               ，应用在 Helm values
               里按这个名字引用。只给一个应用用的，在那个应用的「配置」里加。
             </p>
             <Button
+              className={SMALL_BUTTON}
               disabled={disabled}
               onClick={() =>
                 setEditing({ kind: "shared", name: "", username: "" })
@@ -676,9 +502,8 @@ export function SecretsBoard({
             onEdit={setEditing}
             view={view}
           />
-          <p className="mt-3 text-muted-foreground text-sm">
-            改动后，引用它的应用要重启才会用上新的值。「提到它的应用」是按应用的
-            Helm values 里有没有出现这个名字判断的，只作参考。
+          <p className="mt-2.5 text-muted-foreground text-xs">
+            改动后，引用它的应用要重启才会用上新的值。
           </p>
         </TabsContent>
       </Tabs>
