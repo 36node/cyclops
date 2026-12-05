@@ -59,43 +59,6 @@ model ConfigAuditLog {
 // 异步任务执行
 // ============================================
 
-enum TaskType {
-  CONTAINER_IMAGE_PUSH   @map("container-image-push")
-  ANSIBLE_PLAYBOOK_APPLY @map("ansible-playbook-apply")
-}
-
-enum TaskStatus {
-  PENDING   @map("pending")
-  RUNNING   @map("running")
-  SUCCEEDED @map("succeeded")
-  ERROR     @map("error")
-}
-
-/// 任务历史与状态
-model Task {
-  id         String     @id @default(cuid())
-  jobId      String     @map("job_id")
-  type       TaskType
-  parameters Json
-  status     TaskStatus @default(PENDING)
-  startedAt  DateTime?  @map("started_at") @db.Timestamptz
-  finishedAt DateTime?  @map("finished_at") @db.Timestamptz
-  createdAt  DateTime   @default(now()) @map("created_at") @db.Timestamptz
-  updatedAt  DateTime   @updatedAt @map("updated_at") @db.Timestamptz
-}
-
-/// 任务审计日志
-model TaskLog {
-  taskId    String   @id @map("task_id")
-  logs      Json
-  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
-  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz
-}
-
-// ============================================
-// 声明式部署（ADR-0002）
-// ============================================
-
 enum DeployType {
   HELM    @map("helm")
   COMPOSE @map("compose")
