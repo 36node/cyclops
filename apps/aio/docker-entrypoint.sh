@@ -49,7 +49,7 @@ if [ -f /etc/cyclops/env ]; then
   source "$_env_filtered"
 
   # Overwrite original env file with filtered version so that runit
-  # services (admin, runner, etc.) also respect docker-compose overrides.
+  # services (admin, etc.) also respect docker-compose overrides.
   mv "$_env_filtered" /etc/cyclops/env
 fi
 

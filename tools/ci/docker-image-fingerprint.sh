@@ -127,15 +127,6 @@ admin_sha="$(
     "apps/admin/data"
 )"
 
-runner_sha="$(
-  fingerprint \
-    "apps/runner/Dockerfile" \
-    "apps/runner/package.json" \
-    "apps/runner/data" \
-    "apps/runner/dist" \
-    "packages/db/generated"
-)"
-
 db_sha="$(
   fingerprint \
     "packages/db/Dockerfile" \
@@ -198,7 +189,6 @@ playground_sha="$(
 
 cat <<EOF
 admin_sha=$admin_sha
-runner_sha=$runner_sha
 db_sha=$db_sha
 mqtt_sub_sha=$mqtt_sub_sha
 mqtt_pub_sha=$mqtt_pub_sha

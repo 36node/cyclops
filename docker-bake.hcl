@@ -2,10 +2,6 @@ variable "ADMIN_TAGS" {
   default = ""
 }
 
-variable "RUNNER_TAGS" {
-  default = ""
-}
-
 variable "DB_TAGS" {
   default = ""
 }
@@ -40,19 +36,13 @@ variable "PLAYGROUND_TAGS" {
 
 # 默认构建所有目标（AIO 镜像体积大，仅 release 时构建，不加入 default）
 group "default" {
-  targets = ["admin", "runner", "db", "mqtt-subscriber", "mqtt-producer", "agent", "gateway", "cli", "playground"]
+  targets = ["admin", "db", "mqtt-subscriber", "mqtt-producer", "agent", "gateway", "cli", "playground"]
 }
 
 target "admin" {
   context    = "."
   dockerfile = "apps/admin/Dockerfile"
   tags       = ADMIN_TAGS != "" ? split("\n", trimspace(ADMIN_TAGS)) : []
-}
-
-target "runner" {
-  context    = "."
-  dockerfile = "apps/runner/Dockerfile"
-  tags       = RUNNER_TAGS != "" ? split("\n", trimspace(RUNNER_TAGS)) : []
 }
 
 target "db" {
