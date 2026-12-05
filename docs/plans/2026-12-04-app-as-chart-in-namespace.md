@@ -185,4 +185,4 @@ P1 到 P9 都做了，下面「没做完的」除外。
 这是 agent 的改动，要发新的 agent 镜像并升级集群里的 agent 才生效；admin 不用改。
 
 上线后在 chongming-uat 上看过（agent pilot-xxxxxxx，stage-cluster 的 cyclops-agent helm rev 8，2026-12-05）：「全部服务」「最近 200 行」正好 200 行，时间从早到晚，4 个实例的行交错在一起。
-- 实时日志区停在底部时跟着新日志往下滚；往上翻了就不动，翻回底部再继续跟（提交见 git log，未上线，本地读不到实时日志所以没有核对）。
+- 实时日志区停在底部时跟着新日志往下滚；往上翻了就不动，翻回底部再继续跟（已随 pilot-xxxxxxx 上线，prod cyclops helm rev 12；线上看过：打开在底部，刷新后仍在底部，往上翻后两次刷新都没被拉回去）。
