@@ -39,6 +39,8 @@ kubectl -n cyclops-agent create secret docker-registry cyclops-agent-registry \
 
 没有配置时，部署会失败并提示 `unauthorized to access repository`。
 
+这是整个集群共用的凭证。用户也可以在管理后台「凭证与 Secrets」里给自己的命名空间加仓库凭证：存在那个命名空间的 Secret `cyclops-registry-credentials` 里，chart 地址里的仓库地址和它完全相同时优先用它（agent 把这一条写成只有自己能读的临时文件，用 `--registry-config` 交给 helm，用完删除），匹配不到才用这里配的。
+
 ### 核对公钥指纹
 
 agent 首次启动时生成一对密钥，用来接收应用的 Secret（见[应用部署](../architecture/deploy/overview.md#secret)）。核对两边显示的指纹一致，再往这个集群录入 Secret：
@@ -76,7 +78,7 @@ kubectl -n cyclops-agent logs deploy/cyclops-agent | grep 公钥指纹
 
 ## 4. agent 能做什么、不能做什么
 
-- 只执行固定的几种指令：部署、卸载、查状态、日志、describe、重启、扩缩容、暂停 CronJob、设置和删除应用的 Secret。没有执行任意命令的入口，也没有读出 Secret 值的指令。
+- 只执行固定的几种指令：部署、卸载、查状态、日志、describe、重启、扩缩容、暂停 CronJob、读 chart 默认 values、设置和删除应用的 Secret、列出 / 设置 / 删除命名空间的共享 Secrets（`shared-secrets`）和仓库凭证（`cyclops-registry-credentials`）。没有执行任意命令的入口，也没有读出 Secret 值的指令。
 - 日志、重启这类操作只能针对 cyclops 部署的应用里的服务和实例。
 - 不能部署到 `kube-system`、`kube-public`、`kube-node-lease` 和 agent 自己所在的 namespace（安装时用 `--set 'protectedNamespaces={ns1,ns2}'` 加更多）。
 - 不接管别的工具装的 release：同名 release 已经存在、但没有 `cyclops.36node.com/managed=true` 标签时，部署和卸载都会被拒绝。确实要接管时，由人给这个 release 最新一版的 Secret 打上标签：`kubectl -n <namespace> label secret -l owner=helm,name=<release>,status=deployed cyclops.36node.com/managed=true`。
