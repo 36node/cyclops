@@ -29,7 +29,7 @@ SECRETS=(
   "HARBOR_USERNAME|harbor.36node.com 账号，需要 cyclops 项目的推送权限（ci.yml、release.yml 推镜像）"
   "HARBOR_PASSWORD|harbor.36node.com 密码或 robot token"
   "CYCLOPS_BASE_URL|负责 PR/UAT 部署的 Cyclops 控制端地址，例如 https://cyclops.example.com（ci.yml、pr-clean.yml）"
-  "CYCLOPS_CI_RUNNER_API_TOKEN|该控制端的 CI Runner API token（Bearer），用于写入应用配置、触发部署和清理"
+  "CYCLOPS_DEPLOY_TOKEN|应用 cyclops 在该控制端的部署 token（签发时勾选目标集群），用于发布、部署和清理（ci.yml、pr-clean.yml）"
   "FEISHU_APP_ID|飞书应用 App ID（CI 通知、PR 线程）"
   "FEISHU_APP_SECRET|飞书应用 App Secret"
   "FEISHU_CHAT_ID|接收通知的飞书群聊 ID"

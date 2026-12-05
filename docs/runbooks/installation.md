@@ -7,7 +7,7 @@
 | 在管理集群里安装、升级控制端 | [安装控制端 cyclops](./control-plane.md) |
 | 登记集群、在目标集群装 agent、采集指标和日志 | [安装和管理 agent](./agent.md) |
 | 让一个应用经 cyclops 部署 | [给应用接入 cyclops](./onboard-app.md) |
-| 单机用一个容器跑起来 | [AIO 容器](./aio.md)（该文档还有没改写的旧内容，见它开头的提示） |
+| 单机用一个容器跑起来 | [AIO 容器](./aio.md)（只能看监控，没有应用部署） |
 
 设计背景见 [ADR-0002](../adr/0002-declarative-deploy-with-agents.md) 和[应用部署](../architecture/deploy/overview.md)。
 
