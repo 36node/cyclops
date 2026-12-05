@@ -4,7 +4,7 @@
 
 ## 1. 在 cyclops 里登记集群
 
-「部署 → 集群」页面点「登记集群」，填集群 id（如 `k8s-prod`、`dengbao-01`），得到这个集群的 agent 凭证。**凭证只显示一次**，丢了就在同一页面「重新签发凭证」（旧凭证立即失效）。
+「集群监控」页面点「登记集群」，填集群 id（如 `k8s-prod`、`dengbao-01`），得到这个集群的 agent 凭证。**凭证只显示一次**，丢了就进这个集群的「接入」页点「重新签发凭证」（旧凭证立即失效）。
 
 也可以用 API（需要全局 token）：
 
@@ -26,7 +26,7 @@ helm upgrade --install cyclops-agent oci://harbor.36node.com/cyclops/charts/cycl
   --set mqtt.password=<凭证>
 ```
 
-装好后集群在「部署 → 集群」里显示在线。
+装好后集群在「集群监控」里显示在线。
 
 ### 集群的默认仓库凭证（可选）
 
@@ -49,7 +49,7 @@ agent 首次启动时生成一对密钥，用来接收应用的 Secret（见[应
 kubectl -n cyclops-agent logs deploy/cyclops-agent | grep 公钥指纹
 ```
 
-和「部署 → 集群」里这个集群的「公钥指纹」一列比较。不一致说明 cyclops 记下的不是这个 agent 的公钥，不要录入。
+和这个集群「接入」页里的「公钥指纹」比较。不一致说明 cyclops 记下的不是这个 agent 的公钥，不要录入。
 
 ## 3. 采集指标和日志（可选）
 
@@ -88,7 +88,7 @@ kubectl -n cyclops-agent logs deploy/cyclops-agent | grep 公钥指纹
 ## 5. 吊销和升级
 
 - 吊销后网关最多晚 1 分钟才拒绝这个集群的指标和日志。
-- **吊销**：「部署 → 集群」里点「吊销」。之后这个凭证不能再连接，cyclops 也不再向该集群下发指令。已经连着的 agent 要等它下一次重连才会被拒绝；需要立刻断开时重启 EMQX 上对应的连接或直接停掉 agent。
+- **吊销**：这个集群的「接入」页里点「吊销」。之后这个凭证不能再连接，cyclops 也不再向该集群下发指令。已经连着的 agent 要等它下一次重连才会被拒绝；需要立刻断开时重启 EMQX 上对应的连接或直接停掉 agent。
 - **升级**：先升 cyclops，再升 agent。协议带版本号，版本不一致时 agent 会拒绝指令并说明原因，不会执行。
 
 ## 6. 集群密钥

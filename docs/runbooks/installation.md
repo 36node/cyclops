@@ -139,7 +139,7 @@ GET <PROMETHEUS_ENDPOINT>/api/v1/rules
 | `DATABASE_URL` | Secret | Postgres 连接串。用外部库时取 `postgres.externalUrl`。 |
 | `REDIS_URL` | chart | 取自带的 redis 或 `redis.externalUrl`。 |
 | `KUBE_NAMESPACE` | chart | web 所在的 namespace，写进登录会话。 |
-| `CYCLOPS_DEPLOY_ENABLED` | chart | 固定为 `true`。设为 `false` 时导航里不显示部署，启动时也不连 broker。 |
+| `CYCLOPS_DEPLOY_ENABLED` | chart | 固定为 `true`。设为 `false` 时启动不连 broker，界面也不列出登记的集群。 |
 | `MQTT_BROKER_URL`、`MQTT_USERNAME` | chart | 控制端自己连 EMQX 的地址和服务账号。 |
 | `MQTT_PASSWORD` | Secret | 上面那个服务账号的密码。 |
 | `MQTT_AUTH_HOOK_TOKEN` | Secret | EMQX 回调 web 做登录和权限判定时带的 token，至少 20 位。 |
