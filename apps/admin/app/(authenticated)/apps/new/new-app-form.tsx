@@ -22,7 +22,7 @@ import {
 import { Maximize2Icon, PlusIcon, Trash2Icon } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useState, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 
 import {
   type ChartDefaults,
@@ -268,6 +268,7 @@ export function NewAppForm({ id: initialId, namespaces }: NewAppFormProps) {
   );
   const [versions, setVersions] = useState<string[] | null>(null);
   const [version, setVersion] = useState("");
+  const listed = useRef(false);
   const [values, setValues] = useState("");
   const [secrets, setSecrets] = useState<SecretRow[]>([]);
   const [editing, setEditing] = useState(false);
@@ -292,8 +293,10 @@ export function NewAppForm({ id: initialId, namespaces }: NewAppFormProps) {
       }
       const list = result.success ? result.data : [];
       setVersions(list);
-      // 读不到版本列表时保留已经手填的版本号
-      setVersion((current) => list[0] ?? current);
+      // 读不到版本列表时保留手填的版本号；上一个 chart 列表里选的版本不带到新 chart
+      const fromList = listed.current;
+      listed.current = list.length > 0;
+      setVersion((current) => list[0] ?? (fromList ? "" : current));
     }, 400);
     return () => {
       stale = true;
