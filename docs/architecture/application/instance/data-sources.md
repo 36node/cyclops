@@ -147,4 +147,4 @@ fallback service 模式下，`app` 来自 Kubernetes pod 元数据到 Loki 标�
 | `LOKI_TIMEOUT_MS` | 可选 | 单次请求超时 | `15000` |
 | `LOKI_BASIC_AUTH` | 可选 | `user:pass` Basic auth | — |
 
-详见 `.env.example`。
+详见 `env.example`。

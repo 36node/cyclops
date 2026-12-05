@@ -139,6 +139,7 @@ P1 到 P9 都做了，下面「没做完的」除外。
 - 镜像推送任务、runner、队列、任务表和控制端的 Harbor 配置已删除（2026-12-05，ADR-0005），随 `admin:pilot-xxxxxxx`、`db:pilot-xxxxxxx` 上线。生产库的 `Task`、`TaskLog` 两张表上线前是空的，升级后已不存在；线上本来就没有部署 runner。Redis 现在只剩健康检查在用，去留未决。根目录 `.env.example` 里的 `HARBOR_*`、`SHARE_PATH`、`UPLOAD_SIZE_LIMIT`、`BULL_QUEUE_NAME`、`CYCLOPS_CONTAINER_REGISTRY_CONFIG_PATH` 还没删（要手工删）。
 - 工具 / 消息模块删除、各页面对齐设计稿（2026-12-05）：随 `admin:pilot-xxxxxxx` 上线（生产 `cyclops` helm revision 8，只换 admin 镜像）。线上看过应用列表、崇明 UAT 的服务 / 监控 / 日志 / 配置 / 版本、集群总览、`k8s-stage` 的概览 / 节点 / 存储、凭证页，有真实数据时显示正常。**没有在线上验证的**：任何写操作、新建应用、集群页的警报 / 应用 / 命名空间 / 接入 tab、深色。
 - 集群总览卡片的告警数改成按告警实例算（2026-12-05，`789116a`）：`pilot-xxxxxxx` 上线后线上标题 32 条、k8s-prod 卡片 8 条，标题是实例数、卡片是规则数。随 `admin:pilot-xxxxxxx` 上线（生产 `cyclops` helm revision 9），`/health` 正常。上线后在线上核对过：标题 32 条告警中，k8s-prod 卡片 32 告警中 / 1 判定中，警报表 33 行（32 + 1，全是 k8s-prod），k8s-stage 卡片 0，三处一致。
+- 根目录的环境变量示例文件从 `.env.example` 改名为 `env.example`（2026-12-05，用户决定）：全局的权限规则拦所有 `.env.*`，改名后 agent 才能读写它。同时删掉了代码已不再读取的变量；下面几条里「`.env.example` 要手工删」的说法到此作废。
 - mqtt-producer、mqtt-subscriber 两个 MQTT 桥已删除（2026-12-05，用户决定不留）：线上本来就没有部署，这次删除不涉及上线。连带删掉 `@repo/mqtt` 里只给桥用的收发函数、`@repo/loki` 的 `lokiPush`、`MQTT_CLIENT_ID`。根目录 `.env.example` 里的 MQTT Producer / Subscriber 两段、`MQTT_CLIENT_ID`、`CYCLOPS_MESSAGE_STREAM_CONFIG_PATH` 还没删（要手工删）。
 - 界面小问题：Helm values 输入框会撑到全文高度；Secrets 表里沿用了旧文案「最新版本没有声明」；重启和回滚没有二次确认；监控图坐标轴在数值很小时刻度重复。
 - agent 仍是 `cluster-admin`（见「不在这次范围里」）。

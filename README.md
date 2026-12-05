@@ -21,7 +21,7 @@ pnpm install
 ```
 
 安装完成后会自动执行 `tools/dev/setup-env.sh`：如果根目录没有 `.env`，
-会从 `.env.example` 复制一份；随后把根目录 `.env` 软链到各个 workspace
+会从 `env.example` 复制一份；随后把根目录 `.env` 软链到各个 workspace
 应用目录，方便 Next.js 和其他 app 从自己的工作目录读取同一份环境变量。
 Admin 的 npm scripts 会通过 `dotenv/config` 预加载当前工作目录下的 `.env`；
 因此本地运行 Admin 时实际读取的是 `apps/admin/.env`，也就是指向根目录
@@ -179,7 +179,7 @@ pnpm password-rsa:generate
 
 脚本默认生成到根目录 `.secrets/password-rsa/`，只负责生成 PEM 文件，不会
 修改或输出任何 `.env` 配置。密钥已存在时会直接跳过，不会覆盖已有密钥。
-根目录 `.env.example` 已预置本地推荐路径：
+根目录 `env.example` 已预置本地推荐路径：
 
 ```env
 PASSWORD_RSA_PRIVATE_KEY_PATH=../../.secrets/password-rsa/password_rsa_private_key.pem

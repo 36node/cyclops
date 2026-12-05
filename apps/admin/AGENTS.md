@@ -19,7 +19,7 @@ Cyclops 管理后台：Next.js 16（App Router、Turbopack）+ React 19 + Tailwi
 - 写操作完成后只 `revalidatePath` 受影响的页面，不要整站刷新。
 - 不要直接 import `@repo/db`、`@repo/redis` 和外部系统 client；需要的类型和函数（告警、日志等）从 `@repo/services/cyclops` 转出。
 - 样式用 Tailwind 和 `@repo/ui` 的组件，不要在页面里重写已有组件。
-- 环境变量从 `@/env` 读；新增变量同时更新 `env.ts` 和根目录 `.env.example`。
+- 环境变量从 `@/env` 读；新增变量同时更新 `env.ts` 和根目录 `env.example`。
 
 ## 改之前先读
 
