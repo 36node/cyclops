@@ -176,4 +176,98 @@ describe("namespace secret store", () => {
     expect(calls.some((call) => call.args.includes("delete"))).toBe(true);
     expect(calls.some((call) => call.args.includes("replace"))).toBe(false);
   });
+
+  describe("拉镜像：凭证登记在 default 服务账号上", () => {
+    const oneHost = registrySecret({
+      "ghcr.io": { username: "a", auth: encode("a:b") },
+    });
+    const patches = () =>
+      calls
+        .filter((call) => call.args.includes("patch"))
+        .map((call) => JSON.parse(call.args.at(-1) ?? "{}"));
+    /** 按要查的东西分别应答 */
+    const cluster =
+      (secret: unknown, account: unknown) =>
+      (_command: string, args: string[]) => {
+        if (!args.includes("get")) {
+          return {};
+        }
+        const found = args.includes("serviceaccount") ? account : secret;
+        return found
+          ? { stdout: JSON.stringify(found) }
+          : { code: 1, stderr: "Error: NotFound" };
+      };
+
+    it("设置凭证后登记上去，别人登记的保留", async () => {
+      respond = cluster(null, { imagePullSecrets: [{ name: "theirs" }] });
+      await store.setRegistry(
+        "u-admin",
+        { host: "ghcr.io", username: "a", password: PASSWORD },
+        log
+      );
+      expect(patches()).toEqual([
+        {
+          imagePullSecrets: [
+            { name: "theirs" },
+            { name: "cyclops-registry-credentials" },
+          ],
+        },
+      ]);
+      const patch = calls.find((call) => call.args.includes("patch"));
+      expect(patch?.args.join(" ")).not.toContain(PASSWORD);
+    });
+
+    it("已经登记过就不再改", async () => {
+      respond = cluster(oneHost, {
+        imagePullSecrets: [{ name: "cyclops-registry-credentials" }],
+      });
+      await store.syncImagePull("u-admin", log);
+      expect(patches()).toEqual([]);
+    });
+
+    it("删掉最后一条凭证时撤掉登记，还有别的凭证时不撤", async () => {
+      const account = {
+        imagePullSecrets: [
+          { name: "theirs" },
+          { name: "cyclops-registry-credentials" },
+        ],
+      };
+      respond = cluster(oneHost, account);
+      await store.deleteRegistry("u-admin", "ghcr.io", log);
+      expect(patches()).toEqual([{ imagePullSecrets: [{ name: "theirs" }] }]);
+
+      calls.length = 0;
+      respond = cluster(twoHosts, account);
+      await store.deleteRegistry("u-admin", "ghcr.io", log);
+      expect(patches()).toEqual([]);
+    });
+
+    it("部署前补登记：早先录入的凭证、凭证已经没了的，都对齐", async () => {
+      respond = cluster(oneHost, {});
+      await store.syncImagePull("u-admin", log);
+      expect(patches()).toEqual([
+        { imagePullSecrets: [{ name: "cyclops-registry-credentials" }] },
+      ]);
+
+      calls.length = 0;
+      respond = cluster(null, {
+        imagePullSecrets: [{ name: "cyclops-registry-credentials" }],
+      });
+      await store.syncImagePull("u-admin", log);
+      expect(patches()).toEqual([{ imagePullSecrets: [] }]);
+    });
+
+    it("服务账号还没出现、同名 Secret 不是 cyclops 建的：不动，也不报错", async () => {
+      respond = cluster(oneHost, null);
+      await store.syncImagePull("u-admin", log);
+      expect(patches()).toEqual([]);
+
+      respond = cluster(
+        { metadata: { name: "cyclops-registry-credentials" } },
+        { imagePullSecrets: [] }
+      );
+      await store.syncImagePull("u-admin", log);
+      expect(patches()).toEqual([]);
+    });
+  });
 });

@@ -462,6 +462,7 @@ export function createHelmExecutor(options: HelmExecutorOptions): Executor {
       const valuesFile = join(dir, "values.json");
       if (target.policy) {
         await ensureNamespace(target.namespace, log);
+        await namespaceSecrets.syncImagePull(target.namespace, log);
       }
       await writeFile(
         valuesFile,

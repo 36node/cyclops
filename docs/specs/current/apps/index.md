@@ -16,7 +16,8 @@
 | 新建 | 填名称、chart 地址（`oci://`）、集群和命名空间、Helm values。名称最多 40 个字符（chart 自己对 release 名长度有要求时以 chart 为准，比如 bus-chart 的定时任务要求 release 名不超过 21 个字符）。填了首次部署的版本就创建并部署，不填只登记 |
 | 配置 | Helm values 是 YAML 原文。保存不影响正在运行的版本；「保存并部署」用当前版本重新部署 |
 | Secrets | 值在浏览器里用集群公钥加密后写进集群的 `<release>-cyclops-secrets`，cyclops 不保存、也读不出值。首次部署前就可以录入。登记了名字之后，部署时把 Secret 名填进 values 的 `cyclops.secretName` |
-| 仓库凭证 | 在「凭证与 Secrets」里按「集群 × 命名空间」保存：仓库地址（主机名，可带端口）、用户名、密码或令牌。密码在浏览器里加密，存进命名空间里的 Secret `cyclops-registry-credentials`。agent 拉 chart（部署前检查、部署、读默认 values）和列版本时，chart 地址 `oci://` 后的第一段和某条凭证的仓库地址完全相同才带上它，否则按 agent 自己的配置或匿名拉取。只用于拉 chart，不用于拉镜像 |
+| 仓库凭证 | 在「凭证与 Secrets」里按「集群 × 命名空间」保存：仓库地址（主机名，可带端口）、用户名、密码或令牌。密码在浏览器里加密，存进命名空间里的 Secret `cyclops-registry-credentials`。agent 拉 chart（部署前检查、部署、读默认 values）和列版本时，chart 地址 `oci://` 后的第一段和某条凭证的仓库地址完全相同才带上它，否则按 agent 自己的配置或匿名拉取。|
+| 用仓库凭证拉镜像 | 设置仓库凭证时，agent 把 `cyclops-registry-credentials` 登记到这个命名空间 `default` 服务账号的 `imagePullSecrets` 上（只增删这一项），删掉最后一条时撤掉；每次部署前再对一遍。用 `default` 服务账号的新 Pod 拉镜像时自动带上，已经在跑的 Pod 不变。chart 自己建了服务账号的不生效，要在 values 里引用这个 Secret |
 | 共享 Secrets | 同一页的另一个标签页。名称和值存进命名空间里的 Secret `shared-secrets`，应用在 Helm values 里按这个 Secret 名引用。改动后引用它的应用要重启才用上新值，cyclops 不自动重启。「提到它的应用」按应用的 values 里有没有出现这个名字判断，只作参考 |
 | 凭证与 Secrets 的状态 | 「已设置」以 agent 当场返回的为准；agent 不在线时只列出登记过的名字，状态显示「未知」，不能修改。集群里已有同名但不是 cyclops 建的 Secret 时拒绝写入，不覆盖 |
 | 版本列表 | 应用页和新建页在浏览器里另外去取，不拖慢页面；新建页切换集群或命名空间会重新取，手填的版本号不会被清掉 |
@@ -31,6 +32,6 @@
 ## 已知限制
 
 - chart 版本列表由目标集群的 agent 去问仓库，用这个命名空间的仓库凭证（没有就用集群的默认凭证或匿名）。集群不在线、agent 版本旧或仓库拒绝时列不出来，要手填版本号。只列形如 `1.2.3`、`1.2.3-rc.1` 的标签，最多 50 个。
-- 仓库凭证只管拉 chart；拉私有镜像的凭证仍由 chart 自己的 `imagePullSecrets` 处理。
+- 仓库凭证用于拉镜像只覆盖用 `default` 服务账号的 Pod；一个命名空间里的应用共用这些凭证。
 - agent 仍以 `cluster-admin` 执行 helm，隔离靠部署前检查；改成按命名空间受限的身份是下一步。
 - 监控和日志依赖目标集群启用了 Alloy 采集（见 [agent 手册](../../../runbooks/agent.md) 第 3 节）。
