@@ -4,13 +4,7 @@ import {
   listEnvironments,
   type Viewer,
 } from "@repo/services/deploy";
-import {
-  BoxesIcon,
-  KeyRoundIcon,
-  PackageIcon,
-  ServerIcon,
-  WrenchIcon,
-} from "lucide-react";
+import { BoxesIcon, KeyRoundIcon, ServerIcon, WrenchIcon } from "lucide-react";
 
 import { checkMessageStreams } from "@/features/tools";
 import type { RouteItem } from "@/types/route";
@@ -69,13 +63,7 @@ export async function getRoutes(viewer: Viewer): Promise<RouteItem[]> {
         note: app.environmentId.replace(CLUSTER_PREFIX, ""),
       })),
     },
-    { title: "凭证与 Secrets", icon: <KeyRoundIcon />, href: "/secrets" },
-    {
-      title: "镜像仓库",
-      icon: <PackageIcon />,
-      href: "/resources/container-project",
-      detailPrefixes: ["/resources/"],
-    }
+    { title: "凭证与 Secrets", icon: <KeyRoundIcon />, href: "/secrets" }
   );
   if (showTools) {
     routes.push({

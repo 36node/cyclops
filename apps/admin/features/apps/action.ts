@@ -112,10 +112,17 @@ export const updateAppChartAction = createAction(
   }
 );
 
-export const chartVersionsAction = createAction(async (chartRef: string) => {
-  await requireViewer();
-  return await listChartVersions(chartRef);
-});
+export const chartVersionsAction = createAction(
+  async (input: {
+    environmentId: string;
+    namespace: string;
+    chartRef: string;
+  }) => {
+    const viewer = await requireViewer();
+    await ensureDeployListener();
+    return await listChartVersions(viewer, input);
+  }
+);
 
 export const chartDefaultsAction = createAction(
   async (input: {

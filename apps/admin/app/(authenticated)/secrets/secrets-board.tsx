@@ -624,8 +624,8 @@ export function SecretsBoard({
         <TabsContent className="mt-4" value="registry">
           <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
             <p className="max-w-3xl text-muted-foreground text-sm">
-              拉取 chart 时用。部署时按 chart
-              地址里的仓库地址自动匹配，匹配不到就按不需要登录处理。平台镜像仓库和公开仓库不用加。
+              拉取 chart 和读版本列表时用。按 chart
+              地址里的仓库地址自动匹配；匹配不到时用集群管理员给整个集群配的默认凭证，也没有就按不需要登录处理。公开仓库不用加。
             </p>
             <Button
               disabled={disabled}
