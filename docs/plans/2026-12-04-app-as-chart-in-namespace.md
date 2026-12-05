@@ -143,3 +143,7 @@ P1 到 P9 都做了，下面「没做完的」除外。
 - mqtt-producer、mqtt-subscriber 两个 MQTT 桥已删除（2026-12-05，用户决定不留）：线上本来就没有部署，这次删除不涉及上线。连带删掉 `@repo/mqtt` 里只给桥用的收发函数、`@repo/loki` 的 `lokiPush`、`MQTT_CLIENT_ID`。根目录 `.env.example` 里的 MQTT Producer / Subscriber 两段、`MQTT_CLIENT_ID`、`CYCLOPS_MESSAGE_STREAM_CONFIG_PATH` 还没删（要手工删）。
 - 界面小问题：Helm values 输入框会撑到全文高度；Secrets 表里沿用了旧文案「最新版本没有声明」；重启和回滚没有二次确认；监控图坐标轴在数值很小时刻度重复。
 - agent 仍是 `cluster-admin`（见「不在这次范围里」）。
+
+## 应用的历史日志（2026-12-05）
+
+应用「日志」页加了历史模式，查 Loki 里保存的 Pod 日志（提交 `f4bb760`、`ce1cc98`）。行为见 [应用管理的规格](../specs/current/apps/index.md)。写这段时还没有上线；本地用生产 Loki 里 chongming-uat 的真实日志验证过查询、翻页、关键字和两种「没有采集」的提示，服务筛选、「已不存在」标记和重构后的实时模式要上线后在有 agent 状态的应用上再看。生产集群自己的 Pod 日志没有采集进 Loki，这次没有处理。
