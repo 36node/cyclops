@@ -292,7 +292,8 @@ export function NewAppForm({ id: initialId, namespaces }: NewAppFormProps) {
       }
       const list = result.success ? result.data : [];
       setVersions(list);
-      setVersion(list[0] ?? "");
+      // 读不到版本列表时保留已经手填的版本号
+      setVersion((current) => list[0] ?? current);
     }, 400);
     return () => {
       stale = true;

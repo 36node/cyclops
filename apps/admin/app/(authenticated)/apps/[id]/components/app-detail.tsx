@@ -71,7 +71,8 @@ function summarizeServices(app: AppDetail) {
   const workloads = app.live?.workloads ?? [];
   const services = workloads.filter((item) => item.kind !== "CronJob");
   const ready = services.filter((item) => item.ready >= item.desired).length;
-  const instances = workloads.reduce(
+  // 定时任务跑完留下的 Pod 不算实例
+  const instances = services.reduce(
     (sum, item) => sum + item.instances.length,
     0
   );

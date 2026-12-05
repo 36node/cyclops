@@ -66,7 +66,7 @@ kubectl -n cyclops get secret cyclops-secrets -o jsonpath='{.data.CI_RUNNER_API_
 
 网关默认不部署。启用前确认：
 
-- 目标 Prometheus 开了 remote write 接收（启动参数 `--web.enable-remote-write-receiver`，默认是关的）。**现有的中心 Prometheus 有没有开，需要先确认。**
+- 目标 Prometheus 开了 remote write 接收（启动参数 `--web.enable-remote-write-receiver`，默认是关的）。**现有的中心 Prometheus 有没有开，需要先确认。** 用 kube-prometheus-stack 时是 Prometheus 资源上的 `spec.enableRemoteWriteReceiver: true`（Prometheus 会重启一次）；要同时写进这个 chart 的 values（`prometheus.prometheusSpec.enableRemoteWriteReceiver`），只用 `kubectl patch` 改的话，下次 `helm upgrade` 会被改回去。
 - 告诉 cyclops 管理集群叫什么，监控页面才会按集群查询（否则其他集群的数据写进同一个 Prometheus 之后，概览、节点页面会把多个集群混在一起）：
 
   ```yaml

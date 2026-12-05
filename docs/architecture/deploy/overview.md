@@ -2,6 +2,8 @@
 
 应用在自己仓库的 `.cyclops/` 里声明怎么部署；cyclops 把部署指令通过 MQTT 下发给目标集群里的 agent，agent 执行 `helm upgrade --install`。决策和取舍见 [ADR-0002](../../adr/0002-declarative-deploy-with-agents.md) 和 [ADR-0003](../../adr/0003-k8s-only-action-trigger-secrets.md)（只支持 K8s 集群和 helm），安装 agent 见 [runbook](../../runbooks/agent.md)。
 
+> 2026-12-04 起，应用也可以直接在界面上创建（一个 chart 装进一个命名空间，[ADR-0004](../../adr/0004-app-is-a-chart-in-a-namespace.md)），见本文最后的「界面上创建的应用」。下面先讲两种应用共用的链路。
+
 ## 组成
 
 ```text
@@ -100,3 +102,23 @@ values 的优先级：界面上的变量覆盖 > profile > 基础 values。只�
 ## 验收
 
 本机用 OrbStack 的 K8s 和 docker：`just e2e 0`–`6`（见 `tools/e2e/`）。阶段 5 是[观测数据通道](./observability.md)，阶段 6 是 GitHub Action 的脚本。阶段 3 用仓库根目录的 `.cyclops/` 把 cyclops 自己部署成 UAT。
+
+## 界面上创建的应用
+
+决策见 [ADR-0004](../../adr/0004-app-is-a-chart-in-a-namespace.md)。代码在 `services/deploy/app.ts`、`namespace.ts`，页面在 admin 的 `/apps`、`/clusters`、`/secrets`。
+
+| 概念 | 存在哪 | 说明 |
+| --- | --- | --- |
+| 应用 | `App` 表 | id `app_xxxxxx`、名称、集群、命名空间、release 名、chart 的 `oci://` 地址、Helm values 的 YAML 原文 |
+| 命名空间 | `ClusterNamespace` 表 | 「集群 × 名称」，个人或共享，带能用它的账号 |
+| 一次部署 | `Release` + `Deployment` | 每次部署先写一条 `Release`：`appId` 是应用的内部标识 `app-xxxxxx`（协议里的名字不能有下划线），版本号 `r1`、`r2`……，profile 固定 `default`，带当时的 chart 版本和 values；再走上面的 `createDeployment` |
+
+和 `.cyclops/` 应用的差别只有三处：
+
+1. `createDeployment` 发现 `appId` 属于一个 `App` 时，在部署指令里带上 `policy`。agent 看到 `policy` 才会先建命名空间、渲染 chart 检查三条约束，并且不用 `--create-namespace`。
+2. Secret 的目标直接取应用自己的 release 和命名空间，所以没部署过也能先录 Secret；部署时带上已经录过的变量名。
+3. 回滚不是找「上一个版本」，而是按用户选的一条成功的部署记录，用那条 `Release` 里的 chart 版本和 values 再部署一次，并把 `App.values` 改回去。
+
+状态、日志、服务操作沿用同一套 `TargetRef`（`appId` = 内部标识，`profile` = `default`）。
+
+监控：`services/cyclops/app` 按 `cluster`、`namespace` 和 Pod 名前缀 `<release>-` 查容器指标（CPU、内存、容器启动时间的变化次数、网络）和告警实例。数据来自目标集群的 Alloy，经 agent 和网关写进控制端的 Prometheus，见[观测数据](./observability.md)。
