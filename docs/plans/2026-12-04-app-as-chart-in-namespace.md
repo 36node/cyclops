@@ -104,7 +104,7 @@ P1 到 P9 都做了，下面「没做完的」除外。
 
 - 镜像：`harbor.36node.com/cyclops/{admin,agent}:pilot-xxxxxxx`、`{db,gateway}:pilot-xxxxxxx`；chart：`oci://harbor.36node.com/mekong-next/charts/bus-chart:3.2.0-pilot.4`（mekong-next 的改动在 36node-mekong/mekong-next 的 PR 160，叠在 PR 159 上）。
 - 生产 `cyclops`：helm revision 5（web 镜像后来换成 `pilot-xxxxxxx`），开了网关，配了 Prometheus / Loki 地址和 `CYCLOPS_LOCAL_CLUSTER_ID=k8s-prod`。
-- 生产 `monitoring`：Prometheus 资源上用 `kubectl patch` 打开了 `enableRemoteWriteReceiver`。**kube-prometheus-stack 的 values 里还没有这一项，下次 `helm upgrade` 会被改回去，要补进 values。**
+- 生产 `monitoring`：Prometheus 资源上用 `kubectl patch` 打开了 `enableRemoteWriteReceiver`。这一项已补进 36node/cluster 仓库的 `kube-prometheus` role 和 `prod-cluster` 的 inventory（PR 182，提交 `6788f87`），合并后再部署不会被改回去。
 - stage `cyclops-agent`：helm revision 5，`gateway.url`、`alloy.enabled=true`、`alloy.namespaces=u-.*`，Alloy 镜像改从 Harbor 的 `docker-io` 代理项目拉（直接拉 Docker Hub 十分钟没拉下来）。
 - 崇明 UAT：应用 `app_mgxmyl`，release `chongming-uat-mgxmyl`，stage 的 `u-admin`，域名 `https://app-xxxxxx.example.com`。四个 Secret 在界面上登记了名字，值用管道从 `chongming-next` 的 Secret 传进来（数据库密码是新生成的），没有显示过。
 
