@@ -17,7 +17,6 @@
 | `STARGATE_JWT_SECRET`   | 否   | `abcdefg`                             | Stargate JWT 签名密钥                      |
 | `MQTT_BROKER_URL` / `MQTT_USERNAME` / `MQTT_PASSWORD` | 否 | `mqtt://localhost:1883` / 无 / 无 | cyclops 连 EMQX 用的服务账号（和 agent 通信、消息流） |
 | `MQTT_AUTH_HOOK_TOKEN` | 否 | 无 | EMQX 回调 cyclops 做认证 / 授权时带的 token；不设置则拒绝所有回调 |
-| `CYCLOPS_CONTAINER_REGISTRY_CONFIG_PATH` | 否 | `data/container-registry.config.json` | Cyclops 容器仓库项目配置文件路径 |
 | `TEST_HARNESS_ENABLED`  | 否   | `false`                               | 节点监控 Test Harness 开关                 |
 
 > 所有变量均提供了开发用默认值，生产环境请务必通过 `.env` 或部署平台注入真实值。

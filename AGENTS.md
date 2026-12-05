@@ -2,7 +2,7 @@
 
 ## Project
 
-Cyclops 是运维管理平台：为 Prometheus、Alertmanager、Harbor、Kubernetes 等基础设施提供一站式管理界面，并通过各集群里的 agent 部署应用。
+Cyclops 是运维管理平台：为 Prometheus、Alertmanager、Kubernetes 等基础设施提供一站式管理界面，并通过各集群里的 agent 部署应用。
 pnpm + Turborepo monorepo，主语言 TypeScript（strict、ESM）。应用部署见 [ADR-0002](docs/adr/0002-declarative-deploy-with-agents.md)：应用仓库用 `.cyclops/` 声明，cyclops 经 MQTT 下发给目标集群里的 agent。
 
 ## Map
@@ -10,8 +10,7 @@ pnpm + Turborepo monorepo，主语言 TypeScript（strict、ESM）。应用部�
 ```text
 apps/         可部署单元
   admin/        Next.js 16 管理后台（App Router，端口 3000）
-  runner/       BullMQ worker，执行镜像推送任务（应用部署已改由 agent 执行）
-  aio/          admin + runner 一体化镜像
+  aio/          admin + Postgres + Redis 一体化镜像
   mqtt-*/       MQTT 桥：producer 发心跳，subscriber 转写 Loki
   agent/        集群 agent：跑在目标集群里，执行 cyclops 下发的部署指令，转发本集群的指标和日志（ADR-0002）
   gateway/      观测数据网关：校验 agent 凭证、写上集群标签，再写入 Prometheus / Loki
@@ -21,7 +20,7 @@ apps/         可部署单元
 services/     @repo/services：业务层（TS only，不发布、不单独部署）
 packages/     内部共享包（private，不发布；db 单独出镜像）
   config/       @repo/config：环境变量
-  db/ redis/ queue/  数据层：Prisma、ioredis、BullMQ
+  db/ redis/    数据层：Prisma、ioredis
   prometheus/ loki/ kubernetes/ ceph/ mqtt/  外部系统 client
   lib/ ui/ next-*/ typescript-config/
 tools/        仓库脚本：dev/、ci/（镜像指纹）、codegen/、docs/（链接检查）、ai/（agent 配置同步、hooks）、guild/
@@ -33,8 +32,8 @@ docs/         architecture/ 架构与模块设计，specs/ 产品规格，adr/ �
 
 ## Rules
 
-- 依赖方向：`apps → @repo/services → @repo/{db,redis,queue,prometheus,loki,kubernetes,ceph,mqtt} → @repo/config`。`packages/` 下的包不得依赖 `services/` 和 `apps/`。
-- apps 不写业务逻辑，数据和外部系统都经由 `@repo/services`，代码里不直接 import 数据层（`@repo/db`、`@repo/redis`、`@repo/queue`）和外部系统 client。例外：mqtt-producer / mqtt-subscriber 是 MQTT 桥，可以直接用 `@repo/mqtt`、`@repo/loki`；agent 跑在目标集群里，只用 `@repo/mqtt` 和 `@repo/agent-protocol`，不依赖 services；gateway 是独立服务，不依赖 services 和任何 `@repo/*` 包。admin 需要的告警、日志类型和函数从 `@repo/services/cyclops` 转出。
+- 依赖方向：`apps → @repo/services → @repo/{db,redis,prometheus,loki,kubernetes,ceph,mqtt} → @repo/config`。`packages/` 下的包不得依赖 `services/` 和 `apps/`。
+- apps 不写业务逻辑，数据和外部系统都经由 `@repo/services`，代码里不直接 import 数据层（`@repo/db`、`@repo/redis`）和外部系统 client。例外：mqtt-producer / mqtt-subscriber 是 MQTT 桥，可以直接用 `@repo/mqtt`、`@repo/loki`；agent 跑在目标集群里，只用 `@repo/mqtt` 和 `@repo/agent-protocol`，不依赖 services；gateway 是独立服务，不依赖 services 和任何 `@repo/*` 包。admin 需要的告警、日志类型和函数从 `@repo/services/cyclops` 转出。
 - services 的业务域之间通过对方的 `index.ts` 调用，不新增循环依赖。
 - 以上依赖规则由 `pnpm lint:deps`（dependency-cruiser，规则在 `.dependency-cruiser.cjs`）检查。违规基线 `.dependency-cruiser-known-violations.json` 已清空；不要往里加条目来绕过检查，新违规要在代码里解决。
 - 外部输入（HTTP、表单、MQTT、队列、环境变量）在边界用 Zod 校验；禁止 `any`。
@@ -49,9 +48,9 @@ docs/         architecture/ 架构与模块设计，specs/ 产品规格，adr/ �
 
 ```bash
 just setup          # 安装工具链（mise）和依赖、生成 agent 配置；新建 worktree 后先跑这个
-just services-up    # 启动本地 Postgres、Redis、Bull Board
+just services-up    # 启动本地 Postgres、Redis、EMQX
 just db-push        # 同步 Prisma schema 到本地库
-just dev            # 启动 admin + runner
+just dev            # 启动 admin
 just check          # 改完代码必须通过：biome + typecheck + 依赖方向 + 文档链接 + test
 just gen            # prisma generate
 ```

@@ -13,7 +13,7 @@ push conventional commits 到 main
               ↓
         合并 Release PR
               ↓
-   ├─ 创建 Git Tag (admin-v1.0.0 / runner-v1.0.0 / cluster-v1.0.0)
+   ├─ 创建 Git Tag (admin-v1.0.0 / agent-v1.0.0)
    ├─ 创建 GitHub Release
    ├─ 更新 CHANGELOG
    └─ 构建并推送 Docker 镜像
@@ -43,7 +43,6 @@ push conventional commits 到 main
 常用 scope：
 
 - `admin`：管理后台
-- `runner`：任务执行器
 - `db`：Prisma/数据库工具镜像
 - `cluster`：示例集群 Ansible runtime image
 - `mqtt-subscriber`：MQTT 订阅器

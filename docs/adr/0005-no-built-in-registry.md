@@ -1,6 +1,6 @@
 # ADR-0005：cyclops 不内置镜像仓库，也不绑定某一家仓库
 
-- 状态：已采纳（2026-12-05）；「镜像推送任务和 runner 的去留」未决
+- 状态：已采纳（2026-12-05）
 - 调整：[ADR-0004](./0004-app-is-a-chart-in-a-namespace.md) 第 9 条的菜单（去掉「镜像仓库」）
 
 ## 背景
@@ -24,5 +24,7 @@
 
 - 版本列表对任何 OCI 仓库都可用；代价是集群不在线、agent 版本旧时列不出来，界面退回手填版本号。
 - 同一条仓库凭证也用于拉镜像：agent 把凭证 Secret 登记到命名空间 `default` 服务账号的 `imagePullSecrets` 上，用这个账号的新 Pod 自动带上。chart 自己建服务账号的，由用户在 values 里引用这个 Secret。按命名空间而不是按应用生效，和拉 chart 的范围一致。
-- **未决：镜像推送任务。** 它的入口随「镜像仓库」页一起去掉了，但 `services/container`、`apps/runner` 里的推送逻辑、任务相关的表、控制端的 `HARBOR_*` 环境变量都还在。runner 现在没有别的工作；是连同队列和表一起删掉，还是把推送作为独立工具保留，要先确认有没有人在用。删除部署单元和表是结构变动，定了之后在这里补记。
+- **镜像推送任务和 runner 一起删除**（2026-12-05，确认没有人在用）。删掉的有：`apps/runner`、`packages/queue`（BullMQ）、`@repo/services` 的 `container` 和 `task` 两个域、admin 的上传和任务接口、数据库里的 `Task`、`TaskLog` 两张表、控制端的 `HARBOR_*`、`CYCLOPS_CONTAINER_REGISTRY_CONFIG_PATH`、`SHARE_PATH`、`UPLOAD_SIZE_LIMIT` 配置项、本地开发用的 Bull Board，以及 runner 这个发版组件。要把镜像文件传进仓库，用 docker 命令行或仓库自己的界面。
+- 控制端从此不持有任何仓库的账号。Redis 还在，只剩健康检查和测试桩在用，是否保留另行决定。
+- 两张表是在 schema 里删的：对已有的数据库，`prisma db push` 发现要丢数据会停下来，要人确认后才删。生产的 chart 把 `db push` 放在 web 的 initContainer 里，所以**滚 db 镜像之前要先处理这两张表**（见 [控制端手册](../runbooks/control-plane.md)）。
 - 线上 stage 的 agent 还配着集群级的默认凭证（一个只读的 Harbor 机器人账号），旧链路部署的应用也靠它。是否改成全部走命名空间凭证，由运维决定，和代码无关。
