@@ -674,8 +674,7 @@ template 模式不渲染 J2；Cyclops 校验 vars + overrides，Runner staging �
 
 - [当前产品模型：应用配置与部署](../current/application/product-domain-model/)
 - [当前验收场景：部署/卸载](../current/application/acceptance-scenarios/)
-- [工程文档：应用部署](../../architecture/application/deploy.md)
-- [工程文档：CI Runner API](../../architecture/application/ci-runner-api.md)
+- 工程文档「应用部署」「CI Runner API」已随旧链路删除（2026-12-05），需要时看 git 历史
 - [工程文档：Web Hook](../../architecture/application/web-hook.md)
 - `sample-app-cluster：Template 模式手动模拟（TS at-rest 参考示例）`
 - `sample-app-cluster：Ansible Vault（cluster inventory）`

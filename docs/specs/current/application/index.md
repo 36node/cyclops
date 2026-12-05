@@ -11,7 +11,7 @@
 - **应用配置**：设置 → 应用设置（Admin UI）与 CI Runner API（`GET/PUT/DELETE /api/settings/applications`）
 - **部署/卸载**：应用详情页（Admin UI）与 Webhook API（`POST /api/hooks/:token/deploy|uninstall`）
 
-实现细节、API 契约与 Runner 执行流程见 [工程文档](../../../architecture/application/deploy.md)。PRD 与 engineering 文档分工：前者定义产品行为与验收标准，后者定义实现与接口细节。
+实现细节、API 契约与 Runner 执行流程见工程文档（`architecture/application/deploy.md`，已于 2026-12-05 删除，需要时看 git 历史）。PRD 与 engineering 文档分工：前者定义产品行为与验收标准，后者定义实现与接口细节。
 
 ## 阅读顺序
 
