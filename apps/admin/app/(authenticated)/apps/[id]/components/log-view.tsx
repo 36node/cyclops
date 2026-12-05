@@ -4,10 +4,12 @@ import {
   DropdownMenu,
   DropdownMenuCheckboxItem,
   DropdownMenuContent,
+  DropdownMenuItem,
   DropdownMenuLabel,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@repo/ui";
-import type { ReactNode } from "react";
+import { SettingsIcon } from "lucide-react";
 
 import { FIELD } from "@/components/design/styles";
 import type { LogLine } from "./log-lines";
@@ -23,16 +25,45 @@ export const INSTANCE_COLORS = [
 const LEVEL_COLORS = { warn: "text-amber-300", error: "text-red-300" };
 export const CONTROL = cn(FIELD, "h-[34px]");
 export const ACTION = "h-[34px] rounded-lg px-2.5 text-[13px] shadow-none";
+/** 日志区所在的容器：窄的时候工具条和日志行跟着它的宽度换排法 */
+export const LOGS_ROOT = "@container";
+/** 高度跟着内容走，超过上限在里面滚动；长行折行，不横向滚动 */
 export const LOG_AREA =
-  "scrollbar-custom mt-3 h-[28rem] overflow-auto whitespace-pre rounded-[10px] bg-neutral-950 px-4 py-3.5 font-mono text-[12.5px] text-neutral-200 leading-5 dark:border";
+  "scrollbar-custom mt-3 max-h-[560px] min-h-[320px] overflow-y-auto rounded-[10px] bg-neutral-950 px-4 py-3 font-mono text-[12.5px] text-neutral-200 leading-5 dark:border";
+/** 工具条里的搜索框：不占满一行，窄的时候和筛选框平分 */
+export const SEARCH_BOX =
+  "min-w-[140px] shrink grow-0 basis-[260px] @max-[640px]:grow @max-[640px]:basis-[140px]";
+export const FOOTER =
+  "mt-2 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-muted-foreground text-xs";
 
+/**
+ * 显示用的名字：去掉前面的「应用名-」（服务和实例都以它开头，每行都带着太长）。
+ * 查询仍然用完整的名字。
+ */
+export function shortName(name: string, release: string): string {
+  const prefix = `${release}-`;
+  return name.startsWith(prefix) && name.length > prefix.length
+    ? name.slice(prefix.length)
+    : name;
+}
+
+/** 时间和实例在左，内容在右、长了折行；容器窄的时候上下排 */
 export function LogRow({ line, color }: { line: LogLine; color: string }) {
   return (
-    <div>
-      {line.time && <span>{line.time} </span>}
-      {line.instance && <span className={color}>{line.instance}</span>}
-      {line.instance && "  "}
-      <span className={line.level ? LEVEL_COLORS[line.level] : undefined}>
+    <div className="flex @max-[640px]:flex-col items-baseline gap-x-3.5 @max-[640px]:py-1">
+      {(line.time || line.instance) && (
+        <span className="flex-none whitespace-nowrap @max-[640px]:text-[11.5px]">
+          {line.time && <span className="text-neutral-400">{line.time}</span>}
+          {line.time && line.instance && " "}
+          {line.instance && <span className={color}>{line.instance}</span>}
+        </span>
+      )}
+      <span
+        className={cn(
+          "min-w-0 flex-1 whitespace-pre-wrap [overflow-wrap:anywhere]",
+          line.level && LEVEL_COLORS[line.level]
+        )}
+      >
         {line.text}
       </span>
     </div>
@@ -46,81 +77,85 @@ const MODES: { value: LogsMode; label: string }[] = [
   { value: "realtime", label: "实时" },
   { value: "history", label: "历史" },
 ];
+const MENU_LABEL = "text-muted-foreground text-xs";
 
-export function ModeSwitch({
-  mode,
-  onChange,
-}: {
+type LogsMenuProps = {
   mode: LogsMode;
-  onChange: (mode: LogsMode) => void;
-}) {
-  return (
-    <fieldset className="flex overflow-hidden rounded-lg border">
-      <legend className="sr-only">日志来源</legend>
-      {MODES.map((item) => (
-        <Button
-          aria-pressed={mode === item.value}
-          className={cn(
-            "h-8 rounded-none px-3 text-[13px] shadow-none",
-            mode === item.value
-              ? "bg-neutral-200 font-medium hover:bg-neutral-200 dark:bg-neutral-700 dark:hover:bg-neutral-700"
-              : "text-muted-foreground"
-          )}
-          key={item.value}
-          onClick={() => onChange(item.value)}
-          variant="ghost"
-        >
-          {item.label}
-        </Button>
-      ))}
-    </fieldset>
-  );
-}
+  onModeChange: (mode: LogsMode) => void;
+  /** 看多少：实时是行数，历史是时间范围。没有日志可看的状态下不给 */
+  amount?: {
+    label: string;
+    value: string;
+    options: { value: string; label: string }[];
+    onChange: (value: string) => void;
+  };
+  /** 只有实时日志能暂停 */
+  pause?: { paused: boolean; onToggle: () => void };
+  /** 没有可下载的内容时不给 */
+  onDownload?: () => void;
+};
 
-/**
- * 只显示一个图标的单选菜单，放在工具条右边（时间范围、行数这类不常改的条件）。
- * 当前选的是什么写在按钮的提示和菜单里。
- */
-export function OptionMenu<T extends string>({
-  icon,
-  label,
-  value,
-  options,
-  onChange,
-}: {
-  icon: ReactNode;
-  /** 这个条件叫什么，如「时间范围」 */
-  label: string;
-  value: T;
-  options: { value: T; label: string }[];
-  onChange: (value: T) => void;
-}) {
-  const current = options.find((item) => item.value === value)?.label ?? "";
+/** 工具条最右边的齿轮：日志来源、看多少、暂停和下载都收在这一个菜单里 */
+export function LogsMenu({
+  mode,
+  onModeChange,
+  amount,
+  pause,
+  onDownload,
+}: LogsMenuProps) {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
         <Button
-          aria-label={`${label}：${current}`}
-          className={cn(ACTION, "w-[34px] px-0")}
-          title={`${label}：${current}`}
+          aria-label="日志设置"
+          className={cn(ACTION, "ml-auto w-[34px] flex-none px-0")}
+          title="日志设置"
           variant="outline"
         >
-          {icon}
+          <SettingsIcon className="size-4" />
         </Button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end">
-        <DropdownMenuLabel className="text-muted-foreground text-xs">
-          {label}
-        </DropdownMenuLabel>
-        {options.map((item) => (
+      <DropdownMenuContent align="end" className="w-[200px]">
+        <DropdownMenuLabel className={MENU_LABEL}>日志来源</DropdownMenuLabel>
+        {MODES.map((item) => (
           <DropdownMenuCheckboxItem
-            checked={item.value === value}
+            checked={item.value === mode}
             key={item.value}
-            onCheckedChange={() => onChange(item.value)}
+            onCheckedChange={() => onModeChange(item.value)}
           >
             {item.label}
           </DropdownMenuCheckboxItem>
         ))}
+        {amount && (
+          <>
+            <DropdownMenuSeparator />
+            <DropdownMenuLabel className={MENU_LABEL}>
+              {amount.label}
+            </DropdownMenuLabel>
+            {amount.options.map((item) => (
+              <DropdownMenuCheckboxItem
+                checked={item.value === amount.value}
+                key={item.value}
+                onCheckedChange={() => amount.onChange(item.value)}
+              >
+                {item.label}
+              </DropdownMenuCheckboxItem>
+            ))}
+          </>
+        )}
+        <DropdownMenuSeparator />
+        {pause && (
+          <DropdownMenuItem className="pl-8" onSelect={pause.onToggle}>
+            {pause.paused ? "继续刷新" : "暂停刷新"}
+          </DropdownMenuItem>
+        )}
+        <DropdownMenuItem
+          className="pl-8"
+          disabled={!onDownload}
+          onSelect={onDownload}
+        >
+          下载
+        </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
   );

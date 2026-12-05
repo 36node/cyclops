@@ -3,7 +3,6 @@
 import type { AppLogLine, AppLogsRange } from "@repo/services/cyclops";
 import type { AppDetail } from "@repo/services/deploy";
 import { Button, cn, Input } from "@repo/ui";
-import { ClockIcon } from "lucide-react";
 import {
   type FormEvent,
   type ReactNode,
@@ -26,10 +25,15 @@ import {
 import {
   ACTION,
   CONTROL,
+  FOOTER,
   INSTANCE_COLORS,
   LOG_AREA,
+  LOGS_ROOT,
   LogRow,
-  OptionMenu,
+  LogsMenu,
+  type LogsMode,
+  SEARCH_BOX,
+  shortName,
 } from "./log-view";
 
 /** 每个服务最多列几个已经不存在的实例 */
@@ -179,17 +183,17 @@ type HistoryLogsProps = {
   app: AppDetail;
   /** 从「服务」带过来的服务名；没有时为 null */
   initialService: string | null;
-  /** 「实时 / 历史」切换，放在工具条最前面 */
-  modeSwitch: ReactNode;
-  onRealtime: () => void;
+  mode: LogsMode;
+  onModeChange: (mode: LogsMode) => void;
 };
 
 export function HistoryLogs({
   app,
   initialService,
-  modeSwitch,
-  onRealtime,
+  mode,
+  onModeChange,
 }: HistoryLogsProps) {
+  const onRealtime = () => onModeChange("realtime");
   const [range, setRange] = useState<AppLogsRange>("24h");
   const [scope, setScope] = useState(
     initialService ? serviceScope(initialService) : ALL_SCOPE
@@ -288,11 +292,15 @@ export function HistoryLogs({
     coverage === "namespace-not-collected";
 
   return (
-    <div>
+    <div className={LOGS_ROOT}>
       <div className="flex flex-wrap items-center gap-2">
-        {modeSwitch}
-        <ScopeSelect groups={groups} onChange={setScope} value={scope} />
-        <form className="flex min-w-[200px] flex-1 gap-2" onSubmit={search}>
+        <ScopeSelect
+          groups={groups}
+          onChange={setScope}
+          release={app.release}
+          value={scope}
+        />
+        <form className={SEARCH_BOX} onSubmit={search}>
           <Input
             aria-label="搜索历史日志"
             className={cn(CONTROL, "w-full")}
@@ -300,31 +308,28 @@ export function HistoryLogs({
             placeholder="关键字，回车搜索"
             value={draft}
           />
-          <Button className={ACTION} type="submit" variant="outline">
-            搜索
-          </Button>
         </form>
-        <OptionMenu
-          icon={<ClockIcon className="size-4" />}
-          label="时间范围"
-          onChange={(value) => {
-            setRange(value);
-            // 换了范围，原来选的实例可能不在这段时间里
-            if (parseScope(scope).instance) {
-              setScope(ALL_SCOPE);
-            }
+        <LogsMenu
+          amount={{
+            label: "时间范围",
+            value: range,
+            options: RANGES,
+            onChange: (value) => {
+              const picked = RANGES.find((item) => item.value === value);
+              if (!picked) {
+                return;
+              }
+              setRange(picked.value);
+              // 换了范围，原来选的实例可能不在这段时间里
+              if (parseScope(scope).instance) {
+                setScope(ALL_SCOPE);
+              }
+            },
           }}
-          options={RANGES}
-          value={range}
+          mode={mode}
+          onDownload={lines.length > 0 ? download : undefined}
+          onModeChange={onModeChange}
         />
-        <Button
-          className={ACTION}
-          disabled={lines.length === 0}
-          onClick={download}
-          variant="outline"
-        >
-          下载
-        </Button>
       </div>
 
       {coverage === "cluster-not-collected" && (
@@ -344,7 +349,7 @@ export function HistoryLogs({
       )}
       {!notCollected && (
         <>
-          <pre className={LOG_AREA}>
+          <div className={LOG_AREA}>
             {error && `读取失败：${error}`}
             {!error && loading && lines.length === 0 && "加载中…"}
             {!(error || loading) &&
@@ -358,15 +363,16 @@ export function HistoryLogs({
                 line={{
                   ...entryToLogLine(line),
                   instance: multiContainer.has(line.pod)
-                    ? `${line.pod}/${line.container}`
-                    : line.pod,
+                    ? `${shortName(line.pod, app.release)}/${line.container}`
+                    : shortName(line.pod, app.release),
                 }}
               />
             ))}
-          </pre>
-          <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-muted-foreground text-xs">
+          </div>
+          <div className={FOOTER}>
             <span>
-              来自 Loki 里保存的日志，最新的在上 · 已显示 {lines.length} 行
+              历史 · {RANGES.find((item) => item.value === range)?.label} ·
+              已显示 {lines.length} 行 · 最新的在上
               {lines.length > 0 && !next && "，没有更早的了"}
             </span>
             {next && (
