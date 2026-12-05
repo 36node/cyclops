@@ -86,6 +86,6 @@ apps/*  ──>  @repo/services  ──>  @repo/{db, redis, queue, prometheus, l
 
 - 部署：[应用部署](./deploy/overview.md)、[观测数据通道](./deploy/observability.md)、[安装和管理 agent](../runbooks/agent.md)
 - 监控：[概览 PromQL](./monitoring/glance/promql-mapping.md)、[节点 PromQL](./monitoring/node/promql-mapping.md)、[节点测试](./monitoring/node/test-harness.md)、[存储 PromQL](./monitoring/storage/promql-mapping.md)、[存储测试](./monitoring/storage/test-harness.md)、[Prometheus 报警](./monitoring/prometheus-alert-rules.md)
-- 资源：[Harbor 仓库](./resources/container/harbor-projects.md)、[Harbor 镜像](./resources/container/harbor-repo-artifacts.md)、[镜像推送](./resources/container/image-push.md)
+- 资源：[Harbor 仓库](./resources/container/harbor-projects.md)、[Harbor 镜像](./resources/container/harbor-repo-artifacts.md)、[镜像推送](./resources/container/image-push.md)。管理后台的「镜像仓库」页已按 [ADR-0005](../adr/0005-no-built-in-registry.md) 去掉，这几篇描述的是还留在 `services/container` 和 runner 里的代码，去留未决
 - 工具：[消息流](./tools/message-stream.md)
 - 已下线（历史参考）：`./application/` 下是旧的 runner + Ansible playbook 部署链路的设计
