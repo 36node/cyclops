@@ -111,7 +111,7 @@ export function VersionsPanel({
           <p className="mt-1 text-muted-foreground text-sm">
             {versions.length > 0
               ? "从 chart 仓库读到的版本，这个应用可以部署其中任何一个。部署用的是「配置」里当前保存的 values。"
-              : "这个仓库读不到版本列表（只有平台镜像仓库能列出来），直接填要部署的版本号。"}
+              : "没有读到这个 chart 的版本列表（集群不在线，或者仓库需要的凭证还没在「凭证与 Secrets」里加），直接填要部署的版本号。"}
           </p>
         </div>
         {versions.length > 0 && (

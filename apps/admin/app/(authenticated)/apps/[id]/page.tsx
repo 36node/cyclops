@@ -1,7 +1,6 @@
 import {
   getApp,
   listAppOperations,
-  listChartVersions,
   listDeploymentTargets,
 } from "@repo/services/deploy";
 import type { Metadata } from "next";
@@ -26,14 +25,13 @@ export default async function AppPage({ params }: PageProps) {
   if (!app) {
     notFound();
   }
-  const [operations, targets, versions] = await Promise.all([
+  const [operations, targets] = await Promise.all([
     listAppOperations(viewer, id),
     listDeploymentTargets({
       appId: app.key,
       environmentId: app.environmentId,
       profile: APP_PROFILE,
     }),
-    listChartVersions(app.chartRef),
   ]);
 
   return (
@@ -43,7 +41,6 @@ export default async function AppPage({ params }: PageProps) {
         app={app}
         operations={operations}
         target={targets[0] ?? null}
-        versions={versions}
       />
     </div>
   );

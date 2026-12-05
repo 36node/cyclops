@@ -16,7 +16,7 @@ import {
 } from "@repo/ui";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useTransition } from "react";
+import { useEffect, useState, useTransition } from "react";
 
 import { ServicesPanel } from "@/app/(authenticated)/deploy/apps/[appId]/[environmentId]/[profile]/components/services-panel";
 import {
@@ -24,7 +24,7 @@ import {
   describeOperation,
   OPERATION_STATUS,
 } from "@/features/apps";
-import { deployAppAction } from "@/features/apps/action";
+import { chartVersionsAction, deployAppAction } from "@/features/apps/action";
 import { AlertsPanel } from "./alerts-panel";
 import { ConfigPanel } from "./config-panel";
 import { LogsPanel } from "./logs-panel";
@@ -36,7 +36,6 @@ type AppDetailViewProps = {
   app: AppDetail;
   operations: AppOperation[];
   target: DeploymentTarget | null;
-  versions: string[];
 };
 
 const TABS = [
@@ -143,12 +142,7 @@ function HeaderActions({
   );
 }
 
-export function AppDetailView({
-  app,
-  operations,
-  target,
-  versions,
-}: AppDetailViewProps) {
+export function AppDetailView({ app, operations, target }: AppDetailViewProps) {
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
@@ -159,6 +153,23 @@ export function AppDetailView({
 
   const status = APP_STATUS[app.status];
   const busy = pending || app.status === "deploying";
+  // 版本列表要经集群的 agent 去问仓库，慢而且可能读不到：页面先出来，列表在浏览器里再取
+  const [versions, setVersions] = useState<string[]>([]);
+  const { environmentId, namespace, chartRef } = app;
+  useEffect(() => {
+    let stale = false;
+    setVersions([]);
+    chartVersionsAction({ environmentId, namespace, chartRef }).then(
+      (result) => {
+        if (!stale) {
+          setVersions(result.success ? result.data : []);
+        }
+      }
+    );
+    return () => {
+      stale = true;
+    };
+  }, [environmentId, namespace, chartRef]);
   const latest = versions[0];
   const last = app.lastOperation;
   const services = summarizeServices(app);

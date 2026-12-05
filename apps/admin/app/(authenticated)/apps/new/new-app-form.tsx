@@ -248,7 +248,7 @@ function VersionField({
       <Hint>
         {listed
           ? "版本列表从上面的 chart 地址读取。"
-          : "平台镜像仓库里的 chart 会列出版本；别的仓库读不到列表，直接填版本号。"}
+          : "没有读到版本列表时直接填版本号。私有仓库要先在「凭证与 Secrets」里给这个命名空间加仓库凭证。"}
       </Hint>
     </div>
   );
@@ -279,15 +279,19 @@ export function NewAppForm({ id: initialId, namespaces }: NewAppFormProps) {
   const [environmentId = "", namespace = ""] = scope.split("/");
   const chartValid = CHART_PATTERN.test(chartRef);
 
-  // chart 地址填好后读它的版本；平台仓库以外的读不到，改成手填
+  // chart 地址和命名空间定下来后，经那个集群的 agent 读版本；读不到就手填
   useEffect(() => {
-    if (!CHART_PATTERN.test(chartRef)) {
+    if (!(CHART_PATTERN.test(chartRef) && environmentId && namespace)) {
       setVersions(null);
       return;
     }
     let stale = false;
     const timer = setTimeout(async () => {
-      const result = await chartVersionsAction(chartRef);
+      const result = await chartVersionsAction({
+        environmentId,
+        namespace,
+        chartRef,
+      });
       if (stale) {
         return;
       }
@@ -302,7 +306,7 @@ export function NewAppForm({ id: initialId, namespaces }: NewAppFormProps) {
       stale = true;
       clearTimeout(timer);
     };
-  }, [chartRef]);
+  }, [chartRef, environmentId, namespace]);
 
   const openEditor = () => {
     setEditing(true);
@@ -418,8 +422,9 @@ export function NewAppForm({ id: initialId, namespaces }: NewAppFormProps) {
               value={chartRef}
             />
             <Hint>
-              helm chart 在镜像仓库里的地址，以 oci://
-              开头。可以是平台镜像仓库，也可以是你自己的仓库，只要目标集群能访问到。
+              helm chart 在 OCI 仓库里的地址，以 oci://
+              开头。哪家的仓库都可以，只要目标集群能访问到；需要登录的，在「凭证与
+              Secrets」里给这个命名空间加仓库凭证。
             </Hint>
           </div>
           <div className="space-y-2">
