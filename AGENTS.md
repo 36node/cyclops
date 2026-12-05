@@ -11,7 +11,6 @@ pnpm + Turborepo monorepo，主语言 TypeScript（strict、ESM）。应用部�
 apps/         可部署单元
   admin/        Next.js 16 管理后台（App Router，端口 3000）
   aio/          admin + Postgres + Redis 一体化镜像
-  mqtt-*/       MQTT 桥：producer 发心跳，subscriber 转写 Loki
   agent/        集群 agent：跑在目标集群里，执行 cyclops 下发的部署指令，转发本集群的指标和日志（ADR-0002）
   gateway/      观测数据网关：校验 agent 凭证、写上集群标签，再写入 Prometheus / Loki
   cli/          cyclops CLI：把应用仓库的 .cyclops/ 发布到 cyclops 并部署
@@ -33,7 +32,7 @@ docs/         architecture/ 架构与模块设计，specs/ 产品规格，adr/ �
 ## Rules
 
 - 依赖方向：`apps → @repo/services → @repo/{db,redis,prometheus,loki,kubernetes,ceph,mqtt} → @repo/config`。`packages/` 下的包不得依赖 `services/` 和 `apps/`。
-- apps 不写业务逻辑，数据和外部系统都经由 `@repo/services`，代码里不直接 import 数据层（`@repo/db`、`@repo/redis`）和外部系统 client。例外：mqtt-producer / mqtt-subscriber 是 MQTT 桥，可以直接用 `@repo/mqtt`、`@repo/loki`；agent 跑在目标集群里，只用 `@repo/mqtt` 和 `@repo/agent-protocol`，不依赖 services；gateway 是独立服务，不依赖 services 和任何 `@repo/*` 包。admin 需要的告警、日志类型和函数从 `@repo/services/cyclops` 转出。
+- apps 不写业务逻辑，数据和外部系统都经由 `@repo/services`，代码里不直接 import 数据层（`@repo/db`、`@repo/redis`）和外部系统 client。例外：agent 跑在目标集群里，只用 `@repo/mqtt` 和 `@repo/agent-protocol`，不依赖 services；gateway 是独立服务，不依赖 services 和任何 `@repo/*` 包。admin 需要的告警、日志类型和函数从 `@repo/services/cyclops` 转出。
 - services 的业务域之间通过对方的 `index.ts` 调用，不新增循环依赖。
 - 以上依赖规则由 `pnpm lint:deps`（dependency-cruiser，规则在 `.dependency-cruiser.cjs`）检查。违规基线 `.dependency-cruiser-known-violations.json` 已清空；不要往里加条目来绕过检查，新违规要在代码里解决。
 - 外部输入（HTTP、表单、MQTT、队列、环境变量）在边界用 Zod 校验；禁止 `any`。

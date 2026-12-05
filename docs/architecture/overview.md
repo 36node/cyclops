@@ -12,8 +12,6 @@ Cyclops 是运维管理平台：为 Prometheus、Alertmanager、Kubernetes 等�
 │   ├── gateway/             # 观测数据网关：校验 agent 凭证、写上集群标签，再写入 Prometheus / Loki
 │   ├── cli/                 # cyclops CLI：把应用仓库的 .cyclops/ 发布到 cyclops 并部署
 │   ├── aio/                 # admin + Postgres + Redis 一体化镜像（不含应用部署）
-│   ├── mqtt-subscriber/     # MQTT 订阅器，把消息写入 Loki
-│   ├── mqtt-producer/       # MQTT 生产者，按固定间隔发布心跳消息
 │   ├── playground/          # UI 试验场（mock 数据）
 │   └── sample-app/          # 用 .cyclops/ 声明部署的样例应用（helm）
 ├── services/                # @repo/services：业务层，不发布、不单独部署
@@ -42,7 +40,6 @@ apps/*  ──>  @repo/services  ──>  @repo/{db, redis, queue, prometheus, l
 
 - `packages/` 下的包不依赖 `services/` 和 `apps/`。
 - apps 不直接使用数据层和外部系统 client，例外：
-  - MQTT 桥：mqtt-producer 用 `@repo/mqtt`，mqtt-subscriber 用 `@repo/mqtt`、`@repo/loki`。
   - agent 跑在目标集群里，只用 `@repo/mqtt` 和 `@repo/agent-protocol`，不依赖 services 和数据层。
   - cli 只用 `@repo/agent-protocol`，通过 HTTP 调 cyclops。
   - gateway 是独立服务，不依赖 services 和任何 `@repo/*` 包，凭证通过 HTTP 交给 admin 校验。
@@ -66,7 +63,6 @@ apps/*  ──>  @repo/services  ──>  @repo/{db, redis, queue, prometheus, l
 ```
 
 - **应用部署**：应用仓库用 `.cyclops/` 声明，`apps/cli` 发布成版本；admin 通过 `@repo/services/deploy` 把指令经 MQTT 下发给目标集群的 agent，agent 执行并主动上报状态。详见 [应用部署](./deploy/overview.md)。
-- **MQTT 桥**：mqtt-subscriber 订阅 MQTT topic，把消息通过 `@repo/loki` 写入 Loki。admin 里原来读这些消息的「工具 → 消息」页面已删除（2026-12-05），两个桥还在。
 - **监控**：admin 通过 `@repo/services/cyclops` 查询 Prometheus、Loki、Kubernetes。其他集群的指标和日志由各集群的 Alloy 采集，经 agent 和 `apps/gateway` 写入同一套 Prometheus / Loki，带 `cluster=<集群 id>` 标签，见 [观测数据通道](./deploy/observability.md)。监控页面还没有按集群过滤。
 - 没有独立的内部 API 服务，业务层在工作区内直接复用。
 

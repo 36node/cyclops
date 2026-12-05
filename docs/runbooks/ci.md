@@ -222,8 +222,6 @@ Docker 镜像是否可复用由每个镜像的输入指纹决定，而不是直�
 - `runner` 指纹包含 `apps/runner/Dockerfile`、`apps/runner/package.json`、`apps/runner/dist`、`packages/db/generated` 和基础镜像 manifest
 - `db` 指纹包含 `packages/db/Dockerfile`、`packages/db/prisma`、`packages/db/prisma.config.ts`、`packages/db/package.json`、`packages/db/studio-proxy.ts` 和基础镜像 manifest
 - `cluster` 指纹包含 `apps/sample-app-cluster` 下的 runtime image Dockerfile、Ansible 配置、playbooks、roles、inventories、charts 和 Python/collection 依赖声明
-- `mqtt-subscriber` 指纹包含 `apps/mqtt-subscriber/Dockerfile`、`apps/mqtt-subscriber/package.json`、`apps/mqtt-subscriber/dist` 和基础镜像 manifest
-- `mqtt-producer` 指纹包含 `apps/mqtt-producer/Dockerfile`、`apps/mqtt-producer/package.json`、`apps/mqtt-producer/dist` 和基础镜像 manifest
 - `playground` 指纹包含 `apps/playground/Dockerfile`、`apps/playground/.next/standalone`、`apps/playground/.next/static` 和基础镜像 manifest
 - 命中 `input-<sha>` 且 TTL 未过期时只 retag；未命中时只 bake 缺失目标，并推送新的 `input-<sha>` 标签
 - `push` 分支匹配 `IMAGE_REBUILD_BRANCHES` 时会检查指纹标签年龄，超过 `IMAGE_REBUILD_TTL_DAYS` 的镜像强制重建；PR 不检查 TTL
@@ -343,15 +341,13 @@ tools/ci/setup-github.sh --prune   # 设置后逐个确认删除清单外的 sec
 - `harbor.36node.com/cyclops/admin:input-<sha>`
 - `harbor.36node.com/cyclops/runner:input-<sha>`
 - `harbor.36node.com/cyclops/db:input-<sha>`
-- `harbor.36node.com/cyclops/mqtt-subscriber:input-<sha>`
-- `harbor.36node.com/cyclops/mqtt-producer:input-<sha>`
 - `harbor.36node.com/cyclops/playground:input-<sha>`
 
 同时也会推送 Git ref/版本标签，方便人工查看和定位：
 
-- PR: `harbor.36node.com/cyclops/admin:pr-<number>`、`runner:pr-<number>`、`db:pr-<number>`、`mqtt-subscriber:pr-<number>`、`mqtt-producer:pr-<number>`、`playground:pr-<number>`
-- 分支: `harbor.36node.com/cyclops/admin:main`、`runner:main`、`db:main`、`mqtt-subscriber:main`、`mqtt-producer:main`、`playground:main`
-- 版本: `harbor.36node.com/cyclops/admin:<version>`、`runner:<version>`、`db:<version>`、`mqtt-subscriber:<version>`、`mqtt-producer:<version>`、`playground:<version>`
+- PR: `harbor.36node.com/cyclops/admin:pr-<number>`、`runner:pr-<number>`、`db:pr-<number>`、`playground:pr-<number>`
+- 分支: `harbor.36node.com/cyclops/admin:main`、`runner:main`、`db:main`、`playground:main`
+- 版本: `harbor.36node.com/cyclops/admin:<version>`、`runner:<version>`、`db:<version>`、`playground:<version>`
 
 ---
 

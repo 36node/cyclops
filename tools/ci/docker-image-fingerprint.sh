@@ -136,20 +136,6 @@ db_sha="$(
     "packages/db/studio-proxy.ts"
 )"
 
-mqtt_sub_sha="$(
-  fingerprint \
-    "apps/mqtt-subscriber/Dockerfile" \
-    "apps/mqtt-subscriber/package.json" \
-    "apps/mqtt-subscriber/dist"
-)"
-
-mqtt_pub_sha="$(
-  fingerprint \
-    "apps/mqtt-producer/Dockerfile" \
-    "apps/mqtt-producer/package.json" \
-    "apps/mqtt-producer/dist"
-)"
-
 agent_sha="$(
   fingerprint \
     "apps/agent/Dockerfile" \
@@ -190,8 +176,6 @@ playground_sha="$(
 cat <<EOF
 admin_sha=$admin_sha
 db_sha=$db_sha
-mqtt_sub_sha=$mqtt_sub_sha
-mqtt_pub_sha=$mqtt_pub_sha
 agent_sha=$agent_sha
 gateway_sha=$gateway_sha
 cli_sha=$cli_sha

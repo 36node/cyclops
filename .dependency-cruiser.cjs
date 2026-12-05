@@ -61,18 +61,8 @@ module.exports = {
       name: "apps-no-clients",
       severity: "error",
       comment: "apps 经由 @repo/services 访问外部系统，不直接用 client 包",
-      from: {
-        path: "^apps/",
-        pathNot: "^apps/(mqtt-(producer|subscriber)|agent)/",
-      },
+      from: { path: "^apps/", pathNot: "^apps/agent/" },
       to: { path: "^packages/(prometheus|loki|kubernetes|ceph|mqtt)/" },
-    },
-    {
-      name: "mqtt-producer-clients",
-      severity: "error",
-      comment: "mqtt-producer 是 MQTT 桥，只能直接用 @repo/mqtt",
-      from: { path: "^apps/mqtt-producer/" },
-      to: { path: "^packages/(prometheus|loki|kubernetes|ceph)/" },
     },
     {
       name: "agent-clients",
@@ -91,14 +81,6 @@ module.exports = {
         "gateway 是独立的无状态服务，不依赖 cyclops 的业务层、数据层和 client 包；凭证通过 HTTP 交给 admin 校验",
       from: { path: "^apps/gateway/" },
       to: { path: "^(services|packages)/" },
-    },
-    {
-      name: "mqtt-subscriber-clients",
-      severity: "error",
-      comment:
-        "mqtt-subscriber 是 MQTT 到 Loki 的桥，只能直接用 @repo/mqtt、@repo/loki",
-      from: { path: "^apps/mqtt-subscriber/" },
-      to: { path: "^packages/(prometheus|kubernetes|ceph)/" },
     },
   ],
   options: {
