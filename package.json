@@ -5,8 +5,8 @@
   "scripts": {
     "build": "turbo build --filter=!aio",
     "build:ci": "turbo build:ci --filter=!aio",
-    "build:aio": "BUILD_STANDALONE=true turbo build --filter=admin --filter=runner --filter=aio",
-    "dev": "turbo dev --filter=admin --filter=runner",
+    "build:aio": "BUILD_STANDALONE=true turbo build --filter=admin --filter=aio",
+    "dev": "turbo dev --filter=admin",
     "check": "ultracite check",
     "fix": "ultracite fix",
     "test": "turbo test",

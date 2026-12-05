@@ -53,9 +53,9 @@ module.exports = {
     {
       name: "apps-no-data-layer",
       severity: "error",
-      comment: "apps 经由 @repo/services 访问数据，不直接用 db、redis、queue",
+      comment: "apps 经由 @repo/services 访问数据，不直接用 db、redis",
       from: { path: "^apps/" },
-      to: { path: "^packages/(db|redis|queue)/" },
+      to: { path: "^packages/(db|redis)/" },
     },
     {
       name: "apps-no-clients",

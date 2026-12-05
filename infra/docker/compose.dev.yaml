@@ -18,16 +18,6 @@ services:
     volumes:
       - cyclops_redis_data:/data
 
-  bull-board:
-    image: docker.io/venatum/bull-board:3.3
-    ports:
-      - 5566:3000
-    environment:
-      REDIS_HOST: redis
-      REDIS_PORT: 6379
-    depends_on:
-      - redis
-
   # agent 控制通道（ADR-0002）。认证和授权都委托给 cyclops-web（宿主机 3000 端口）：
   # 每个集群的 agent 有自己的凭证，只能收发自己集群的 topic。cyclops-web 没启动时谁也连不上。
   # 端口只绑本机；Pod 和容器经 host.docker.internal 访问。

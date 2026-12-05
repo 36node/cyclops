@@ -21,8 +21,6 @@ jobs:
       releases_created: ${{ steps.release.outputs.releases_created }}
       admin_released: ${{ steps.release.outputs['apps/admin--release_created'] }}
       admin_tag: ${{ steps.release.outputs['apps/admin--tag_name'] }}
-      runner_released: ${{ steps.release.outputs['apps/runner--release_created'] }}
-      runner_tag: ${{ steps.release.outputs['apps/runner--tag_name'] }}
       mqtt_sub_released: ${{ steps.release.outputs['apps/mqtt-subscriber--release_created'] }}
       mqtt_sub_tag: ${{ steps.release.outputs['apps/mqtt-subscriber--tag_name'] }}
       mqtt_pub_released: ${{ steps.release.outputs['apps/mqtt-producer--release_created'] }}
@@ -49,8 +47,6 @@ jobs:
           echo "releases_created: ${{ steps.release.outputs.releases_created }}"
           echo "admin released: ${{ steps.release.outputs['apps/admin--release_created'] }}"
           echo "admin tag: ${{ steps.release.outputs['apps/admin--tag_name'] }}"
-          echo "runner released: ${{ steps.release.outputs['apps/runner--release_created'] }}"
-          echo "runner tag: ${{ steps.release.outputs['apps/runner--tag_name'] }}"
           echo "mqtt-subscriber released: ${{ steps.release.outputs['apps/mqtt-subscriber--release_created'] }}"
           echo "mqtt-subscriber tag: ${{ steps.release.outputs['apps/mqtt-subscriber--tag_name'] }}"
           echo "mqtt-producer released: ${{ steps.release.outputs['apps/mqtt-producer--release_created'] }}"
@@ -146,7 +142,6 @@ jobs:
           }
 
           plan_image "admin" "admin" "$ADMIN_RELEASED" "$ADMIN_TAG" "admin_tags"
-          plan_image "runner" "runner" "$RUNNER_RELEASED" "$RUNNER_TAG" "runner_tags"
           plan_image "db" "db" "$DB_RELEASED" "$DB_TAG" "db_tags"
           plan_image "mqtt-subscriber" "mqtt-subscriber" "$MQTT_SUB_RELEASED" "$MQTT_SUB_TAG" "mqtt_sub_tags"
           plan_image "mqtt-producer" "mqtt-producer" "$MQTT_PUB_RELEASED" "$MQTT_PUB_TAG" "mqtt_pub_tags"
@@ -165,8 +160,6 @@ jobs:
         env:
           ADMIN_RELEASED: ${{ needs.release-please.outputs.admin_released }}
           ADMIN_TAG: ${{ needs.release-please.outputs.admin_tag }}
-          RUNNER_RELEASED: ${{ needs.release-please.outputs.runner_released }}
-          RUNNER_TAG: ${{ needs.release-please.outputs.runner_tag }}
           DB_RELEASED: ${{ needs.release-please.outputs.db_released }}
           DB_TAG: ${{ needs.release-please.outputs.db_tag }}
           MQTT_SUB_RELEASED: ${{ needs.release-please.outputs.mqtt_sub_released }}
@@ -192,7 +185,6 @@ jobs:
           targets: ${{ steps.image-plan.outputs.bake_targets }}
         env:
           ADMIN_TAGS: ${{ steps.image-plan.outputs.admin_tags }}
-          RUNNER_TAGS: ${{ steps.image-plan.outputs.runner_tags }}
           DB_TAGS: ${{ steps.image-plan.outputs.db_tags }}
           MQTT_SUB_TAGS: ${{ steps.image-plan.outputs.mqtt_sub_tags }}
           MQTT_PUB_TAGS: ${{ steps.image-plan.outputs.mqtt_pub_tags }}
