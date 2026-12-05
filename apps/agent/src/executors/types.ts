@@ -58,6 +58,8 @@ export type Executor = {
     chart: { ref: string; version?: string },
     namespace: string
   ): Promise<string>;
+  /** chart 在仓库里的版本号，新的在前。namespace 用来找这个仓库的凭证 */
+  chartVersions(chart: { ref: string }, namespace: string): Promise<string[]>;
   /** 命名空间级的 Secret（ADR-0004）：现有的共享 Secret 名和仓库凭证，不含值 */
   namespaceSecrets(namespace: string): Promise<NamespaceSecrets>;
   /** 写进 namespace 的 `shared-secrets`（合并）。values 是明文 */

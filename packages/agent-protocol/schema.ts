@@ -209,6 +209,17 @@ export const chartValuesCommandSchema = z.object({
 });
 
 /**
+ * chart 在仓库里有哪些版本，由 agent 直接问仓库（用这个命名空间的凭证）。
+ * 结果的 output 是版本号数组（chartVersionsSchema），新的在前。chart.version 不用。
+ */
+export const chartVersionsCommandSchema = z.object({
+  ...commandBase,
+  action: z.literal("chart.versions"),
+  target: targetSchema,
+  chart: chartRefSchema,
+});
+
+/**
  * 命名空间级的 Secret（ADR-0004）。这几条指令的 target 只用到 namespace，
  * release 是占位值（namespaceTarget）。结果的 output 是这个命名空间现有的名字（NamespaceSecrets）。
  */
@@ -265,6 +276,7 @@ export const commandSchema = z.discriminatedUnion("action", [
   secretSetCommandSchema,
   secretDeleteCommandSchema,
   chartValuesCommandSchema,
+  chartVersionsCommandSchema,
   namespaceSecretsCommandSchema,
   sharedSetCommandSchema,
   sharedDeleteCommandSchema,
@@ -283,6 +295,7 @@ export const ACTIONS = [
   "secret.set",
   "secret.delete",
   "chart.values",
+  "chart.versions",
   "namespace.secrets",
   "shared.set",
   "shared.delete",
@@ -309,6 +322,7 @@ export const TARGETLESS_ACTIONS: readonly Action[] = [
   "logs",
   "describe",
   "chart.values",
+  "chart.versions",
   "namespace.secrets",
   "shared.set",
   "shared.delete",

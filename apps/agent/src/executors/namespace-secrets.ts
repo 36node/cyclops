@@ -184,7 +184,20 @@ export function createNamespaceSecretStore(options: {
     });
   }
 
+  /** 这个命名空间给这个仓库配的登录信息（base64 的「用户名:密码」）；没配就是 undefined */
+  async function authFor(
+    namespace: string,
+    host: string
+  ): Promise<string | undefined> {
+    const secret = await read(namespace, "registry");
+    return secret && isOwn(secret, "registry")
+      ? parseDockerConfig(secret).auths[host]?.auth
+      : undefined;
+  }
+
   return {
+    authFor,
+
     /** 这个命名空间现有的共享 Secret 名和仓库凭证（不含值）。不是 cyclops 建的同名 Secret 当作没有 */
     async list(namespace: string): Promise<NamespaceSecrets> {
       const [shared, registry] = await Promise.all([
@@ -290,22 +303,16 @@ export function createNamespaceSecretStore(options: {
       use: (args: string[]) => Promise<T>
     ): Promise<T> {
       const host = chartRegistryHost(chartRef);
-      const secret = host ? await read(namespace, "registry") : null;
-      const auth =
-        host && secret && isOwn(secret, "registry")
-          ? parseDockerConfig(secret).auths[host]
-          : undefined;
-      if (!(host && auth?.auth)) {
+      const auth = host ? await authFor(namespace, host) : undefined;
+      if (!(host && auth)) {
         return use([]);
       }
       const dir = await mkdtemp(join(tmpdir(), "cyclops-registry-"));
       try {
         const file = join(dir, "config.json");
-        await writeFile(
-          file,
-          JSON.stringify({ auths: { [host]: { auth: auth.auth } } }),
-          { mode: PRIVATE_FILE_MODE }
-        );
+        await writeFile(file, JSON.stringify({ auths: { [host]: { auth } } }), {
+          mode: PRIVATE_FILE_MODE,
+        });
         await chmod(file, PRIVATE_FILE_MODE);
         return await use(["--registry-config", file]);
       } finally {

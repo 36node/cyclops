@@ -41,8 +41,8 @@ alloy:
 protectedNamespaces: []
 
 registry:
-  # 拉取 chart 的 registry 需要登录时，填一个 kubernetes.io/dockerconfigjson 类型的 Secret 名
-  # （和 agent 在同一个 namespace）。不填时匿名拉取
+  # 整个集群的默认仓库凭证（可选）：一个 kubernetes.io/dockerconfigjson 类型的 Secret 名
+  # （和 agent 在同一个 namespace）。命名空间里没有匹配的仓库凭证时才用它；都没有就匿名
   existingSecret: ""
   # chart 仓库是否是明文 HTTP（仅本地开发）
   plainHttp: false

@@ -9,10 +9,12 @@ import type {
   Target,
   Workload,
 } from "@repo/agent-protocol";
+import { chartLocation, pickChartVersions } from "@repo/agent-protocol";
 import { parseAllDocuments } from "yaml";
 
 import { run, runOrThrow } from "../exec";
 import { createNamespaceSecretStore } from "./namespace-secrets";
+import { agentRegistryAuth, listRegistryTags } from "./registry-tags";
 import { createSecretStore } from "./secrets";
 import {
   ChartPolicyError,
@@ -662,6 +664,23 @@ export function createHelmExecutor(options: HelmExecutorOptions): Executor {
         (registryArgs) => runOrThrow("helm", [...args, ...registryArgs])
       );
       return stdout.slice(0, MAX_DESCRIBE_CHARS);
+    },
+
+    async chartVersions(chart, namespace) {
+      const location = chartLocation(chart.ref);
+      if (!location) {
+        throw new Error("chart 地址不合规，读不到版本");
+      }
+      // 和拉 chart 时一样：这个命名空间配了就用它的，没配用 agent 自己的，都没有就匿名
+      const auth =
+        (await namespaceSecrets.authFor(namespace, location.host)) ??
+        (await agentRegistryAuth(location.host));
+      const tags = await listRegistryTags({
+        ...location,
+        auth,
+        plainHttp: options.plainHttp,
+      });
+      return pickChartVersions(tags);
     },
 
     namespaceSecrets: (namespace) => namespaceSecrets.list(namespace),
