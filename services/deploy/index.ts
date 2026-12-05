@@ -39,7 +39,6 @@ export {
   listChartVersions,
   listClusterApps,
   newAppId,
-  parseChartRef,
   resolveAppRef,
   rollbackApp,
   uninstallApp,

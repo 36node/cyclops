@@ -12,13 +12,12 @@ vi.mock("@repo/db", () => ({
   DeployType: { HELM: "HELM" },
   NamespaceKind: { PERSONAL: "PERSONAL", SHARED: "SHARED" },
 }));
-vi.mock("../container", () => ({ listTags: vi.fn() }));
 vi.mock("./deployment", () => ({}));
 vi.mock("./environment", () => ({}));
 vi.mock("./request", () => ({}));
 vi.mock("./audit", () => ({ audit: vi.fn() }));
 
-import { appKey, newAppId, parseChartRef, parseValues } from "./app";
+import { appKey, newAppId, parseValues } from "./app";
 import { AppInvalidError } from "./errors";
 import { personalNamespace } from "./namespace";
 
@@ -46,23 +45,6 @@ describe("parseValues", () => {
     expect(() => parseValues("- a\n- b")).toThrow(AppInvalidError);
     expect(() => parseValues("just text")).toThrow(AppInvalidError);
     expect(() => parseValues("a: [1, 2")).toThrow(AppInvalidError);
-  });
-});
-
-describe("parseChartRef", () => {
-  it("拆出仓库、项目和 chart 路径", () => {
-    expect(
-      parseChartRef("oci://harbor.36node.com/mekong-next/charts/bus-chart")
-    ).toEqual({
-      host: "harbor.36node.com",
-      project: "mekong-next",
-      repo: "charts/bus-chart",
-    });
-  });
-
-  it("不是 oci 地址或者缺路径时返回 null", () => {
-    expect(parseChartRef("https://example.com/chart")).toBeNull();
-    expect(parseChartRef("oci://harbor.36node.com/only-project")).toBeNull();
   });
 });
 

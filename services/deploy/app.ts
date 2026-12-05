@@ -1,12 +1,13 @@
 import { randomInt } from "node:crypto";
 
 import {
+  chartLocation,
+  chartVersionsSchema,
   isReady,
   nameSchema,
   type Snapshot,
   type Target,
 } from "@repo/agent-protocol";
-import { env } from "@repo/config";
 import {
   type App,
   type Deployment,
@@ -20,10 +21,9 @@ import {
 import { parse as parseYaml } from "yaml";
 import z from "zod";
 
-import { listTags } from "../container";
 import { audit } from "./audit";
 import { createDeployment, listDeploymentTargets } from "./deployment";
-import { getEnvironmentOrThrow } from "./environment";
+import { getEnvironmentOrThrow, isEnvironmentOnline } from "./environment";
 import { AppInvalidError, AppNotFoundError } from "./errors";
 import {
   assertNamespaceAccess,
@@ -591,36 +591,40 @@ export async function resolveAppRef(
   return appTargetRef(await loadApp(viewer, id));
 }
 
-export type ChartLocation = { host: string; project: string; repo: string };
-
-/** oci://<host>/<project>/<repo…> */
-export function parseChartRef(chartRef: string): ChartLocation | null {
-  if (!CHART_REF_PATTERN.test(chartRef)) {
-    return null;
-  }
-  const [host, project, ...rest] = chartRef.slice("oci://".length).split("/");
-  if (!(host && project) || rest.length === 0) {
-    return null;
-  }
-  return { host, project, repo: rest.join("/") };
-}
-
-const MAX_CHART_VERSIONS = 30;
+const CHART_VERSIONS_TIMEOUT_MS = 8000;
 
 /**
- * chart 的版本，新的在前。只有平台镜像仓库里、并且登记过的项目查得到；
- * 别的仓库返回空列表，界面上让人直接填版本号。
+ * chart 在仓库里的版本，新的在前。由目标集群的 agent 去问仓库，用的是这个命名空间的仓库凭证，
+ * 所以对任何 OCI 仓库都一样。读不到（集群不在线、agent 版本旧、仓库拒绝）返回空列表，
+ * 界面上让人直接填版本号。
  */
-export async function listChartVersions(chartRef: string): Promise<string[]> {
-  const location = parseChartRef(chartRef);
-  if (!location || location.host !== env.HARBOR_HOST) {
+export async function listChartVersions(
+  viewer: Viewer,
+  input: { environmentId: string; namespace: string; chartRef: string }
+): Promise<string[]> {
+  if (!chartLocation(input.chartRef)) {
+    return [];
+  }
+  await assertNamespaceAccess(viewer, input.environmentId, input.namespace);
+  const environment = await getEnvironmentOrThrow(input.environmentId);
+  if (!isEnvironmentOnline(environment)) {
     return [];
   }
   try {
-    const tags = await listTags(location.project, location.repo, {
-      size: MAX_CHART_VERSIONS,
-    });
-    return tags.map((tag) => tag.name);
+    const result = await requestAgent(
+      input.environmentId,
+      {
+        action: "chart.versions",
+        target: {
+          type: "helm",
+          release: "chart-versions",
+          namespace: input.namespace,
+        },
+        chart: { ref: input.chartRef },
+      },
+      { timeoutMs: CHART_VERSIONS_TIMEOUT_MS }
+    );
+    return chartVersionsSchema.parse(JSON.parse(result.output ?? "[]"));
   } catch {
     return [];
   }
