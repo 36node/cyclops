@@ -13,6 +13,7 @@ import { chartLocation, pickChartVersions } from "@repo/agent-protocol";
 import { parseAllDocuments } from "yaml";
 
 import { run, runOrThrow } from "../exec";
+import { mergeByTime } from "./log-merge";
 import { createNamespaceSecretStore } from "./namespace-secrets";
 import { agentRegistryAuth, listRegistryTags } from "./registry-tags";
 import { createSecretStore } from "./secrets";
@@ -628,19 +629,45 @@ export function createHelmExecutor(options: HelmExecutorOptions): Executor {
         .filter((pod) => workloads.some((item) => belongsTo(pod, item)))
         .map((pod) => pod.metadata.name);
 
-      await Promise.all(
-        names.map((name) =>
-          runOrThrow(
+      const failed = (name: string, error: unknown) =>
+        `[${name}] 读取日志失败: ${error instanceof Error ? error.message : String(error)}`;
+
+      // 持续跟随时来一行发一行，没法排序
+      if (logOptions.followSeconds > 0) {
+        await Promise.all(
+          names.map((name) =>
+            runOrThrow(
+              "kubectl",
+              kubectl(target.namespace, ["logs", name, ...logArgs(logOptions)]),
+              { ...runOptions, onLine: (line) => onLine(`[${name}] ${line}`) }
+            ).catch((error: unknown) => onLine(failed(name, error)))
+          )
+        );
+        return;
+      }
+
+      // 各实例都取最后 tail 行，合在一起按时间排，再留最后 tail 行：
+      // 结果是整个服务（应用）最新的 tail 行，不是每个实例各 tail 行
+      const errors: string[] = [];
+      const sources = await Promise.all(
+        names.map(async (name) => {
+          const lines: string[] = [];
+          await runOrThrow(
             "kubectl",
             kubectl(target.namespace, ["logs", name, ...logArgs(logOptions)]),
-            { ...runOptions, onLine: (line) => onLine(`[${name}] ${line}`) }
+            { ...runOptions, onLine: (line) => lines.push(line) }
           ).catch((error: unknown) => {
-            onLine(
-              `[${name}] 读取日志失败: ${error instanceof Error ? error.message : String(error)}`
-            );
-          })
-        )
+            errors.push(failed(name, error));
+          });
+          return { name, lines };
+        })
       );
+      for (const line of [
+        ...mergeByTime(sources, logOptions.tail),
+        ...errors,
+      ]) {
+        onLine(line);
+      }
     },
 
     async describe(target, instance) {
