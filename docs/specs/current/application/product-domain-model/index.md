@@ -122,7 +122,7 @@ flowchart TB
 
 实现细节与 API 契约见工程文档：
 
-- [应用部署](../../../../architecture/application/deploy.md)
+- 应用部署（`deploy.md`，已于 2026-12-05 删除，需要时看 git 历史）
 - [操作日志](../../../../architecture/application/deploy-logs.md)
-- [CI Runner API](../../../../architecture/application/ci-runner-api.md)
+- CI Runner API（`ci-runner-api.md`，已于 2026-12-05 删除，需要时看 git 历史）
 - [Web Hook](../../../../architecture/application/web-hook.md)
