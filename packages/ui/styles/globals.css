@@ -24,8 +24,8 @@
   --accent-foreground: rgb(24, 24, 27);
   --destructive: rgb(231, 0, 11);
   --destructive-foreground: rgb(255, 255, 255);
-  --border: rgb(228, 228, 231);
-  --input: rgb(228, 228, 231);
+  --border: rgb(229, 229, 229);
+  --input: rgb(229, 229, 229);
   --ring: rgb(43, 127, 255);
   --chart-1: rgb(231, 110, 80);
   --chart-2: rgb(42, 157, 144);
@@ -36,9 +36,9 @@
   --sidebar-foreground: rgb(9, 9, 11);
   --sidebar-primary: rgb(23, 23, 23);
   --sidebar-primary-foreground: rgb(250, 250, 250);
-  --sidebar-accent: rgb(244, 244, 245);
+  --sidebar-accent: rgb(237, 237, 237);
   --sidebar-accent-foreground: rgb(24, 24, 27);
-  --sidebar-border: rgb(228, 228, 231);
+  --sidebar-border: rgb(229, 229, 229);
   --sidebar-ring: rgb(43, 127, 255);
 
   /* 以下是自定义 token */

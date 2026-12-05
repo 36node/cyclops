@@ -46,7 +46,7 @@ const AppLayout = async ({ children, detail }: AppLayoutProperties) => {
   return (
     <SidebarProvider>
       <Suspense>
-        <AppSidebar routes={routes} user={user} />
+        <AppSidebar isOps={viewer.isOps} routes={routes} user={user} />
       </Suspense>
       <SidebarInset className="h-svh min-w-0 overflow-hidden">
         <Suspense>
@@ -57,7 +57,7 @@ const AppLayout = async ({ children, detail }: AppLayoutProperties) => {
           />
         </Suspense>
         <div className="relative flex-1 overflow-hidden">
-          <main className="scrollbar-custom h-full overflow-y-auto p-6">
+          <main className="scrollbar-custom h-full overflow-y-auto px-8 py-7">
             <Suspense>{children}</Suspense>
           </main>
           <Suspense>{detail}</Suspense>
