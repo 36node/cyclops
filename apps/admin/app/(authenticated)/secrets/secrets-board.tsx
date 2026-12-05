@@ -46,7 +46,7 @@ import {
 import { Textarea } from "@repo/ui/components/shadcn/textarea";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useState, useTransition } from "react";
+import { useCallback, useEffect, useRef, useState, useTransition } from "react";
 
 import {
   deleteRegistryCredentialAction,
@@ -489,7 +489,11 @@ export function SecretsBoard({
     (item) => item.environmentId === environmentId && item.name === namespace
   );
 
+  // 切换得快时，先发出的请求可能后回来：只认最后一次请求的结果
+  const latest = useRef(0);
   const load = useCallback(() => {
+    latest.current += 1;
+    const ticket = latest.current;
     setView(null);
     setError(null);
     startTransition(async () => {
@@ -497,6 +501,9 @@ export function SecretsBoard({
         environmentId,
         namespace,
       });
+      if (ticket !== latest.current) {
+        return;
+      }
       if (result.success) {
         setView(result.data);
       } else {
@@ -542,7 +549,8 @@ export function SecretsBoard({
     });
   };
 
-  const offline = current ? !current.online : false;
+  // 以刚读到的为准；还没读到时用页面加载时的状态
+  const offline = !(view?.online ?? current?.online ?? true);
   const disabled = pending || offline || !view;
   const loadingText = error ?? "正在读取…";
 
