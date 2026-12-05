@@ -10,15 +10,22 @@ import { getClusterMemorySummary } from "./glance/cluster-memory";
 
 export type { ClusterScope } from "@repo/prometheus";
 
-/** online 为 null：这个集群没有登记（只可能是管理集群），没有 agent 状态 */
+/**
+ * 界面上的一个集群，都是登记过的。
+ * local：它就是 cyclops 查询的这个 Prometheus 所在的集群（CYCLOPS_LOCAL_CLUSTER_ID），
+ * 它自己的数据没有 cluster 标签。online 保留 null 是给旧数据留的，现在总有值。
+ */
 export type MonitoringCluster = ClusterScope & { online: boolean | null };
 
 /**
  * 监控页面该怎么查：
- * - single：只有一个集群，或者没有配置管理集群 id。查询不加集群条件，和多集群之前一样。
+ * - single：没有配置 CYCLOPS_LOCAL_CLUSTER_ID，或者登记的只有 Prometheus 所在的这一个集群
+ *   （或者一个都没登记）。查询不加集群条件，和多集群之前一样。
  * - all：有多个集群，没有选。每个集群各查各的，再并排显示；不能把多个集群的数据混在一条查询里
  *   （不同集群会有同名的节点、同名的 namespace / Pod）。
- * - cluster：选了一个集群，所有查询都限定在它上面。
+ * - cluster：选了一个集群，所有查询都限定在它上面。只登记了一个集群、而它不是 Prometheus
+ *   所在的那个时也是这种：Prometheus 里还有所在集群自己的数据（没有 cluster 标签），
+ *   不限定就会混进来。
  */
 export type MonitoringView =
   | { mode: "single" }
@@ -41,18 +48,21 @@ export function resolveMonitoringView(
   if (!localId) {
     return { mode: "single" };
   }
-  const clusters: MonitoringCluster[] = [
-    {
-      id: localId,
-      local: true,
-      online: registered.find((item) => item.id === localId)?.online ?? null,
-    },
-    ...registered
-      .filter((item) => item.id !== localId)
-      .map((item) => ({ id: item.id, local: false, online: item.online })),
-  ];
-  if (clusters.length < 2) {
+  // 只有登记过的集群才出现在界面里。Prometheus 所在的集群没有登记时不列出来，
+  // 它的数据也不算到别的集群头上
+  const clusters: MonitoringCluster[] = registered
+    .map((item) => ({
+      id: item.id,
+      local: item.id === localId,
+      online: item.online,
+    }))
+    .sort((left, right) => Number(right.local) - Number(left.local));
+  const [only] = clusters;
+  if (!only || (clusters.length === 1 && only.local)) {
     return { mode: "single" };
+  }
+  if (clusters.length === 1) {
+    return { mode: "cluster", cluster: only, clusters };
   }
   const cluster = clusters.find((item) => item.id === selected);
   return cluster
