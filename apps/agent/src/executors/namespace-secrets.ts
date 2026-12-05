@@ -1,0 +1,320 @@
+import { chmod, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+
+import {
+  chartRegistryHost,
+  type NamespaceSecrets,
+  REGISTRY_SECRET_NAME,
+  SHARED_SECRET_NAME,
+} from "@repo/agent-protocol";
+
+import { run, runOrThrow } from "../exec";
+import { ForeignSecretError, type LogFn } from "./types";
+
+/**
+ * 命名空间级的 Secret（ADR-0004）：共享 Secrets 和仓库凭证，各存成 namespace 里的一个 K8s Secret。
+ * 它们不属于任何 helm release，卸载应用不会动它们。
+ *
+ * 这个文件里经手的是明文：
+ * - 写入一律走 kubectl 的标准输入，不放进命令行参数；
+ * - 读取 Secret 的命令失败时，错误信息只取 stderr；
+ * - 仓库密码交给 helm 时只通过一个只有自己能读的临时文件，用完就删；
+ * - 日志里只出现变量名、仓库地址和用户名。
+ */
+
+const MANAGED_LABEL = "cyclops.36node.com/managed";
+const KIND_LABEL = "cyclops.36node.com/secret-kind";
+const DOCKER_CONFIG_KEY = ".dockerconfigjson";
+const PRIVATE_FILE_MODE = 0o600;
+
+type Kind = "shared" | "registry";
+
+type KubeSecret = {
+  metadata: { name: string; labels?: Record<string, string> };
+  /** 值是 base64 */
+  data?: Record<string, string>;
+};
+
+type DockerAuth = { username?: string; password?: string; auth?: string };
+type DockerConfig = { auths: Record<string, DockerAuth> };
+
+const SECRET_NAMES: Record<Kind, string> = {
+  shared: SHARED_SECRET_NAME,
+  registry: REGISTRY_SECRET_NAME,
+};
+
+const lastLine = (text: string) => text.trim().split("\n").at(-1) ?? "";
+const encode = (text: string) => Buffer.from(text, "utf8").toString("base64");
+const decode = (text: string) => Buffer.from(text, "base64").toString("utf8");
+
+function parseDockerConfig(secret: KubeSecret | null): DockerConfig {
+  const raw = secret?.data?.[DOCKER_CONFIG_KEY];
+  if (!raw) {
+    return { auths: {} };
+  }
+  try {
+    const parsed = JSON.parse(decode(raw)) as Partial<DockerConfig> | null;
+    return { auths: parsed?.auths ?? {} };
+  } catch {
+    // 内容坏了当作没有：错误信息里不能带出内容
+    return { auths: {} };
+  }
+}
+
+export function createNamespaceSecretStore(options: {
+  kubectlContext: string[];
+}) {
+  const context = options.kubectlContext;
+
+  async function read(
+    namespace: string,
+    kind: Kind
+  ): Promise<KubeSecret | null> {
+    const result = await run("kubectl", [
+      ...context,
+      "get",
+      "secret",
+      SECRET_NAMES[kind],
+      "-n",
+      namespace,
+      "-o",
+      "json",
+    ]);
+    if (result.code !== 0) {
+      if (result.stderr.includes("NotFound")) {
+        return null;
+      }
+      throw new Error(`读取 Secret 失败: ${lastLine(result.stderr)}`);
+    }
+    return JSON.parse(result.stdout) as KubeSecret;
+  }
+
+  const isOwn = (secret: KubeSecret, kind: Kind) =>
+    secret.metadata.labels?.[MANAGED_LABEL] === "true" &&
+    secret.metadata.labels?.[KIND_LABEL] === kind;
+
+  /** 同名 Secret 已经存在、但不是 cyclops 建的：不读、不写、不删 */
+  async function readOwn(
+    namespace: string,
+    kind: Kind
+  ): Promise<KubeSecret | null> {
+    const secret = await read(namespace, kind);
+    if (secret && !isOwn(secret, kind)) {
+      throw new ForeignSecretError(SECRET_NAMES[kind], namespace);
+    }
+    return secret;
+  }
+
+  /** 凭证可以先于第一次部署录入，所以这里也要能建 namespace；建的时候打上管理标签 */
+  async function ensureNamespace(namespace: string, log: LogFn) {
+    const result = await run("kubectl", [
+      ...context,
+      "create",
+      "namespace",
+      namespace,
+    ]);
+    if (result.code === 0) {
+      log(`创建命名空间 ${namespace}`);
+      await runOrThrow("kubectl", [
+        ...context,
+        "label",
+        "namespace",
+        namespace,
+        `${MANAGED_LABEL}=true`,
+      ]);
+      return;
+    }
+    if (!result.stderr.includes("AlreadyExists")) {
+      throw new Error(`创建 namespace 失败: ${lastLine(result.stderr)}`);
+    }
+  }
+
+  async function write(input: {
+    namespace: string;
+    kind: Kind;
+    data: Record<string, string>;
+    exists: boolean;
+  }) {
+    const { namespace, kind, data, exists } = input;
+    const manifest = {
+      apiVersion: "v1",
+      kind: "Secret",
+      type: kind === "registry" ? "kubernetes.io/dockerconfigjson" : "Opaque",
+      metadata: {
+        name: SECRET_NAMES[kind],
+        namespace,
+        labels: { [MANAGED_LABEL]: "true", [KIND_LABEL]: kind },
+      },
+      data,
+    };
+    await runOrThrow(
+      "kubectl",
+      [...context, exists ? "replace" : "create", "-f", "-"],
+      { input: JSON.stringify(manifest), sensitiveOutput: true }
+    );
+  }
+
+  async function remove(namespace: string, kind: Kind) {
+    await runOrThrow("kubectl", [
+      ...context,
+      "delete",
+      "secret",
+      SECRET_NAMES[kind],
+      "-n",
+      namespace,
+      "--ignore-not-found",
+    ]);
+  }
+
+  async function writeRegistry(
+    namespace: string,
+    config: DockerConfig,
+    exists: boolean
+  ) {
+    if (Object.keys(config.auths).length === 0) {
+      await remove(namespace, "registry");
+      return;
+    }
+    await write({
+      namespace,
+      kind: "registry",
+      data: { [DOCKER_CONFIG_KEY]: encode(JSON.stringify(config)) },
+      exists,
+    });
+  }
+
+  return {
+    /** 这个命名空间现有的共享 Secret 名和仓库凭证（不含值）。不是 cyclops 建的同名 Secret 当作没有 */
+    async list(namespace: string): Promise<NamespaceSecrets> {
+      const [shared, registry] = await Promise.all([
+        read(namespace, "shared"),
+        read(namespace, "registry"),
+      ]);
+      const auths =
+        registry && isOwn(registry, "registry")
+          ? parseDockerConfig(registry).auths
+          : {};
+      return {
+        shared:
+          shared && isOwn(shared, "shared")
+            ? Object.keys(shared.data ?? {}).sort()
+            : [],
+        registry: Object.keys(auths)
+          .sort()
+          .map((host) => ({ host, username: auths[host]?.username ?? "" })),
+      };
+    },
+
+    async setShared(
+      namespace: string,
+      values: Record<string, string>,
+      log: LogFn
+    ) {
+      const existing = await readOwn(namespace, "shared");
+      if (!existing) {
+        await ensureNamespace(namespace, log);
+      }
+      const data = { ...(existing?.data ?? {}) };
+      for (const [name, value] of Object.entries(values)) {
+        data[name] = encode(value);
+      }
+      await write({
+        namespace,
+        kind: "shared",
+        data,
+        exists: existing !== null,
+      });
+      log(`已设置共享 Secret：${Object.keys(values).sort().join("、")}`);
+    },
+
+    async deleteShared(namespace: string, names: string[], log: LogFn) {
+      const existing = await readOwn(namespace, "shared");
+      if (!existing) {
+        log("没有共享 Secret 可删");
+        return;
+      }
+      const data = { ...(existing.data ?? {}) };
+      for (const name of names) {
+        delete data[name];
+      }
+      if (Object.keys(data).length === 0) {
+        await remove(namespace, "shared");
+      } else {
+        await write({ namespace, kind: "shared", data, exists: true });
+      }
+      log(`已删除共享 Secret：${names.join("、")}`);
+    },
+
+    /** password 是明文 */
+    async setRegistry(
+      namespace: string,
+      credential: { host: string; username: string; password: string },
+      log: LogFn
+    ) {
+      const existing = await readOwn(namespace, "registry");
+      if (!existing) {
+        await ensureNamespace(namespace, log);
+      }
+      const config = parseDockerConfig(existing);
+      config.auths[credential.host] = {
+        username: credential.username,
+        password: credential.password,
+        auth: encode(`${credential.username}:${credential.password}`),
+      };
+      await writeRegistry(namespace, config, existing !== null);
+      log(`已设置仓库凭证：${credential.host}（用户 ${credential.username}）`);
+    },
+
+    async deleteRegistry(namespace: string, host: string, log: LogFn) {
+      const existing = await readOwn(namespace, "registry");
+      if (!existing) {
+        log("没有仓库凭证可删");
+        return;
+      }
+      const config = parseDockerConfig(existing);
+      delete config.auths[host];
+      await writeRegistry(namespace, config, true);
+      log(`已删除仓库凭证：${host}`);
+    },
+
+    /**
+     * 拉 chart 的 helm 命令都经过这里：这个命名空间配了这个仓库的凭证，就把它写成一个临时的
+     * registry config 交给 helm（`--registry-config`），用完删掉；没配就不加参数，
+     * helm 沿用 agent 自己的配置（HELM_REGISTRY_CONFIG）或匿名拉取。
+     * 只按仓库地址整串相等匹配，别的仓库的凭证不会进这个文件。
+     */
+    async withRegistryConfig<T>(
+      namespace: string,
+      chartRef: string,
+      use: (args: string[]) => Promise<T>
+    ): Promise<T> {
+      const host = chartRegistryHost(chartRef);
+      const secret = host ? await read(namespace, "registry") : null;
+      const auth =
+        host && secret && isOwn(secret, "registry")
+          ? parseDockerConfig(secret).auths[host]
+          : undefined;
+      if (!(host && auth?.auth)) {
+        return use([]);
+      }
+      const dir = await mkdtemp(join(tmpdir(), "cyclops-registry-"));
+      try {
+        const file = join(dir, "config.json");
+        await writeFile(
+          file,
+          JSON.stringify({ auths: { [host]: { auth: auth.auth } } }),
+          { mode: PRIVATE_FILE_MODE }
+        );
+        await chmod(file, PRIVATE_FILE_MODE);
+        return await use(["--registry-config", file]);
+      } finally {
+        await rm(dir, { recursive: true, force: true });
+      }
+    },
+  };
+}
+
+export type NamespaceSecretStore = ReturnType<
+  typeof createNamespaceSecretStore
+>;

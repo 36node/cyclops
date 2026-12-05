@@ -104,3 +104,18 @@ describe("mergeValues", () => {
     ).toEqual({ web: { replicas: 1, image: { tag: "b" } }, list: [3] });
   });
 });
+
+describe("chartRegistryHost", () => {
+  it("取出仓库地址，带端口，统一成小写", async () => {
+    const { chartRegistryHost } = await import("./namespace");
+    expect(chartRegistryHost("oci://Harbor.Example.com/a/b")).toBe(
+      "harbor.example.com"
+    );
+    expect(chartRegistryHost("oci://registry.local:5000/charts/app")).toBe(
+      "registry.local:5000"
+    );
+    expect(chartRegistryHost("oci://user@evil.io/charts/app")).toBeNull();
+    expect(chartRegistryHost("https://example.com/charts/app")).toBeNull();
+    expect(chartRegistryHost("oci://example.com")).toBeNull();
+  });
+});
