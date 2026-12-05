@@ -103,7 +103,7 @@ agent 不再用 `--create-namespace`：命名空间由 agent 按指令先建好�
 P1 到 P9 都做了，下面「没做完的」除外。
 
 - 镜像：`harbor.36node.com/cyclops/{admin,agent}:pilot-3ee7194`、`{db,gateway}:pilot-23e6dc6`；chart：`oci://harbor.36node.com/mekong-next/charts/bus-chart:3.2.0-pilot.4`（mekong-next 仓库里的改动是本地提交，还没推）。
-- 生产 `cyclops`：helm revision 4，开了网关，配了 Prometheus / Loki 地址和 `CYCLOPS_LOCAL_CLUSTER_ID=k8s-prod`。
+- 生产 `cyclops`：helm revision 5（web 镜像后来换成 `pilot-38ca20d`），开了网关，配了 Prometheus / Loki 地址和 `CYCLOPS_LOCAL_CLUSTER_ID=k8s-prod`。
 - 生产 `monitoring`：Prometheus 资源上用 `kubectl patch` 打开了 `enableRemoteWriteReceiver`。**kube-prometheus-stack 的 values 里还没有这一项，下次 `helm upgrade` 会被改回去，要补进 values。**
 - stage `cyclops-agent`：helm revision 5，`gateway.url`、`alloy.enabled=true`、`alloy.namespaces=u-.*`，Alloy 镜像改从 Harbor 的 `docker-io` 代理项目拉（直接拉 Docker Hub 十分钟没拉下来）。
 - 崇明 UAT：应用 `app_mgxmyl`，release `chongming-uat-mgxmyl`，stage 的 `u-admin`，域名 `https://app-mgxmyl.36node.com`。四个 Secret 在界面上登记了名字，值用管道从 `chongming-next` 的 Secret 传进来（数据库密码是新生成的），没有显示过。
@@ -127,7 +127,7 @@ P1 到 P9 都做了，下面「没做完的」除外。
 ### 验证中发现并已修的问题
 
 - 首次部署前 Secrets 面板报「版本缺少 chart 引用」；只有预发布版本的 chart 读不到默认值（已随 `pilot-3ee7194` 上线）。
-- 新建页手填的版本号会被版本查询清空，结果只创建不部署；应用列表和应用页把定时任务算进了服务数 / 实例数。这两处代码已修，**还没有重新构建上线**。
+- 新建页手填的版本号会被版本查询清空，结果只创建不部署；应用列表和应用页把定时任务算进了服务数 / 实例数。这两处已修，随 `admin:pilot-38ca20d` 上线（生产 `cyclops` helm revision 5），在线上页面验证过。
 
 ### 没做完的
 
