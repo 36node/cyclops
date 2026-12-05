@@ -1,7 +1,7 @@
 "use client";
 
 import type { AppDetail, Workload } from "@repo/services/deploy";
-import { cn, Input } from "@repo/ui";
+import { Button, cn, Input } from "@repo/ui";
 import { useEffect, useMemo, useState } from "react";
 
 import { readLogsAction } from "@/features/deploy/action";
@@ -17,6 +17,7 @@ import {
   serviceScope,
 } from "./log-scope";
 import {
+  ACTION,
   CONTROL,
   FOOTER,
   INSTANCE_COLORS,
@@ -69,7 +70,13 @@ function useLogs(
     }
     let stopped = false;
     const { service, instance } = parseScope(scope);
+    // 上一次还没回来就不再发：agent 慢的时候请求不会越积越多
+    let busy = false;
     const load = async () => {
+      if (busy) {
+        return;
+      }
+      busy = true;
       const result = await readLogsAction({
         appId: key,
         environmentId,
@@ -78,6 +85,7 @@ function useLogs(
         ...(instance && { instance }),
         tail,
       });
+      busy = false;
       if (stopped) {
         return;
       }
@@ -201,10 +209,20 @@ function RealtimeLogs({
 
   const shown = useMemo(() => {
     const needle = keyword.trim().toLowerCase();
-    return needle
-      ? lines.filter((line) => line.toLowerCase().includes(needle))
-      : lines;
-  }, [lines, keyword]);
+    if (!needle) {
+      return lines;
+    }
+    // 按界面上显示的内容筛：实例名去掉了应用名前缀，不然输入应用名会匹配每一行
+    return lines.filter((line) => {
+      const parsed = parseLogLine(line, instance);
+      const name = parsed.instance
+        ? shortName(parsed.instance, app.release)
+        : "";
+      return `${parsed.time ?? ""} ${name} ${parsed.text}`
+        .toLowerCase()
+        .includes(needle);
+    });
+  }, [lines, keyword, instance, app.release]);
 
   const download = () => {
     const url = URL.createObjectURL(
@@ -224,7 +242,14 @@ function RealtimeLogs({
           <LogsMenu mode={mode} onModeChange={onModeChange} />
         </div>
         <div className="mt-3 rounded-[10px] border border-dashed px-6 py-12 text-center text-muted-foreground text-sm">
-          应用没有部署在集群里，没有实时日志。以前的日志可以在「历史」里看。
+          <p>应用没有部署在集群里，没有实时日志。</p>
+          <Button
+            className={cn(ACTION, "mt-4 text-foreground")}
+            onClick={() => onModeChange("history")}
+            variant="outline"
+          >
+            看历史日志
+          </Button>
         </div>
       </div>
     );
