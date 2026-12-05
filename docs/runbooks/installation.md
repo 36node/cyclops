@@ -204,7 +204,7 @@ curl -fsS https://<界面域名>/health
 
 | 现象 | 先看什么 |
 | --- | --- |
-| 升级后新的 web Pod 起不来，停在 initContainer | `kubectl -n cyclops logs deploy/cyclops-web -c db-push`。schema 变更会丢数据时 `prisma db push` 会停下来，旧 Pod 继续服务。处理办法见[控制端手册](./control-plane.md)第 5 节。 |
+| 升级后新的 web Pod 起不来，停在 initContainer | `kubectl -n cyclops get pods` 找到停在 `Init` 的那个新 Pod，再 `kubectl -n cyclops logs <新 Pod> -c db-push`。schema 变更会丢数据时 `prisma db push` 会停下来，旧 Pod 继续服务。处理办法见[控制端手册](./control-plane.md)第 5 节。 |
 | 升级过程中界面短暂返回 502 | web Pod 切换的那几秒会有，等 rollout 完成。 |
 | 监控页面没有数据或报错 | web 能不能访问 `PROMETHEUS_ENDPOINT`；Prometheus 里有没有上面列的指标。 |
 | 概览、节点页面把几个集群的机器混在一起 | 没有设置 `CYCLOPS_LOCAL_CLUSTER_ID`。 |
@@ -214,7 +214,7 @@ curl -fsS https://<界面域名>/health
 
 ## 已知限制
 
-- 登录密码的 RSA 密钥：chart 不生成也不挂载这对密钥，不经 `web.extraEnv` 传入时用的是代码里内置的开发密钥（仓库里公开的），这时密码只靠 HTTPS 保护。要换成自己的密钥，目前只能把 PEM 内容写进 `web.extraEnv`（会明文留在 values 和 Deployment 里），chart 还不支持从 Secret 挂载。
+- 登录密码的 RSA 密钥：chart 不生成也不挂载这对密钥，不经 `web.extraEnv` 传入时用的是代码里内置的开发密钥（仓库里公开的），这时密码只靠 HTTPS 保护。要换成自己的密钥，目前只能把 PEM 内容写进 `web.extraEnv`（`helm template --set-file web.extraEnv.PASSWORD_RSA_PRIVATE_KEY=<文件>` 能渲染出多行的值，但没有装到集群里验证过；内容会明文留在 values 和 Deployment 里），chart 还不支持从 Secret 挂载。
 - postgres、redis、emqx 都是单实例；Stargate 模式没有验证过；卸载不会删除 Secret 和 postgres 的 PVC。详见[控制端手册](./control-plane.md)的已知限制。
 
 ## 相关文档
