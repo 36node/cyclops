@@ -2,16 +2,8 @@
 
 import type { AppLogLine, AppLogsRange } from "@repo/services/cyclops";
 import type { AppDetail } from "@repo/services/deploy";
-import {
-  Button,
-  cn,
-  Input,
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@repo/ui";
+import { Button, cn, Input } from "@repo/ui";
+import { ClockIcon } from "lucide-react";
 import {
   type FormEvent,
   type ReactNode,
@@ -23,9 +15,25 @@ import {
 
 import { appLogPodsAction, appLogsAction } from "@/features/apps/action";
 import { entryToLogLine } from "./log-lines";
-import { ACTION, CONTROL, INSTANCE_COLORS, LOG_AREA, LogRow } from "./log-view";
+import {
+  ALL_SCOPE,
+  parseScope,
+  type ScopeGroup,
+  ScopeSelect,
+  serviceOf,
+  serviceScope,
+} from "./log-scope";
+import {
+  ACTION,
+  CONTROL,
+  INSTANCE_COLORS,
+  LOG_AREA,
+  LogRow,
+  OptionMenu,
+} from "./log-view";
 
-const ALL = "__all__";
+/** 每个服务最多列几个已经不存在的实例 */
+const MAX_GONE = 5;
 const RANGES: { value: AppLogsRange; label: string }[] = [
   { value: "1h", label: "最近 1 小时" },
   { value: "6h", label: "最近 6 小时" },
@@ -40,8 +48,8 @@ type LogsPage = Extract<
 >["data"];
 type Filter = {
   range: AppLogsRange;
-  service: string;
-  instance: string;
+  /** 见 log-scope：整个应用、一个服务或者一个实例 */
+  scope: string;
   keyword: string;
 };
 type LogsState = {
@@ -60,26 +68,13 @@ const EMPTY: LogsState = {
   loading: true,
 };
 
-/**
- * Pod 属于哪个服务：Pod 名以「服务名-」开头；有几个都匹配时取名字最长的
- * （web 和 web-worker 两个服务，web-worker-xxx 属于后者）。
- */
-function serviceOf(pod: string, services: string[]): string | null {
-  let best: string | null = null;
-  for (const name of services) {
-    if (pod.startsWith(`${name}-`) && name.length > (best?.length ?? 0)) {
-      best = name;
-    }
-  }
-  return best;
-}
-
 function request(appId: string, filter: Filter) {
+  const { service, instance } = parseScope(filter.scope);
   return {
     id: appId,
     range: filter.range,
-    ...(filter.service !== ALL && { service: filter.service }),
-    ...(filter.instance !== ALL && { instance: filter.instance }),
+    ...(service && { service }),
+    ...(instance && { instance }),
     ...(filter.keyword && { keyword: filter.keyword }),
   };
 }
@@ -87,7 +82,7 @@ function request(appId: string, filter: Filter) {
 /** 条件变了就从头取；loadMore 接着往更早的取 */
 function useHistoryLogs(appId: string, filter: Filter) {
   const [state, setState] = useState<LogsState>(EMPTY);
-  const { range, service, instance, keyword } = filter;
+  const { range, scope, keyword } = filter;
   // 每换一次条件加一：还在路上的「加载更早的」回来时发现对不上，就不往上接
   const generation = useRef(0);
 
@@ -95,22 +90,20 @@ function useHistoryLogs(appId: string, filter: Filter) {
     let stopped = false;
     generation.current += 1;
     setState(EMPTY);
-    appLogsAction(request(appId, { range, service, instance, keyword })).then(
-      (result) => {
-        if (stopped) {
-          return;
-        }
-        setState(
-          result.success
-            ? { ...result.data, error: null, loading: false }
-            : { ...EMPTY, error: result.error.message, loading: false }
-        );
+    appLogsAction(request(appId, { range, scope, keyword })).then((result) => {
+      if (stopped) {
+        return;
       }
-    );
+      setState(
+        result.success
+          ? { ...result.data, error: null, loading: false }
+          : { ...EMPTY, error: result.error.message, loading: false }
+      );
+    });
     return () => {
       stopped = true;
     };
-  }, [appId, range, service, instance, keyword]);
+  }, [appId, range, scope, keyword]);
 
   const loadMore = async () => {
     const cursor = state.next;
@@ -184,7 +177,8 @@ function Notice({
 
 type HistoryLogsProps = {
   app: AppDetail;
-  initialService: string;
+  /** 从「服务」带过来的服务名；没有时为 null */
+  initialService: string | null;
   /** 「实时 / 历史」切换，放在工具条最前面 */
   modeSwitch: ReactNode;
   onRealtime: () => void;
@@ -197,13 +191,14 @@ export function HistoryLogs({
   onRealtime,
 }: HistoryLogsProps) {
   const [range, setRange] = useState<AppLogsRange>("24h");
-  const [service, setService] = useState(initialService);
-  const [instance, setInstance] = useState(ALL);
+  const [scope, setScope] = useState(
+    initialService ? serviceScope(initialService) : ALL_SCOPE
+  );
   const [draft, setDraft] = useState("");
   const [keyword, setKeyword] = useState("");
   const { lines, next, coverage, error, loading, loadMore } = useHistoryLogs(
     app.id,
-    { range, service, instance, keyword }
+    { range, scope, keyword }
   );
   const pods = useLogPods(app.id, range);
 
@@ -220,12 +215,38 @@ export function HistoryLogs({
       ),
     [app.live]
   );
-  const instances = useMemo(() => {
-    const names = [...new Set([...running, ...pods])].sort();
-    return service === ALL
-      ? names
-      : names.filter((name) => serviceOf(name, services) === service);
-  }, [running, pods, service, services]);
+  const groups = useMemo(() => {
+    const selected = parseScope(scope).instance;
+    const byService = new Map<string | null, string[]>(
+      services.map((name) => [name, []])
+    );
+    for (const name of new Set([...running, ...pods])) {
+      const owner = serviceOf(name, services);
+      byService.set(owner, [...(byService.get(owner) ?? []), name]);
+    }
+    return [...byService].map(([owner, names]): ScopeGroup => {
+      // 没有集群上报的状态时不知道哪些还在，全部照常列出
+      const gone = app.live
+        ? names.filter((name) => !running.has(name)).sort()
+        : [];
+      // 定时任务的实例名里带着时间，倒着排最近的在前
+      const listed = new Set(gone.reverse().slice(0, MAX_GONE));
+      if (selected) {
+        listed.add(selected);
+      }
+      const shown = names
+        .filter((name) => !gone.includes(name) || listed.has(name))
+        .sort();
+      return {
+        service: owner,
+        instances: shown.map((name) => ({
+          name,
+          ...(gone.includes(name) && { note: "（已不存在）" }),
+        })),
+        hidden: names.length - shown.length,
+      };
+    });
+  }, [app.live, running, pods, services, scope]);
 
   const multiContainer = useMemo(() => {
     const containers = new Map<string, Set<string>>();
@@ -270,58 +291,7 @@ export function HistoryLogs({
     <div>
       <div className="flex flex-wrap items-center gap-2">
         {modeSwitch}
-        <Select
-          onValueChange={(value) => {
-            setService(value);
-            setInstance(ALL);
-          }}
-          value={service}
-        >
-          <SelectTrigger aria-label="服务" className={cn(CONTROL, "w-44")}>
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value={ALL}>全部服务</SelectItem>
-            {services.map((name) => (
-              <SelectItem key={name} value={name}>
-                {name}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-        <Select onValueChange={setInstance} value={instance}>
-          <SelectTrigger aria-label="实例" className={cn(CONTROL, "w-60")}>
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value={ALL}>全部实例</SelectItem>
-            {instances.map((name) => (
-              <SelectItem key={name} value={name}>
-                {name}
-                {/* 没有集群上报的状态时不知道哪些还在，不标 */}
-                {app.live && !running.has(name) && "（已不存在）"}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-        <Select
-          onValueChange={(value) => {
-            setRange(value as AppLogsRange);
-            setInstance(ALL);
-          }}
-          value={range}
-        >
-          <SelectTrigger aria-label="时间范围" className={cn(CONTROL, "w-36")}>
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            {RANGES.map((item) => (
-              <SelectItem key={item.value} value={item.value}>
-                {item.label}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
+        <ScopeSelect groups={groups} onChange={setScope} value={scope} />
         <form className="flex min-w-[200px] flex-1 gap-2" onSubmit={search}>
           <Input
             aria-label="搜索历史日志"
@@ -334,6 +304,19 @@ export function HistoryLogs({
             搜索
           </Button>
         </form>
+        <OptionMenu
+          icon={<ClockIcon className="size-4" />}
+          label="时间范围"
+          onChange={(value) => {
+            setRange(value);
+            // 换了范围，原来选的实例可能不在这段时间里
+            if (parseScope(scope).instance) {
+              setScope(ALL_SCOPE);
+            }
+          }}
+          options={RANGES}
+          value={range}
+        />
         <Button
           className={ACTION}
           disabled={lines.length === 0}
