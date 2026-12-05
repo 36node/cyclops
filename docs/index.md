@@ -11,7 +11,7 @@
 
 ## 常用入口
 
-- 部署到 Kubernetes：[runbooks/installation.md](./runbooks/installation.md)
+- 安装总览（组件、依赖、环境变量）：[runbooks/installation.md](./runbooks/installation.md)
 - AIO 一体化镜像：[runbooks/aio.md](./runbooks/aio.md)
 - 安装控制端 cyclops：[runbooks/control-plane.md](./runbooks/control-plane.md)
 - 安装和管理 agent：[runbooks/agent.md](./runbooks/agent.md)
