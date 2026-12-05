@@ -101,6 +101,19 @@ helm upgrade cyclops oci://harbor.36node.com/cyclops/charts/cyclops \
 
 先升控制端，再升各集群的 agent。升级期间 web 和 EMQX 会重启，agent 会自动重连。升级要避开正在进行的部署：重启期间完成的部署，结果能不能补报上来没有验证过。
 
+### 从带任务表的版本升级（2026-12-05 之后的 db 镜像）
+
+新的 schema 删掉了 `Task`、`TaskLog` 两张表（[ADR-0005](../adr/0005-no-built-in-registry.md)）。web 的 initContainer 执行的是不带确认参数的 `prisma db push`：两张表是空的会直接删掉；有数据时它会停下来报「会丢数据」，新的 web Pod 起不来（旧 Pod 继续服务）。
+
+升级 db 镜像前先看行数；有数据就先确认可以丢弃，再手工删表：
+
+```bash
+kubectl -n cyclops exec <postgres pod> -- psql -U <用户> -d <库> -c 'select count(*) from "Task"; select count(*) from "TaskLog";'
+kubectl -n cyclops exec <postgres pod> -- psql -U <用户> -d <库> -c 'drop table "TaskLog"; drop table "Task";'
+```
+
+新版 admin 不读这两张表，所以也可以只升 web 镜像、暂时不升 db 镜像。
+
 ## 已知限制
 
 - postgres、redis、emqx 都是 chart 自带的单实例。要用外部实例时把对应的 `enabled` 关掉并填 `externalUrl`。

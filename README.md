@@ -35,14 +35,14 @@ RSA 密钥时生成 `.secrets/password-rsa/` 下的 PEM 文件。
 tools/dev/dev-services.sh up
 ```
 
-该脚本会启动 Postgres、Redis 和 Bull Board，并等待 Postgres/Redis 就绪。
+该脚本会启动 Postgres、Redis，并等待 Postgres/Redis 就绪。
 
 本地服务连接信息：
 
 | 服务     | 地址                                                                      | 默认用途    |
 | -------- | ------------------------------------------------------------------------- | ----------- |
 | Postgres | `postgresql://postgres:123456@localhost:5432/cyclops-local?schema=public` | 数据库      |
-| Redis    | `redis://localhost:6379`                                                  | BullMQ 队列 |
+| Redis    | `redis://localhost:6379`                                                  | 健康检查、测试桩 |
 
 ### 3. 初始化数据库
 
@@ -63,7 +63,6 @@ pnpm dev
 | 应用              | 地址/说明             |
 | ----------------- | --------------------- |
 | Admin 管理后台    | http://localhost:3000 |
-| Runner 任务执行器 | BullMQ worker         |
 
 也可以单独启动某个应用或辅助服务：
 
@@ -74,7 +73,6 @@ pnpm dev
 
 ```bash
 pnpm --filter admin dev
-pnpm --filter runner dev
 
 # mqtt-subscriber 和 mqtt-producer 只能单独启动
 pnpm --filter mqtt-subscriber dev
@@ -84,7 +82,6 @@ pnpm db:studio
 ```
 
 - Prisma Studio 默认地址为 http://localhost:5555
-- Bull Board 默认地址为 http://localhost:5566
 
 ### 5. 声明式部署链路（agent）
 
@@ -136,16 +133,9 @@ pnpm db:migrate
 
 | 命令                            | 说明                                            |
 | ------------------------------- | ----------------------------------------------- |
-| `tools/dev/dev-services.sh up`    | 启动 Postgres、Redis 和 Bull Board              |
+| `tools/dev/dev-services.sh up`    | 启动 Postgres、Redis                             |
 | `tools/dev/dev-services.sh down`  | 停止本地基础服务                                |
 | `tools/dev/dev-services.sh reset` | 停止服务、删除 Docker volumes，并重新启动初始化 |
-
-### 队列开发
-
-`packages/queue` 封装 BullMQ 队列能力，默认使用：
-
-- `REDIS_URL=redis://localhost:6379`
-- `BULL_QUEUE_NAME=cyclops`
 
 ## 常用命令
 
@@ -170,8 +160,7 @@ pnpm db:migrate
 | 变量                            | 默认值                                                                    | 说明                                                                        |
 | ------------------------------- | ------------------------------------------------------------------------- | --------------------------------------------------------------------------- |
 | `DATABASE_URL`                  | `postgresql://postgres:123456@localhost:5432/cyclops-local?schema=public` | Prisma 数据库连接                                                           |
-| `REDIS_URL`                     | `redis://localhost:6379`                                                  | BullMQ Redis 连接                                                           |
-| `BULL_QUEUE_NAME`               | `cyclops`                                                                 | BullMQ 队列名称                                                             |
+| `REDIS_URL`                     | `redis://localhost:6379`                                                  | Redis 连接                                                                  |
 | `NODE_MONITORING_REFRESH_MS`    | `30000`                                                                   | 节点监控页面自动刷新间隔（毫秒）                                            |
 | `STORAGE_MONITORING_REFRESH_MS` | `30000`                                                                   | 存储监控页面自动刷新间隔（毫秒）                                            |
 | `MQTT_BROKER_URL`               | `mqtt://localhost:1883`                                                   | MQTT Broker 连接地址（subscriber / producer 共用）                          |
@@ -212,15 +201,14 @@ PASSWORD_RSA_PUBLIC_KEY_PATH=../../.secrets/password-rsa/password_rsa_public_key
 ```
 
 根目录 `.env` 会通过 `tools/dev/setup-env.sh` 软链到 `apps/*/.env` 和需要的
-`packages/*/.env`。因此 Admin、Runner、mqtt-subscriber、mqtt-producer 等 workspace app 启动时，会从自己的
+`packages/*/.env`。因此 Admin、mqtt-subscriber、mqtt-producer 等 workspace app 启动时，会从自己的
 工作目录读取同一份环境变量；上面的 `../../.secrets/...` 路径是从这些
 workspace 目录回到仓库根目录。
 Admin 的 `dev` / `build` / `build:ci` / `start` 脚本会设置
 `__NEXT_PROCESSED_ENV=true`，并用 `dotenv/config` 显式加载 `.env`，避免跳过
-Next.js 内置 env 处理后丢失 `HARBOR_USERNAME` 等服务端变量，同时禁用 Next.js
+Next.js 内置 env 处理后丢失服务端变量，同时禁用 Next.js
 内置的 env expansion。
-`HARBOR_USERNAME` 支持普通账号和 robot 账号，配置值不能为空。
-禁用 env expansion 可避免 robot 用户名中的 `$...` 被当作变量展开。
+禁用 env expansion 可避免配置值里的 `$...` 被当作变量展开。
 
 也可以指定输出目录：
 
@@ -262,12 +250,11 @@ pnpm build:ci
 项目采用各工作区自己的 Dockerfile 构建镜像：
 
 - `apps/admin/Dockerfile` 构建 Next.js 管理后台
-- `apps/runner/Dockerfile` 构建 Node.js worker
 - `apps/mqtt-subscriber/Dockerfile` 构建 MQTT 订阅器
 - `apps/mqtt-producer/Dockerfile` 构建 MQTT 生产者
 - `packages/db/Dockerfile` 可用于运行 Prisma Studio
 
-CI 构建使用 `build:ci`，其中 Admin 使用 Next.js `compile` 模式，Runner、mqtt-subscriber、mqtt-producer 等使用 `tsup` 打包。
+CI 构建使用 `build:ci`，其中 Admin 使用 Next.js `compile` 模式，mqtt-subscriber、mqtt-producer 等使用 `tsup` 打包。
 
 ## License
 
