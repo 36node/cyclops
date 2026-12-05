@@ -7,6 +7,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 
 import { AutoRefresh } from "@/components/auto-refresh";
+import { PAGE_WIDE } from "@/components/design/styles";
 import { requireViewer } from "@/lib/viewer";
 import { AppDetailView } from "./components/app-detail";
 
@@ -35,7 +36,7 @@ export default async function AppPage({ params }: PageProps) {
   ]);
 
   return (
-    <div className="mx-auto max-w-6xl">
+    <div className={PAGE_WIDE}>
       <AutoRefresh intervalMs={5000} />
       <AppDetailView
         app={app}

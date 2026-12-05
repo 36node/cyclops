@@ -1,6 +1,6 @@
 "use client";
 
-import { Badge } from "@repo/ui";
+import { cn } from "@repo/ui";
 import {
   Table,
   TableBody,
@@ -9,95 +9,110 @@ import {
   TableHeader,
   TableRow,
 } from "@repo/ui/components/shadcn/table";
-import { useEffect, useState } from "react";
 
+import {
+  TABLE_FIRST,
+  TABLE_FRAME,
+  TABLE_ROW,
+  TD,
+  TH,
+} from "@/components/design/styles";
+import { Tag, type TagTone } from "@/components/design/tag";
 import { formatTime } from "@/features/apps";
-import { appAlertsAction } from "@/features/apps/action";
+import type { AppAlert, AppAlertsState } from "./use-app-data";
 
-type AlertsResult = Awaited<ReturnType<typeof appAlertsAction>>;
-type AppAlert = Extract<AlertsResult, { success: true }>["data"][number];
+const MINUTE_MS = 60_000;
+const MINUTES_PER_HOUR = 60;
+const HOURS_PER_DAY = 24;
 
-const REFRESH_MS = 30_000;
+const TONES: Record<AppAlert["status"], TagTone> = {
+  ALERTING: "bad",
+  PENDING: "warn",
+  NORMAL: "neutral",
+};
 
-export function AlertsPanel({ appId }: { appId: string }) {
-  const [alerts, setAlerts] = useState<AppAlert[] | null>(null);
-  const [error, setError] = useState<string | null>(null);
+/** 从开始到现在过了多久：7 分钟、2 小时 5 分钟、3 天 4 小时 */
+function formatDuration(since: string | null): string {
+  if (!since) {
+    return "—";
+  }
+  const minutes = Math.floor((Date.now() - Date.parse(since)) / MINUTE_MS);
+  if (Number.isNaN(minutes) || minutes < 0) {
+    return "—";
+  }
+  if (minutes < MINUTES_PER_HOUR) {
+    return `${Math.max(minutes, 1)} 分钟`;
+  }
+  const hours = Math.floor(minutes / MINUTES_PER_HOUR);
+  if (hours < HOURS_PER_DAY) {
+    const rest = minutes % MINUTES_PER_HOUR;
+    return rest > 0 ? `${hours} 小时 ${rest} 分钟` : `${hours} 小时`;
+  }
+  const days = Math.floor(hours / HOURS_PER_DAY);
+  const rest = hours % HOURS_PER_DAY;
+  return rest > 0 ? `${days} 天 ${rest} 小时` : `${days} 天`;
+}
 
-  useEffect(() => {
-    let stopped = false;
-    const load = async () => {
-      const result = await appAlertsAction(appId);
-      if (stopped) {
-        return;
-      }
-      if (result.success) {
-        setAlerts(result.data);
-        setError(null);
-      } else {
-        setError(result.error.message);
-      }
-    };
-    load();
-    const timer = setInterval(load, REFRESH_MS);
-    return () => {
-      stopped = true;
-      clearInterval(timer);
-    };
-  }, [appId]);
+function Notice({ children }: { children: string }) {
+  return (
+    <div className="px-6 py-10 text-center text-muted-foreground text-sm">
+      {children}
+    </div>
+  );
+}
 
+function AlertRow({ alert }: { alert: AppAlert }) {
+  return (
+    <TableRow className={TABLE_ROW}>
+      <TableCell className={cn(TD, TABLE_FIRST, "whitespace-normal")}>
+        <div>{alert.name}</div>
+        {alert.content && (
+          <div className="mt-0.5 max-w-md text-muted-foreground text-xs">
+            {alert.content}
+          </div>
+        )}
+      </TableCell>
+      <TableCell className={TD}>
+        <Tag tone={TONES[alert.status]}>{alert.statusLabel}</Tag>
+      </TableCell>
+      <TableCell className={cn(TD, "font-mono text-[13px]")}>
+        {alert.object ?? "—"}
+      </TableCell>
+      <TableCell className={TD}>{formatTime(alert.occurredAt)}</TableCell>
+      <TableCell className={TD}>{formatDuration(alert.occurredAt)}</TableCell>
+    </TableRow>
+  );
+}
+
+/** 警报由页面统一读一份（概览卡片也用），这里只管显示 */
+export function AlertsPanel({ alerts, error }: AppAlertsState) {
   return (
     <div>
-      <p className="text-muted-foreground text-sm">
+      <p className="text-[13px] text-muted-foreground">
         只显示和这个应用有关的警报。节点、存储这类集群级的警报由平台运维处理，不在这里显示。
       </p>
-      <div className="mt-3 rounded-lg border">
-        <Table>
+      <div className={cn(TABLE_FRAME, "mt-3")}>
+        <Table className="min-w-[720px]">
           <TableHeader>
-            <TableRow>
-              <TableHead>规则</TableHead>
-              <TableHead>状态</TableHead>
-              <TableHead>说明</TableHead>
-              <TableHead>开始时间</TableHead>
+            <TableRow className="hover:bg-transparent">
+              <TableHead className={cn(TH, TABLE_FIRST)}>规则</TableHead>
+              <TableHead className={TH}>状态</TableHead>
+              <TableHead className={TH}>对象</TableHead>
+              <TableHead className={TH}>开始时间</TableHead>
+              <TableHead className={TH}>持续</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
             {(alerts ?? []).map((alert) => (
-              <TableRow key={alert.id}>
-                <TableCell className="font-medium">{alert.name}</TableCell>
-                <TableCell>
-                  <Badge
-                    variant={
-                      alert.status === "ALERTING" ? "destructive" : "outline"
-                    }
-                  >
-                    {alert.statusLabel}
-                  </Badge>
-                </TableCell>
-                <TableCell className="max-w-md whitespace-normal text-sm">
-                  {alert.content ?? "—"}
-                </TableCell>
-                <TableCell className="text-sm">
-                  {formatTime(alert.occurredAt)}
-                </TableCell>
-              </TableRow>
+              <AlertRow alert={alert} key={alert.id} />
             ))}
           </TableBody>
         </Table>
-        {error && (
-          <div className="px-6 py-10 text-center text-muted-foreground text-sm">
-            警报没查出来：{error}
-          </div>
-        )}
+        {error && <Notice>{`警报没查出来：${error}`}</Notice>}
         {!error && alerts?.length === 0 && (
-          <div className="px-6 py-10 text-center text-muted-foreground text-sm">
-            现在没有和这个应用有关的警报。
-          </div>
+          <Notice>现在没有和这个应用有关的警报。</Notice>
         )}
-        {!(error || alerts) && (
-          <div className="px-6 py-10 text-center text-muted-foreground text-sm">
-            加载中…
-          </div>
-        )}
+        {!(error || alerts) && <Notice>加载中…</Notice>}
       </div>
     </div>
   );
