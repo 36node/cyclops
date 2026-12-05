@@ -33,10 +33,10 @@ function describeServices(app: AppSummary): string {
   if (workloads.length === 0) {
     return "—";
   }
-  const notReady = workloads.filter(
-    (item) => item.kind !== "CronJob" && item.ready < item.desired
-  ).length;
-  return `${workloads.length} 个，${notReady === 0 ? "全部就绪" : `${notReady} 个未就绪`}`;
+  // 定时任务不算服务
+  const services = workloads.filter((item) => item.kind !== "CronJob");
+  const notReady = services.filter((item) => item.ready < item.desired).length;
+  return `${services.length} 个，${notReady === 0 ? "全部就绪" : `${notReady} 个未就绪`}`;
 }
 
 export function AppsTable({ apps, clusters }: AppsTableProps) {

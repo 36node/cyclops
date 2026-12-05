@@ -67,6 +67,9 @@ kubectl -n cyclops-agent logs deploy/cyclops-agent | grep 公钥指纹
 
 每个节点会多一个 Alloy（DaemonSet），用自己的只读账号，采集机器指标、容器指标和 Pod 日志。
 
+- 只想上报一部分 namespace 的容器指标和日志时，加 `--set 'alloy.namespaces=u-.*'`（正则，整串匹配；留空是全部）。机器指标不受这个选项影响。
+- Alloy 镜像约 900MB，默认从 Docker Hub 拉。集群拉 Docker Hub 慢时，先把镜像同步到自己的仓库，再用 `--set alloy.image.repository=<仓库>/alloy` 指过去，否则 DaemonSet 会长时间停在 `PodInitializing`。
+
 只填 `gateway.url` 而不启用 Alloy 时，agent 只开转发端口（9095），可以让已有的采集器往里写。
 
 确认数据到了：在 Prometheus 里查 `up{cluster="<集群 id>"}`，在 Loki 里查 `{cluster="<集群 id>"}`。

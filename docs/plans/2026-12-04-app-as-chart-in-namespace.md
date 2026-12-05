@@ -1,6 +1,6 @@
 # 应用 = 命名空间里的一个 chart：管理后台改版实施计划
 
-> 状态：进行中（2026-12-04 晚开始）。进度记在最后的「实施记录」里。
+> 状态：已上线并验证（2026-12-05），没做完的部分见最后的「实施记录」。
 > 依据：[ADR-0004](../adr/0004-app-is-a-chart-in-a-namespace.md)（本次新增）；在 [ADR-0002](../adr/0002-declarative-deploy-with-agents.md)、[ADR-0003](../adr/0003-k8s-only-action-trigger-secrets.md) 的 agent 链路上改。
 > 设计稿：已定稿（2026-12-04），九块画板：应用管理、新建应用、应用页、集群监控、集群页、凭证与 Secrets、镜像仓库、两种角色的菜单。
 
@@ -98,4 +98,42 @@ agent 不再用 `--create-namespace`：命名空间由 agent 按指令先建好�
 
 ## 实施记录
 
-（随进度填写）
+### 完成的步骤（2026-12-04 晚到 12-05 早）
+
+P1 到 P9 都做了，下面「没做完的」除外。
+
+- 镜像：`harbor.36node.com/cyclops/{admin,agent}:pilot-xxxxxxx`、`{db,gateway}:pilot-xxxxxxx`；chart：`oci://harbor.36node.com/mekong-next/charts/bus-chart:3.2.0-pilot.4`（mekong-next 仓库里的改动是本地提交，还没推）。
+- 生产 `cyclops`：helm revision 4，开了网关，配了 Prometheus / Loki 地址和 `CYCLOPS_LOCAL_CLUSTER_ID=k8s-prod`。
+- 生产 `monitoring`：Prometheus 资源上用 `kubectl patch` 打开了 `enableRemoteWriteReceiver`。**kube-prometheus-stack 的 values 里还没有这一项，下次 `helm upgrade` 会被改回去，要补进 values。**
+- stage `cyclops-agent`：helm revision 5，`gateway.url`、`alloy.enabled=true`、`alloy.namespaces=u-.*`，Alloy 镜像改从 Harbor 的 `docker-io` 代理项目拉（直接拉 Docker Hub 十分钟没拉下来）。
+- 崇明 UAT：应用 `app_mgxmyl`，release `chongming-uat-mgxmyl`，stage 的 `u-admin`，域名 `https://app-xxxxxx.example.com`。四个 Secret 在界面上登记了名字，值用管道从 `chongming-next` 的 Secret 传进来（数据库密码是新生成的），没有显示过。
+
+### 上线后的验证结果
+
+| 项 | 结果 |
+| --- | --- |
+| 创建并部署 | 通过。状态运行中；`helm -n u-admin list` 有 `chongming-uat-mgxmyl`；15 个资源名都以它开头 |
+| 访问 | 通过。Let's Encrypt 证书有效，`/` 跳到 `/login`，`/login` 返回 200 |
+| 服务 | 通过。3 个服务、6 个定时任务和 `kubectl get pods` 一致；重启 admin-web 后 Pod 换新 |
+| 日志 | 通过。页面内容和 `kubectl logs` 一致 |
+| 监控 | 通过。四张图有数据；内存 admin-web 约 130 MiB、postgresql 约 40 MiB、redis 约 7 MiB，和 `kubectl top` 同一时刻的 125 / 40 / 7 接近。stage 没有单独对 Prometheus 查询，用 `kubectl top` 代替 |
+| 警报 | 通过。没有警报，显示空状态 |
+| 配置 | 通过。改 `adminWeb.env.TITLE` 后保存并部署，helm revision 1 → 2，Deployment 里的值变了 |
+| 版本 | 通过。回滚到 r1 后 helm revision 3，值回到原来的，「配置」里的 values 也改回去了 |
+| Secrets | 通过。只显示名称；加一个测试变量后重新部署（revision 4），admin-web 的 Pod 换新，原有四个值没有被动到；测试变量已删 |
+| 约束 | 通过。用 `bitnamicharts/metrics-server`（带 ClusterRole，并且往 `kube-system` 写 RoleBinding）部署，agent 拒绝并逐条列出原因，集群里没有任何变化；测试应用已删 |
+| 旧应用 | 通过。`chongming-next` 的 6 个 Pod 仍在运行 |
+
+### 验证中发现并已修的问题
+
+- 首次部署前 Secrets 面板报「版本缺少 chart 引用」；只有预发布版本的 chart 读不到默认值（已随 `pilot-xxxxxxx` 上线）。
+- 新建页手填的版本号会被版本查询清空，结果只创建不部署；应用列表和应用页把定时任务算进了服务数 / 实例数。这两处代码已修，**还没有重新构建上线**。
+
+### 没做完的
+
+- 共享 Secrets 和仓库凭证：只有「凭证与 Secrets」页面上的说明，agent 侧的指令没有实现。
+- 命名空间由「录入 Secret」先建出来时没有打管理标签（由部署建出来时有）。`u-admin` 现在就没有这个标签；不影响采集（Alloy 按名字过滤）。
+- 旧的服务操作接口（日志、重启等）还没有按命名空间检查权限，只在新的应用入口上检查。
+- chart 版本列表只对已配置读取的 Harbor 项目可用，`mekong-next` 不在其中，所以崇明 UAT 的版本是手填的。
+- 界面小问题：Helm values 输入框会撑到全文高度；Secrets 表里沿用了旧文案「最新版本没有声明」；重启和回滚没有二次确认；监控图坐标轴在数值很小时刻度重复。
+- agent 仍是 `cluster-admin`（见「不在这次范围里」）。
