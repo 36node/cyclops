@@ -12,7 +12,6 @@
     "./cyclops": "./cyclops/index.ts",
     "./cyclops/*": "./cyclops/*.ts",
     "./health": "./health/index.ts",
-    "./tools": "./tools/index.ts",
     "./deploy": "./deploy/index.ts"
   },
   "scripts": {

@@ -28,9 +28,6 @@ export const env = createEnv({
       .int()
       .positive()
       .default(30 * 60 * 1000),
-    CYCLOPS_MESSAGE_STREAM_CONFIG_PATH: z
-      .string()
-      .default("data/message-stream.config.json"),
     TEST_HARNESS_ENABLED: z.coerce.boolean().default(false),
     MQTT_BROKER_URL: z.string().default("mqtt://localhost:1883"),
     MQTT_USERNAME: z.string().optional(),
@@ -66,8 +63,6 @@ export const env = createEnv({
     LOKI_BASIC_AUTH: process.env.LOKI_BASIC_AUTH,
     LOKI_TAIL_SSE_HEARTBEAT_MS: process.env.LOKI_TAIL_SSE_HEARTBEAT_MS,
     LOKI_TAIL_SSE_MAX_AGE_MS: process.env.LOKI_TAIL_SSE_MAX_AGE_MS,
-    CYCLOPS_MESSAGE_STREAM_CONFIG_PATH:
-      process.env.CYCLOPS_MESSAGE_STREAM_CONFIG_PATH,
     TEST_HARNESS_ENABLED: process.env.TEST_HARNESS_ENABLED,
     MQTT_BROKER_URL: process.env.MQTT_BROKER_URL,
     MQTT_USERNAME: process.env.MQTT_USERNAME,

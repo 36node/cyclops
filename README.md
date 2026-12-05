@@ -165,7 +165,6 @@ pnpm db:migrate
 | `STORAGE_MONITORING_REFRESH_MS` | `30000`                                                                   | 存储监控页面自动刷新间隔（毫秒）                                            |
 | `MQTT_BROKER_URL`               | `mqtt://localhost:1883`                                                   | MQTT Broker 连接地址（subscriber / producer 共用）                          |
 | `MQTT_TOPICS`                   | -                                                                         | 以 `;` 分隔的订阅模式列表，仅 subscriber 必填；admin 改用消息流配置文件     |
-| `CYCLOPS_MESSAGE_STREAM_CONFIG_PATH` | `data/message-stream.config.json`                                    | 消息详情独立配置文件路径；admin 消息流列表/详情均以此为准                    |
 | `MQTT_TOPIC`                    | `cyclops-test/heartbeat/<ns>/<svc>/<inst>`                                | producer 发布的目标 topic                                                   |
 | `STARGATE_ENDPOINT`             | `https://cyclops-uat-auth.36node.com`                                     | Stargate 认证服务端点                                                       |
 | `STARGATE_API_KEY`              | `abcdefg`                                                                 | Stargate API Key                                                            |

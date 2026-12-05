@@ -1,6 +1,6 @@
 # Cyclops 安装部署指南
 
-> **注意（2026-12-05）**：`runner`、镜像推送任务、BullMQ 队列和控制端的 Harbor 配置已经删除（[ADR-0005](../adr/0005-no-built-in-registry.md)）。本文里提到 runner、`SHARE_PATH`、`HARBOR_*`、「资源 - 仓库」的段落是历史内容，还没有重写。
+> **注意（2026-12-05）**：`runner`、镜像推送任务、BullMQ 队列和控制端的 Harbor 配置已经删除（[ADR-0005](../adr/0005-no-built-in-registry.md)）。本文里提到 runner、`SHARE_PATH`、`HARBOR_*`、「资源 - 仓库」的段落是历史内容，还没有重写。admin 的「工具 - 消息」页面和 `CYCLOPS_MESSAGE_STREAM_CONFIG_PATH` 也已删除（2026-12-05），相关段落同样是历史内容；最后的参考链接里的消息流文档已不存在。
 
 > **注意（2026-11）**：应用部署已改为「`.cyclops/` 声明 + 集群 agent」（[ADR-0002](../adr/0002-declarative-deploy-with-agents.md)、[应用部署](../architecture/deploy/overview.md)、[agent 手册](./agent.md)）。本文里关于 runner 执行 playbook、cluster 镜像、kubeconfig / vault、应用配置和 webhook 的内容描述的是已删除的旧链路，尚未改写。
 
@@ -565,4 +565,3 @@ KUBERNETES_KUBECONFIG_PATH
 - [Prometheus 报警列表页、详情页开发文档](../architecture/monitoring/prometheus-alert-rules.md)
 - [应用部署](../architecture/deploy/overview.md)
 - [安装和管理 agent](./agent.md)
-- [工具 - 消息流](../architecture/tools/message-stream.md)

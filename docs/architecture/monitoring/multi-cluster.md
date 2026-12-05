@@ -57,7 +57,6 @@ sum(rate(node_cpu_seconds_total{mode="idle"}[5m]))
 ## 不按集群的
 
 - **存储（Ceph）**：`ceph_*` 查询不加集群条件。只有管理集群有 Ceph，查询已经用 `job="rook-ceph-mgr"` 限定。
-- **消息流**（「工具 → 消息」）：Loki 里的 MQTT 消息是 cyclops 自己的 mqtt-subscriber 写的，不是哪个集群的日志，LogQL 不加 `cluster`。
 - **部署页面的日志和状态**：来自 agent（MQTT），本来就是按集群的，不查 Prometheus / Loki。
 
 ## 当前集群怎么传

@@ -4,9 +4,8 @@ import {
   listEnvironments,
   type Viewer,
 } from "@repo/services/deploy";
-import { BoxesIcon, KeyRoundIcon, ServerIcon, WrenchIcon } from "lucide-react";
+import { BoxesIcon, KeyRoundIcon, ServerIcon } from "lucide-react";
 
-import { checkMessageStreams } from "@/features/tools";
 import type { RouteItem } from "@/types/route";
 
 export { findBreadcrumb } from "./breadcrumb";
@@ -28,8 +27,7 @@ const CLUSTER_PREFIX = /^k8s-/;
 
 /** 菜单按角色给：平台运维多一组「集群监控」（设计稿的两种菜单） */
 export async function getRoutes(viewer: Viewer): Promise<RouteItem[]> {
-  const [showTools, environments, apps] = await Promise.all([
-    checkMessageStreams(),
+  const [environments, apps] = await Promise.all([
     viewer.isOps ? listEnvironments() : Promise.resolve([]),
     listApps(viewer),
   ]);
@@ -65,12 +63,5 @@ export async function getRoutes(viewer: Viewer): Promise<RouteItem[]> {
     },
     { title: "凭证与 Secrets", icon: <KeyRoundIcon />, href: "/secrets" }
   );
-  if (showTools) {
-    routes.push({
-      title: "工具",
-      icon: <WrenchIcon />,
-      children: [{ title: "消息", href: "/tools/message-stream" }],
-    });
-  }
   return routes;
 }
