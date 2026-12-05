@@ -15,4 +15,4 @@ Cyclops 产品规格分为两类：
 
 | 编号 | 标题 |
 | --- | --- |
-| [202608-01](./202608-01-playbook-with-template-and-custom-config/spec.md) | 共享模版 + 自定义配置合成 ansible playbook 部署/卸载 |
+| — | 目前没有功能规格。旧部署链路（runner + Ansible playbook）的 `202608-01` 已于 2026-12-05 随链路删除，需要时看 git 历史 |
