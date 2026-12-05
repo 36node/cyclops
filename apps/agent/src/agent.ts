@@ -261,6 +261,10 @@ export function createCommandHandler(deps: CommandHandlerDeps) {
           command.chart,
           command.target.namespace
         );
+      case "chart.versions":
+        return JSON.stringify(
+          await executor.chartVersions(command.chart, command.target.namespace)
+        );
       case "namespace.secrets":
       case "shared.set":
       case "shared.delete":

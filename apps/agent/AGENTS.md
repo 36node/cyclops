@@ -6,7 +6,7 @@ Cyclops agent：跑在目标 K8s 集群里，通过 MQTT 接收 cyclops 下发�
 
 - `src/agent.ts`：指令处理（校验、去重、过期、类型检查、按目标串行），不依赖 MQTT 和具体执行器，有单元测试。
 - `src/reporter.ts`：主动上报各目标的工作负载状态（变化时和每 30 秒），cyclops 不轮询 agent。
-- `src/keypair.ts`：集群的密钥对，存在 agent 所在 namespace 的 K8s Secret 里；`src/executors/secrets.ts`：应用的 K8s Secret（写入、检查、复制、校验值）；`src/executors/namespace-secrets.ts`：命名空间级的共享 Secrets 和仓库凭证，以及拉 chart 时给 helm 的临时 registry config。
+- `src/keypair.ts`：集群的密钥对，存在 agent 所在 namespace 的 K8s Secret 里；`src/executors/secrets.ts`：应用的 K8s Secret（写入、检查、复制、校验值）；`src/executors/namespace-secrets.ts`：命名空间级的共享 Secrets 和仓库凭证，以及拉 chart 时给 helm 的临时 registry config；`src/executors/registry-tags.ts`：直接问 OCI 仓库的标签列表（chart 版本）。
 - `src/executors/`：`helm.ts`（`helm upgrade --install`）。目前只有这一种（[ADR-0003](../../docs/adr/0003-k8s-only-action-trigger-secrets.md)）。
 - `src/forwarder.ts`：观测数据的本地转发。同集群的 Alloy 把指标和日志写到这里，agent 带上凭证转给网关；只有两个固定的写入接口，不解析也不缓存数据。
 - `src/index.ts`：装配：读配置、连 MQTT、遗嘱消息和心跳。

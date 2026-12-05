@@ -91,3 +91,82 @@ export const namespaceSecretsSchema = z.object({
   registry: z.array(z.object({ host: z.string(), username: z.string() })),
 });
 export type NamespaceSecrets = z.infer<typeof namespaceSecretsSchema>;
+
+const CHART_LOCATION =
+  /^oci:\/\/[^/]+\/([a-z0-9]+(?:[._-]+[a-z0-9]+)*(?:\/[a-z0-9]+(?:[._-]+[a-z0-9]+)*)*)$/;
+
+/** chart 地址拆成仓库地址和仓库里的路径（`oci://host/a/b` → host、`a/b`）；不合规的返回 null */
+export function chartLocation(
+  chartRef: string
+): { host: string; repository: string } | null {
+  const host = chartRegistryHost(chartRef);
+  const repository = CHART_LOCATION.exec(chartRef)?.[1];
+  return host && repository ? { host, repository } : null;
+}
+
+/** 版本号：主.次.修订，可以带预发布后缀。仓库里的 latest、签名之类的标签不算 */
+const VERSION = /^v?(\d+)\.(\d+)\.(\d+)(?:-([0-9A-Za-z.-]+))?$/;
+const NUMERIC = /^\d+$/;
+export const MAX_CHART_VERSIONS = 50;
+
+/** 预发布后缀里的一段：数字按大小比，数字排在字母前面 */
+function compareIdentifier(x: string, y: string): number {
+  if (x === y) {
+    return 0;
+  }
+  const [xNumeric, yNumeric] = [NUMERIC.test(x), NUMERIC.test(y)];
+  if (xNumeric && yNumeric) {
+    return Number(x) - Number(y);
+  }
+  if (xNumeric !== yNumeric) {
+    return xNumeric ? -1 : 1;
+  }
+  return x < y ? -1 : 1;
+}
+
+function comparePrerelease(a: string | undefined, b: string | undefined) {
+  // 正式版本排在它的预发布版本之后
+  if (a === undefined || b === undefined) {
+    return Number(a === undefined) - Number(b === undefined);
+  }
+  const left = a.split(".");
+  const right = b.split(".");
+  for (let i = 0; i < Math.min(left.length, right.length); i += 1) {
+    const diff = compareIdentifier(left[i] ?? "", right[i] ?? "");
+    if (diff !== 0) {
+      return diff;
+    }
+  }
+  return left.length - right.length;
+}
+
+/** 从仓库的标签里挑出版本号，新的在前，最多 MAX_CHART_VERSIONS 个 */
+export function pickChartVersions(tags: readonly string[]): string[] {
+  const parsed = [...new Set(tags)].flatMap((tag) => {
+    const match = VERSION.exec(tag);
+    return match
+      ? [
+          {
+            tag,
+            core: [Number(match[1]), Number(match[2]), Number(match[3])],
+            prerelease: match[4],
+          },
+        ]
+      : [];
+  });
+  parsed.sort((a, b) => {
+    for (let i = 0; i < a.core.length; i += 1) {
+      const diff = (b.core[i] ?? 0) - (a.core[i] ?? 0);
+      if (diff !== 0) {
+        return diff;
+      }
+    }
+    return comparePrerelease(b.prerelease, a.prerelease);
+  });
+  return parsed.slice(0, MAX_CHART_VERSIONS).map((item) => item.tag);
+}
+
+/** chart.versions 指令结果的 output */
+export const chartVersionsSchema = z
+  .array(z.string().regex(VERSION))
+  .max(MAX_CHART_VERSIONS);

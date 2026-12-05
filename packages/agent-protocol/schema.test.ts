@@ -119,3 +119,42 @@ describe("chartRegistryHost", () => {
     expect(chartRegistryHost("oci://example.com")).toBeNull();
   });
 });
+
+describe("chart versions", () => {
+  it("挑出版本号并按新旧排序：正式版在它的预发布版之后，latest 之类不算", async () => {
+    const { pickChartVersions } = await import("./namespace");
+    expect(
+      pickChartVersions([
+        "latest",
+        "1.2.0",
+        "1.10.0",
+        "3.2.0-pilot.2",
+        "3.2.0-pilot.10",
+        "3.2.0",
+        "sha256-abc.sig",
+        "1.2.0",
+      ])
+    ).toEqual(["3.2.0", "3.2.0-pilot.10", "3.2.0-pilot.2", "1.10.0", "1.2.0"]);
+  });
+
+  it("chart 地址拆成仓库地址和路径", async () => {
+    const { chartLocation } = await import("./namespace");
+    expect(chartLocation("oci://Harbor.Example.com/team/charts/app")).toEqual({
+      host: "harbor.example.com",
+      repository: "team/charts/app",
+    });
+    expect(chartLocation("oci://harbor.example.com/")).toBeNull();
+    expect(chartLocation("oci://harbor.example.com/a/../b")).toBeNull();
+    expect(chartLocation("https://harbor.example.com/a")).toBeNull();
+  });
+
+  it("chart.versions 是合法指令", () => {
+    const parsed = commandSchema.safeParse({
+      ...base,
+      action: "chart.versions",
+      target: { type: "helm", release: "chart-versions", namespace: "u-me" },
+      chart: { ref: "oci://harbor.example.com/team/charts/app" },
+    });
+    expect(parsed.success).toBe(true);
+  });
+});
