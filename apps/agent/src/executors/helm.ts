@@ -12,6 +12,7 @@ import type {
 import { parseAllDocuments } from "yaml";
 
 import { run, runOrThrow } from "../exec";
+import { createNamespaceSecretStore } from "./namespace-secrets";
 import { createSecretStore } from "./secrets";
 import {
   ChartPolicyError,
@@ -214,6 +215,7 @@ export function createHelmExecutor(options: HelmExecutorOptions): Executor {
     kubectlContext,
     checksumKey: options.secretChecksumKey,
   });
+  const namespaceSecrets = createNamespaceSecretStore({ kubectlContext });
   const kubectl = (namespace: string, args: string[]) => [
     ...kubectlContext,
     ...args,
@@ -390,7 +392,11 @@ export function createHelmExecutor(options: HelmExecutorOptions): Executor {
     if (options.plainHttp) {
       args.push("--plain-http");
     }
-    const { stdout } = await runOrThrow("helm", args);
+    const { stdout } = await namespaceSecrets.withRegistryConfig(
+      target.namespace,
+      target.chart.ref,
+      (registryArgs) => runOrThrow("helm", [...args, ...registryArgs])
+    );
     const resources = parseAllDocuments(stdout)
       .map((doc) => doc.toJS() as RenderedResource | null)
       .filter((resource): resource is RenderedResource =>
@@ -481,7 +487,12 @@ export function createHelmExecutor(options: HelmExecutorOptions): Executor {
       log(
         `helm upgrade --install ${target.release} ${target.chart.ref}@${target.chart.version} -n ${target.namespace}`
       );
-      await runOrThrow("helm", args, { onLine: log });
+      await namespaceSecrets.withRegistryConfig(
+        target.namespace,
+        target.chart.ref,
+        (registryArgs) =>
+          runOrThrow("helm", [...args, ...registryArgs], { onLine: log })
+      );
     } finally {
       await rm(dir, { recursive: true, force: true });
     }
@@ -636,7 +647,7 @@ export function createHelmExecutor(options: HelmExecutorOptions): Executor {
       return stdout.slice(0, MAX_DESCRIBE_CHARS);
     },
 
-    async chartValues(chart) {
+    async chartValues(chart, namespace) {
       const args = [...helmContext, "show", "values", chart.ref];
       // 没指定版本时取最新的，预发布版本也算（helm 默认只看正式版本）
       args.push(
@@ -645,9 +656,23 @@ export function createHelmExecutor(options: HelmExecutorOptions): Executor {
       if (options.plainHttp) {
         args.push("--plain-http");
       }
-      const { stdout } = await runOrThrow("helm", args);
+      const { stdout } = await namespaceSecrets.withRegistryConfig(
+        namespace,
+        chart.ref,
+        (registryArgs) => runOrThrow("helm", [...args, ...registryArgs])
+      );
       return stdout.slice(0, MAX_DESCRIBE_CHARS);
     },
+
+    namespaceSecrets: (namespace) => namespaceSecrets.list(namespace),
+    setSharedSecrets: (namespace, values, log) =>
+      namespaceSecrets.setShared(namespace, values, log),
+    deleteSharedSecrets: (namespace, names, log) =>
+      namespaceSecrets.deleteShared(namespace, names, log),
+    setRegistryCredential: (namespace, credential, log) =>
+      namespaceSecrets.setRegistry(namespace, credential, log),
+    deleteRegistryCredential: (namespace, host, log) =>
+      namespaceSecrets.deleteRegistry(namespace, host, log),
 
     async restart(target, service, log) {
       const { workload } = await findWorkload(target, service);

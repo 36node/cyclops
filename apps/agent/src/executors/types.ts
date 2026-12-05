@@ -1,6 +1,7 @@
 import type {
   AgentType,
   HelmDeployTarget,
+  NamespaceSecrets,
   Snapshot,
   Target,
 } from "@repo/agent-protocol";
@@ -52,8 +53,35 @@ export type Executor = {
   list(): Promise<Target[]>;
   logs(target: Target, options: LogsOptions, onLine: LogFn): Promise<void>;
   describe(target: Target, instance: string): Promise<string>;
-  /** chart 自带的默认 values（YAML 原文） */
-  chartValues(chart: { ref: string; version?: string }): Promise<string>;
+  /** chart 自带的默认 values（YAML 原文）。namespace 用来找这个仓库的凭证 */
+  chartValues(
+    chart: { ref: string; version?: string },
+    namespace: string
+  ): Promise<string>;
+  /** 命名空间级的 Secret（ADR-0004）：现有的共享 Secret 名和仓库凭证，不含值 */
+  namespaceSecrets(namespace: string): Promise<NamespaceSecrets>;
+  /** 写进 namespace 的 `shared-secrets`（合并）。values 是明文 */
+  setSharedSecrets(
+    namespace: string,
+    values: Record<string, string>,
+    log: LogFn
+  ): Promise<void>;
+  deleteSharedSecrets(
+    namespace: string,
+    names: string[],
+    log: LogFn
+  ): Promise<void>;
+  /** 设置一个仓库的凭证，之后这个 namespace 里拉这个仓库的 chart 都用它。password 是明文 */
+  setRegistryCredential(
+    namespace: string,
+    credential: { host: string; username: string; password: string },
+    log: LogFn
+  ): Promise<void>;
+  deleteRegistryCredential(
+    namespace: string,
+    host: string,
+    log: LogFn
+  ): Promise<void>;
   restart(target: Target, service: string, log: LogFn): Promise<void>;
   scale(
     target: Target,

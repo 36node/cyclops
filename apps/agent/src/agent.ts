@@ -8,8 +8,11 @@ import {
   MUTATING_ACTIONS,
   PROTOCOL_VERSION,
   type Result,
+  registryCredentialContext,
   type SealedSecret,
   type SecretContext,
+  sharedSecretContext,
+  TARGETLESS_ACTIONS,
   targetKey,
   topics,
 } from "@repo/agent-protocol";
@@ -139,7 +142,63 @@ export function createCommandHandler(deps: CommandHandlerDeps) {
     await deps.executor.setSecrets(command.target, command.appId, values, log);
   }
 
-  /** 执行指令本身，返回要放进结果里的输出（只有 describe 有） */
+  /** 命名空间级的 Secret：解密后写进 namespace，返回这个命名空间现有的名字 */
+  async function performNamespaceSecret(
+    command: Extract<
+      Command,
+      {
+        action:
+          | "namespace.secrets"
+          | "shared.set"
+          | "shared.delete"
+          | "registry.set"
+          | "registry.delete";
+      }
+    >,
+    log: (line: string) => void
+  ): Promise<string> {
+    const { executor } = deps;
+    const { namespace } = command.target;
+    const open = (
+      name: string,
+      context: SecretContext,
+      sealed: SealedSecret
+    ) => {
+      if (!deps.openSecret) {
+        throw new Error("这个集群的 agent 没有密钥对，不能接收 Secret");
+      }
+      return deps.openSecret({ ...context, name }, sealed);
+    };
+    if (command.action === "shared.set") {
+      const values: Record<string, string> = {};
+      for (const item of command.items) {
+        values[item.name] = await open(
+          item.name,
+          sharedSecretContext(deps.envId, namespace, item.name),
+          item.sealed
+        );
+      }
+      await executor.setSharedSecrets(namespace, values, log);
+    } else if (command.action === "shared.delete") {
+      await executor.deleteSharedSecrets(namespace, command.names, log);
+    } else if (command.action === "registry.set") {
+      const password = await open(
+        command.host,
+        registryCredentialContext(deps.envId, namespace, command.host),
+        command.sealed
+      );
+      await executor.setRegistryCredential(
+        namespace,
+        { host: command.host, username: command.username, password },
+        log
+      );
+    } else if (command.action === "registry.delete") {
+      await executor.deleteRegistryCredential(namespace, command.host, log);
+    }
+    return JSON.stringify(await executor.namespaceSecrets(namespace));
+  }
+
+  /** 执行指令本身，返回要放进结果里的输出（describe、chart.values、命名空间级 Secret 的指令有） */
   async function perform(
     command: Command,
     log: (line: string) => void
@@ -198,7 +257,16 @@ export function createCommandHandler(deps: CommandHandlerDeps) {
         );
         return;
       case "chart.values":
-        return await executor.chartValues(command.chart);
+        return await executor.chartValues(
+          command.chart,
+          command.target.namespace
+        );
+      case "namespace.secrets":
+      case "shared.set":
+      case "shared.delete":
+      case "registry.set":
+      case "registry.delete":
+        return await performNamespaceSecret(command, log);
       default:
         return;
     }
@@ -208,12 +276,9 @@ export function createCommandHandler(deps: CommandHandlerDeps) {
     try {
       const output = await perform(command, log);
       // 日志和 describe 不需要再查一遍状态
-      const snapshot =
-        command.action === "logs" ||
-        command.action === "describe" ||
-        command.action === "chart.values"
-          ? undefined
-          : await deps.executor.status(command.target);
+      const snapshot = TARGETLESS_ACTIONS.includes(command.action)
+        ? undefined
+        : await deps.executor.status(command.target);
       await finish(command, { status: "succeeded", snapshot, output });
       if (isMutating(command.action)) {
         deps.onChanged?.();
