@@ -1,4 +1,13 @@
-import { Button, cn } from "@repo/ui";
+import {
+  Button,
+  cn,
+  DropdownMenu,
+  DropdownMenuCheckboxItem,
+  DropdownMenuContent,
+  DropdownMenuLabel,
+  DropdownMenuTrigger,
+} from "@repo/ui";
+import type { ReactNode } from "react";
 
 import { FIELD } from "@/components/design/styles";
 import type { LogLine } from "./log-lines";
@@ -65,5 +74,54 @@ export function ModeSwitch({
         </Button>
       ))}
     </fieldset>
+  );
+}
+
+/**
+ * 只显示一个图标的单选菜单，放在工具条右边（时间范围、行数这类不常改的条件）。
+ * 当前选的是什么写在按钮的提示和菜单里。
+ */
+export function OptionMenu<T extends string>({
+  icon,
+  label,
+  value,
+  options,
+  onChange,
+}: {
+  icon: ReactNode;
+  /** 这个条件叫什么，如「时间范围」 */
+  label: string;
+  value: T;
+  options: { value: T; label: string }[];
+  onChange: (value: T) => void;
+}) {
+  const current = options.find((item) => item.value === value)?.label ?? "";
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button
+          aria-label={`${label}：${current}`}
+          className={cn(ACTION, "w-[34px] px-0")}
+          title={`${label}：${current}`}
+          variant="outline"
+        >
+          {icon}
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end">
+        <DropdownMenuLabel className="text-muted-foreground text-xs">
+          {label}
+        </DropdownMenuLabel>
+        {options.map((item) => (
+          <DropdownMenuCheckboxItem
+            checked={item.value === value}
+            key={item.value}
+            onCheckedChange={() => onChange(item.value)}
+          >
+            {item.label}
+          </DropdownMenuCheckboxItem>
+        ))}
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 }

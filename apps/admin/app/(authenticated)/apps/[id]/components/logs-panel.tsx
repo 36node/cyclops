@@ -1,21 +1,22 @@
 "use client";
 
 import type { AppDetail, Workload } from "@repo/services/deploy";
-import {
-  Button,
-  cn,
-  Input,
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@repo/ui";
+import { Button, cn, Input } from "@repo/ui";
+import { Rows3Icon } from "lucide-react";
 import { type ReactNode, useEffect, useMemo, useState } from "react";
 
 import { readLogsAction } from "@/features/deploy/action";
 import { HistoryLogs } from "./history-logs";
 import { parseLogLine } from "./log-lines";
+import {
+  ALL_SCOPE,
+  instanceScope,
+  parseScope,
+  type ScopeGroup,
+  ScopeSelect,
+  serviceOf,
+  serviceScope,
+} from "./log-scope";
 import {
   ACTION,
   CONTROL,
@@ -24,10 +25,10 @@ import {
   LogRow,
   type LogsMode,
   ModeSwitch,
+  OptionMenu,
 } from "./log-view";
 
 const REFRESH_MS = 3000;
-const ALL = "__all__";
 const TAILS = [200, 500, 2000];
 const APP_PROFILE = "default";
 
@@ -52,27 +53,28 @@ function colorIndex(workloads: Workload[]): Map<string, number> {
 /** 按固定间隔重新取最近的日志；暂停时不取 */
 function useLogs(
   app: AppDetail,
-  filter: { service: string; instance: string; tail: number },
+  filter: { scope: string; tail: number },
   paused: boolean
 ) {
   const [lines, setLines] = useState<string[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [loaded, setLoaded] = useState(false);
   const { key, environmentId } = app;
-  const { service, instance, tail } = filter;
+  const { scope, tail } = filter;
 
   useEffect(() => {
     if (paused) {
       return;
     }
     let stopped = false;
+    const { service, instance } = parseScope(scope);
     const load = async () => {
       const result = await readLogsAction({
         appId: key,
         environmentId,
         profile: APP_PROFILE,
-        ...(service !== ALL && { service }),
-        ...(instance !== ALL && { instance }),
+        ...(service && { service }),
+        ...(instance && { instance }),
         tail,
       });
       if (stopped) {
@@ -92,7 +94,7 @@ function useLogs(
       stopped = true;
       clearInterval(timer);
     };
-  }, [key, environmentId, service, instance, tail, paused]);
+  }, [key, environmentId, scope, tail, paused]);
 
   return { lines, error, loaded };
 }
@@ -144,28 +146,45 @@ function RealtimeLogs({
   modeSwitch,
 }: LogsPanelProps & { modeSwitch: ReactNode }) {
   const workloads = app.live?.workloads ?? [];
-  const known = (name: string | null | undefined) =>
-    name && workloads.some((item) => item.name === name) ? name : ALL;
-  const [service, setService] = useState(() => known(initialService));
-  const [instance, setInstance] = useState(initialInstance || ALL);
+  const [scope, setScope] = useState(() => {
+    if (initialInstance) {
+      return instanceScope(initialInstance);
+    }
+    return workloads.some((item) => item.name === initialService) &&
+      initialService
+      ? serviceScope(initialService)
+      : ALL_SCOPE;
+  });
   const [tail, setTail] = useState(TAILS[0] ?? 200);
   const [keyword, setKeyword] = useState("");
   const [paused, setPaused] = useState(false);
-  const { lines, error, loaded } = useLogs(
-    app,
-    { service, instance, tail },
-    paused
-  );
+  const { lines, error, loaded } = useLogs(app, { scope, tail }, paused);
 
-  const instances = useMemo(() => {
-    const names = (app.live?.workloads ?? [])
-      .filter((item) => service === ALL || item.name === service)
-      .flatMap((item) => item.instances.map((pod) => pod.name));
+  const { instance } = parseScope(scope);
+  const groups = useMemo(() => {
+    const live = app.live?.workloads ?? [];
+    const result: ScopeGroup[] = live.map((item) => ({
+      service: item.name,
+      instances: item.instances.map((pod) => ({ name: pod.name })),
+    }));
     // 带过来的实例可能已经不在了（重启后换了名字），仍然列出来，读的时候会说找不到
-    return instance === ALL || names.includes(instance)
-      ? names
-      : [instance, ...names];
-  }, [app.live, service, instance]);
+    if (
+      instance &&
+      !result.some((g) => g.instances.some((i) => i.name === instance))
+    ) {
+      const owner = serviceOf(
+        instance,
+        live.map((item) => item.name)
+      );
+      const group = result.find((item) => item.service === owner);
+      if (group) {
+        group.instances.unshift({ name: instance });
+      } else {
+        result.push({ service: null, instances: [{ name: instance }] });
+      }
+    }
+    return result;
+  }, [app.live, instance]);
   const colors = useMemo(
     () => colorIndex(app.live?.workloads ?? []),
     [app.live]
@@ -204,53 +223,7 @@ function RealtimeLogs({
     <div>
       <div className="flex flex-wrap items-center gap-2">
         {modeSwitch}
-        <Select
-          onValueChange={(value) => {
-            setService(value);
-            setInstance(ALL);
-          }}
-          value={service}
-        >
-          <SelectTrigger aria-label="服务" className={cn(CONTROL, "w-44")}>
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value={ALL}>全部服务</SelectItem>
-            {workloads.map((item) => (
-              <SelectItem key={item.name} value={item.name}>
-                {item.name}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-        <Select onValueChange={setInstance} value={instance}>
-          <SelectTrigger aria-label="实例" className={cn(CONTROL, "w-60")}>
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value={ALL}>全部实例</SelectItem>
-            {instances.map((name) => (
-              <SelectItem key={name} value={name}>
-                {name}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-        <Select
-          onValueChange={(value) => setTail(Number(value))}
-          value={String(tail)}
-        >
-          <SelectTrigger aria-label="行数" className={cn(CONTROL, "w-36")}>
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            {TAILS.map((count) => (
-              <SelectItem key={count} value={String(count)}>
-                最近 {count} 行
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
+        <ScopeSelect groups={groups} onChange={setScope} value={scope} />
         <div className="min-w-[200px] flex-1">
           <Input
             aria-label="搜索日志"
@@ -260,6 +233,16 @@ function RealtimeLogs({
             value={keyword}
           />
         </div>
+        <OptionMenu
+          icon={<Rows3Icon className="size-4" />}
+          label="行数"
+          onChange={(value) => setTail(Number(value))}
+          options={TAILS.map((count) => ({
+            value: String(count),
+            label: `最近 ${count} 行`,
+          }))}
+          value={String(tail)}
+        />
         <Button
           className={ACTION}
           onClick={() => setPaused(!paused)}
@@ -279,7 +262,7 @@ function RealtimeLogs({
       <LogView
         colors={colors}
         error={error}
-        fallbackInstance={instance === ALL ? null : instance}
+        fallbackInstance={instance}
         lines={shown}
         loaded={loaded}
       />
@@ -298,8 +281,8 @@ export function LogsPanel(props: LogsPanelProps) {
   const service = (app.live?.workloads ?? []).some(
     (item) => item.name === initialService
   )
-    ? (initialService ?? ALL)
-    : ALL;
+    ? (initialService ?? null)
+    : null;
 
   return mode === "history" ? (
     <HistoryLogs
