@@ -4,7 +4,7 @@ import {
   listEnvironments,
   type Viewer,
 } from "@repo/services/deploy";
-import { BoxesIcon, KeyRoundIcon, ServerIcon } from "lucide-react";
+import { KeyRoundIcon, LayoutGridIcon, ServerIcon } from "lucide-react";
 
 import type { RouteItem } from "@/types/route";
 
@@ -17,7 +17,7 @@ const APP_STATUS: Record<
   running: { status: "ok", text: "运行中" },
   deploying: { status: "off", text: "部署中" },
   "not-ready": { status: "bad", text: "未就绪" },
-  failed: { status: "bad", text: "操作失败" },
+  failed: { status: "bad", text: "部署失败" },
   "not-deployed": { status: "off", text: "未部署" },
   uninstalled: { status: "off", text: "已卸载" },
   unknown: { status: "off", text: "状态未知" },
@@ -51,7 +51,7 @@ export async function getRoutes(viewer: Viewer): Promise<RouteItem[]> {
   routes.push(
     {
       title: "应用管理",
-      icon: <BoxesIcon />,
+      icon: <LayoutGridIcon />,
       href: "/apps",
       children: apps.map((app) => ({
         title: app.name,

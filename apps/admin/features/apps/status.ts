@@ -1,40 +1,90 @@
 import type { AppOperation, AppStatus } from "@repo/services/deploy";
 
 type BadgeVariant = "default" | "secondary" | "destructive" | "outline";
+/** 设计稿里标签的四种颜色：绿、红、黄、灰（见 components/design/tag.tsx） */
+type Tone = "ok" | "bad" | "warn" | "neutral";
 
 export const APP_STATUS: Record<
   AppStatus,
-  { label: string; variant: BadgeVariant; problem: boolean }
+  { label: string; variant: BadgeVariant; tone: Tone; problem: boolean }
 > = {
-  running: { label: "运行中", variant: "default", problem: false },
-  deploying: { label: "部署中", variant: "outline", problem: false },
-  "not-ready": { label: "未就绪", variant: "destructive", problem: true },
-  failed: { label: "操作失败", variant: "destructive", problem: true },
-  "not-deployed": { label: "未部署", variant: "secondary", problem: false },
-  uninstalled: { label: "已卸载", variant: "secondary", problem: false },
-  unknown: { label: "状态未知", variant: "outline", problem: true },
+  running: { label: "运行中", variant: "default", tone: "ok", problem: false },
+  deploying: {
+    label: "部署中",
+    variant: "outline",
+    tone: "warn",
+    problem: false,
+  },
+  "not-ready": {
+    label: "未就绪",
+    variant: "destructive",
+    tone: "bad",
+    problem: true,
+  },
+  failed: {
+    label: "部署失败",
+    variant: "destructive",
+    tone: "bad",
+    problem: true,
+  },
+  "not-deployed": {
+    label: "未部署",
+    variant: "secondary",
+    tone: "neutral",
+    problem: false,
+  },
+  uninstalled: {
+    label: "已卸载",
+    variant: "secondary",
+    tone: "neutral",
+    problem: false,
+  },
+  unknown: {
+    label: "状态未知",
+    variant: "outline",
+    tone: "warn",
+    problem: true,
+  },
 };
 
 export const OPERATION_STATUS: Record<
   AppOperation["status"],
-  { label: string; variant: BadgeVariant }
+  { label: string; variant: BadgeVariant; tone: Tone }
 > = {
-  pending: { label: "进行中", variant: "outline" },
-  succeeded: { label: "成功", variant: "default" },
-  failed: { label: "失败", variant: "destructive" },
-  timeout: { label: "超时", variant: "destructive" },
+  pending: { label: "进行中", variant: "outline", tone: "warn" },
+  succeeded: { label: "成功", variant: "default", tone: "ok" },
+  failed: { label: "失败", variant: "destructive", tone: "bad" },
+  timeout: { label: "超时", variant: "destructive", tone: "bad" },
 };
 
 export function formatTime(value: string | null | undefined): string {
   if (!value) {
     return "—";
   }
-  return new Date(value).toLocaleString("zh-CN", {
-    month: "numeric",
-    day: "numeric",
+  const date = new Date(value);
+  const time = date.toLocaleTimeString("zh-CN", {
     hour: "2-digit",
     minute: "2-digit",
+    hour12: false,
   });
+  const days = Math.round(
+    (startOfDay(new Date()) - startOfDay(date)) / 86_400_000
+  );
+  if (days === 0) {
+    return `今天 ${time}`;
+  }
+  if (days === 1) {
+    return `昨天 ${time}`;
+  }
+  return `${date.getMonth() + 1}/${date.getDate()} ${time}`;
+}
+
+function startOfDay(date: Date): number {
+  return new Date(
+    date.getFullYear(),
+    date.getMonth(),
+    date.getDate()
+  ).getTime();
 }
 
 export function describeOperation(operation: AppOperation | null): string {
