@@ -78,6 +78,7 @@ values 的优先级：界面上的变量覆盖 > profile > 基础 values。只�
 - **部署**：指令里带上版本声明的变量名。集群的 agent 还没有上报公钥（旧版本）时，cyclops 拒绝部署声明了 Secret 的版本。目标 Secret 里缺任何一个，agent 拒绝部署并说明缺哪个。都在时，agent 往 values 里注入 `cyclops.secretName`（chart 用 `envFrom` 引用）和 `cyclops.secretChecksum`（放进 Pod 的 annotation，只改 Secret 再部署时 Pod 才会重启）。校验值是用 agent 私钥做密钥的 HMAC，不是内容的直接摘要，不能拿来猜值。写法见 `apps/sample-app`。没有声明 Secret 的应用不受影响。
 - **卸载**：保留录入的 Secret，重新部署不用再录；界面上的「清除全部」或 `cyclops secret delete --all` 才会删。
 - **PR 预览**：`--alias` 生成的 profile 记着来源 profile。部署时 agent 把来源目标 Secret 里缺的变量复制过来（同一个应用、同一个集群内，值不经过 cyclops）；这样复制出来的 Secret 在卸载时一起删掉。
+- **命名空间级的 Secret**（[ADR-0004](../../adr/0004-app-is-a-chart-in-a-namespace.md)）：共享 Secrets 存在命名空间的 `shared-secrets` 里，chart 仓库凭证存在 `cyclops-registry-credentials` 里，都不属于任何 release，卸载应用不会动它们。加密方式和应用的 Secret 相同，cyclops 只在 `NamespaceSecret` 表里记名字、用户名、修改人。agent 拉 chart 时，只把仓库地址和 chart 地址完全相同的那一条凭证写成临时文件交给 helm。代码在 `services/deploy/namespace-secret.ts` 和 `apps/agent/src/executors/namespace-secrets.ts`。
 - **边界**：Secret 的值对目标集群里有权限读 Secret 的人、对 agent 是可见的；能发布这个应用的人可以让 chart 把值打印出来。这套设计保证的是 cyclops 不保存、也看不到值（库里、日志里、MQTT 上都没有明文）。它不能防住控制端被攻破：agent 是 `cluster-admin`、chart 的内容不受限（见下面「安全」的边界一条），攻破 cyclops 的人可以下发一个读 Secret 的 chart，也可以让之后录入的人用错误的公钥加密。所以公钥指纹要在接入时核对，需要更强的隔离时要收紧 agent 的 RBAC。
 
 ## 安全
