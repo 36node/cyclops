@@ -44,12 +44,12 @@ sum(rate(node_cpu_seconds_total{mode="idle"}[5m]))
 
 经网关上报的集群只采集 node-exporter 和 cAdvisor，没有 kube-state-metrics，也没有 Ceph：
 
-| 页面 | 管理集群 | 经网关上报的集群 |
+| 页面 | 管理集群（登记了才出现在界面里） | 经网关上报的集群 |
 | --- | --- | --- |
 | 概览 · 集群卡片（全部集群） | 节点数、CPU、内存、告警数 | 同左（都来自 node-exporter 和告警规则） |
 | 概览 · 警报信息 | 有 | 有（告警规则保留了 `cluster` 标签时） |
 | 概览 · 容器状态、Requests / Limits / Allocatable | 有 | 没有数据，页面上有说明 |
-| 概览 · 存储，存储页面 | 有 | 不显示，说明只在管理集群 |
+| 概览 · 存储，存储页面 | 有 | 不显示，说明这个集群没有采集存储的指标 |
 | 节点 · 列表 | kube-state-metrics 的节点 | 按上报指标的机器列出（`node_uname_info`），就绪状态「未知」，没有年龄 |
 | 节点 · CPU / 内存趋势 | 有 | 有 |
 
