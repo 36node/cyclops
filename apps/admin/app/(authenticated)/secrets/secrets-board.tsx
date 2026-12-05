@@ -629,7 +629,8 @@ export function SecretsBoard({
               chart、读版本列表和拉镜像时用，按仓库地址自动匹配，公开仓库不用加。拉镜像是通过这个命名空间的
               default 服务账号生效的，只对之后新建的 Pod 起作用；chart
               用了自己的服务账号时，要在 Helm values 里把拉取凭证指向 Secret{" "}
-              <span className="font-mono">{REGISTRY_SECRET_NAME}</span>。
+              <span className="font-mono">{REGISTRY_SECRET_NAME}</span>
+              。注意：加了某个仓库的凭证后，这个命名空间里来自该仓库的镜像都改用它拉，所以它要能拉到这里用到的全部镜像。
             </p>
             <Button
               disabled={disabled}
