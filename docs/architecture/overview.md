@@ -33,7 +33,7 @@ Cyclops 是运维管理平台：为 Prometheus、Alertmanager、Kubernetes 等�
 ## 依赖方向
 
 ```text
-apps/*  ──>  @repo/services  ──>  @repo/{db, redis, queue, prometheus, loki, kubernetes, ceph, mqtt, agent-protocol}  ──>  @repo/config
+apps/*  ──>  @repo/services  ──>  @repo/{db, redis, prometheus, loki, kubernetes, ceph, mqtt, agent-protocol}  ──>  @repo/config
   │                                       kubernetes、ceph ──> prometheus
   └──>  @repo/config、lib、ui、next-*
 ```
