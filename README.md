@@ -124,7 +124,7 @@ pnpm db:migrate
 
 | 命令                            | 说明                                            |
 | ------------------------------- | ----------------------------------------------- |
-| `tools/dev/dev-services.sh up`    | 启动 Postgres、Redis、EMQX、OCI registry         |
+| `tools/dev/dev-services.sh up`    | 启动 Postgres、Redis、EMQX、OCI registry、Prometheus、Loki |
 | `tools/dev/dev-services.sh down`  | 停止本地基础服务                                |
 | `tools/dev/dev-services.sh reset` | 停止服务、删除 Docker volumes，并重新启动初始化 |
 
