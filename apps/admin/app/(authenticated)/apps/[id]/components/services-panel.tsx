@@ -212,7 +212,17 @@ function MainAction({
     <Button
       className={GHOST}
       disabled={disabled || isStopped(workload)}
-      onClick={() => onCommand({ action: "restart" }, "已重启")}
+      onClick={async () => {
+        const yes = await confirm({
+          title: `重启 ${workload.name}？`,
+          description:
+            "这个服务的实例会逐个换成新的，只有一个实例时会有短暂中断。",
+          confirmText: "重启",
+        });
+        if (yes) {
+          onCommand({ action: "restart" }, "已重启");
+        }
+      }}
       variant="ghost"
     >
       重启
