@@ -85,7 +85,7 @@ values 的优先级：界面上的变量覆盖 > profile > 基础 values。只�
 
 - **broker**：EMQX 的认证和授权委托给 cyclops（`/api/mqtt/auth`、`/api/mqtt/acl`，带共享的回调 token）。agent 的用户名是 `agent:<envId>`，只能订阅自己的 `cmd`、发布自己集群的上报；cyclops 用服务账号。
 - **集群**：先在 cyclops 登记拿到凭证，agent 才能连接；凭证可重新签发、吊销。
-- **部署 API**：全局 token（`CI_RUNNER_API_TOKEN`）可以做所有事；按应用签发的 token 只能发布这一个应用，并且只能在签发时指定的集群上部署和操作它（返回 403）。集群写在应用仓库的 workflow 里，这个列表是唯一的限制，所以签发时必须选，没有「不限」；没有列表的旧 token 哪个集群都不能部署，要重新签发。
+- **部署 API**：个人令牌（`cyp_`，[ADR-0006](../../adr/0006-ci-applies-apps-by-name.md)）只能调 `/api/deploy/apps/apply` 和查自己能看到的部署，别的部署接口一律 403。全局 token（`CI_RUNNER_API_TOKEN`）可以做所有事；按应用签发的 token 只能发布这一个应用，并且只能在签发时指定的集群上部署和操作它（返回 403）。集群写在应用仓库的 workflow 里，这个列表是唯一的限制，所以签发时必须选，没有「不限」；没有列表的旧 token 哪个集群都不能部署，要重新签发。
 - **目标归属**：一个集群里的一个目标只能属于一个应用，profile 里指定别的应用的 release / namespace 会被拒绝。
 - **agent**：不能部署到系统 namespace 和它自己所在的 namespace。同名的 helm release 已经存在、但不是 cyclops 部署的（没有管理标签），部署和卸载都拒绝，不接管别的工具装的东西。
 - **边界**：应用 token 限制的是它能动 cyclops 里的哪些记录。chart 的内容不受限，而 helm agent 是 `cluster-admin`，所以能发布应用的人事实上能在那个集群里做任何事；需要更强的隔离时要收紧 agent 的 RBAC。
@@ -123,3 +123,23 @@ values 的优先级：界面上的变量覆盖 > profile > 基础 values。只�
 状态、日志、服务操作沿用同一套 `TargetRef`（`appId` = 内部标识，`profile` = `default`）。
 
 监控：`services/cyclops/app` 按 `cluster`、`namespace` 和 Pod 名前缀 `<release>-` 查容器指标（CPU、内存、容器启动时间的变化次数、网络）和告警实例。数据来自目标集群的 Alloy，经 agent 和网关写进控制端的 Prometheus，见[观测数据](./observability.md)。
+
+### CI 按名称创建和部署
+
+决策见 [ADR-0006](../../adr/0006-ci-applies-apps-by-name.md)。代码在 `services/deploy/apply.ts`（接口逻辑）、`values-merge.ts`（三方合并）、`user-token.ts`（个人令牌），路由是 admin 的 `api/deploy/apps/apply`。
+
+```text
+CI（cyclops apply）──个人令牌──▶ POST /api/deploy/apps/apply
+  令牌范围 ∩ 账号的命名空间 ──▶ 按「集群 + 命名空间 + 名称」找 App
+    没有：创建（release = 名称，记下代码库）
+    代码库不符：写 App.blockedDeploy，返回 409 APP_REPOSITORY_MISMATCH
+    有：mergeCiValues(当前 values, App.ciValues, 这次的 values, set)
+  和最近一次成功的部署相同 ──▶ unchanged
+  否则 ──▶ 写 Release rN（带 source、changes）──▶ createDeployment
+  写回 App.values / ciValues / ciChartRef（按 valuesUpdatedAt 比较后写，冲突就重新合并）
+```
+
+- `App` 上新增的字段：`repository`（绑定的代码库）、`ciValues`（上一次 CI 传来的 values 原文，合并的基准）、`ciChartRef`、`blockedDeploy`（被拦下的那次部署，界面提示用）。`(environmentId, namespace, name)` 唯一。
+- `UserToken`：只存 sha256，带账号、命名空间范围、过期时间、最近使用时间和代码库。
+- 版本号 `rN` 用「插入 + 唯一约束冲突重试」分配；写版本前先确认没有进行中的部署，下发失败时删掉刚写的版本。
+- 应用的内部标识 `app-xxxxxx` 不能再经 `POST /releases`、`POST /deployments` 操作（应用令牌和全局 token 都不行），只能走界面和 apply。

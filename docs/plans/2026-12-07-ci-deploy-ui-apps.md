@@ -1,6 +1,6 @@
 # 应用仓库的 CI 直接创建、部署应用
 
-> 状态：已拍板（2026-12-07），待实施。
+> 状态：已实施（2026-12-07），决策见 [ADR-0006](../adr/0006-ci-applies-apps-by-name.md)。
 > 依据：[ADR-0004](../adr/0004-app-is-a-chart-in-a-namespace.md)（应用 = 命名空间里的一个 chart）、[ADR-0003](../adr/0003-k8s-only-action-trigger-secrets.md) 第 3 条（部署由 GitHub Action 触发）、[ADR-0005](../adr/0005-no-built-in-registry.md)（cyclops 不碰仓库）。本方案部分取代 ADR-0004 第 1、2 条，要另写一份 ADR（见「实施步骤」）。
 > 起因：mekong-next 要让浦东 UAT、崇明 UAT 在每次 main 合并后自动更新各组件的镜像 tag 并部署，不再在界面上手工点，同时把旧 cyclops 的 webhook + playbook 链路换掉。
 
@@ -252,3 +252,10 @@ mekong-next 这样的仓库一次合并要部署好几个应用（浦东 UAT、�
 5. **没变化时跳过**：合并后的 values 和 chart 版本都和当前在跑的一样，就返回「无变化」，不部署。
 6. **chart 版本号**：cyclops 放宽到 128 个字符，直接用 `0.0.0-input-<sha256>`。
 7. **mekong-next**：两个应用都放 `mekong-uat`；`admin` 账号能看到所有命名空间（平台运维在「应用管理」里看全部，并且加进 `mekong-uat`，令牌才能部署到那里，因为令牌不带运维权限）；stargate 先复用已有的。
+
+## 实施记录（2026-12-07）
+
+- 已实现：个人令牌（「访问令牌」页、`UserToken` 表）、`POST/DELETE /api/deploy/apps/apply`、按键三方合并（`services/deploy/values-merge.ts`，带单测）、代码库绑定和拦下提示（应用列表、应用页横幅、设置里解除绑定）、`cyclops apply`、action 的 `name` 用法、版本记录带来源和改动、chart 版本放宽到 128。
+- 和计划的出入：新建应用时以仓库传来的 values 原文为起点（保留注释），只套 `set`；部署记录的改动列表只有 `set` 的键。
+- 本地用真实 Postgres 跑过一遍 services 层的流程（创建并部署、同内容跳过、界面修改保留、覆盖标记、代码库不符拦下与放行、create-only、令牌范围、删除）；MQTT 是假的，没有经过 agent。
+- 升级控制端前要确认库里没有同一命名空间下重名的应用，否则 `db push` 加唯一约束会失败。
