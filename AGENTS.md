@@ -15,7 +15,6 @@ apps/         可部署单元
   gateway/      观测数据网关：校验 agent 凭证、写上集群标签，再写入 Prometheus / Loki
   cli/          cyclops CLI：把应用仓库的 .cyclops/ 发布到 cyclops 并部署
   sample-app*/  用 .cyclops/ 声明部署的样例应用（helm）
-  playground/   UI 试验场
 services/     @repo/services：业务层（TS only，不发布、不单独部署）
 packages/     内部共享包（private，不发布；db 单独出镜像）
   config/       @repo/config：环境变量
@@ -35,7 +34,7 @@ docs/         architecture/ 架构与模块设计，specs/ 产品规格，adr/ �
 - apps 不写业务逻辑，数据和外部系统都经由 `@repo/services`，代码里不直接 import 数据层（`@repo/db`、`@repo/redis`）和外部系统 client。例外：agent 跑在目标集群里，只用 `@repo/mqtt` 和 `@repo/agent-protocol`，不依赖 services；gateway 是独立服务，不依赖 services 和任何 `@repo/*` 包。admin 需要的告警、日志类型和函数从 `@repo/services/cyclops` 转出。
 - services 的业务域之间通过对方的 `index.ts` 调用，不新增循环依赖。
 - 以上依赖规则由 `pnpm lint:deps`（dependency-cruiser，规则在 `.dependency-cruiser.cjs`）检查。违规基线 `.dependency-cruiser-known-violations.json` 已清空；不要往里加条目来绕过检查，新违规要在代码里解决。
-- 外部输入（HTTP、表单、MQTT、队列、环境变量）在边界用 Zod 校验；禁止 `any`。
+- 外部输入（HTTP、表单、MQTT、环境变量）在边界用 Zod 校验；禁止 `any`。
 - lint 和格式化用 Biome（ultracite 预设），不要引入 ESLint / Prettier。
 - 不要手改生成产物：`packages/db/generated/`、`.next/`、`dist/`、`packages/ui/components/shadcn/`（用 `pnpm bump-ui` 更新）、`.codex/config.toml`。
 - agent 配置的正本是各级 `AGENTS.md`、`.agents/skills/`、`.mcp.json`；`CLAUDE.md`、`.claude/skills`、`.codex/config.toml` 由 `tools/ai/sync.sh` 生成。新增单元的 `AGENTS.md` 后执行 `just setup`。

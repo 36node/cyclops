@@ -146,7 +146,6 @@ jobs:
       agent_image_tag: input-${{ steps.image-fingerprints.outputs.agent_sha }}
       gateway_image_tag: input-${{ steps.image-fingerprints.outputs.gateway_sha }}
       cli_image_tag: input-${{ steps.image-fingerprints.outputs.cli_sha }}
-      playground_image_tag: input-${{ steps.image-fingerprints.outputs.playground_sha }}
 
     steps:
       - name: Checkout
@@ -227,16 +226,6 @@ jobs:
         uses: docker/metadata-action@v5
         with:
           images: ${{ env.HARBOR_DOMAIN }}/${{ env.HARBOR_PROJECT }}/cli
-          tags: |
-            type=ref,event=branch
-            type=ref,event=pr
-            type=semver,pattern={{version}}
-
-      - name: Docker meta for playground
-        id: meta-playground
-        uses: docker/metadata-action@v5
-        with:
-          images: ${{ env.HARBOR_DOMAIN }}/${{ env.HARBOR_PROJECT }}/playground
           tags: |
             type=ref,event=branch
             type=ref,event=pr
@@ -376,7 +365,6 @@ jobs:
           plan_image "agent" "$AGENT_SHA" "$AGENT_META_TAGS"
           plan_image "gateway" "$GATEWAY_SHA" "$GATEWAY_META_TAGS"
           plan_image "cli" "$CLI_SHA" "$CLI_META_TAGS"
-          plan_image "playground" "$PLAYGROUND_SHA" "$PLAYGROUND_META_TAGS"
 
           if [ "${#bake_targets[@]}" -gt 0 ]; then
             joined_targets="$(IFS=,; echo "${bake_targets[*]}")"
@@ -391,13 +379,11 @@ jobs:
           AGENT_SHA: ${{ steps.image-fingerprints.outputs.agent_sha }}
           GATEWAY_SHA: ${{ steps.image-fingerprints.outputs.gateway_sha }}
           CLI_SHA: ${{ steps.image-fingerprints.outputs.cli_sha }}
-          PLAYGROUND_SHA: ${{ steps.image-fingerprints.outputs.playground_sha }}
           ADMIN_META_TAGS: ${{ steps.meta-admin.outputs.tags }}
           DB_META_TAGS: ${{ steps.meta-db.outputs.tags }}
           AGENT_META_TAGS: ${{ steps.meta-agent.outputs.tags }}
           GATEWAY_META_TAGS: ${{ steps.meta-gateway.outputs.tags }}
           CLI_META_TAGS: ${{ steps.meta-cli.outputs.tags }}
-          PLAYGROUND_META_TAGS: ${{ steps.meta-playground.outputs.tags || '' }}
           HARBOR_USERNAME: ${{ secrets.HARBOR_USERNAME }}
           HARBOR_PASSWORD: ${{ secrets.HARBOR_PASSWORD }}
 
@@ -415,7 +401,6 @@ jobs:
           AGENT_TAGS: ${{ steps.image-plan.outputs.agent_tags }}
           GATEWAY_TAGS: ${{ steps.image-plan.outputs.gateway_tags }}
           CLI_TAGS: ${{ steps.image-plan.outputs.cli_tags }}
-          PLAYGROUND_TAGS: ${{ steps.image-plan.outputs.playground_tags }}
 
       # ===========================================
       # 构建结果摘要
@@ -432,7 +417,6 @@ jobs:
           echo "| Agent | \`${{ steps.image-plan.outputs.agent_status || 'not-planned' }}\` | \`${{ env.HARBOR_DOMAIN }}/${{ env.HARBOR_PROJECT }}/agent:${{ steps.meta-agent.outputs.version }}\` | \`${{ steps.image-plan.outputs.agent_fingerprint_tag || 'unavailable' }}\` |" >> $GITHUB_STEP_SUMMARY
           echo "| Gateway | \`${{ steps.image-plan.outputs.gateway_status || 'not-planned' }}\` | \`${{ env.HARBOR_DOMAIN }}/${{ env.HARBOR_PROJECT }}/gateway:${{ steps.meta-gateway.outputs.version }}\` | \`${{ steps.image-plan.outputs.gateway_fingerprint_tag || 'unavailable' }}\` |" >> $GITHUB_STEP_SUMMARY
           echo "| CLI | \`${{ steps.image-plan.outputs.cli_status || 'not-planned' }}\` | \`${{ env.HARBOR_DOMAIN }}/${{ env.HARBOR_PROJECT }}/cli:${{ steps.meta-cli.outputs.version }}\` | \`${{ steps.image-plan.outputs.cli_fingerprint_tag || 'unavailable' }}\` |" >> $GITHUB_STEP_SUMMARY
-          echo "| Playground | \`${{ steps.image-plan.outputs.playground_status || 'not-planned' }}\` | \`${{ env.HARBOR_DOMAIN }}/${{ env.HARBOR_PROJECT }}/playground:${{ steps.meta-playground.outputs.version }}\` | \`${{ steps.image-plan.outputs.playground_fingerprint_tag || 'unavailable' }}\` |" >> $GITHUB_STEP_SUMMARY
 
   # ===========================================
   # 部署到 stage（需要两个 Job 都成功）

@@ -7,6 +7,7 @@ import {
   nameSchema,
   type Snapshot,
   type Target,
+  targetKey,
 } from "@repo/agent-protocol";
 import {
   type App,
@@ -556,7 +557,11 @@ export async function uninstallApp(
   return operationById(deployment.id);
 }
 
-/** 删除应用记录。集群里还装着的时候不能删，要先卸载 */
+/**
+ * 删除应用。集群里还装着的时候不能删，要先卸载。
+ * 版本、操作记录（连同日志）、Secret 登记、变量覆盖和上报的状态都按应用的 key 挂着，
+ * 和应用记录一起删，不然会留在库里再也没有入口能看到。集群里的东西这里不动。
+ */
 export async function deleteApp(viewer: Viewer, id: string): Promise<void> {
   const app = await loadApp(viewer, id);
   const [summary] = await summarize([app]);
@@ -565,7 +570,25 @@ export async function deleteApp(viewer: Viewer, id: string): Promise<void> {
   if (!removable) {
     throw new AppInvalidError("应用还部署在集群里，先卸载再删除");
   }
-  await db.app.delete({ where: { id: app.id } });
+  const owned = { appId: app.key };
+  await db.$transaction([
+    // 先删操作记录（日志随它级联），版本被操作记录引用，要排在后面
+    db.deployment.deleteMany({ where: owned }),
+    db.release.deleteMany({ where: owned }),
+    db.targetSecret.deleteMany({ where: owned }),
+    db.targetConfig.deleteMany({ where: owned }),
+    db.targetState.deleteMany({
+      where: {
+        environmentId: app.environmentId,
+        key: targetKey({
+          type: "helm",
+          namespace: app.namespace,
+          release: app.release,
+        }),
+      },
+    }),
+    db.app.delete({ where: { id: app.id } }),
+  ]);
   await audit("app", app.id, "delete", viewer.username);
 }
 

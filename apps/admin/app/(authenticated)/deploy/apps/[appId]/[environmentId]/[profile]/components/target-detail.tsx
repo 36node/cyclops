@@ -8,6 +8,7 @@ import type {
 import {
   Badge,
   Button,
+  confirm,
   Tabs,
   TabsContent,
   TabsList,
@@ -105,13 +106,21 @@ export function TargetDetail({
           </Button>
           <Button
             disabled={busy || !rollbackVersion}
-            onClick={() =>
-              deploy(
-                "deploy",
-                rollbackVersion ?? undefined,
-                `已下发回滚到 ${rollbackVersion}`
-              )
-            }
+            onClick={async () => {
+              const yes = await confirm({
+                title: `回滚到 ${rollbackVersion}？`,
+                description:
+                  "会用这个版本重新部署，配置有变化的服务会滚动重启。",
+                confirmText: "回滚",
+              });
+              if (yes) {
+                deploy(
+                  "deploy",
+                  rollbackVersion ?? undefined,
+                  `已下发回滚到 ${rollbackVersion}`
+                );
+              }
+            }}
             size="sm"
             title={
               rollbackVersion
@@ -124,7 +133,17 @@ export function TargetDetail({
           </Button>
           <Button
             disabled={busy || target.action === "uninstall"}
-            onClick={() => deploy("uninstall", target.version, "已下发卸载")}
+            onClick={async () => {
+              const yes = await confirm({
+                title: `卸载 ${target.appId}？`,
+                description:
+                  "会在集群里卸载这个应用的 helm release，它的服务全部停止。",
+                confirmText: "卸载",
+              });
+              if (yes) {
+                deploy("uninstall", target.version, "已下发卸载");
+              }
+            }}
             size="sm"
             variant="outline"
           >

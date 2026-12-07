@@ -108,7 +108,7 @@ export function ConfigPanel({ app }: { app: AppDetail }) {
         </div>
         <Textarea
           aria-label="Helm values"
-          className="mt-3.5 min-h-[304px] resize-y rounded-lg bg-neutral-50 px-3.5 py-3 font-mono text-[13px] leading-5 shadow-none md:text-[13px] dark:bg-neutral-900"
+          className="field-sizing-fixed mt-3.5 min-h-[304px] resize-y rounded-lg bg-neutral-50 px-3.5 py-3 font-mono text-[13px] leading-5 shadow-none md:text-[13px] dark:bg-neutral-900"
           onChange={(event) => setText(event.target.value)}
           rows={14}
           spellCheck={false}

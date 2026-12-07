@@ -314,7 +314,7 @@ export function SettingsPanel({ app, busy }: SettingsPanelProps) {
   const remove = async () => {
     const yes = await confirm({
       title: `删除 ${app.name}？`,
-      description: `应用 ${app.id} 的记录会被删除。`,
+      description: `应用 ${app.id} 连同它的版本、操作记录和日志都会被删除，不能恢复。`,
       confirmText: "删除",
     });
     if (yes) {
