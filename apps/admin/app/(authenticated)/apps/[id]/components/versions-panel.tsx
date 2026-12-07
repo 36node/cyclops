@@ -204,7 +204,14 @@ function OperationRow({
       <TableCell className={TD}>
         {item.action === "deploy" ? "部署" : "卸载"}
       </TableCell>
-      <TableCell className={TD}>{item.chartVersion ?? "—"}</TableCell>
+      <TableCell className={TD}>
+        <div
+          className="max-w-[180px] truncate"
+          title={item.chartVersion ?? undefined}
+        >
+          {item.chartVersion ?? "—"}
+        </div>
+      </TableCell>
       <TableCell className={cn(TD, "max-w-md whitespace-normal")}>
         <Tag tone={status.tone}>{status.label}</Tag>{" "}
         {item.error && (

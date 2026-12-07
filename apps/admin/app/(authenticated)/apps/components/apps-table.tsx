@@ -125,7 +125,8 @@ export function AppsTable({ apps, clusters }: AppsTableProps) {
         matchesView(app, view, latest) &&
         (keyword === "" ||
           app.name.includes(keyword) ||
-          app.id.includes(keyword))
+          app.id.includes(keyword) ||
+          (app.repository ?? "").toLowerCase().includes(keyword))
     );
   }, [apps, query, cluster, view, latest]);
 
@@ -151,7 +152,7 @@ export function AppsTable({ apps, clusters }: AppsTableProps) {
           aria-label="搜索应用"
           className={cn("w-auto min-w-[220px] max-w-xs flex-1", FIELD)}
           onChange={(event) => setQuery(event.target.value)}
-          placeholder="按名称或 id 搜索"
+          placeholder="按名称或代码库搜索"
           value={query}
         />
         <Select onValueChange={setCluster} value={cluster}>

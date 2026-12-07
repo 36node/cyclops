@@ -405,7 +405,7 @@ export async function applyApp(
   }
   if (!chartVersion) {
     throw new AppInvalidError(
-      `${namespace}/${input.name} 还没有部署过，要给出 chart 版本`
+      `${namespace}/${input.name} 还没有成功部署过，要给出 chart 版本`
     );
   }
   if (!created && (await isUnchanged(app, plan, chartVersion))) {

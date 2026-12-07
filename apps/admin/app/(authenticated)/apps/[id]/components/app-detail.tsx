@@ -78,9 +78,15 @@ function SummaryCard({
   warn = false,
 }: CardText & { label: string }) {
   return (
-    <div className="rounded-[10px] border px-4 py-3.5">
+    <div className="min-w-0 rounded-[10px] border px-4 py-3.5">
       <div className="text-[13px] text-muted-foreground">{label}</div>
-      <div className="mt-1 font-semibold text-lg leading-[26px]">{value}</div>
+      {/* chart 版本可能是很长的指纹（0.0.0-input-<sha256>），截断，悬停看全 */}
+      <div
+        className="mt-1 truncate font-semibold text-lg leading-[26px]"
+        title={value}
+      >
+        {value}
+      </div>
       <div
         className={cn(
           "mt-0.5 text-xs",

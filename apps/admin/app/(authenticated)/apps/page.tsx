@@ -40,7 +40,7 @@ export default async function AppsPage() {
       </div>
       <AppsTable apps={apps} clusters={clusters} />
       <p className="mt-3 text-[13px] text-muted-foreground">
-        这里列出你能用的命名空间里的全部应用。应用可以重名，以 id 区分。
+        这里列出你能用的命名空间里的全部应用。同一个命名空间里应用名称不重复。
       </p>
     </div>
   );
