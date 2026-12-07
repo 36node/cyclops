@@ -10,11 +10,13 @@ import {
   listAppLogPods,
 } from "@repo/services/cyclops";
 import {
+  allowAppRepository,
   createApp,
   createSharedNamespace,
   deleteApp,
   deleteNamespace,
   deployApp,
+  dismissBlockedDeploy,
   ensureDeployListener,
   getApp,
   getChartDefaults,
@@ -22,6 +24,7 @@ import {
   newAppId,
   rollbackApp,
   setNamespaceAccount,
+  unbindAppRepository,
   uninstallApp,
   updateAppChart,
   updateAppValues,
@@ -98,9 +101,20 @@ export const deleteAppAction = createAction(async (id: string) => {
 
 /** 保存 values；deploy 为 true 时接着用当前版本部署 */
 export const saveAppValuesAction = createAction(
-  async (input: { id: string; values: string; deploy?: boolean }) => {
+  async (input: {
+    id: string;
+    values: string;
+    deploy?: boolean;
+    /** 打开编辑器时的 valuesUpdatedAt：期间被 CI 或别人改过就拒绝保存 */
+    expectedUpdatedAt?: string | null;
+  }) => {
     const viewer = await requireViewer();
-    await updateAppValues(viewer, input.id, input.values);
+    await updateAppValues(
+      viewer,
+      input.id,
+      input.values,
+      input.expectedUpdatedAt
+    );
     if (input.deploy) {
       await ensureDeployListener();
       await deployApp(viewer, input.id);
@@ -246,3 +260,21 @@ export const deleteNamespaceAction = createAction(
     revalidatePath(`/clusters/${input.environmentId}`);
   }
 );
+
+/** 被拦下的部署：允许那个代码库部署这个应用 */
+export const allowAppRepositoryAction = createAction(async (id: string) => {
+  await allowAppRepository(await requireViewer(), id);
+  refresh(id);
+});
+
+/** 被拦下的部署：不改绑定，只清掉提醒 */
+export const dismissBlockedDeployAction = createAction(async (id: string) => {
+  await dismissBlockedDeploy(await requireViewer(), id);
+  refresh(id);
+});
+
+/** 解除代码库绑定 */
+export const unbindAppRepositoryAction = createAction(async (id: string) => {
+  await unbindAppRepository(await requireViewer(), id);
+  refresh(id);
+});

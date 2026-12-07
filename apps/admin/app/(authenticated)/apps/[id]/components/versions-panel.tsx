@@ -45,7 +45,7 @@ type VersionsPanelProps = {
 /** 版本表里一行该做什么：列表是新的在前，排在当前版本后面的就是更旧的 */
 type RowAction = "redeploy" | "upgrade" | "deploy" | "rollback";
 
-const VERSION_PATTERN = /^[0-9A-Za-z][0-9A-Za-z.+-]{0,62}$/;
+const VERSION_PATTERN = /^[0-9A-Za-z][0-9A-Za-z.+-]{0,127}$/;
 const SMALL = "h-[30px] rounded-lg px-2.5 text-[13px]";
 const ROW_LABELS: Record<RowAction, string> = {
   redeploy: "重新部署",
@@ -133,6 +133,61 @@ function VersionRow({
   );
 }
 
+const SHORT_SHA = 7;
+const MAX_CHANGES = 6;
+
+const showValue = (value: unknown) =>
+  value === undefined ? "（无）" : JSON.stringify(value);
+
+/** CI 这次改了 values 里的哪些键 */
+function ChangeList({ changes }: { changes: AppOperation["changes"] }) {
+  if (changes.length === 0) {
+    return null;
+  }
+  return (
+    <ul className="mt-1.5 space-y-0.5 text-muted-foreground text-xs">
+      {changes.slice(0, MAX_CHANGES).map((change) => (
+        <li className="break-all" key={change.path}>
+          <span className="font-mono">{change.path}</span>：
+          {showValue(change.from)} → {showValue(change.to)}
+          {change.overridden && (
+            <span className="text-amber-700 dark:text-amber-400">
+              （覆盖了界面上的修改）
+            </span>
+          )}
+        </li>
+      ))}
+      {changes.length > MAX_CHANGES && (
+        <li>还有 {changes.length - MAX_CHANGES} 项</li>
+      )}
+    </ul>
+  );
+}
+
+function SourceLink({
+  source,
+}: {
+  source: NonNullable<AppOperation["source"]>;
+}) {
+  const label = `${source.repository}${source.sha ? `@${source.sha.slice(0, SHORT_SHA)}` : ""}`;
+  return (
+    <div className="mt-0.5 break-all font-mono text-muted-foreground text-xs">
+      {source.runUrl ? (
+        <a
+          className="hover:underline"
+          href={source.runUrl}
+          rel="noreferrer"
+          target="_blank"
+        >
+          {label}
+        </a>
+      ) : (
+        label
+      )}
+    </div>
+  );
+}
+
 function OperationRow({
   item,
   onLogs,
@@ -157,8 +212,12 @@ function OperationRow({
             {item.error}
           </span>
         )}
+        <ChangeList changes={item.changes} />
       </TableCell>
-      <TableCell className={TD}>{item.operator ?? "—"}</TableCell>
+      <TableCell className={TD}>
+        {item.operator ?? "—"}
+        {item.source && <SourceLink source={item.source} />}
+      </TableCell>
       <TableCell className={cn(TD, TABLE_LAST)}>
         <Button className={SMALL} onClick={onLogs} variant="ghost">
           查看

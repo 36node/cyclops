@@ -64,7 +64,8 @@ type NewAppFormProps = { id: string; namespaces: UsableNamespace[] };
 
 type SecretRow = { key: number; name: string; value: string };
 
-const NAME_PATTERN = /^[a-z0-9]([-a-z0-9]{0,38}[a-z0-9])?$/;
+/** 名称就是 helm release 名：小写字母开头，最多 53 个字符，在命名空间里唯一 */
+const NAME_PATTERN = /^[a-z]([-a-z0-9]{0,51}[a-z0-9])?$/;
 const CHART_PATTERN = /^oci:\/\/[\w.\-:/]+$/;
 const SECRET_NAME_PATTERN = /^[A-Za-z_][A-Za-z0-9_]{0,127}$/;
 const NO_DEPLOY = "__none__";
@@ -93,16 +94,10 @@ function Mono({ children }: { children: ReactNode }) {
 type SecretsFieldsProps = {
   rows: SecretRow[];
   secretName: string;
-  suffix: string;
   onChange: (rows: SecretRow[]) => void;
 };
 
-function SecretsFields({
-  rows,
-  secretName,
-  suffix,
-  onChange,
-}: SecretsFieldsProps) {
+function SecretsFields({ rows, secretName, onChange }: SecretsFieldsProps) {
   const update = (key: number, patch: Partial<SecretRow>) =>
     onChange(rows.map((row) => (row.key === key ? { ...row, ...patch } : row)));
   return (
@@ -167,8 +162,7 @@ function SecretsFields({
       </div>
       <Hint>
         只给这个应用用，全部存进 Secret <Mono>{secretName}</Mono>，在 Helm
-        values 里按这个名字引用。名字里的 <Mono>{suffix}</Mono>{" "}
-        是已经为这个应用生成的 id，用来和重名的应用区分。多个应用共用的放到
+        values 里按这个名字引用。多个应用共用的放到
         <Link
           className="text-foreground hover:underline"
           href="/secrets?tab=shared"
@@ -233,7 +227,7 @@ function validate(input: {
   secrets: SecretRow[];
 }): string | null {
   if (!NAME_PATTERN.test(input.name)) {
-    return "应用名称只能用小写字母、数字和连字符，最多 40 个字符";
+    return "应用名称以小写字母开头，只能用小写字母、数字和连字符，最多 53 个字符";
   }
   if (!CHART_PATTERN.test(input.chartRef)) {
     return "Chart 地址要以 oci:// 开头";
@@ -598,8 +592,7 @@ export function NewAppForm({ id: initialId, namespaces }: NewAppFormProps) {
   const [editing, setEditing] = useState(false);
   const [defaults, setDefaults] = useState<ChartDefaults>({ state: "loading" });
 
-  const suffix = id.slice("app_".length);
-  const release = `${name || "<名称>"}-${suffix}`;
+  const release = name || "<名称>";
   const [environmentId = "", namespace = ""] = scope.split("/");
   const [reload, setReload] = useState(0);
   const { versions, version, setVersion, loading } = useChartVersions(
@@ -706,8 +699,9 @@ export function NewAppForm({ id: initialId, namespaces }: NewAppFormProps) {
               value={name}
             />
             <Hint>
-              小写字母、数字和连字符。可以和已有应用重名，系统用自动生成的 id
-              区分。
+              小写字母开头，可以用小写字母、数字和连字符。名称就是集群里的 helm
+              release 名，在同一个命名空间里不能重复；chart 对 release
+              名长度有要求时以 chart 为准。
             </Hint>
           </Field>
           <ChartField
@@ -754,7 +748,6 @@ export function NewAppForm({ id: initialId, namespaces }: NewAppFormProps) {
             onChange={setSecrets}
             rows={secrets}
             secretName={`${release}-cyclops-secrets`}
-            suffix={suffix}
           />
         </TabsContent>
       </Tabs>
