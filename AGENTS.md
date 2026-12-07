@@ -15,7 +15,6 @@ apps/         可部署单元
   gateway/      观测数据网关：校验 agent 凭证、写上集群标签，再写入 Prometheus / Loki
   cli/          cyclops CLI：把应用仓库的 .cyclops/ 发布到 cyclops 并部署
   sample-app*/  用 .cyclops/ 声明部署的样例应用（helm）
-  playground/   UI 试验场
 services/     @repo/services：业务层（TS only，不发布、不单独部署）
 packages/     内部共享包（private，不发布；db 单独出镜像）
   config/       @repo/config：环境变量
