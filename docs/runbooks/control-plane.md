@@ -114,6 +114,18 @@ kubectl -n cyclops exec <postgres pod> -- psql -U <用户> -d <库> -c 'drop tab
 
 新版 admin 不读这两张表，所以也可以只升 web 镜像、暂时不升 db 镜像。
 
+### 升级到按名称部署的版本（2026-12-07 之后的 db 镜像）
+
+新的 schema 给 `App` 加了「集群 + 命名空间 + 名称」唯一约束（[ADR-0006](../adr/0006-ci-applies-apps-by-name.md)）。`prisma db push` 遇到新增唯一约束一律要求确认（表是空的也一样），initContainer 会停下、新的 web Pod 起不来。升级 db 镜像前先备份，确认没有重名，再手工建好同名索引：
+
+```bash
+kubectl -n cyclops exec cyclops-postgres-0 -c postgres -- sh -c 'pg_dump -U postgres "$POSTGRES_DB"' > cyclops-backup.sql
+kubectl -n cyclops exec cyclops-postgres-0 -c postgres -- sh -c 'psql -U postgres -d "$POSTGRES_DB" -c "select environment_id, namespace, name, count(*) from \"App\" group by 1,2,3 having count(*) > 1;"'
+kubectl -n cyclops exec cyclops-postgres-0 -c postgres -- sh -c 'psql -U postgres -d "$POSTGRES_DB" -c "create unique index \"App_environment_id_namespace_name_key\" on \"App\"(environment_id, namespace, name);"'
+```
+
+索引名和 Prisma 生成的一致，之后 `db push` 认为已经同步，只加其余的新字段和 `UserToken` 表。
+
 ## 已知限制
 
 - postgres、redis、emqx 都是 chart 自带的单实例。要用外部实例时把对应的 `enabled` 关掉并填 `externalUrl`。
