@@ -30,9 +30,9 @@
 
 1. **没有签发入口。** 签 token 的接口和界面都只接受 `.cyclops/` 的应用 id 和集群列表。技术上可以给 `app-xxxxxx` 签一个，但下面第 3 条会出问题。
 2. **没有部署接口。** 界面应用的部署只有 server action（`deployApp`、`rollbackApp`），要登录账号（`Viewer`）。现有的 `POST /api/deploy/releases` 收的是 `.cyclops/` 的清单，`POST /api/deploy/deployments` 只能部署已经存在的 `Release`，两者都不会改 `App.values`，也做不到「改一个镜像 tag」。
-3. **给 `app-xxxxxx` 签的 token 在旧接口上越权。** `assertScope` 只比 `appId`，所以这个 token 能调 `POST /api/deploy/releases` 覆盖 `r1`、`draft` 这些记录：可以改掉 `chartRef`，也可以改掉 `default` profile 里的 release 和 namespace。`buildDeployTarget` 的目标取自 `Release`，不取自 `App`，归属检查只拦「别的应用部署过的目标」，这就成了绕出命名空间边界的口子。新入口必须同时把这条路堵上。
+3. **给 `app-xxxxxx` 签的 token 在旧接口上越权**（读代码得出，没有实测）。 `assertScope` 只比 `appId`，所以这个 token 能调 `POST /api/deploy/releases` 覆盖 `r1`、`draft` 这些记录：可以改掉 `chartRef`，也可以改掉 `default` profile 里的 release 和 namespace。`buildDeployTarget` 的目标取自 `Release`，不取自 `App`，归属检查只拦「别的应用部署过的目标」，这就成了绕出命名空间边界的口子。新入口必须同时把这条路堵上。
 4. **版本号生成有竞争。** `deployApp` 先 `count + 1` 算出 `rN`，再 `upsert` 写 `Release`，然后才在 `createDeployment` 里检查有没有进行中的部署。界面上很少同时点两次，CI 遇到两次接连的合并就会撞上：后一次会改写前一次正在部署的那条 `Release`。
-5. **chart 版本号长度。** `services/deploy/app.ts` 的 `CHART_VERSION_PATTERN` 最多 63 个字符。mekong-next 推的不可变 chart 版本是 `0.0.0-input-<sha256>`，共 76 个字符，过不了检查。另一个版本 `0.0.0-main` 每次合并都会被覆盖，写进部署记录也回滚不回去。agent 协议只要求非空；bus-chart 的 `helm.sh/chart` 标签会截到 63 个字符，不受影响。
+5. **chart 版本号长度。** `services/deploy/app.ts` 的 `CHART_VERSION_PATTERN` 和应用页的 `versions-panel.tsx` 都限制最多 63 个字符。mekong-next 推的不可变 chart 版本是 `0.0.0-input-<sha256>`，共 76 个字符，过不了检查。另一个版本 `0.0.0-main` 每次合并都会被覆盖，写进部署记录也回滚不回去。agent 协议只要求非空，agent 只把版本号传给 `helm --version`，不写进标签；bus-chart 的 `helm.sh/chart` 标签会截到 63 个字符。所以放宽只涉及控制端的这两处。
 6. **chart 地址对不上。** `app_mgxmyl` 的 chart 是 `oci://harbor.36node.com/mekong-next/charts/bus-chart`（试点时手工推的），mekong-next 的 CI 和 `release.yml` 都推到 `oci://harbor.36node.com/mekong-next/bus-chart`。CI 只给版本号，地址又不改，就会拉不到 chart。
 
 ## 方案
@@ -99,7 +99,7 @@
 3. 读出 `App.values`，套上 `set`，得到这次的 values 原文。
 4. 写 `Release`：版本号取 `r<N+1>`，**用 `create`，不再用 `upsert`**。撞上唯一约束说明有并发，重取 N 再试，最多 3 次。`manifest` 里除了 `valuesYaml`，再记 `source` 和 `changes`（每个键的旧值、新值）。界面的 `deployApp`、`rollbackApp` 一起改成这样。
 5. `createDeployment` 下发。抛错时（集群离线、broker 不可用、并发）删掉第 4 步的 `Release`，`App.values` 不动，CI 这一步失败。
-6. 下发成功后写回 `App.values`：重新读最新的原文，再套一次 `set`，按 `valuesUpdatedAt` 做比较后写入（compare-and-swap），冲突就重读重套。`set` 只改明确的几个键，所以在别人刚保存的版本上重套也是对的。`valuesUpdatedBy` 记为 `ci:<仓库>`。
+6. 下发成功后写回 `App.values`：重新读最新的原文，再套一次 `set`，按 `valuesUpdatedAt` 做比较后写入（compare-and-swap），冲突就重读重套。`set` 只改明确的几个键，所以在别人刚保存的版本上重套也是对的。`valuesUpdatedBy` 记为 token 的身份 `ci:<应用 id>`。
 7. 返回部署记录，CLI 轮询 `GET /api/deploy/deployments/{id}` 等结果（和现在一样，最多 20 分钟）。
 
 helm 执行失败时，`App.values` 里已经是新 tag。这和界面上「保存并部署」失败的效果一样，下次部署（界面或 CI）会再试这组 tag。
@@ -110,9 +110,10 @@ helm 执行失败时，`App.values` 里已经是新 tag。这和界面上「保�
 
 ### 4. 操作记录和回滚
 
-- 应用页「操作记录」里，CI 发起的部署显示「CI · 仓库@短 sha」（链接到 run），展开能看到改了哪些键、从什么改成什么。数据都在 `Release.manifest` 里，不改 schema。
+- 操作人一律用 token 的身份 `ci:<应用 id>`。`source`（仓库、sha、run 地址）是 CI 自己填的，cyclops 不校验，只作附注，不能当审计身份。
+- 应用页「操作记录」里，CI 发起的部署显示「CI」，附注「仓库@短 sha」（链接到 run），展开能看到改了哪些键、从什么改成什么。数据都在 `Release.manifest` 里，不改 schema。
 - 回滚不变：选一条成功的部署，用那条记录的 chart 版本和 values 再部署，并把 `App.values` 改回去。这条回滚记录的来源记为操作人。
-- 审计：`app-deploy`，操作人 `ci:<应用 id>`，带 `source`。
+- 审计：`app-deploy`，操作人 `ci:<应用 id>`，附 `source`。
 
 ### 5. chart 由应用 CI 自己推
 
@@ -130,7 +131,8 @@ helm 执行失败时，`App.values` 里已经是新 tag。这和界面上「保�
           url: ${{ secrets.CYCLOPS_URL }}
           token: ${{ secrets.CYCLOPS_PUDONG_UAT_TOKEN }}
           app: app_ab12cd
-          chart-version: ${{ needs.build-helm-chart.outputs.chart_version }}
+          # 要求 main 上也输出不可变的指纹版本，见「mekong-next 怎么接」第 3 条
+          chart-version: ${{ needs.build-helm-chart.outputs.chart_fingerprint_version }}
           set: |
             adminWeb.image.tag=${{ needs.test-and-build-apps.outputs.admin_web_tag }}
             db.image.tag=${{ needs.test-and-build-apps.outputs.db_tag }}
@@ -165,14 +167,15 @@ CLI 加子命令 `cyclops app deploy --app app_xxxxxx [--chart-version v] [--set
 
 1. **浦东 UAT**：在界面上创建应用。名称不超过 14 个字符（release 名 `<名称>-<6 位>` 要在 21 个字符以内，bus-chart 的定时任务有这个限制），如 `pudong-uat`。命名空间用 `u-admin` 还是建一个共享命名空间（如 `mekong-uat`）由你定。旧链路部署 UAT 之前会先部署配套的 stargate（`stargate-next-mekong-uat`），新应用的认证服务从哪来要先定，见决策点。
 2. **崇明 UAT**（`app_mgxmyl`）：在界面上把 chart 地址改成 CI 推的 `oci://harbor.36node.com/mekong-next/bus-chart`，或者让 CI 再往 `…/charts/bus-chart` 推一份。见决策点。
-3. **chart 版本**：main 上已经同时推了 `0.0.0-input-<sha256>` 和 `0.0.0-main`。cyclops 放宽到 128 个字符以后，直接用前一个。
-4. **workflow**：`deploy` job 里对两个应用各调一次 action（matrix：应用 id × token 的 secret 名），`set` 填 6 个组件的镜像 tag（`adminWeb`、`xingxingRobot`、`cpoSandbox`、`db`、`tboxConsumer`、`busJob` 的 `.image.tag`，键名按 bus-chart 的 values）。两个 token 存成 `CYCLOPS_PUDONG_UAT_TOKEN`、`CYCLOPS_CHONGMING_UAT_TOKEN`。
+3. **chart 版本**：main 上已经同时推了 `0.0.0-input-<sha256>` 和 `0.0.0-main`，但 `build-helm-chart` 这个 job 在 main 上**输出**的是 `0.0.0-main`（指纹版本只在 PR 上输出）。要加一个输出（如 `chart_fingerprint_version`）给部署用。cyclops 放宽到 128 个字符以后，直接用指纹版本。
+4. **workflow**：`deploy` job 里对两个应用各调一次 action（matrix：应用 id × token 的 secret 名），`set` 填 CI 构建的 6 个镜像的 tag（`adminWeb`、`xingxingRobot`、`cpoSandbox`、`db`、`tboxConsumer`、`busJob` 的 `.image.tag`，键名按 bus-chart 的 values）。两个 token 存成 `CYCLOPS_PUDONG_UAT_TOKEN`、`CYCLOPS_CHONGMING_UAT_TOKEN`。
+   - 崇明开了 `busTbox` 和 `backupLog`，但 mekong-next 的 CI 不构建这两个镜像（`deploy-image-outputs.mjs` 只输出上面 6 个）。它们的 tag 不会被 CI 更新，停留在 values 里写的值（chart 默认是会变的 `main`）。要么在应用的 values 里固定一个 tag，要么扩充 CI 的构建和输出。
 5. 旧 cyclops 的 `mekong-next-uat` 和 PR 预览暂时不动。等新链路稳定后单独决定：要么 PR 预览改用 `.cyclops/` + `alias`，要么等界面应用支持克隆。
 
 ## 实施步骤（拍板后）
 
 1. services：`ui-app` 范围、签发和吊销、`deployAppFromCi`（第 3 节的顺序）、`Release` 改成 `create` 并处理并发、chart 版本放宽到 128、`createRelease` 和通用部署接口拒绝界面应用的 key、界面保存 values 的 compare-and-swap。补单元测试：`set` 改原文（注释、模板字符串、补层级）、并发撞号、写回冲突、各接口的放行表。
-2. admin：`POST /api/deploy/apps/[appId]/deploy`、`GET /api/deploy/apps/[appId]`（`[appId]` 既可能是 `.cyclops/` 的 id，也可能是 `app_xxxxxx`，按格式分开处理）；应用页「设置」的 token 卡片；操作记录显示 CI 来源和改动；集群页旧签发入口拒绝界面应用。
+2. admin：应用页 `versions-panel.tsx` 的版本号放宽到 128；`POST /api/deploy/apps/[appId]/deploy`、`GET /api/deploy/apps/[appId]`（`[appId]` 既可能是 `.cyclops/` 的 id，也可能是 `app_xxxxxx`，按格式分开处理）；应用页「设置」的 token 卡片；操作记录显示 CI 来源和改动；集群页旧签发入口拒绝界面应用。
 3. CLI：`cyclops app deploy`。action：`run.sh` 按 `app` 分支，新输入和互斥检查。
 4. e2e：`tools/e2e` 加一个阶段，用界面应用走一遍 action（签 token → CI 改 tag 部署 → 界面保存冲突 → 回滚）。
 5. 文档：新 ADR（ADR-0004 把 action 降为非入口，本方案让它重新成为界面应用的 CI 入口）；更新[应用管理规格](../specs/current/apps/index.md)、[应用部署](../architecture/deploy/overview.md)「界面上创建的应用」一节、[给应用接入 cyclops](../runbooks/onboard-app.md)。
@@ -190,4 +193,6 @@ CLI 加子命令 `cyclops app deploy --app app_xxxxxx [--chart-version v] [--set
 7. **action**：沿用一个 action、按 `app` 的格式区分（推荐）；还是新做一个 `deploy-app` action？
 8. **409 的处理**：action 默认等进行中的部署结束再重试（推荐）；还是直接失败？
 9. **`.cyclops/` 的定位**：保留、只维护，PR 预览继续用它（推荐）；还是现在就计划退役？
-10. **浦东 UAT 的认证服务和命名空间**：复用 stage 上已有的 stargate（像崇明 UAT 复用 `chongming-next` 的那样），还是新部署一份？命名空间用 `u-admin` 还是新建共享命名空间？这一条属于 mekong-next 的接入，可以晚点定，但会影响第一次部署。
+10. **CI token 第一版只开放部署**：不能看日志、重启、录 Secret，`set` 只写字符串（推荐）；还是第一版就开放日志读取？
+11. **没有变化时是否跳过**：tag 和 chart 版本都和当前一样时，直接返回「无变化」、不生成 `rN`、不跑 helm（推荐，比如只改了文档的合并）；还是照常再部署一次？
+12. **浦东 UAT 的认证服务和命名空间**：复用 stage 上已有的 stargate（像崇明 UAT 复用 `chongming-next` 的那样），还是新部署一份？命名空间用 `u-admin` 还是新建共享命名空间？这一条属于 mekong-next 的接入，可以晚点定，但会影响第一次部署。
