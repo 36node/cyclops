@@ -1,7 +1,10 @@
 name: 'Cyclops Deploy'
-description: '把应用仓库的 .cyclops/ 发布成一个版本，并让 cyclops 部署到指定集群（或卸载）。内部调用 cyclops CLI 镜像。'
+description: '让 cyclops 部署应用：按「集群 + 命名空间 + 名称」创建或更新应用并部署（填 name），或者发布 .cyclops/ 并部署（填 app、profile）。内部调用 cyclops CLI 镜像。'
 
 # 用法见 docs/runbooks/onboard-app.md。
+# 两种用法：
+# - 填 name（推荐）：用个人令牌按「集群 + 命名空间 + 名称」创建或更新应用并部署，不需要 .cyclops/。
+# - 填 app + profile（旧）：把仓库的 .cyclops/ 发布成一个版本并部署。
 # 前提：runner 上有 docker，并且已经登录能拉取 CLI 镜像的 registry。
 
 inputs:
@@ -9,19 +12,37 @@ inputs:
     description: 'cyclops 的地址，如 https://cyclops.example.com'
     required: true
   token:
-    description: '应用的部署 token（在「部署 → 集群」页面按应用签发，限定可部署的集群）'
-    required: true
-  app:
-    description: '应用 id（.cyclops/cyclops.yaml 里的 id）'
+    description: '填 name 时是个人令牌（cyclops「访问令牌」页签发）；填 app 时是应用的部署 token'
     required: true
   cluster:
     description: '目标集群 id'
     required: true
+  name:
+    description: '应用名称（也是 helm release 名）。填了就按名称创建或更新应用并部署'
+    default: ''
+  namespace:
+    description: '填 name 时：命名空间，不填是令牌主人的个人命名空间'
+    default: ''
+  chart:
+    description: '填 name 时：chart 的 oci:// 地址（chart 由你的 CI 自己推）。第一次创建时必填，之后仓库里改了才会更新'
+    default: ''
+  chart-version:
+    description: '填 name 时：chart 版本，不填用当前在跑的版本'
+    default: ''
+  values-file:
+    description: '填 name 时：仓库里的 Helm values 文件，每次都传，和界面上的修改按键合并'
+    default: ''
+  wait-for-idle:
+    description: '这个应用有部署还没结束时，先等它结束再部署（最多 10 分钟）。false 时直接失败'
+    default: 'true'
+  app:
+    description: '旧用法：应用 id（.cyclops/cyclops.yaml 里的 id）'
+    default: ''
   profile:
-    description: 'profile 名（.cyclops/envs/<profile>.yaml，或由 alias 生成的名字）'
-    required: true
+    description: '旧用法：profile 名（.cyclops/envs/<profile>.yaml，或由 alias 生成的名字）'
+    default: ''
   action:
-    description: 'deploy 或 uninstall'
+    description: '填 name 时：deploy、create-only（只创建不部署）或 delete（卸载并删除）。旧用法：deploy 或 uninstall'
     default: 'deploy'
   version:
     description: '版本号。deploy 时：publish 为 true 则先把 .cyclops/ 发布成这个版本；不填则部署最新版本。'
@@ -33,7 +54,7 @@ inputs:
     description: '把 profile 做成这个已有 profile 的副本（如 preview），用于每个 PR / 分支一个独立实例。只在发布版本时生效。'
     default: ''
   set:
-    description: '发布版本时覆盖的 values，每行一个 key=value（如 image.tag=abc123）'
+    description: '每行一个 key=value（如 image.tag=abc123）。填 name 时写进应用的 values、每次都覆盖；旧用法是发布版本时覆盖基础 values'
     default: ''
   dir:
     description: '.cyclops/ 所在的目录，相对仓库根目录'
@@ -62,14 +83,17 @@ inputs:
 
 outputs:
   deployment-id:
-    description: '部署记录的 id（not-deployed 时为空）'
+    description: '部署记录的 id（没有部署时为空）'
     value: ${{ steps.run.outputs.deployment-id }}
   version:
-    description: '实际部署或卸载的版本'
+    description: '实际部署的版本：旧用法是 .cyclops/ 的版本号，填 name 时是 r1、r2 这样的部署编号'
     value: ${{ steps.run.outputs.version }}
   status:
-    description: 'succeeded、failed、timeout、pending（没有等待）、not-deployed（没有可卸载的）'
+    description: 'succeeded、failed、timeout、pending（没有等待）、not-deployed（旧用法没有可卸载的）；填 name 时还有 unchanged（没有变化，没部署）、saved（create-only）、blocked（名称被别的代码库占用，被拦下）、deleted、not-found'
     value: ${{ steps.run.outputs.status }}
+  app-url:
+    description: '填 name 时：应用在 cyclops 里的页面'
+    value: ${{ steps.run.outputs.app-url }}
 
 runs:
   using: 'composite'
@@ -84,6 +108,12 @@ runs:
         CYCLOPS_REGISTRY: ${{ inputs.registry }}
         CYCLOPS_REGISTRY_USERNAME: ${{ inputs.registry-username }}
         CYCLOPS_REGISTRY_PASSWORD: ${{ inputs.registry-password }}
+        INPUT_NAME: ${{ inputs.name }}
+        INPUT_NAMESPACE: ${{ inputs.namespace }}
+        INPUT_CHART: ${{ inputs.chart }}
+        INPUT_CHART_VERSION: ${{ inputs.chart-version }}
+        INPUT_VALUES_FILE: ${{ inputs.values-file }}
+        INPUT_WAIT_FOR_IDLE: ${{ inputs.wait-for-idle }}
         INPUT_APP: ${{ inputs.app }}
         INPUT_CLUSTER: ${{ inputs.cluster }}
         INPUT_PROFILE: ${{ inputs.profile }}
