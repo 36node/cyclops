@@ -5,10 +5,7 @@ import { readFileSync, statSync } from "node:fs";
 import { createEnv } from "@t3-oss/env-nextjs";
 import z from "zod";
 
-import {
-  DEV_PASSWORD_RSA_PRIVATE_KEY,
-  DEV_PASSWORD_RSA_PUBLIC_KEY,
-} from "./lib/password-transport-dev-pem.server";
+import { DEV_PASSWORD_RSA_PRIVATE_KEY } from "./lib/password-transport-dev-pem.server";
 
 function normalizeSecret(value: string | undefined) {
   return value?.replace(/\\n/g, "\n").trim();
@@ -43,7 +40,8 @@ export const env = createEnv({
     PASSWORD_RSA_PRIVATE_KEY_PATH: z.string().optional(),
     PASSWORD_RSA_PUBLIC_KEY_PATH: z.string().optional(),
     PASSWORD_RSA_PRIVATE_KEY: z.string().default(DEV_PASSWORD_RSA_PRIVATE_KEY),
-    PASSWORD_RSA_PUBLIC_KEY: z.string().default(DEV_PASSWORD_RSA_PUBLIC_KEY),
+    /** 不设置时由私钥算出（见 lib/password-transport.server.ts） */
+    PASSWORD_RSA_PUBLIC_KEY: z.string().optional(),
     PROMETHEUS_ENDPOINT: z
       .url()
       .default("http://prometheus-kube-prometheus-prometheus.monitoring:9090"),

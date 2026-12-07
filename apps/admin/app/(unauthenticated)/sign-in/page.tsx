@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 
-import { env } from "@/env";
+import { getPasswordPublicKey } from "@/lib/password-transport.server";
 import { LoginForm } from "./login-form";
 
 type SearchParams = Promise<{ from?: string }>;
@@ -16,7 +16,7 @@ export default async function LoginPage({
   searchParams: SearchParams;
 }) {
   const { from } = await searchParams;
-  const publicKey = env.PASSWORD_RSA_PUBLIC_KEY;
+  const publicKey = getPasswordPublicKey();
 
   return (
     <>

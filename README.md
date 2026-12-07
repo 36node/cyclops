@@ -160,8 +160,8 @@ pnpm db:migrate
 | `STARGATE_JWT_SECRET`           | `abcdefg`                                                                 | Stargate JWT 签名密钥                                                       |
 | `PASSWORD_RSA_PRIVATE_KEY_PATH` | -                                                                         | 登录密码传输私钥文件路径；配置后优先于 `PASSWORD_RSA_PRIVATE_KEY`           |
 | `PASSWORD_RSA_PUBLIC_KEY_PATH`  | -                                                                         | 登录密码传输公钥文件路径；配置后优先于 `PASSWORD_RSA_PUBLIC_KEY`            |
-| `PASSWORD_RSA_PRIVATE_KEY`      | 开发内置密钥                                                              | 登录密码传输私钥；未配置 path 时使用                                        |
-| `PASSWORD_RSA_PUBLIC_KEY`       | 开发内置密钥                                                              | 登录密码传输公钥；未配置 path 时使用                                        |
+| `PASSWORD_RSA_PRIVATE_KEY`      | 示例密钥（公开）                                                          | 登录密码传输私钥；未配置 path 时使用。部署时必须配自己的                    |
+| `PASSWORD_RSA_PUBLIC_KEY`       | 由私钥算出                                                                | 登录密码传输公钥；一般不用配                                                |
 | `KUBE_NAMESPACE`                | `cyclops`                                                                 | Kubernetes 命名空间，admin 用于 Loki 查询过滤                                |
 
 KUBE_NAMESPACE 在部署时会通过 pod 自动注入。
@@ -217,7 +217,8 @@ PASSWORD_RSA_PUBLIC_KEY_PATH=/etc/secrets/password_rsa_public_key.pem
 ```
 
 如果没有配置 path，会 fallback 到 `PASSWORD_RSA_PRIVATE_KEY` /
-`PASSWORD_RSA_PUBLIC_KEY`；这两个变量也没配置时，会使用代码里的开发密钥。
+`PASSWORD_RSA_PUBLIC_KEY`；私钥也没配置时，会使用代码里的示例密钥（仓库里公开的，只能用于本地开发）。公钥不配置时由私钥算出。
+用 helm chart 部署时不用管：chart 首次安装时生成私钥，存在 Secret `cyclops-secrets` 里，升级沿用。
 
 ## 构建与部署
 
