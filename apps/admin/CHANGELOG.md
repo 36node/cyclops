@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.0.1](https://github.com/36node/cyclops/compare/admin-v2.0.0...admin-v2.0.1) (2026-12-08)
+
+
+### Bug Fixes
+
+* **admin:** point the tokens page at the root deploy action ([5860352](https://github.com/36node/cyclops/commit/586035236d15929119bdf353c876a2e9e338a5c3))
+
 ## [2.0.0](https://github.com/36node/cyclops/compare/admin-v1.2.0...admin-v2.0.0) (2026-12-08)
 
 
