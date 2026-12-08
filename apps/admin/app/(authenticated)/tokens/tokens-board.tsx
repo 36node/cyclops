@@ -57,7 +57,7 @@ const EXPIRY_OPTIONS = [
 ] as const;
 
 const CARD = "rounded-[10px] border p-4";
-const ACTION_WORKFLOW = "36node/cyclops/.github/actions/deploy@main";
+const ACTION_WORKFLOW = "36node/cyclops@main";
 
 function expiryText(token: UserTokenSummary): { text: string; warn: boolean } {
   if (!token.expiresAt) {

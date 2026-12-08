@@ -23,7 +23,7 @@ jobs:
           registry: harbor.36node.com
           username: ${{ secrets.HARBOR_USERNAME }}
           password: ${{ secrets.HARBOR_PASSWORD }}
-      - uses: 36node/cyclops/.github/actions/deploy@main
+      - uses: 36node/cyclops@main
         with:
           url: ${{ secrets.CYCLOPS_URL }}
           token: ${{ secrets.CYCLOPS_TOKEN }}
@@ -127,7 +127,7 @@ spec:
 
 ## 4. 加 workflow
 
-用本仓库的 action（`36node/cyclops/.github/actions/deploy`）。它在 runner 上用 docker 运行 cyclops CLI 镜像，所以 runner 要有 docker，并且先登录能拉到 CLI 镜像的 registry。cyclops 仓库是私有的，要在它的 Settings → Actions → General → Access 里允许组织内的其他仓库使用，别的仓库才能 `uses` 这个 action。
+用本仓库的 action（`36node/cyclops`）。它在 runner 上用 docker 运行 cyclops CLI 镜像，所以 runner 要有 docker，并且先登录能拉到 CLI 镜像的 registry。cyclops 仓库是私有的，要在它的 Settings → Actions → General → Access 里允许组织内的其他仓库使用，别的仓库才能 `uses` 这个 action。
 
 ```yaml
 jobs:
@@ -142,7 +142,7 @@ jobs:
           username: ${{ secrets.HARBOR_USERNAME }}
           password: ${{ secrets.HARBOR_PASSWORD }}
 
-      - uses: 36node/cyclops/.github/actions/deploy@main
+      - uses: 36node/cyclops@main
         with:
           url: ${{ secrets.CYCLOPS_URL }}
           token: ${{ secrets.CYCLOPS_TOKEN }}
@@ -183,7 +183,7 @@ jobs:
 UAT 发布过的版本可以原样部署到生产，不重新打包：
 
 ```yaml
-      - uses: 36node/cyclops/.github/actions/deploy@main
+      - uses: 36node/cyclops@main
         with:
           url: ${{ secrets.CYCLOPS_URL }}
           token: ${{ secrets.CYCLOPS_PROD_TOKEN }}
@@ -201,7 +201,7 @@ UAT 发布过的版本可以原样部署到生产，不重新打包：
 写一个 `envs/preview.yaml` 当模板，用 `alias` 给每个 PR 复制出一个 profile。release 和 namespace 是 `<id>-pr-<编号>`，Secret 由 agent 在集群里从 `preview` 的目标复制，不用每个 PR 录一遍（所以要先给 `preview` 录好）。
 
 ```yaml
-      - uses: 36node/cyclops/.github/actions/deploy@main
+      - uses: 36node/cyclops@main
         with:
           # url、token、app、cluster、registry 同上
           profile: pr-${{ github.event.pull_request.number }}
@@ -215,7 +215,7 @@ UAT 发布过的版本可以原样部署到生产，不重新打包：
 PR 关闭时卸载（`on: pull_request: types: [closed]`）：
 
 ```yaml
-      - uses: 36node/cyclops/.github/actions/deploy@main
+      - uses: 36node/cyclops@main
         with:
           action: uninstall
           url: ${{ secrets.CYCLOPS_URL }}

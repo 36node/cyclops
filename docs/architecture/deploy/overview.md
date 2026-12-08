@@ -21,7 +21,7 @@
 | agent | `apps/agent` | 校验、去重、执行指令；发现自己管理的目标并主动上报状态 |
 | 业务层 | `services/deploy` | 集群与凭证、版本、部署、变量覆盖、即时请求（日志等）、MQTT 监听 |
 | CLI | `apps/cli` | 读 `.cyclops/`，推 chart，发布版本、部署 |
-| GitHub Action | `.github/actions/deploy` | 在应用仓库的 workflow 里调用 CLI 镜像；用法见[给应用接入 cyclops](../../runbooks/onboard-app.md) |
+| GitHub Action | 根目录 `action.yml`，脚本在 `tools/deploy-action/` | 在应用仓库的 workflow 里调用 CLI 镜像；用法见[给应用接入 cyclops](../../runbooks/onboard-app.md) |
 | 界面和 API | `apps/admin` 的 `/deploy/*`、`/api/deploy/*`、`/api/mqtt/*` | 页面、给 CI 的部署 API、EMQX 的认证 / 授权回调 |
 
 ## 概念
