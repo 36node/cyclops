@@ -23,4 +23,4 @@ Conventional Commits：feat/fix/perf 触发发版；纯结构调整用 refactor/
 2. 核对 extra-files 覆盖四个应用 package.json、两个 chart 的 version/appVersion。
 3. 推送分支后对该分支执行 release-please release-pr --dry-run，确认版本、标题、文件更新和产物一致；令牌只通过环境传入，不输出。
 4. 本地 docker buildx bake --print admin agent gateway 核对构建参数。
-5. 历史组件 tag 保留；迁移的 Release-As: 0.3.0 只使用一次，不配置永久 release-as。
+5. 旧 admin-v2.x Git 标签和 Docker Hub 对应镜像只能在 UAT、prod 均更新成功后清理（ADR-0009）；迁移的 Release-As: 0.3.0 只使用一次，不配置永久 release-as。

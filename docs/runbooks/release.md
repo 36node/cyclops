@@ -41,7 +41,7 @@ push conventional commits 到 main
 
 Release Please 只跟踪根路径 `.`，标题如 `chore(main): release 0.3.0`，更新根 `CHANGELOG.md`。`extra-files` 同步四个应用 package.json 和两个 chart 的 version/appVersion；发布 workflow 用统一 tag 检出代码，以统一版本打包所有产物，并写入 gateway image tag。
 
-历史的 admin-v2.x 等标签和应用内 CHANGELOG 保留，仅用于追溯；新版本不再生成组件独立 tag。
+应用内历史 CHANGELOG 保留；新版本不再生成组件独立 tag。admin-v2.x Git 标签和 Docker Hub 对应旧镜像标签，须在 UAT、prod 均更新成功后清理，门槛见 ADR-0009。
 
 CLI 用 `pnpm publish` 发布（会把 `workspace:*` 换成真实版本），带 npm provenance。重跑 workflow 时，这个版本已经发过就跳过。
 
@@ -55,7 +55,7 @@ CLI 用 `pnpm publish` 发布（会把 `workspace:*` 换成真实版本），带
 
 `feat`、`fix`、`perf` 触发统一发版；`docs`、`chore`、`refactor` 等不会。scope 只说明改动范围，不控制组件是否发版。`services/`、`packages/db/` 等公共代码也参与版本计算，无需额外改动 admin 文件。
 
-首次迁移用提交 footer `Release-As: 0.3.0` 强制版本，后续不固定 release-as。manifest 的 `.` 在迁移 PR 中为基线 0.2.0，机器人生成发版 PR 时才更新到 0.3.0。不要把迁移 PR 当作正式发版 PR；应先合入配置，再检查机器人生成的新发版内容。
+首次迁移用提交 footer `Release-As: 0.3.0` 强制版本，后续不固定 release-as。manifest 在迁移 PR 中为空，机器人生成首次发版 PR 时写入 `".": "0.3.0"`，不伪造历史统一版本。不要把迁移 PR 当作正式发版 PR；应先合入配置，再检查机器人生成的新发版内容。
 
 ## 配置文件
 
