@@ -30,7 +30,7 @@
 │  ┌─────────────────────────────────────────────────────────┐│
 │  │ Checkout + pnpm install                                 ││
 │  │          ↓                                              ││
-│  │ pnpm db:migrate（prisma db push）                       ││
+│  │ pnpm db:migrate（prisma migrate deploy）                       ││
 │  │          ↓                                              ││
 │  │ Biome + typecheck + lint:deps + lint:docs + agent 配置  ││
 │  │          ↓                                              ││
@@ -90,7 +90,7 @@
 
 #### test
 
-同步数据库 schema（`pnpm db:migrate`，实际执行 `prisma db push`）、核对 admin 镜像用的同步脚本和 Prisma CLI 结果一致（`tools/ci/check-schema-push.sh`）、代码检查、类型检查、依赖方向、文档链接、agent 配置是否同步（`tools/ai/sync.sh` 之后不能有差异）和单元测试。PR 上类型检查和单元测试只跑受影响的包（见[关键设计决策 8](#8-pr-上-typecheck--test-只跑受影响的包)）。
+应用 SQL migrations（`pnpm db:migrate`，执行 `prisma migrate deploy`）、验证空库迁移、已有库 baseline 数据保留与漂移拒绝（`tools/ci/check-migrations.mjs`）、代码检查、类型检查、依赖方向、文档链接、agent 配置是否同步（`tools/ai/sync.sh` 之后不能有差异）和单元测试。PR 上类型检查和单元测试只跑受影响的包（见[关键设计决策 8](#8-pr-上-typecheck--test-只跑受影响的包)）。
 
 **Postgres Service**：Job 中启动 Postgres 16 容器，供数据库迁移和测试使用。
 
@@ -132,7 +132,7 @@ action 的脚本（`tools/deploy-action/run.sh`）在本机用 `just e2e 6` 验�
 
 ```bash
 # 把 Prisma schema 同步到本地库（prisma db push，没有 migration 文件）
-just db-push
+just db-migrate
 ```
 
 ### 代码检查
@@ -214,7 +214,7 @@ schema 同步和测试用 Postgres service container，Redis service container �
 
 Docker 镜像是否可复用由每个镜像的输入指纹决定，而不是直接依赖 Turbo cache 命中状态：
 
-- `admin` 指纹包含 `apps/admin/Dockerfile`、`.next/standalone`、`.next/static`、`apps/admin/data`，以及镜像里同步 schema 用到的 `packages/db/prisma`、`packages/db/schema-push.mjs`、`packages/db/package.json`（只改 schema 也会重建），和基础镜像 manifest
+- `admin` 指纹包含 `apps/admin/Dockerfile`、`.next/standalone`、`.next/static`、`apps/admin/data`，以及镜像里同步 schema 用到的 `packages/db/prisma`、`packages/db/migrate-deploy.mjs`、`packages/db/schema-push.mjs`、`packages/db/package.json`（只改 schema 也会重建），和基础镜像 manifest
 - `agent`、`gateway` 的指纹各自包含 `apps/<名字>/Dockerfile`、`package.json`、`dist` 和基础镜像 manifest
 - 命中 `input-<sha>` 且 TTL 未过期时只 retag；未命中时只 bake 缺失目标，并推送新的 `input-<sha>` 标签
 - `push` 分支匹配 `IMAGE_REBUILD_BRANCHES` 时会检查指纹标签年龄，超过 `IMAGE_REBUILD_TTL_DAYS` 的镜像强制重建；PR 不检查 TTL

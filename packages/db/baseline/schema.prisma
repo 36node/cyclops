@@ -1,0 +1,256 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider      = "prisma-client"
+  output        = "../generated"
+  binaryTargets = ["native", "linux-musl-openssl-3.0.x"]
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum ConfigAuditOperation {
+  CREATE @map("create")
+  UPDATE @map("update")
+  DELETE @map("delete")
+}
+
+/// 通用配置变更审计日志（仅追加）
+model ConfigAuditLog {
+  id           String               @id @default(cuid())
+  resourceType String               @map("resource_type") /// 如 application
+  resourceId   String               @map("resource_id") /// 资源 id 或 name
+  operation    ConfigAuditOperation /// 操作类型
+  operatorId   String               @map("operator_id") /// 修改人用户 id
+  operatorName String               @map("operator_name") /// 修改人展示名
+  createdAt    DateTime             @default(now()) @map("created_at") @db.Timestamptz
+
+  @@index([resourceType, resourceId])
+}
+
+// ============================================
+// 异步任务执行
+// ============================================
+
+enum DeployType {
+  HELM    @map("helm")
+  COMPOSE @map("compose")
+}
+
+enum EnvironmentStatus {
+  ONLINE  @map("online")
+  OFFLINE @map("offline")
+}
+
+/// 部署目标：一个 K8s 集群，对应一个 agent
+model Environment {
+  id           String            @id /// 集群 id（slug），与 agent 的 CYCLOPS_ENV_ID 一致
+  name         String /// 展示名称
+  type         DeployType /// agent 的模式，决定能部署哪种应用
+  status       EnvironmentStatus @default(OFFLINE)
+  agentVersion String?           @map("agent_version")
+  lastSeenAt   DateTime?         @map("last_seen_at") @db.Timestamptz
+  credentialHash     String?     @map("credential_hash") /// agent 连接 MQTT 的凭证（sha256）；明文只在签发时显示一次
+  credentialIssuedAt DateTime?   @map("credential_issued_at") @db.Timestamptz
+  revokedAt          DateTime?   @map("revoked_at") @db.Timestamptz /// 吊销后 agent 不能再连接，也不能再向它部署
+  publicKey            String?   @map("public_key") /// agent 上报的公钥（SPKI，base64）：浏览器用它加密应用的 Secret，私钥只在集群里
+  publicKeyFingerprint String?   @map("public_key_fingerprint") /// 公钥的 SHA-256，接入时人工核对
+  createdAt    DateTime          @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt    DateTime          @updatedAt @map("updated_at") @db.Timestamptz
+  deployments  Deployment[]
+}
+
+/// 应用的一个版本：由应用仓库的 .cyclops/ 发布而来，内容不可变
+model Release {
+  id           String       @id @default(cuid())
+  appId        String       @map("app_id") /// .cyclops/cyclops.yaml 里的 id
+  version      String
+  type         DeployType
+  name         String /// 应用展示名称
+  manifest     Json /// cyclops.yaml 全文（services、variables 等）
+  chartRef     String?      @map("chart_ref") /// helm：oci:// 引用
+  chartVersion String?      @map("chart_version")
+  values       Json? /// helm：基础 values
+  compose      String? /// 不再使用（ADR-0003），以后删除
+  profiles     Json /// { <profile>: envs/<profile>.yaml 的内容 }
+  createdAt    DateTime     @default(now()) @map("created_at") @db.Timestamptz
+  deployments  Deployment[]
+
+  @@unique([appId, version])
+}
+
+enum DeploymentAction {
+  DEPLOY    @map("deploy")
+  UNINSTALL @map("uninstall")
+}
+
+enum DeploymentStatus {
+  PENDING   @map("pending")
+  SUCCEEDED @map("succeeded")
+  FAILED    @map("failed")
+  TIMEOUT   @map("timeout")
+}
+
+/// 一次部署 / 卸载操作：应用 × 版本 × 集群 × profile。id 同时是下发给 agent 的 requestId
+model Deployment {
+  id            String           @id @default(cuid())
+  appId         String           @map("app_id")
+  releaseId     String           @map("release_id")
+  release       Release          @relation(fields: [releaseId], references: [id])
+  environmentId String           @map("environment_id")
+  environment   Environment      @relation(fields: [environmentId], references: [id])
+  profile       String
+  action        DeploymentAction
+  status        DeploymentStatus @default(PENDING)
+  target        Json /// 下发给 agent 的目标标识（release/namespace 或 project）
+  error         String?
+  snapshot      Json? /// agent 回传的工作负载快照
+  operator      String? /// 发起人
+  expiresAt     DateTime         @map("expires_at") @db.Timestamptz
+  acceptedAt    DateTime?        @map("accepted_at") @db.Timestamptz /// agent 确认收到指令的时间；一直为空说明指令没送达
+  finishedAt    DateTime?        @map("finished_at") @db.Timestamptz
+  createdAt     DateTime         @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt     DateTime         @updatedAt @map("updated_at") @db.Timestamptz
+  logs          DeploymentLog[]
+
+  @@index([appId, environmentId, profile, createdAt])
+}
+
+/// 部署执行输出，按 (deploymentId, seq) 幂等写入
+model DeploymentLog {
+  deploymentId String     @map("deployment_id")
+  deployment   Deployment @relation(fields: [deploymentId], references: [id], onDelete: Cascade)
+  seq          Int
+  line         String
+  at           DateTime   @db.Timestamptz
+
+  @@id([deploymentId, seq])
+}
+
+/// agent 主动上报的目标状态（工作负载快照），每个「集群 × 目标」一行，界面直接读这里
+model TargetState {
+  environmentId String   @map("environment_id")
+  key           String /// 目标标识，如 helm.<namespace>.<release>
+  target        Json
+  snapshot      Json
+  reportedAt    DateTime @map("reported_at") @db.Timestamptz /// cyclops 收到上报的时间
+
+  @@id([environmentId, key])
+}
+
+/// 「应用 × 集群 × profile」上由界面设置的变量覆盖，部署时合并进 values / env
+model TargetConfig {
+  appId         String   @map("app_id")
+  environmentId String   @map("environment_id")
+  profile       String
+  overrides     Json /// { <变量名>: 值 }，变量名必须是 cyclops.yaml 里标了 overridable 的
+  updatedBy     String?  @map("updated_by")
+  updatedAt     DateTime @updatedAt @map("updated_at") @db.Timestamptz
+
+  @@id([appId, environmentId, profile])
+}
+
+/// 应用 Secret 的登记：只有变量名、修改人和时间。值和密文都不存在 cyclops 里（ADR-0003），
+/// 值在目标集群的 K8s Secret 里；「是否已设置」以 agent 上报的为准，这里只用来显示谁在什么时候改的
+model TargetSecret {
+  appId         String   @map("app_id")
+  environmentId String   @map("environment_id")
+  profile       String
+  name          String
+  updatedBy     String?  @map("updated_by")
+  updatedAt     DateTime @updatedAt @map("updated_at") @db.Timestamptz
+
+  @@id([appId, environmentId, profile, name])
+}
+
+/// 应用的部署 API token：只能发布这一个应用，并把它部署到 clusters 里列出的集群（给应用仓库的 CI 用）
+model AppToken {
+  appId     String   @id @map("app_id")
+  tokenHash String   @map("token_hash") /// sha256；明文只在签发时显示一次
+  clusters  String[] @default([]) /// 允许部署到的集群 id。空表示哪个集群都不能部署（ADR-0003 之前签发的 token）
+  createdBy String?  @map("created_by")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
+}
+
+// ============================================
+// 应用 = 命名空间里的一个 chart（ADR-0004）
+// ============================================
+
+/// 在界面上创建的应用：一个 helm chart 在一个集群的一个命名空间里的一次安装。
+/// 每次部署把当时的 chart 版本和 values 存成一条 Release（appId = key，profile 固定为 default），
+/// 之后的下发、状态、日志、回滚都走 ADR-0002 原有的 Deployment 链路
+model App {
+  id            String   @id /// 展示用的 id：app_ 加 6 位小写字母数字，创建前生成，不可修改
+  key           String   @unique /// 内部标识 app-<同样 6 位>：Release.appId、Deployment.appId、集群里 Secret 的标签都用它（这些地方不允许下划线）
+  name          String /// 用户填的名称，可以重名
+  environmentId String   @map("environment_id")
+  namespace     String
+  release       String /// helm release 名：<name>-<id 后 6 位>
+  chartRef      String   @map("chart_ref") /// oci:// 地址
+  values        String   @default("") /// Helm values 的 YAML 原文（覆盖 chart 默认值的部分）
+  valuesUpdatedBy String? @map("values_updated_by")
+  valuesUpdatedAt DateTime? @map("values_updated_at") @db.Timestamptz
+  createdBy     String?  @map("created_by")
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt     DateTime @updatedAt @map("updated_at") @db.Timestamptz
+  /// 绑定的代码库（owner/name）。CI 按名称部署时，只有这个代码库能部署它；界面上建的为空
+  repository    String?
+  /// 上一次 CI 传来的 values 原文：和这次传来的比，只把仓库里变了的键合进 values
+  ciValues      String?  @map("ci_values")
+  /// 上一次 CI 传来的 chart 地址，同样用来判断仓库里是不是改了
+  ciChartRef    String?  @map("ci_chart_ref")
+  /// 最近一次因为代码库不一致被拦下的部署：{ repository, sha, ref, runUrl, operator, at }，处理后清空
+  blockedDeploy Json?    @map("blocked_deploy")
+
+  @@unique([environmentId, namespace, name])
+  @@unique([environmentId, namespace, release])
+  @@index([environmentId, namespace])
+}
+
+/// 个人访问令牌：代表签发它的账号，给应用仓库的 CI 用。能用哪些命名空间按账号当时的权限算，
+/// namespaces 不为空时再取交集（「集群/命名空间」）。不带运维权限
+model UserToken {
+  id           String    @id @default(cuid())
+  username     String
+  name         String
+  tokenHash    String    @unique @map("token_hash") /// sha256；明文只在签发时显示一次
+  namespaces   String[]  @default([])
+  expiresAt    DateTime? @map("expires_at") @db.Timestamptz
+  lastUsedAt   DateTime? @map("last_used_at") @db.Timestamptz
+  lastUsedFrom String?   @map("last_used_from") /// 最后一次调用带来的代码库
+  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz
+
+  @@index([username])
+}
+
+enum NamespaceKind {
+  PERSONAL @map("personal")
+  SHARED   @map("shared")
+}
+
+/// 集群里由 cyclops 管理的命名空间，隔离和权限的单位：accounts 里的账号能看到并操作其中全部应用
+model ClusterNamespace {
+  environmentId String        @map("environment_id")
+  name          String
+  kind          NamespaceKind
+  accounts      String[]      @default([]) /// 账号的 username
+  createdBy     String?       @map("created_by")
+  createdAt     DateTime      @default(now()) @map("created_at") @db.Timestamptz
+
+  @@id([environmentId, name])
+}
+
+/// 挂在「集群 × 命名空间」上的仓库凭证和共享 Secret 的登记：只有名称、修改人和时间，值只在集群里
+model NamespaceSecret {
+  environmentId String   @map("environment_id")
+  namespace     String
+  kind          String /// registry（name 是仓库地址）或 shared（name 是变量名）
+  name          String
+  username      String? /// 仓库凭证的用户名，不是秘密
+  updatedBy     String?  @map("updated_by")
+  updatedAt     DateTime @updatedAt @map("updated_at") @db.Timestamptz
+
+  @@id([environmentId, namespace, kind, name])
+}

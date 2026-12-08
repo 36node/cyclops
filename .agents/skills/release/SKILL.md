@@ -13,7 +13,7 @@ release-please 按路径识别组件，配置在 `release-please-config.json`，
 
 | 路径 | 组件 / tag | 正式发版的产物（Docker Hub / npm） |
 | --- | --- | --- |
-| `apps/admin` | `admin-vX.Y.Z` | 镜像 `36node/cyclops-admin`（含同步 schema 的脚本）；chart `infra/helm/cyclops` → `36node/cyclops-chart` |
+| `apps/admin` | `admin-vX.Y.Z` | 镜像 `36node/cyclops-admin`（含 schema engine 和 SQL migrations）；chart `infra/helm/cyclops` → `36node/cyclops-chart` |
 | `apps/agent` | `agent-vX.Y.Z` | 镜像 `36node/cyclops-agent`；chart `apps/agent/chart` → `36node/cyclops-agent-chart` |
 | `apps/gateway` | `gateway-vX.Y.Z` | 镜像 `36node/cyclops-gateway`（版本写进控制端 chart 的 `gateway.image.tag`） |
 | `apps/cli` | `cli-vX.Y.Z` | npm 包 `@36node/cyclops-cli` |

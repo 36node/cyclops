@@ -1,3 +1,7 @@
+{{- $migrationMode := dig "migration" "mode" "migrate-deploy" .Values.web -}}
+{{- if not (has $migrationMode (list "migrate-deploy" "db-push")) -}}
+{{- fail "web.migration.mode must be migrate-deploy or db-push" -}}
+{{- end -}}
 {{- $name := printf "%s-web" (include "cyclops.name" .) }}
 {{- $secrets := printf "%s-secrets" (include "cyclops.name" .) }}
 apiVersion: v1
@@ -30,12 +34,12 @@ spec:
       imagePullSecrets: {{- toYaml . | nindent 8 }}
       {{- end }}
       initContainers:
-        # 同步数据库 schema；数据库没就绪时失败重试。脚本和 schema engine 在 web 镜像的 /app/db 里
-        - name: db-push
+        # 默认执行 SQL migrations；仅显式选择 db-push 时直接同步 schema。
+        - name: {{ eq $migrationMode "db-push" | ternary "db-push" "db-migrate" }}
           image: "{{ .Values.web.image.repository }}:{{ include "cyclops.tag" (dict "tag" .Values.web.image.tag "root" .) }}"
           imagePullPolicy: {{ .Values.web.image.pullPolicy }}
           workingDir: /app/db
-          command: ["node", "schema-push.mjs"]
+          command: ["node", {{ eq $migrationMode "db-push" | ternary "schema-push.mjs" "migrate-deploy.mjs" | quote }}]
           env:
             - name: DATABASE_URL
               valueFrom:

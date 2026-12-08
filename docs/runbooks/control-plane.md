@@ -105,30 +105,9 @@ helm upgrade cyclops oci://registry-1.docker.io/36node/cyclops-chart \
 
 先升控制端，再升各集群的 agent。升级期间 web 和 EMQX 会重启，agent 会自动重连。升级要避开正在进行的部署：重启期间完成的部署，结果能不能补报上来没有验证过。
 
-### 从带任务表的版本升级（2026-12-05 之后的版本）
+### 切换到 Prisma Migrate
 
-新的 schema 删掉了 `Task`、`TaskLog` 两张表（[ADR-0005](../adr/0005-no-built-in-registry.md)）。web 的 initContainer 同步 schema 时不带确认参数（`node schema-push.mjs`，行为和 `prisma db push` 一样）：两张表是空的会直接删掉；有数据时它会停下来报「会丢数据」，新的 web Pod 起不来（旧 Pod 继续服务）。
-
-升级前先看行数；有数据就先确认可以丢弃，再手工删表：
-
-```bash
-kubectl -n cyclops exec <postgres pod> -- psql -U <用户> -d <库> -c 'select count(*) from "Task"; select count(*) from "TaskLog";'
-kubectl -n cyclops exec <postgres pod> -- psql -U <用户> -d <库> -c 'drop table "TaskLog"; drop table "Task";'
-```
-
-当时 schema 由单独的 db 镜像同步，新版 admin 不读这两张表，所以那时也可以只升 web 镜像、暂时不升 db 镜像；现在两者是同一个镜像，要先处理好表再升级。
-
-### 升级到按名称部署的版本（2026-12-07 之后的版本）
-
-新的 schema 给 `App` 加了「集群 + 命名空间 + 名称」唯一约束（[ADR-0006](../adr/0006-ci-applies-apps-by-name.md)）。同步 schema 时遇到新增唯一约束一律要求确认（表是空的也一样），initContainer 会失败、新的 web Pod 起不来。升级前先备份，确认没有重名，再手工建好同名索引：
-
-```bash
-kubectl -n cyclops exec cyclops-postgres-0 -c postgres -- sh -c 'pg_dump -U postgres "$POSTGRES_DB"' > cyclops-backup.sql
-kubectl -n cyclops exec cyclops-postgres-0 -c postgres -- sh -c 'psql -U postgres -d "$POSTGRES_DB" -c "select environment_id, namespace, name, count(*) from \"App\" group by 1,2,3 having count(*) > 1;"'
-kubectl -n cyclops exec cyclops-postgres-0 -c postgres -- sh -c 'psql -U postgres -d "$POSTGRES_DB" -c "create unique index \"App_environment_id_namespace_name_key\" on \"App\"(environment_id, namespace, name);"'
-```
-
-索引名和 Prisma 生成的一致，之后同步脚本认为已经同步，只加其余的新字段和 `UserToken` 表。
+现有数据库必须先完成备份、恢复验证和 baseline，再升级新镜像。详见 [数据库迁移](./database-migrations.md)。新 Pod 的 `db-migrate` initContainer 执行 `prisma migrate deploy`；首次基线只标记已有结构，不重建业务表。仍包含 Task/TaskLog 或缺少新字段、索引的更早数据库会被基线校验拒绝，需要单独设计数据保留迁移，不能直接删表后跳过。
 
 ## 已知限制
 

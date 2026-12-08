@@ -77,14 +77,14 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
-      - name: Push database schema
+      - name: Deploy database migrations
         run: pnpm db:migrate
         env:
           DATABASE_URL: postgresql://postgres:postgres@localhost:5432/cyclops-test
 
-      # admin 镜像不带 Prisma CLI，靠 packages/db/schema-push.mjs 同步 schema：核对它的结果和 CLI 一致
-      - name: Check schema-push matches the Prisma CLI
-        run: bash tools/ci/check-schema-push.sh
+      # 验证空库、已有库 baseline、schema 漂移拒绝和 deploy 幂等。
+      - name: Check migration upgrades preserve data
+        run: node tools/ci/check-migrations.mjs
         env:
           DATABASE_URL: postgresql://postgres:postgres@localhost:5432/cyclops-test
 
