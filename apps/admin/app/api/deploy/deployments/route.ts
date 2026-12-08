@@ -4,6 +4,8 @@ import z from "zod";
 import {
   assertScope,
   createDeployment,
+  DeployForbiddenError,
+  isUiAppKey,
   listDeployments,
 } from "@/features/deploy";
 import { deployApi, readJsonBody, scopeOperator } from "@/lib/deploy-api";
@@ -36,6 +38,11 @@ export function POST(request: Request) {
     async (scope) => {
       const input = parseOrThrow(createSchema, await readJsonBody(request));
       assertScope(scope, input.appId, input.environmentId);
+      if (await isUiAppKey(input.appId)) {
+        throw new DeployForbiddenError(
+          "在 cyclops 里创建的应用不能用这个接口部署，用 /api/deploy/apps/apply"
+        );
+      }
       return {
         deployment: await createDeployment({
           ...input,

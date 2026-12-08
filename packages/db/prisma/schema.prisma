@@ -195,9 +195,34 @@ model App {
   createdBy     String?  @map("created_by")
   createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz
   updatedAt     DateTime @updatedAt @map("updated_at") @db.Timestamptz
+  /// 绑定的代码库（owner/name）。CI 按名称部署时，只有这个代码库能部署它；界面上建的为空
+  repository    String?
+  /// 上一次 CI 传来的 values 原文：和这次传来的比，只把仓库里变了的键合进 values
+  ciValues      String?  @map("ci_values")
+  /// 上一次 CI 传来的 chart 地址，同样用来判断仓库里是不是改了
+  ciChartRef    String?  @map("ci_chart_ref")
+  /// 最近一次因为代码库不一致被拦下的部署：{ repository, sha, ref, runUrl, operator, at }，处理后清空
+  blockedDeploy Json?    @map("blocked_deploy")
 
+  @@unique([environmentId, namespace, name])
   @@unique([environmentId, namespace, release])
   @@index([environmentId, namespace])
+}
+
+/// 个人访问令牌：代表签发它的账号，给应用仓库的 CI 用。能用哪些命名空间按账号当时的权限算，
+/// namespaces 不为空时再取交集（「集群/命名空间」）。不带运维权限
+model UserToken {
+  id           String    @id @default(cuid())
+  username     String
+  name         String
+  tokenHash    String    @unique @map("token_hash") /// sha256；明文只在签发时显示一次
+  namespaces   String[]  @default([])
+  expiresAt    DateTime? @map("expires_at") @db.Timestamptz
+  lastUsedAt   DateTime? @map("last_used_at") @db.Timestamptz
+  lastUsedFrom String?   @map("last_used_from") /// 最后一次调用带来的代码库
+  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz
+
+  @@index([username])
 }
 
 enum NamespaceKind {

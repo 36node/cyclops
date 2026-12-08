@@ -4,9 +4,10 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { parseArgs } from "node:util";
 
-import { isReady, type Snapshot } from "@repo/agent-protocol";
+import { isReady } from "@repo/agent-protocol";
 
 import { type ApiConfig, ApiError, api, loadApiConfig } from "./api";
+import { apply } from "./apply";
 import {
   addProfileAlias,
   readBundle,
@@ -14,6 +15,7 @@ import {
   toChartVersion,
 } from "./bundle";
 import { secret } from "./secret";
+import { type Deployment, describeSnapshot, waitForDeployment } from "./wait";
 
 const USAGE = `cyclops：把应用仓库的 .cyclops/ 发布到 cyclops 并部署
 
@@ -37,24 +39,22 @@ const USAGE = `cyclops：把应用仓库的 .cyclops/ 发布到 cyclops 并部�
       应用的 Secret。set 从标准输入读值，在本机用目标集群的公钥加密后提交：
       cyclops 只转发密文，值只保存在目标集群里。用法：printf '%s' "$VALUE" | cyclops secret set ...
 
+  cyclops apply --cluster <集群 id> [--namespace <命名空间>] --name <名称>
+                --repository <owner/name> [--chart oci://…] [--chart-version <v>]
+                [--values-file <路径>] [--set key=value ...]
+                [--action deploy|create-only|delete] [--no-wait] [--no-wait-for-idle]
+                [--source-sha <sha>] [--source-ref <ref>] [--source-run-url <url>]
+                [--result-file <路径>]
+      用个人令牌按「集群 + 命名空间 + 名称」创建或更新应用并部署，不存在就创建。
+      values 文件每次都传，和界面上的修改按键合并；--set 每次都覆盖（镜像 tag）。
+      名称已经被别的代码库占用时会被拦下，到 cyclops 的应用页处理。
+      --action delete：先卸载再删除应用（PR 关闭时清理预览）
+
   cyclops clusters
       列出集群和 agent 在线状态（旧名字 envs 仍然可用）
 
 环境变量：CYCLOPS_URL、CYCLOPS_TOKEN；CYCLOPS_REGISTRY 可代替 --registry；
 设置 CYCLOPS_REGISTRY_USERNAME / CYCLOPS_REGISTRY_PASSWORD 时会先登录 registry`;
-
-type Deployment = {
-  id: string;
-  appId: string;
-  version: string;
-  environmentId: string;
-  profile: string;
-  action: string;
-  status: "pending" | "succeeded" | "failed" | "timeout";
-  error: string | null;
-  snapshot: Snapshot | null;
-  logs?: string[];
-};
 
 function helm(args: string[]) {
   execFileSync("helm", args, { stdio: ["ignore", "inherit", "inherit"] });
@@ -176,44 +176,6 @@ async function release(config: ApiConfig, argv: string[]) {
   console.log(
     `已发布 ${result.release.appId}@${result.release.version}（profile: ${Object.keys(bundle.profiles).join(", ")}）`
   );
-}
-
-function describeSnapshot(snapshot: Snapshot | null): string {
-  if (!snapshot?.installed) {
-    return "未安装";
-  }
-  return snapshot.workloads
-    .map((w) => `${w.kind}/${w.name} ${w.ready}/${w.desired}`)
-    .join(", ");
-}
-
-async function waitForDeployment(
-  config: ApiConfig,
-  id: string
-): Promise<Deployment> {
-  let printed = 0;
-  let settled = false;
-  const deadline = Date.now() + 20 * 60_000;
-  while (Date.now() < deadline) {
-    const { deployment } = await api<{ deployment: Deployment }>(
-      config,
-      "GET",
-      `/api/deploy/deployments/${id}`
-    );
-    for (const line of (deployment.logs ?? []).slice(printed)) {
-      console.log(`  | ${line}`);
-    }
-    printed = deployment.logs?.length ?? printed;
-    if (deployment.status !== "pending") {
-      if (settled) {
-        return deployment;
-      }
-      // 结果可能比最后几行输出先到，再取一次把日志补齐
-      settled = true;
-    }
-    await new Promise((done) => setTimeout(done, settled ? 500 : 1000));
-  }
-  throw new Error("等待部署结果超时");
 }
 
 /** 写给 CI 的结果。status 比部署记录多两种：not-deployed（没有可卸载的）、pending（没有等结果） */
@@ -339,6 +301,8 @@ async function main() {
     await release(config, argv);
   } else if (command === "deploy") {
     await deploy(config, argv);
+  } else if (command === "apply") {
+    await apply(config, argv);
   } else if (command === "secret") {
     await secret(config, argv);
   } else if (command === "clusters" || command === "envs") {

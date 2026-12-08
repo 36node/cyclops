@@ -10,6 +10,7 @@ import { FIELD } from "@/components/design/styles";
 import { Tag } from "@/components/design/tag";
 import {
   deleteAppAction,
+  unbindAppRepositoryAction,
   uninstallAppAction,
   updateAppChartAction,
 } from "@/features/apps/action";
@@ -247,11 +248,8 @@ function BasicsCard({ app }: { app: AppDetail }) {
     <section className={CARD}>
       <h2 className={TITLE}>基本信息</h2>
       <dl className={LIST}>
-        <Row label="名称" note="创建时填写，可以和别的应用重名">
+        <Row label="名称" note="在这个命名空间里唯一，CI 按它找到这个应用">
           {app.name}
-        </Row>
-        <Row label="应用 id" mono note="自动生成，不可修改">
-          {app.id}
         </Row>
         <Row
           label="集群与命名空间"
@@ -261,11 +259,7 @@ function BasicsCard({ app }: { app: AppDetail }) {
             {app.environmentId} / {app.namespace}
           </Tag>
         </Row>
-        <Row
-          label="Release 名"
-          mono
-          note="应用名加 id 后 6 位，集群里的资源都以它开头"
-        >
+        <Row label="Release 名" mono note="集群里的资源都以它开头，创建后不变">
           {app.release}
         </Row>
         <Row label="创建">
@@ -311,10 +305,22 @@ export function SettingsPanel({ app, busy }: SettingsPanelProps) {
     }
   };
 
+  const unbind = async () => {
+    const yes = await confirm({
+      title: `解除 ${app.repository} 的绑定？`,
+      description:
+        "之后任何代码库的 CI 用这个名称部署都会被拦下，直到有人在这里允许。",
+      confirmText: "解除绑定",
+    });
+    if (yes) {
+      run(() => unbindAppRepositoryAction(app.id), "已解除绑定");
+    }
+  };
+
   const remove = async () => {
     const yes = await confirm({
       title: `删除 ${app.name}？`,
-      description: `应用 ${app.id} 连同它的版本、操作记录和日志都会被删除，不能恢复。`,
+      description: `${app.environmentId} / ${app.namespace} 里的 ${app.name} 连同它的版本、操作记录和日志都会被删除，不能恢复。`,
       confirmText: "删除",
     });
     if (yes) {
@@ -340,6 +346,37 @@ export function SettingsPanel({ app, busy }: SettingsPanelProps) {
           )
         }
       />
+
+      <section
+        className={cn(
+          CARD,
+          "flex flex-wrap items-center justify-between gap-3"
+        )}
+      >
+        <div>
+          <h2 className={TITLE}>代码库</h2>
+          <p className={INTRO}>
+            {app.repository ? (
+              <>
+                只有 <span className="font-mono">{app.repository}</span> 的 CI
+                能用这个名称更新并部署这个应用，别的代码库会被拦下。
+              </>
+            ) : (
+              "还没有绑定代码库：任何代码库的 CI 用这个名称部署都会被拦下，第一次被拦下时可以在页面顶部选择允许。"
+            )}
+          </p>
+        </div>
+        {app.repository && (
+          <Button
+            className={SMALL}
+            disabled={disabled}
+            onClick={unbind}
+            variant="outline"
+          >
+            解除绑定
+          </Button>
+        )}
+      </section>
 
       <section
         className={cn(

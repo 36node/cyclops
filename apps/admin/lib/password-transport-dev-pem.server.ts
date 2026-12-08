@@ -1,15 +1,9 @@
 import "server-only";
 
-export const DEV_PASSWORD_RSA_PUBLIC_KEY = `-----BEGIN PUBLIC KEY-----
-MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAuIHK6t4mngt/m5rw+wf1
-BaRKgSCYU2NgrBnHMAA0dkckRyd3oGsqytHRpHPkpxa7j0gRqIIxvc9EniFHtSPd
-+f1FHem4nbyOAtZBy6/zmRHpJ1ZzOGWUypbSo/2lZJvxKl2qflCdG6qcftFSh8qK
-7D3eZeGOWYGEgCVRaYJiQVU8JcjLnxxN2JY9hhnJbGjRi1sOYcniVB/5YD3ptR3p
-8woiI1JkWyTern9gJaNB+GcIDeEpQXco+3X9fPnqSpZQh+Wo7qJZk8CLA60mbni9
-G5NCU2jNQcz75mivRkVLmdMka4KQN1y4OGT9kJdiS/K4yXTYRy5GgRCskDrqmQhE
-0QIDAQAB
------END PUBLIC KEY-----
-`;
+/**
+ * 公开的示例密钥：已经提交在仓库里，只用于本地开发和示例。
+ * 部署时要配自己的私钥（helm chart 首次安装时自动生成），公钥由私钥算出。
+ */
 
 export const DEV_PASSWORD_RSA_PRIVATE_KEY = `-----BEGIN PRIVATE KEY-----
 MIIEvgIBADANBgkqhkiG9w0BAQEFAASCBKgwggSkAgEAAoIBAQC4gcrq3iaeC3+b

@@ -19,6 +19,11 @@ import {
   EnvironmentExistsError,
   EnvironmentNotFoundError,
 } from "./errors";
+import {
+  resolveUserToken,
+  type TokenActor,
+  USER_TOKEN_PATTERN,
+} from "./user-token";
 
 /**
  * 谁能连 MQTT、能收发哪些 topic，以及谁能调部署 API（ADR-0002 第 5、6 条）。
@@ -191,7 +196,9 @@ export function checkMqttAcl(input: {
  */
 export type DeployScope =
   | { kind: "admin" }
-  | { kind: "app"; appId: string; clusters: string[] };
+  | { kind: "app"; appId: string; clusters: string[] }
+  /** 个人令牌：只能用按名称创建 / 部署应用的接口（docs/plans/2026-12-07-ci-deploy-ui-apps.md） */
+  | { kind: "user"; actor: TokenActor };
 
 export async function issueAppToken(
   appId: string,
@@ -267,6 +274,10 @@ export async function resolveDeployScope(
   if (adminToken && safeEqual(token, adminToken)) {
     return { kind: "admin" };
   }
+  if (USER_TOKEN_PATTERN.test(token)) {
+    const actor = await resolveUserToken(token);
+    return actor ? { kind: "user", actor } : null;
+  }
   const appId = token.match(APP_TOKEN_PATTERN)?.[1];
   if (!appId) {
     return null;
@@ -289,6 +300,11 @@ export function assertScope(
 ): void {
   if (scope.kind === "admin") {
     return;
+  }
+  if (scope.kind === "user") {
+    throw new DeployForbiddenError(
+      "个人令牌只能用 /api/deploy/apps/apply 创建和部署应用"
+    );
   }
   if (!appId || scope.appId !== appId) {
     throw new DeployForbiddenError();

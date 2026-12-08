@@ -29,9 +29,13 @@ export {
   type AppOperation,
   type AppStatus,
   type AppSummary,
+  allowAppRepository,
+  type BlockedDeploy,
   createApp,
+  type DeploySource,
   deleteApp,
   deployApp,
+  dismissBlockedDeploy,
   getApp,
   getChartDefaults,
   listAppOperations,
@@ -41,10 +45,19 @@ export {
   newAppId,
   resolveAppRef,
   rollbackApp,
+  unbindAppRepository,
   uninstallApp,
   updateAppChart,
   updateAppValues,
 } from "./app";
+export {
+  type ApplyResult,
+  applyApp,
+  assertTokenCanSeeApp,
+  isUiAppKey,
+  type RemoveResult,
+  removeApp,
+} from "./apply";
 export {
   createDeployment,
   getDeployment,
@@ -87,4 +100,12 @@ export {
 } from "./secrets";
 export { describeInstance, readLogs, runServiceAction } from "./target";
 export type * from "./types";
+export {
+  issueUserToken,
+  listUserTokens,
+  revokeUserToken,
+  type TokenActor,
+  type UserTokenSummary,
+} from "./user-token";
+export type { ValuesChange } from "./values-merge";
 export { listTargetVariables, setTargetVariables } from "./variables";

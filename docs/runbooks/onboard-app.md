@@ -1,6 +1,53 @@
 # 给应用接入 cyclops
 
-把一个应用交给 cyclops 部署：在应用仓库里写 `.cyclops/`，在 workflow 里加一步。设计见 [应用部署](../architecture/deploy/overview.md)，样例见 [`apps/sample-app`](../../apps/sample-app/README.md)。
+推荐的做法是第 0 节：应用仓库的 CI 用个人令牌按名称创建、更新应用并部署，不需要 `.cyclops/`（[ADR-0006](../adr/0006-ci-applies-apps-by-name.md)）。第 1–5 节是旧的 `.cyclops/` 做法，只维护不扩展。
+
+## 0. 用个人令牌按名称部署（推荐）
+
+1. 在 cyclops 的「访问令牌」页签发令牌，勾上 CI 要部署的命名空间（共享命名空间要先请平台运维建好并把你加进去）。令牌只显示一次，存进应用仓库的 secret（如 `CYCLOPS_TOKEN`）。
+2. CI 自己构建镜像、把 chart 推到 OCI 仓库（cyclops 只记地址和版本）。chart 版本可以是按输入算的指纹（最长 128 个字符）。
+3. 第一次：用 `action: create-only` 跑一次，只创建应用、不部署。然后在 cyclops 的应用页录入 Secrets，再正常部署。
+4. 每次 CI：
+
+```yaml
+jobs:
+  deploy:
+    runs-on: arc-runners-36node
+    strategy:
+      matrix:
+        app: [pudong-uat, chongming-uat]   # 一个仓库部署多个应用：每个应用调用一次
+    steps:
+      - uses: actions/checkout@v7
+      - uses: docker/login-action@v3
+        with:
+          registry: harbor.36node.com
+          username: ${{ secrets.HARBOR_USERNAME }}
+          password: ${{ secrets.HARBOR_PASSWORD }}
+      - uses: 36node/cyclops/.github/actions/deploy@main
+        with:
+          url: ${{ secrets.CYCLOPS_URL }}
+          token: ${{ secrets.CYCLOPS_TOKEN }}
+          cluster: k8s-stage
+          namespace: mekong-uat
+          name: ${{ matrix.app }}
+          chart: oci://harbor.36node.com/my-project/my-chart
+          chart-version: ${{ needs.build.outputs.chart-version }}
+          values-file: deploy/${{ matrix.app }}.values.yaml
+          set: |
+            image.tag=${{ needs.build.outputs.image-tag }}
+```
+
+- 应用按「集群 + 命名空间 + 名称」找：没有就创建（helm release 名 = 名称），有就更新。名称在命名空间里唯一。
+- 应用绑定第一次创建它的代码库。同名应用属于别的代码库（或者是界面上建的）时，这一步失败、应用页上出现提示，在那里选「允许这个代码库部署」后重跑。
+- `values-file` 每次都传。cyclops 以上一次传的为基准按键合并：仓库里改了的键覆盖界面，没改的键保留界面上的修改。`set` 每次覆盖。
+- chart、版本和合并后的 values 都和在跑的一样时不部署，`status` 输出 `unchanged`。
+- `action: delete` 卸载并删除应用（PR 预览用完清理）。
+
+输出：`status`（`succeeded`、`failed`、`timeout`、`pending`、`unchanged`、`saved`、`blocked`、`deleted`、`not-found`）、`deployment-id`、`version`（版本号 `rN`）、`app-url`。
+
+---
+
+以下是旧的 `.cyclops/` 做法：在应用仓库里写 `.cyclops/`，在 workflow 里加一步。设计见 [应用部署](../architecture/deploy/overview.md)，样例见 [`apps/sample-app`](../../apps/sample-app/README.md)。
 
 前提：目标集群已经[装好 agent](./agent.md) 并显示在线；应用有一个 helm chart；镜像已经由应用自己的 CI 构建并推到集群能拉取的 registry。
 

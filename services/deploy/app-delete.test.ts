@@ -66,7 +66,7 @@ const operation = (action: string, status: string) => ({
   operator: "ops",
   createdAt: new Date("2026-12-02T00:00:00Z"),
   finishedAt: new Date("2026-12-02T00:01:00Z"),
-  release: { version: "r1", chartVersion: "1.0.0" },
+  release: { version: "r1", chartVersion: "1.0.0", manifest: {} },
 });
 
 describe("deleteApp", () => {

@@ -3,6 +3,7 @@ import "server-only";
 import {
   constants,
   createPrivateKey,
+  createPublicKey,
   type KeyObject,
   privateDecrypt,
 } from "node:crypto";
@@ -21,6 +22,7 @@ const BASE64_RE =
   /^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/;
 
 let cachedPrivateKey: KeyObject | undefined;
+let cachedPublicKey: string | undefined;
 
 function createInvalidPasswordCiphertextError() {
   return new ServiceError(INVALID_PASSWORD_CIPHERTEXT);
@@ -33,6 +35,16 @@ function getPrivateKey(): KeyObject {
   } catch {
     throw createInvalidPasswordCiphertextError();
   }
+}
+
+/** 登录页给浏览器的公钥：配置了就用配置的，否则由私钥算出，两者总是一对 */
+export function getPasswordPublicKey(): string {
+  cachedPublicKey ??=
+    env.PASSWORD_RSA_PUBLIC_KEY ??
+    createPublicKey(getPrivateKey())
+      .export({ type: "spki", format: "pem" })
+      .toString();
+  return cachedPublicKey;
 }
 
 function decodeCiphertext(value: string): Buffer {

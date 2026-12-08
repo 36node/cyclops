@@ -5,7 +5,9 @@ cyclops CLI：在应用仓库（或它的 CI）里运行，读取 `.cyclops/`，
 - `src/bundle.ts`：读取并校验 `.cyclops/`（schema 在 `@repo/agent-protocol` 的 `manifest.ts`，和 cyclops 共用）。
 - `src/api.ts`：调用 cyclops 的部署 API（`/api/deploy/*`，Bearer token）。
 - `src/secret.ts`：`secret list|set|delete`。值从标准输入读，在本机用集群公钥加密（`@repo/agent-protocol/secret`），不要加从命令行参数或环境变量读值的方式。
-- `src/index.ts`：命令入口：`release`、`deploy`（`--uninstall` 卸载）、`clusters`、`secret`。
+- `src/index.ts`：命令入口：`release`、`deploy`（`--uninstall` 卸载）、`apply`、`clusters`、`secret`。
+- `src/apply.ts`：`apply`，用个人令牌按「集群 + 命名空间 + 名称」创建或更新应用并部署，不读 `.cyclops/`（见 `docs/plans/2026-12-07-ci-deploy-ui-apps.md`）。
+- `src/wait.ts`：等部署结果、打印 agent 输出，`deploy` 和 `apply` 共用。
 
 规则：CLI 只通过 HTTP 和 cyclops 交互，不连 MQTT、不依赖 `@repo/services`；helm 应用的 chart 用本机的 `helm` 打包并推到 OCI registry。
 

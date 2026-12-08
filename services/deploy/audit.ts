@@ -13,7 +13,9 @@ export type AuditResource =
   | "namespace-registry"
   | "namespace-secrets"
   | "app"
-  | "app-values";
+  | "app-values"
+  | "app-repository"
+  | "user-token";
 
 const OPERATIONS = {
   create: ConfigAuditOperation.CREATE,

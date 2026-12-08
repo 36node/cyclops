@@ -33,6 +33,7 @@ import {
 } from "@/features/apps";
 import { deployAppAction, rollbackAppAction } from "@/features/apps/action";
 import { AlertsPanel } from "./alerts-panel";
+import { BlockedBanner } from "./blocked-banner";
 import { ConfigPanel } from "./config-panel";
 import {
   DeployConfirmDialog,
@@ -77,9 +78,15 @@ function SummaryCard({
   warn = false,
 }: CardText & { label: string }) {
   return (
-    <div className="rounded-[10px] border px-4 py-3.5">
+    <div className="min-w-0 rounded-[10px] border px-4 py-3.5">
       <div className="text-[13px] text-muted-foreground">{label}</div>
-      <div className="mt-1 font-semibold text-lg leading-[26px]">{value}</div>
+      {/* chart 版本可能是很长的指纹（0.0.0-input-<sha256>），截断，悬停看全 */}
+      <div
+        className="mt-1 truncate font-semibold text-lg leading-[26px]"
+        title={value}
+      >
+        {value}
+      </div>
       <div
         className={cn(
           "mt-0.5 text-xs",
@@ -245,8 +252,13 @@ function Heading({ app }: { app: AppDetail }) {
         </Link>
       </div>
       <div className="mt-1.5 break-all text-[13px] text-muted-foreground">
-        <span className="font-mono">{app.id}</span> ·{" "}
         <span className="font-mono">{app.chartRef}</span>
+        {app.repository && (
+          <>
+            {" "}
+            · 由 <span className="font-mono">{app.repository}</span> 的 CI 部署
+          </>
+        )}
       </div>
       {app.statusNote && (
         <div className="mt-2 text-destructive text-sm">{app.statusNote}</div>
@@ -337,6 +349,8 @@ export function AppDetailView({ app, operations, target }: AppDetailViewProps) {
           versionsHref={`${pathname}?tab=versions`}
         />
       </div>
+
+      <BlockedBanner app={app} />
 
       <div className="mt-5 grid grid-cols-[repeat(auto-fit,minmax(200px,1fr))] gap-3">
         <SummaryCard label="当前版本" {...summarizeVersion(app, versions)} />

@@ -157,7 +157,7 @@ GET <PROMETHEUS_ENDPOINT>/api/v1/rules
 | `LOKI_TIMEOUT_MS`、`LOKI_BASIC_AUTH` | extraEnv | 查询超时；Loki 开了 basic auth 时的 `用户:密码`。 |
 | `LOKI_TAIL_SSE_*` | extraEnv | 目前没有用到。 |
 | `GLANCE_REFRESH_MS`、`NODE_MONITORING_REFRESH_MS`、`STORAGE_MONITORING_REFRESH_MS`、`APPLICATION_REFRESH_MS` | extraEnv | 各页面自动刷新的间隔。 |
-| `PASSWORD_RSA_PRIVATE_KEY`、`PASSWORD_RSA_PUBLIC_KEY`（或对应的 `*_PATH`） | extraEnv | 登录时加密密码用的 RSA 密钥。不设置时用代码里内置的开发密钥，见已知限制。 |
+| `PASSWORD_RSA_PRIVATE_KEY` | Secret `cyclops-secrets` | 登录时加密密码用的 RSA 私钥。chart 首次安装时生成，升级沿用；公钥由 web 从私钥算出。 |
 
 本地开发用的完整列表见仓库根目录的 `env.example`。
 
@@ -217,7 +217,6 @@ curl -fsS https://<界面域名>/health
 
 ## 已知限制
 
-- 登录密码的 RSA 密钥：chart 不生成也不挂载这对密钥，不经 `web.extraEnv` 传入时用的是代码里内置的开发密钥（仓库里公开的），这时密码只靠 HTTPS 保护。要换成自己的密钥，目前只能把 PEM 内容写进 `web.extraEnv`（`helm template --set-file web.extraEnv.PASSWORD_RSA_PRIVATE_KEY=<文件>` 能渲染出多行的值，但没有装到集群里验证过；内容会明文留在 values 和 Deployment 里），chart 还不支持从 Secret 挂载。
 - postgres、redis、emqx 都是单实例；Stargate 模式没有验证过；卸载不会删除 Secret 和 postgres 的 PVC。详见[控制端手册](./control-plane.md)的已知限制。
 
 ## 相关文档

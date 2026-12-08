@@ -35,6 +35,13 @@ export async function createRelease(input: unknown): Promise<ReleaseSummary> {
     );
   }
   const data: ReleaseInput = parsed.data;
+  // 界面上（或 CI 按名称）创建的应用，版本只能由 cyclops 自己写：
+  // 否则拿着 .cyclops/ token 的人能改掉它的 release、namespace，绕出命名空间的限制
+  if ((await db.app.count({ where: { key: data.manifest.id } })) > 0) {
+    throw new ReleaseInvalidError(
+      `${data.manifest.id} 是在 cyclops 里创建的应用，不能用 .cyclops/ 发布版本`
+    );
+  }
 
   const fields = {
     type: toDeployType(data.manifest.type),

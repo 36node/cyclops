@@ -42,7 +42,12 @@ export function ConfigPanel({ app }: { app: AppDetail }) {
 
   const save = (values: string, deploy: boolean) =>
     startTransition(async () => {
-      const result = await saveAppValuesAction({ id: app.id, values, deploy });
+      const result = await saveAppValuesAction({
+        id: app.id,
+        values,
+        deploy,
+        expectedUpdatedAt: app.valuesUpdatedAt,
+      });
       if (result.success) {
         setText(values);
         setEditing(false);
