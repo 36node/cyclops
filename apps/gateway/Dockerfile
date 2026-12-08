@@ -3,7 +3,7 @@
 # 需要先执行 turbo build，生成 apps/gateway/dist。
 # =============================================
 
-FROM node:22-alpine AS runner
+FROM node:24-alpine AS runner
 
 LABEL org.opencontainers.image.source="https://github.com/36node/cyclops" \
       org.opencontainers.image.licenses="MIT" \

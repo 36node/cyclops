@@ -5,7 +5,7 @@ description: '让 cyclops 部署应用：按「集群 + 命名空间 + 名称」
 # 两种用法：
 # - 填 name（推荐）：用个人令牌按「集群 + 命名空间 + 名称」创建或更新应用并部署，不需要 .cyclops/。
 # - 填 app + profile（旧）：把仓库的 .cyclops/ 发布成一个版本并部署。
-# runner 上没有 Node 22 时会装上；旧用法要发布 helm chart 时，没有 helm 也会装上。
+# runner 上没有 Node 22 或更新的版本时会装上 Node 24；旧用法要发布 helm chart 时，没有 helm 也会装上。
 
 inputs:
   url:
@@ -113,7 +113,7 @@ runs:
       if: steps.tools.outputs.node != 'ok'
       uses: actions/setup-node@v4
       with:
-        node-version: 22
+        node-version: 24
 
     # 只有旧用法发布版本时要用 helm 打包 chart
     - name: Set up Helm

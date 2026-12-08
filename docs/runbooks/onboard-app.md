@@ -122,7 +122,7 @@ spec:
 
 ## 4. 加 workflow
 
-用本仓库的 action（`36node/cyclops`）。它在 runner 上装 cyclops CLI（npm 包 `@36node/cyclops-cli`）并直接执行，不需要 docker：runner 上没有 Node 22 时会装上，发布 chart 要用的 helm 没有时也会装上。
+用本仓库的 action（`36node/cyclops`）。它在 runner 上装 cyclops CLI（npm 包 `@36node/cyclops-cli`）并直接执行，不需要 docker：runner 上没有 Node 22 或更新的版本时会装上 Node 24，发布 chart 要用的 helm 没有时也会装上。
 
 ```yaml
 jobs:

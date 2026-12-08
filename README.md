@@ -12,7 +12,7 @@ Cyclops 运维管理平台。pnpm + Turborepo monorepo，最初基于 [next-forg
 
 ### 环境要求
 
-- Node.js 22.12+
+- Node.js 24+
 - [pnpm](https://pnpm.io) 10.x
 - [Docker](https://www.docker.com/)（用于本地 Postgres 和 Redis）
 

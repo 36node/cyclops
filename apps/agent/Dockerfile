@@ -12,7 +12,7 @@
 FROM alpine/helm:3.19.0 AS helm
 FROM alpine/kubectl:1.34.2 AS kubectl
 
-FROM node:22-alpine AS runner
+FROM node:24-alpine AS runner
 
 LABEL org.opencontainers.image.source="https://github.com/36node/cyclops" \
       org.opencontainers.image.licenses="MIT" \

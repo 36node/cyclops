@@ -68,6 +68,12 @@ jobs:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
           fetch-depth: 0
 
+      # runner 镜像自带的 Node 版本不由本仓库决定，固定成和 mise.toml 一致的版本
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
@@ -157,6 +163,12 @@ jobs:
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
           fetch-depth: 0
+
+      # runner 镜像自带的 Node 版本不由本仓库决定，固定成和 mise.toml 一致的版本
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
@@ -466,6 +478,13 @@ jobs:
           fi
 
           echo "enabled=true" >> "$GITHUB_OUTPUT"
+
+      # runner 镜像自带的 Node 版本不由本仓库决定，固定成和 mise.toml 一致的版本
+      - name: Set up Node
+        if: ${{ steps.deploy-gate.outputs.enabled == 'true' }}
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
 
       # CLI 用这次的代码构建，和要部署的 cyclops 版本一致
       - name: Build CLI

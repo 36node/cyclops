@@ -8,7 +8,7 @@
 # ── schema-engine：只取 Prisma 的 schema engine 二进制，版本取自 packages/db/package.json 的 prisma ──
 # 完整的 Prisma CLI 约 250MB，同步 schema 只用得到这个 20MB 出头的二进制（packages/db/schema-push.mjs）
 # 这个阶段只是借 npm 下载二进制，用哪个版本的 node 镜像都行；Alpine 版本要和运行镜像一致（二进制按 musl 和 openssl 版本选）
-FROM node:22-alpine3.23 AS schema-engine
+FROM node:24-alpine3.23 AS schema-engine
 
 WORKDIR /db
 
