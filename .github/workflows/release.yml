@@ -177,6 +177,11 @@ jobs:
           CLI_TAGS: ${{ steps.image-plan.outputs.cli_tags }}
           AIO_TAGS: ${{ steps.image-plan.outputs.aio_tags }}
 
+      # runner 镜像里没有 helm
+      - name: Set up Helm
+        if: needs.release-please.outputs.agent_released == 'true' || needs.release-please.outputs.admin_released == 'true'
+        uses: azure/setup-helm@v4
+
       # chart 跟随组件发版：agent 的安装包跟 agent 版本，cyclops 自己的 chart 跟 admin 版本
       - name: Publish helm charts
         if: needs.release-please.outputs.agent_released == 'true' || needs.release-please.outputs.admin_released == 'true'
@@ -186,8 +191,12 @@ jobs:
           ADMIN_RELEASED: ${{ needs.release-please.outputs.admin_released }}
           ADMIN_TAG: ${{ needs.release-please.outputs.admin_tag }}
           CHART_REPO: oci://${{ env.HARBOR_DOMAIN }}/${{ env.HARBOR_PROJECT }}/charts
+          HARBOR_USERNAME: ${{ secrets.HARBOR_USERNAME }}
+          HARBOR_PASSWORD: ${{ secrets.HARBOR_PASSWORD }}
         run: |
           set -euo pipefail
+
+          echo "$HARBOR_PASSWORD" | helm registry login "$HARBOR_DOMAIN" --username "$HARBOR_USERNAME" --password-stdin
 
           publish() {
             local dir="$1" tag="$2"
