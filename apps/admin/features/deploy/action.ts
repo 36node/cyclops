@@ -35,17 +35,11 @@ export type DeployActionInput = {
   action: "deploy" | "uninstall";
 };
 
+/** 「用 .cyclops/ 发布的应用」页面直接部署：能部署到任意集群，只给管理员 */
 export const createDeploymentAction = createAction(
   async (input: DeployActionInput) => {
-    const session = await loadSession();
-    if (!session) {
-      throw new Error("未登录");
-    }
-    await ensureDeployListener();
-    const deployment = await createDeployment({
-      ...input,
-      operator: session.subject,
-    });
+    const operator = await requireAdminOperator();
+    const deployment = await createDeployment({ ...input, operator });
     revalidatePath("/deploy/apps");
     return deployment;
   }
@@ -98,9 +92,10 @@ export const readLogsAction = createAction(async (input: LogsInput) => {
   return lines;
 });
 
+/** 只在「用 .cyclops/ 发布的应用」的详情页用，只给管理员 */
 export const saveVariablesAction = createAction(
   async (input: TargetRef & { values: Record<string, string> }) => {
-    const operator = await requireOperator();
+    const operator = await requireAdminOperator();
     const { values, ...ref } = input;
     const variables = await setTargetVariables(ref, values, operator);
     revalidatePath(targetPath(ref));

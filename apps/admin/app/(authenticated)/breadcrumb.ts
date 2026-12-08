@@ -7,7 +7,8 @@ type BreadcrumbResult = {
   current: string;
 };
 
-const detailBreadcrumbs: [string, BreadcrumbResult][] = [
+/** 集群监控下不在菜单里的页面，只有管理员能进 */
+const adminDetailBreadcrumbs: [string, BreadcrumbResult][] = [
   ["/monitoring", { parent: "集群监控", current: "监控" }],
   ["/deploy/environments", { parent: "集群监控", current: "接入" }],
   ["/deploy/apps", { parent: "集群监控", current: "用 .cyclops/ 发布的应用" }],
@@ -28,7 +29,8 @@ function matchesRoute(pathname: string, route: RouteItem): boolean {
 
 export function findBreadcrumb(
   pathname: string,
-  routes: RouteItem[]
+  routes: RouteItem[],
+  isAdmin: boolean
 ): BreadcrumbResult {
   if (pathname === "/apps/new") {
     return { parent: "应用管理", parentHref: "/apps", current: "新建应用" };
@@ -50,11 +52,9 @@ export function findBreadcrumb(
     }
   }
 
-  for (const [prefix, breadcrumb] of detailBreadcrumbs) {
-    if (pathname.startsWith(prefix)) {
-      return breadcrumb;
-    }
-  }
-
-  return { current: "首页" };
+  // 普通账号打开这些地址看到的是 404，面包屑不能露出页面名
+  const detail = isAdmin
+    ? adminDetailBreadcrumbs.find(([prefix]) => pathname.startsWith(prefix))
+    : undefined;
+  return detail?.[1] ?? { current: "首页" };
 }

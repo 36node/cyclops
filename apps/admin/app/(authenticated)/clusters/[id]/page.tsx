@@ -7,7 +7,6 @@ import {
   listEnvironments,
   type Viewer,
 } from "@repo/services/deploy";
-import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 
 import { AutoRefresh } from "@/components/auto-refresh";
@@ -15,7 +14,7 @@ import { PAGE_TITLE, PAGE_WIDE } from "@/components/design/styles";
 import { Tag } from "@/components/design/tag";
 import { relativeTime } from "@/features/clusters";
 import { loadMonitoringView } from "@/lib/monitoring-view";
-import { requireAdminPage } from "@/lib/viewer";
+import { adminPageMetadata, requireAdminPage } from "@/lib/viewer";
 import { AccessTab } from "./components/access-tab";
 import { AlertsTab, parseAlertStatus } from "./components/alerts-tab";
 import { AppsTab } from "./components/apps-tab";
@@ -26,7 +25,9 @@ import { TabBar } from "./components/tab-bar";
 import { NamespacesPanel } from "./namespaces-panel";
 import { type ClusterTab, parseTab } from "./tabs";
 
-export const metadata: Metadata = { title: "运维管理系统 - 集群" };
+export const generateMetadata = adminPageMetadata({
+  title: "运维管理系统 - 集群",
+});
 
 export const dynamic = "force-dynamic";
 

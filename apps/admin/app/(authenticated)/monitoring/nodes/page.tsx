@@ -6,7 +6,6 @@ import {
   type NodeMetricsRange,
   type NodeStatus,
 } from "@repo/services/cyclops";
-import type { Metadata } from "next";
 
 import { AutoRefresh } from "@/components/auto-refresh";
 import { env } from "@/env";
@@ -17,11 +16,12 @@ import {
   NodesTable,
 } from "@/features/monitoring/nodes";
 import { loadMonitoringView } from "@/lib/monitoring-view";
+import { adminPageMetadata, requireAdminPage } from "@/lib/viewer";
 
-export const metadata: Metadata = {
+export const generateMetadata = adminPageMetadata({
   title: "运维管理系统 - 监控 - 节点",
   description: "运维管理系统监控节点页面",
-};
+});
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
@@ -124,6 +124,8 @@ async function listAllMetrics(
 export default async function MonitoringNodesPage({
   searchParams,
 }: MonitoringNodesPageProps) {
+  // layout 和 page 并行渲染：只在 layout 里拦，page 查到的数据仍会进响应
+  await requireAdminPage();
   const params = await searchParams;
   const cpuRange = normalizeRange(params?.cpuRange);
   const memRange = normalizeRange(params?.memRange);

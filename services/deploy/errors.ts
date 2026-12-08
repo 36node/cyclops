@@ -178,6 +178,16 @@ export class AppInvalidError extends Error {
   }
 }
 
+/** 集群、接入这类操作只有管理员能做 */
+export class AdminRequiredError extends Error {
+  readonly code = "ADMIN_REQUIRED";
+
+  constructor(message = "只有管理员能做这个操作") {
+    super(message);
+    this.name = "AdminRequiredError";
+  }
+}
+
 export class NamespaceForbiddenError extends Error {
   readonly code = "NAMESPACE_FORBIDDEN";
 

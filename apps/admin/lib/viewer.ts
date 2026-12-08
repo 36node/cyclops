@@ -1,6 +1,7 @@
 import "server-only";
 
-import type { Viewer } from "@repo/services/deploy";
+import { AdminRequiredError, type Viewer } from "@repo/services/deploy";
+import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 
 import { loadSession } from "@/stargate";
@@ -36,7 +37,7 @@ export async function requireViewer(): Promise<Viewer> {
 export async function requireAdmin(): Promise<Viewer> {
   const viewer = await requireViewer();
   if (!viewer.isAdmin) {
-    throw new Error("只有管理员能做这个操作");
+    throw new AdminRequiredError();
   }
   return viewer;
 }
@@ -48,4 +49,15 @@ export async function requireAdminPage(): Promise<Viewer> {
     notFound();
   }
   return viewer;
+}
+
+/**
+ * 只给管理员的页面用它代替静态 metadata：页面的 metadata 和 layout 分开解析，
+ * 静态标题会在 404 页面上露出页面名
+ */
+export function adminPageMetadata(metadata: Metadata) {
+  return async (): Promise<Metadata> => {
+    await requireAdminPage();
+    return metadata;
+  };
 }
