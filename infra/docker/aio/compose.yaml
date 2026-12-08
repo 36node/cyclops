@@ -37,7 +37,7 @@ services:
   db-push:
     image: *admin-image
     working_dir: /app/db
-    command: ["node_modules/.bin/prisma", "db", "push"]
+    command: ["node", "schema-push.mjs"]
     environment:
       DATABASE_URL: postgresql://postgres:${POSTGRES_PASSWORD}@postgres:5432/cyclops?schema=public
     depends_on:

@@ -1,34 +1,39 @@
 # ===========================================
 # Admin Application Dockerfile
-# 用于 Next.js standalone 模式的生产镜像。镜像里同时带着同步数据库 schema 的 prisma（/app/db），
-# chart 用同一个镜像跑 initContainer：workingDir /app/db，执行 node_modules/.bin/prisma db push
+# 用于 Next.js standalone 模式的生产镜像。镜像里同时带着同步数据库 schema 用的东西（/app/db）：
+# schema、Prisma 的 schema engine 二进制和 schema-push.mjs，不带 Prisma CLI。
+# chart 用同一个镜像跑 initContainer：workingDir /app/db，执行 node schema-push.mjs
 # ===========================================
 
-# ── prisma：只装 CLI 和 prisma.config.ts 要的 dotenv，版本取自 packages/db/package.json ──
-FROM node:22-alpine3.23 AS prisma
+# ── schema-engine：只取 Prisma 的 schema engine 二进制，版本取自 packages/db/package.json 的 prisma ──
+# 完整的 Prisma CLI 约 250MB，同步 schema 只用得到这个 20MB 出头的二进制（packages/db/schema-push.mjs）
+FROM node:22-alpine3.23 AS schema-engine
 
 WORKDIR /db
 
 COPY packages/db/package.json /tmp/db-package.json
-RUN node -e ' \
+RUN version="$(node -e ' \
       const p = require("/tmp/db-package.json"); \
-      const deps = { ...p.dependencies, ...p.devDependencies }; \
-      for (const name of ["prisma", "dotenv"]) { \
-        if (!deps[name]) throw new Error(`packages/db/package.json 里没有 ${name}`); \
-        console.log(`${name}@${deps[name]}`); \
-      }' > /tmp/db-deps && \
-    npm install --no-save --no-audit --no-fund $(cat /tmp/db-deps) && \
-    npm cache clean --force
+      const version = { ...p.dependencies, ...p.devDependencies }.prisma; \
+      if (!/^\d+\.\d+\.\d+$/.test(version ?? "")) throw new Error(`packages/db/package.json 里的 prisma 要写成确切的版本，现在是 ${version}`); \
+      console.log(version)')" && \
+    cd /tmp && \
+    npm install --no-save --no-audit --no-fund "@prisma/engines@${version}" && \
+    set -- node_modules/@prisma/engines/schema-engine-* && \
+    if [ "$#" -ne 1 ] || [ ! -f "$1" ]; then echo "应该正好有一个 schema engine 二进制，实际是：$*" >&2; exit 1; fi && \
+    cp "$1" /db/schema-engine && \
+    /db/schema-engine --version && \
+    rm -rf /tmp/node_modules && npm cache clean --force
 
 COPY packages/db/prisma ./prisma
-COPY packages/db/prisma.config.ts ./prisma.config.ts
+COPY packages/db/schema-push.mjs ./schema-push.mjs
 
 # ── 运行镜像 ──
 FROM node:22-alpine3.23 AS runner
 
 LABEL org.opencontainers.image.source="https://github.com/36node/cyclops" \
       org.opencontainers.image.licenses="MIT" \
-      org.opencontainers.image.description="Cyclops 管理后台（带同步数据库 schema 的 prisma）"
+      org.opencontainers.image.description="Cyclops 管理后台（带同步数据库 schema 的脚本）"
 
 WORKDIR /app
 
@@ -48,7 +53,7 @@ RUN addgroup --system --gid 1001 nodejs && \
 COPY --chown=nextjs:nodejs apps/admin/.next/standalone ./
 COPY --chown=nextjs:nodejs apps/admin/.next/static ./apps/admin/.next/static
 COPY --chown=nextjs:nodejs apps/admin/data ./apps/admin/data
-COPY --chown=nextjs:nodejs --from=prisma /db ./db
+COPY --chown=nextjs:nodejs --from=schema-engine /db ./db
 
 USER nextjs
 

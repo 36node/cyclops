@@ -119,7 +119,7 @@ fingerprint() {
   rm -f "$manifest_file"
 }
 
-# admin 镜像里带着同步 schema 的 prisma（/app/db）：schema 和 prisma 版本变了也要重新构建
+# admin 镜像里带着同步 schema 用的东西（/app/db）：schema、脚本和 prisma 版本变了也要重新构建
 admin_sha="$(
   fingerprint \
     "apps/admin/Dockerfile" \
@@ -127,7 +127,7 @@ admin_sha="$(
     "apps/admin/.next/static" \
     "apps/admin/data" \
     "packages/db/prisma" \
-    "packages/db/prisma.config.ts" \
+    "packages/db/schema-push.mjs" \
     "packages/db/package.json"
 )"
 

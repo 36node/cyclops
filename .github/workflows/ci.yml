@@ -76,6 +76,12 @@ jobs:
         env:
           DATABASE_URL: postgresql://postgres:postgres@localhost:5432/cyclops-test
 
+      # admin 镜像不带 Prisma CLI，靠 packages/db/schema-push.mjs 同步 schema：核对它的结果和 CLI 一致
+      - name: Check schema-push matches the Prisma CLI
+        run: bash tools/ci/check-schema-push.sh
+        env:
+          DATABASE_URL: postgresql://postgres:postgres@localhost:5432/cyclops-test
+
       # ===========================================
       # 代码质量检查
       # ===========================================
