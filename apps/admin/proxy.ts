@@ -43,13 +43,10 @@ export async function proxy(request: NextRequest) {
   } catch (error) {
     console.error("[Proxy] 会话验证失败:", error);
 
-    if (isApiRoute) {
-      return NextResponse.json({ error: "授权验证失败" }, { status: 401 });
-    }
-
-    const loginUrl = new URL("/sign-in", request.url);
-    loginUrl.searchParams.set("from", pathname);
-    return NextResponse.redirect(loginUrl);
+    return NextResponse.json(
+      { error: "认证服务暂不可用，请稍后重试" },
+      { status: 503 }
+    );
   }
 }
 

@@ -13,8 +13,20 @@ export const env = createEnv({
     LOCAL_PASSWORD: z.string().default("cyclops@36node"),
     STARGATE_ENDPOINT: z.url().default("https://cyclops-uat-auth.36node.com"),
     STARGATE_API_KEY: z.string().default("abcdefg"),
-    STARGATE_JWT_PUBLIC_KEY: z.string().optional(),
-    STARGATE_JWT_SECRET: z.string().default("abcdefg"),
+    STARGATE_NAMESPACE: z
+      .string()
+      .regex(/^[a-zA-Z0-9][a-zA-Z0-9._:-]{0,127}$/)
+      .optional(),
+    CYCLOPS_ORIGIN: z.url().default("http://localhost:3000"),
+    CYCLOPS_ADMIN_ACCOUNT_IDS: z
+      .string()
+      .default("")
+      .transform((value) =>
+        value
+          .split(",")
+          .map((id) => id.trim())
+          .filter(Boolean)
+      ),
     LOKI_ENDPOINT: z.url().default("http://loki-gateway.loki"),
     LOKI_TIMEOUT_MS: z.coerce.number().int().positive().default(15_000),
     LOKI_BASIC_AUTH: z.string().optional(),
@@ -66,8 +78,9 @@ export const env = createEnv({
     LOCAL_PASSWORD: process.env.LOCAL_PASSWORD,
     STARGATE_ENDPOINT: process.env.STARGATE_ENDPOINT,
     STARGATE_API_KEY: process.env.STARGATE_API_KEY,
-    STARGATE_JWT_PUBLIC_KEY: process.env.STARGATE_JWT_PUBLIC_KEY,
-    STARGATE_JWT_SECRET: process.env.STARGATE_JWT_SECRET,
+    STARGATE_NAMESPACE: process.env.STARGATE_NAMESPACE,
+    CYCLOPS_ORIGIN: process.env.CYCLOPS_ORIGIN,
+    CYCLOPS_ADMIN_ACCOUNT_IDS: process.env.CYCLOPS_ADMIN_ACCOUNT_IDS,
     LOKI_ENDPOINT: process.env.LOKI_ENDPOINT,
     LOKI_TIMEOUT_MS: process.env.LOKI_TIMEOUT_MS,
     LOKI_BASIC_AUTH: process.env.LOKI_BASIC_AUTH,

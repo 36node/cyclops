@@ -1,22 +1,13 @@
 "use server";
 
 import { env } from "@repo/config";
-import type { JwtVerifyConfig } from "@repo/next-stargate";
 import { NextLocalAuth, NextStargate } from "@repo/next-stargate";
-import { auth } from "@repo/services/auth/client";
+import { getAccountRoles } from "@repo/services/auth";
 
 const pages = {
   login: "/sign-in",
   loginRedirect: "/",
 };
-
-function resolveJwt(): JwtVerifyConfig {
-  if (env.STARGATE_JWT_PUBLIC_KEY) {
-    return { algorithm: "RS256", publicKey: env.STARGATE_JWT_PUBLIC_KEY };
-  }
-
-  return { algorithm: "HS256", secret: env.STARGATE_JWT_SECRET };
-}
 
 function createAuth() {
   if (env.CYCLOPS_AUTH_MODE === "local") {
@@ -36,10 +27,12 @@ function createAuth() {
   }
 
   return NextStargate({
-    auth,
-    jwt: resolveJwt(),
+    endpoint: env.STARGATE_ENDPOINT,
+    apiKey: env.STARGATE_API_KEY,
+    origin: env.CYCLOPS_ORIGIN,
+    ns: env.STARGATE_NAMESPACE,
+    getRoles: getAccountRoles,
     pages,
-    providers: [],
   });
 }
 

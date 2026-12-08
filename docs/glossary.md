@@ -21,5 +21,5 @@
 | 配置审计（ConfigAudit） | 变更记录：部署、服务操作、变量、Secret（只记变量名）、集群凭证、应用 token，带操作人 | `services/deploy/audit.ts`、`services/cyclops/config-audit/` |
 | Glance / 监控概览 | `/monitoring/glance` 概览页的七张卡片（告警、容量、CPU、内存、容器、节点、存储） | [概览 PromQL](./architecture/monitoring/glance/promql-mapping.md) |
 | Test Harness | 测试辅助开关（`TEST_HARNESS_ENABLED`），让 QA 不改 Prometheus 数据就往节点 / 存储列表里注入虚拟数据 | [节点 Test Harness](./architecture/monitoring/node/test-harness.md) |
-| Stargate | 36node 的认证服务，admin 默认用它登录（`CYCLOPS_AUTH_MODE=stargate`），也可以用本地账号（`local`） | `apps/admin/stargate.ts`、`services/auth/` |
+| Stargate | 36node 的身份认证服务（接入 0.3.0，权限由 Cyclops 管理），admin 默认用它登录（`CYCLOPS_AUTH_MODE=stargate`），也可以用本地账号（`local`） | `apps/admin/stargate.ts`、`services/auth/` |
 | 镜像指纹 | CI 根据镜像输入文件计算的哈希，输入没变就复用已有镜像，不重新构建 | `tools/ci/docker-image-fingerprint.sh`、[CI](./runbooks/ci.md) |

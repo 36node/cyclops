@@ -62,7 +62,9 @@ module.exports = {
       severity: "error",
       comment: "apps 经由 @repo/services 访问外部系统，不直接用 client 包",
       from: { path: "^apps/", pathNot: "^apps/agent/" },
-      to: { path: "^packages/(prometheus|loki|kubernetes|ceph|mqtt)/" },
+      to: {
+        path: "^packages/(prometheus|loki|kubernetes|ceph|mqtt|stargate)/",
+      },
     },
     {
       name: "agent-clients",
