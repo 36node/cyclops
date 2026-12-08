@@ -58,7 +58,7 @@ ID="$(output deployment-id)"
 [ -n "$ID" ] || fail "没有 deployment-id 输出"
 api "$CYCLOPS_URL/api/deploy/deployments/$ID" | grep -q "\"profile\":\"$PROFILE\"" ||
   fail "deployment-id 对不上部署记录"
-image="$(k -n "sample-app-$PROFILE" get deploy "sample-app-$PROFILE" -o jsonpath='{.spec.template.spec.containers[0].image}')"
+image="$(k -n "sample-app-$PROFILE" get deploy sample-app -o jsonpath='{.spec.template.spec.containers[0].image}')"
 [ "$image" = "nginx:stable-alpine" ] || fail "set 没有生效，镜像是 $image"
 info "ok: 发布版本并部署成 sample-app-$PROFILE，set 生效，输出了部署 id、版本和结果"
 [ -z "$(cd "$ROOT_DIR" && git status --porcelain apps/sample-app)" ] || fail "action 在工作目录里留下了文件"
