@@ -24,6 +24,7 @@ import {
 import { revalidatePath } from "next/cache";
 
 import { createAction } from "@/lib/action";
+import { requireAdmin } from "@/lib/viewer";
 import { loadSession } from "@/stargate";
 
 export type DeployActionInput = {
@@ -57,6 +58,12 @@ export const getDeploymentAction = createAction(async (id: string) => {
   }
   return await getDeployment(id);
 });
+
+/** 集群凭证和应用 token：只有管理员能管 */
+async function requireAdminOperator(): Promise<string> {
+  await requireAdmin();
+  return await requireOperator();
+}
 
 async function requireOperator(): Promise<string> {
   const session = await loadSession();
@@ -135,7 +142,7 @@ export const deleteTargetSecretsAction = createAction(
 
 export const createEnvironmentAction = createAction(
   async (input: { id: string }) => {
-    const operator = await requireOperator();
+    const operator = await requireAdminOperator();
     const credential = await createEnvironment(
       { ...input, type: "helm" },
       operator
@@ -146,14 +153,14 @@ export const createEnvironmentAction = createAction(
 );
 
 export const rotateEnvironmentAction = createAction(async (id: string) => {
-  const operator = await requireOperator();
+  const operator = await requireAdminOperator();
   const credential = await rotateEnvironmentCredential(id, operator);
   revalidatePath("/deploy/environments");
   return credential;
 });
 
 export const revokeEnvironmentAction = createAction(async (id: string) => {
-  await revokeEnvironment(id, await requireOperator());
+  await revokeEnvironment(id, await requireAdminOperator());
   revalidatePath("/deploy/environments");
 });
 
@@ -162,7 +169,7 @@ export const issueAppTokenAction = createAction(
     const token = await issueAppToken(
       input.appId,
       input.clusters,
-      await requireOperator()
+      await requireAdminOperator()
     );
     revalidatePath("/deploy/environments");
     return token;
@@ -170,6 +177,6 @@ export const issueAppTokenAction = createAction(
 );
 
 export const revokeAppTokenAction = createAction(async (appId: string) => {
-  await revokeAppToken(appId, await requireOperator());
+  await revokeAppToken(appId, await requireAdminOperator());
   revalidatePath("/deploy/environments");
 });

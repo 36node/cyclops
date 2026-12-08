@@ -30,15 +30,15 @@ const APP_STATUS: Record<
 
 const CLUSTER_PREFIX = /^k8s-/;
 
-/** 菜单按角色给：平台运维多一组「集群监控」（设计稿的两种菜单） */
+/** 菜单按角色给：管理员多一组「集群监控」（设计稿的两种菜单） */
 export async function getRoutes(viewer: Viewer): Promise<RouteItem[]> {
   const [environments, apps] = await Promise.all([
-    viewer.isOps ? listEnvironments() : Promise.resolve([]),
+    viewer.isAdmin ? listEnvironments() : Promise.resolve([]),
     listApps(viewer),
   ]);
 
   const routes: RouteItem[] = [];
-  if (viewer.isOps) {
+  if (viewer.isAdmin) {
     routes.push({
       title: "集群监控",
       icon: <ServerIcon />,

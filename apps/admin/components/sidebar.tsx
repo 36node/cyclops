@@ -159,11 +159,11 @@ function SidebarMenuContent({ items }: { items: RouteItem[] }) {
 type AppSidebarProps = {
   routes: RouteItem[];
   user: User;
-  /** 平台运维还是普通用户，显示在底部用户名下面 */
-  isOps: boolean;
+  /** 管理员还是普通用户，显示在底部用户名下面 */
+  isAdmin: boolean;
 };
 
-export function AppSidebar({ routes, user, isOps }: AppSidebarProps) {
+export function AppSidebar({ routes, user, isAdmin }: AppSidebarProps) {
   return (
     <Sidebar collapsible="icon">
       <SidebarHeader className="px-3 pt-3 group-data-[collapsible=icon]:px-2">
@@ -177,7 +177,7 @@ export function AppSidebar({ routes, user, isOps }: AppSidebarProps) {
         </SidebarGroup>
       </SidebarContent>
       <SidebarFooter className="px-3 group-data-[collapsible=icon]:px-2">
-        <NavUser isOps={isOps} user={user} />
+        <NavUser isAdmin={isAdmin} user={user} />
       </SidebarFooter>
     </Sidebar>
   );

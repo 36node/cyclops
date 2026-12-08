@@ -47,7 +47,7 @@ const AppLayout = async ({ children, detail }: AppLayoutProperties) => {
   return (
     <SidebarProvider>
       <Suspense>
-        <AppSidebar isOps={viewer.isOps} routes={routes} user={user} />
+        <AppSidebar isAdmin={viewer.isAdmin} routes={routes} user={user} />
       </Suspense>
       <SidebarInset className="h-svh min-w-0 overflow-hidden">
         <Suspense>

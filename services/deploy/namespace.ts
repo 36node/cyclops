@@ -7,15 +7,15 @@ import { NamespaceForbiddenError, NamespaceInvalidError } from "./errors";
 
 /**
  * 命名空间是隔离和权限的单位（ADR-0004）：能用一个命名空间的账号，能看到并操作里面的全部应用。
- * 每个账号在每个集群有一个个人命名空间，第一次用到时登记；共享命名空间由平台运维建。
+ * 每个账号在每个集群有一个个人命名空间，第一次用到时登记；共享命名空间由管理员建。
  * 这里只登记「谁能用」，K8s 里的 namespace 由 agent 在第一次部署或写 Secret 时创建。
  */
 
 export type Viewer = {
   /** 账号的登录名 */
   username: string;
-  /** 平台运维：能看集群监控、管理命名空间 */
-  isOps: boolean;
+  /** 管理员：能看集群监控、管理命名空间 */
+  isAdmin: boolean;
 };
 
 export type UsableNamespace = {
@@ -109,8 +109,8 @@ export async function assertNamespaceAccess(
 }
 
 function assertOps(viewer: Viewer): void {
-  if (!viewer.isOps) {
-    throw new NamespaceForbiddenError("只有平台运维能管理命名空间");
+  if (!viewer.isAdmin) {
+    throw new NamespaceForbiddenError("只有管理员能管理命名空间");
   }
 }
 

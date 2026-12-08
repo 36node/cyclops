@@ -337,7 +337,7 @@ export function NamespacesPanel({
         )}
       </div>
       <p className="mt-2.5 text-muted-foreground text-xs">
-        个人命名空间在账号第一次使用这个集群时自动创建，只属于这一个账号。共享命名空间由平台运维新建，可以添加多个账号。
+        个人命名空间在账号第一次使用这个集群时自动创建，只属于这一个账号。共享命名空间由管理员新建，可以添加多个账号。
       </p>
     </div>
   );

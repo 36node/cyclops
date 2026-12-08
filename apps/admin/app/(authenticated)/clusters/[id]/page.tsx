@@ -15,7 +15,7 @@ import { PAGE_TITLE, PAGE_WIDE } from "@/components/design/styles";
 import { Tag } from "@/components/design/tag";
 import { relativeTime } from "@/features/clusters";
 import { loadMonitoringView } from "@/lib/monitoring-view";
-import { requireViewer } from "@/lib/viewer";
+import { requireAdminPage } from "@/lib/viewer";
 import { AccessTab } from "./components/access-tab";
 import { AlertsTab, parseAlertStatus } from "./components/alerts-tab";
 import { AppsTab } from "./components/apps-tab";
@@ -106,8 +106,8 @@ async function TabContent({
 export default async function ClusterPage({ params, searchParams }: PageProps) {
   const { id } = await params;
   const query = await searchParams;
-  const viewer = await requireViewer();
-  const environments = viewer.isOps ? await listEnvironments() : [];
+  const viewer = await requireAdminPage();
+  const environments = await listEnvironments();
   const environment = environments.find((item) => item.id === id);
   if (!environment) {
     notFound();

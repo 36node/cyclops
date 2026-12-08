@@ -291,8 +291,8 @@ export async function summarize(apps: App[]): Promise<AppSummary[]> {
 
 /** 应用管理：这个账号能用的命名空间里的全部应用 */
 export async function listApps(viewer: Viewer): Promise<AppSummary[]> {
-  if (viewer.isOps) {
-    // 平台运维能看到所有命名空间里的应用
+  if (viewer.isAdmin) {
+    // 管理员能看到所有命名空间里的应用
     return summarize(
       await db.app.findMany({
         orderBy: [{ environmentId: "asc" }, { createdAt: "asc" }],
@@ -315,12 +315,12 @@ export async function listApps(viewer: Viewer): Promise<AppSummary[]> {
   return summarize(apps);
 }
 
-/** 集群页「应用」：这个集群上的全部应用，只有平台运维能看 */
+/** 集群页「应用」：这个集群上的全部应用，只有管理员能看 */
 export async function listClusterApps(
   viewer: Viewer,
   environmentId: string
 ): Promise<AppSummary[]> {
-  if (!viewer.isOps) {
+  if (!viewer.isAdmin) {
     return [];
   }
   const apps = await db.app.findMany({
@@ -335,7 +335,7 @@ export async function loadApp(viewer: Viewer, id: string): Promise<App> {
   if (!app) {
     throw new AppNotFoundError();
   }
-  if (!viewer.isOps) {
+  if (!viewer.isAdmin) {
     try {
       await assertNamespaceAccess(viewer, app.environmentId, app.namespace);
     } catch {

@@ -23,10 +23,10 @@ import { logoutAction } from "@/app/action";
 
 type NavUserProps = {
   user: User;
-  isOps: boolean;
+  isAdmin: boolean;
 };
 
-export function NavUser({ user, isOps }: NavUserProps) {
+export function NavUser({ user, isAdmin }: NavUserProps) {
   const { open } = useSidebar();
   const displayName = user.name || user.username;
 
@@ -68,7 +68,7 @@ export function NavUser({ user, isOps }: NavUserProps) {
                 <div className="grid flex-1 text-left text-sm leading-tight">
                   <span className="truncate font-medium">{displayName}</span>
                   <span className="truncate text-muted-foreground text-xs">
-                    {isOps ? "平台运维" : "普通用户"}
+                    {isAdmin ? "管理员" : "普通用户"}
                   </span>
                 </div>
               )}

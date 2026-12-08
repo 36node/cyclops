@@ -67,7 +67,7 @@ import {
   setSharedSecrets,
 } from "./namespace-secret";
 
-const viewer = { username: "admin", isOps: false };
+const viewer = { username: "admin", isAdmin: false };
 const scope = { environmentId: "k8s-stage", namespace: "u-admin" };
 const sealed = {
   v: 1,
