@@ -19,7 +19,7 @@
 
 > 修订（2026-12-05）：`apps/runner`、`packages/queue`，以及 `@repo/services` 里的 `container`、`task` 两个域已删除，见 [ADR-0005](./0005-no-built-in-registry.md)。上面第 2、3 条里提到它们的地方按此理解。
 >
-> 修订（2026-12-08）：`packages/db` 不再单独发版、出镜像，同步 schema 的 prisma 并进了 admin 镜像；`apps/aio` 已删除，见 [ADR-0007](./0007-release-artifacts.md)。
+> 修订（2026-12-08）：`packages/db` 不再单独发版、出镜像，同步 schema 的脚本并进了 admin 镜像；`apps/aio` 已删除，见 [ADR-0007](./0007-release-artifacts.md)。
 
 ## 偏离规范的地方
 

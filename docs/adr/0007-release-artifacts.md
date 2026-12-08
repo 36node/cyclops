@@ -14,7 +14,7 @@
 ## 决策
 
 1. **镜像只发 3 个，名字是 `36node/<项目>-<组件>`**：
-   - `36node/cyclops-admin`：管理后台。镜像里的 `/app/db` 带着 prisma CLI、schema 和 `prisma.config.ts`，chart 的 initContainer 用同一个镜像（`workingDir: /app/db`）执行 `prisma db push`。prisma 的版本取自 `packages/db/package.json`。
+   - `36node/cyclops-admin`：管理后台。镜像里的 `/app/db` 带着 schema、Prisma 的 schema engine 二进制和 `schema-push.mjs`，chart 的 initContainer 用同一个镜像（`workingDir: /app/db`）执行 `node schema-push.mjs`，效果和 `prisma db push` 一样。镜像里不带 Prisma CLI：完整的 CLI 装下来约 250MB（Studio、本地开发库等），同步 schema 只用得到 20MB 出头的 schema engine，脚本按 CLI 的方式直接调用它。engine 的版本取自 `packages/db/package.json` 里的 prisma。
    - `36node/cyclops-gateway`：观测数据网关，仍然单独一个镜像、单独一个 Deployment。它承接所有集群的写入流量，要能单独扩容，不能拖慢管理后台。
    - `36node/cyclops-agent`：跑在目标集群里，要能兼容多个控制端版本，镜像要小，单独发版。
 2. **正式发版发 Docker Hub 的 `36node` 组织**，以后开源项目都放在这个组织下。PR 和预发的镜像、chart 仍然只推内部 Harbor，不推 Docker Hub。发版在 GitHub 托管的 runner 上跑。
@@ -32,10 +32,12 @@
 - **CLI 并进控制端镜像，action 用 `docker run 36node/cyclops-admin cli …`**：版本和控制端天然一致，但还是要 docker，本机用起来也别扭；控制端镜像还要多带一个 helm。
 - **gateway 并进 admin 镜像或 admin 进程**：镜像能少一个，但网关的流量和管理后台混在一起，也没法单独扩容；它本来就不依赖任何 `@repo/*` 包。
 - **保留 db 镜像**：多一个镜像、多一套版本对应，只为跑一条 `prisma db push`。
+- **admin 镜像里带完整的 Prisma CLI**：镜像多约 240MB。CLI 的依赖在加载时就要用到，裁不掉（删掉 Studio 或本地开发库，`prisma --version` 都跑不起来）。
+- **改成 migration SQL 文件加轻量执行器**：运行镜像里几乎不用加东西，但要改掉「没有 migration 文件、直接 push」的做法，现有的库还要做一次基线。Prisma 8（还在候选版）换了一套迁移命令，等它定型再考虑。
 
 ## 后果
 
-- admin 镜像大了约 200MB（未压缩，prisma CLI 带着 Studio 等依赖，加载时就要用到，裁不掉）；去掉的 db 镜像比这大得多。
+- admin 镜像只多了约 21MB（schema engine）。`schema-push.mjs` 用的是 schema engine 的内部接口，没有公开文档，升级 prisma 时可能变：engine 的版本锁定在 `packages/db/package.json`，CI 每次用 `tools/ci/check-schema-push.sh` 核对脚本的结果和 Prisma CLI 一致。升到 Prisma 8 时这部分要重做。
 - 只改 `packages/db`（schema）的提交不再触发发版，和 `services/` 一样。schema 变更要随 admin 发版：同一个 PR 里要有落在 `apps/admin` 下的 `feat` / `fix` 提交。
 - 发版要用到 3 个 secret：`DOCKERHUB_USERNAME`、`DOCKERHUB_TOKEN`、`NPM_TOKEN`。`HARBOR_*` 只用于 `ci.yml` 推 PR 和预发镜像。
 - Docker Hub 对匿名拉取按 IP 限频。

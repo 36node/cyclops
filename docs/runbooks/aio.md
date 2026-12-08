@@ -12,7 +12,7 @@
 | --- | --- | --- | --- |
 | `postgres` | `postgres:17` | 数据库，数据在卷 `postgres-data` | 不对外 |
 | `redis` | `redis:7-alpine` | 缓存，数据在卷 `redis-data` | 不对外 |
-| `db-push` | `36node/cyclops-admin` | 一次性任务：在 `/app/db` 执行 `prisma db push` 同步 schema，成功后退出 | — |
+| `db-push` | `36node/cyclops-admin` | 一次性任务：在 `/app/db` 执行 `node schema-push.mjs` 同步 schema（效果和 `prisma db push` 一样），成功后退出 | — |
 | `web` | `36node/cyclops-admin` | 管理后台和部署 API，等 `db-push` 成功后才启动 | `3000`（`WEB_PORT`） |
 | `emqx` | `emqx/emqx:5.8` | agent 的控制通道，认证和授权都回调 `web` | `8083`（`MQTT_WS_PORT`），MQTT over WebSocket |
 | `gateway` | `36node/cyclops-gateway` | 可选（`--profile gateway`）：接收各集群 agent 转来的指标和日志 | `9096`（`GATEWAY_PORT`） |
@@ -51,7 +51,7 @@ curl -s http://localhost:3000/health
 | `PROMETHEUS_ENDPOINT`、`LOKI_ENDPOINT` | `http://prometheus:9090`、`http://loki:3100` | 监控页面查询的 Prometheus / Loki。compose 里不带这两个服务，接已有的；没有时监控页面没有数据 |
 | `PROMETHEUS_REMOTE_WRITE_URL`、`LOKI_PUSH_URL` | 不设 | 启用 gateway 时，agent 转来的指标、日志写到哪里 |
 
-升级：改 `CYCLOPS_VERSION` 后 `docker compose up -d`。`db-push` 会用新镜像重新同步 schema，再启动新的 `web`。schema 变更删字段或删表时 `prisma db push` 会停下来要人确认，看 `docker compose logs db-push`。
+升级：改 `CYCLOPS_VERSION` 后 `docker compose up -d`。`db-push` 会用新镜像重新同步 schema，再启动新的 `web`。schema 变更删字段或删表时 `db-push` 不会执行、以失败退出，看 `docker compose logs db-push`；确认数据可以丢弃后执行 `docker compose run --rm db-push node schema-push.mjs --accept-data-loss`，再 `docker compose up -d`。
 
 ## 接入集群
 

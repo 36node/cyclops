@@ -105,7 +105,7 @@ helm upgrade cyclops oci://registry-1.docker.io/36node/cyclops-chart \
 
 ### 从带任务表的版本升级（2026-12-05 之后的版本）
 
-新的 schema 删掉了 `Task`、`TaskLog` 两张表（[ADR-0005](../adr/0005-no-built-in-registry.md)）。web 的 initContainer 执行的是不带确认参数的 `prisma db push`：两张表是空的会直接删掉；有数据时它会停下来报「会丢数据」，新的 web Pod 起不来（旧 Pod 继续服务）。
+新的 schema 删掉了 `Task`、`TaskLog` 两张表（[ADR-0005](../adr/0005-no-built-in-registry.md)）。web 的 initContainer 同步 schema 时不带确认参数（`node schema-push.mjs`，行为和 `prisma db push` 一样）：两张表是空的会直接删掉；有数据时它会停下来报「会丢数据」，新的 web Pod 起不来（旧 Pod 继续服务）。
 
 升级前先看行数；有数据就先确认可以丢弃，再手工删表：
 
@@ -118,7 +118,7 @@ kubectl -n cyclops exec <postgres pod> -- psql -U <用户> -d <库> -c 'drop tab
 
 ### 升级到按名称部署的版本（2026-12-07 之后的版本）
 
-新的 schema 给 `App` 加了「集群 + 命名空间 + 名称」唯一约束（[ADR-0006](../adr/0006-ci-applies-apps-by-name.md)）。`prisma db push` 遇到新增唯一约束一律要求确认（表是空的也一样），initContainer 会停下、新的 web Pod 起不来。升级前先备份，确认没有重名，再手工建好同名索引：
+新的 schema 给 `App` 加了「集群 + 命名空间 + 名称」唯一约束（[ADR-0006](../adr/0006-ci-applies-apps-by-name.md)）。同步 schema 时遇到新增唯一约束一律要求确认（表是空的也一样），initContainer 会失败、新的 web Pod 起不来。升级前先备份，确认没有重名，再手工建好同名索引：
 
 ```bash
 kubectl -n cyclops exec cyclops-postgres-0 -c postgres -- sh -c 'pg_dump -U postgres "$POSTGRES_DB"' > cyclops-backup.sql
@@ -126,7 +126,7 @@ kubectl -n cyclops exec cyclops-postgres-0 -c postgres -- sh -c 'psql -U postgre
 kubectl -n cyclops exec cyclops-postgres-0 -c postgres -- sh -c 'psql -U postgres -d "$POSTGRES_DB" -c "create unique index \"App_environment_id_namespace_name_key\" on \"App\"(environment_id, namespace, name);"'
 ```
 
-索引名和 Prisma 生成的一致，之后 `db push` 认为已经同步，只加其余的新字段和 `UserToken` 表。
+索引名和 Prisma 生成的一致，之后同步脚本认为已经同步，只加其余的新字段和 `UserToken` 表。
 
 ## 已知限制
 

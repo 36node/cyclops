@@ -17,7 +17,7 @@
 
 | 组件 | 说明 | 开关 |
 | --- | --- | --- |
-| web | 管理界面和部署 API（`36node/cyclops-admin` 镜像，端口 3000）。启动前由 initContainer `db-push` 用同一个镜像在 `/app/db` 执行 `prisma db push` 同步 schema。 | 必装 |
+| web | 管理界面和部署 API（`36node/cyclops-admin` 镜像，端口 3000）。启动前由 initContainer `db-push` 用同一个镜像在 `/app/db` 执行 `node schema-push.mjs` 同步 schema（效果和 `prisma db push` 一样）。 | 必装 |
 | postgres | 数据库，单实例，带 PVC。 | `postgres.enabled`，关掉后填 `postgres.externalUrl` |
 | redis | 单实例。目前只有健康检查会访问它。 | `redis.enabled`，关掉后填 `redis.externalUrl` |
 | emqx | MQTT broker，控制端和各集群的 agent 经它通信。登录和权限由它回调 web 判定。 | `emqx.enabled`，关掉后填 `emqx.externalUrl` |
@@ -207,7 +207,7 @@ curl -fsS https://<界面域名>/health
 
 | 现象 | 先看什么 |
 | --- | --- |
-| 升级后新的 web Pod 起不来，停在 initContainer | `kubectl -n cyclops get pods` 找到停在 `Init` 的那个新 Pod，再 `kubectl -n cyclops logs <新 Pod> -c db-push`。schema 变更会丢数据时 `prisma db push` 会停下来，旧 Pod 继续服务。处理办法见[控制端手册](./control-plane.md)第 5 节。 |
+| 升级后新的 web Pod 起不来，停在 initContainer | `kubectl -n cyclops get pods` 找到停在 `Init` 的那个新 Pod，再 `kubectl -n cyclops logs <新 Pod> -c db-push`。schema 变更会丢数据时同步脚本不会执行、以失败退出，旧 Pod 继续服务。处理办法见[控制端手册](./control-plane.md)第 5 节。 |
 | 升级过程中界面短暂返回 502 | web Pod 切换的那几秒会有，等 rollout 完成。 |
 | 监控页面没有数据或报错 | web 能不能访问 `PROMETHEUS_ENDPOINT`；Prometheus 里有没有上面列的指标。 |
 | 概览、节点页面把几个集群的机器混在一起 | 没有设置 `CYCLOPS_LOCAL_CLUSTER_ID`。 |

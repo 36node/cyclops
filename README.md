@@ -236,7 +236,7 @@ pnpm build:ci
 
 项目采用各工作区自己的 Dockerfile 构建镜像：
 
-- `apps/admin/Dockerfile` 构建 Next.js 管理后台，镜像里的 `/app/db` 带着同步数据库 schema 的 prisma
+- `apps/admin/Dockerfile` 构建 Next.js 管理后台，镜像里的 `/app/db` 带着同步数据库 schema 的脚本（`packages/db/schema-push.mjs`）和 Prisma 的 schema engine
 - `apps/gateway/Dockerfile` 构建观测数据网关
 - `apps/agent/Dockerfile` 构建集群 agent
 

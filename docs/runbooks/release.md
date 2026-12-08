@@ -34,7 +34,7 @@ push conventional commits 到 main
 
 | 组件 | 目录 | Tag 格式 | 产物 |
 | --- | --- | --- | --- |
-| admin | `apps/admin` | `admin-v1.0.0` | 镜像 `36node/cyclops-admin:1.0.0`（带同步数据库 schema 的 prisma）；控制端 chart |
+| admin | `apps/admin` | `admin-v1.0.0` | 镜像 `36node/cyclops-admin:1.0.0`（带同步数据库 schema 的脚本）；控制端 chart |
 | agent | `apps/agent` | `agent-v1.0.0` | 镜像 `36node/cyclops-agent:1.0.0`；agent chart |
 | gateway | `apps/gateway` | `gateway-v1.0.0` | 镜像 `36node/cyclops-gateway:1.0.0` |
 | cli | `apps/cli` | `cli-v1.0.0` | npm 包 `@36node/cyclops-cli@1.0.0` |
@@ -48,7 +48,7 @@ helm chart 跟着组件发版，推到 `oci://registry-1.docker.io/36node`：
 | `cyclops-chart`（控制端） | `infra/helm/cyclops` | admin 发版时 | admin 的版本 |
 | `cyclops-agent-chart` | `apps/agent/chart` | agent 发版时 | agent 的版本 |
 
-控制端 chart 的版本跟 admin 走，web 和执行 `prisma db push` 的 initContainer 都用 admin 镜像。gateway 是独立发版的：打包控制端 chart 时，workflow 把 `.release-please-manifest.json` 里 gateway 当时的版本写进 `gateway.image.tag`。
+控制端 chart 的版本跟 admin 走，web 和同步 schema 的 initContainer 都用 admin 镜像。gateway 是独立发版的：打包控制端 chart 时，workflow 把 `.release-please-manifest.json` 里 gateway 当时的版本写进 `gateway.image.tag`。
 
 CLI 用 `pnpm publish` 发布（会把 `workspace:*` 换成真实版本），带 npm provenance。重跑 workflow 时，这个版本已经发过就跳过。
 
