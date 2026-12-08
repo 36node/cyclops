@@ -108,6 +108,15 @@ export class ForeignReleaseError extends Error {
   }
 }
 
+export class OtherAgentReleaseError extends Error {
+  constructor(release: string, namespace: string) {
+    super(
+      `release ${release}（namespace ${namespace}）由集群里的另一个 agent 管理，拒绝操作`
+    );
+    this.name = "OtherAgentReleaseError";
+  }
+}
+
 export class ForeignSecretError extends Error {
   constructor(name: string, namespace: string) {
     super(

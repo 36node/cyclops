@@ -56,6 +56,7 @@ async function main() {
     : undefined;
 
   const executor = createHelmExecutor({
+    agentId: config.POD_NAMESPACE ?? config.CYCLOPS_AGENT_NAMESPACE,
     kubeContext,
     plainHttp: config.CYCLOPS_REGISTRY_PLAIN_HTTP,
     registryConfigFile: config.HELM_REGISTRY_CONFIG,

@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 
-import { checkRendered } from "./helm";
+import {
+  checkRendered,
+  DEFAULT_AGENT_ID,
+  ownedSelectors,
+  releaseLabels,
+} from "./helm";
 
 const target = { release: "demo-q3d8tw", namespace: "u-admin" };
 const policy = { namespacedOnly: true, namePrefix: true };
@@ -73,5 +78,26 @@ describe("checkRendered", () => {
         kinds
       )
     ).toEqual([]);
+  });
+});
+
+describe("agent 的归属标签", () => {
+  it("部署时打上管理标签和 agent 标签", () => {
+    expect(releaseLabels("cyclops-agent-wt1")).toBe(
+      "cyclops.36node.com/managed=true,cyclops.36node.com/agent=cyclops-agent-wt1"
+    );
+  });
+
+  it("普通 agent 只认带自己标签的 release", () => {
+    expect(ownedSelectors("cyclops-agent-wt1")).toEqual([
+      "cyclops.36node.com/managed=true,cyclops.36node.com/agent=cyclops-agent-wt1",
+    ]);
+  });
+
+  it("默认 namespace 里的 agent 还认没有 agent 标签的旧 release", () => {
+    expect(ownedSelectors(DEFAULT_AGENT_ID)).toEqual([
+      "cyclops.36node.com/managed=true,cyclops.36node.com/agent=cyclops-agent",
+      "cyclops.36node.com/managed=true,!cyclops.36node.com/agent",
+    ]);
   });
 });
