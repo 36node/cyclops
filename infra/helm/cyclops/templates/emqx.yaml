@@ -1,4 +1,4 @@
-{{- if .Values.emqx.enabled }}
+{{- if (include "cyclops.bundled" .Values.emqx) }}
 {{- $name := printf "%s-emqx" (include "cyclops.name" .) }}
 {{- $web := printf "http://%s-web:%v" (include "cyclops.name" .) .Values.web.service.port }}
 apiVersion: v1

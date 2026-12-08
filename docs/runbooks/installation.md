@@ -18,9 +18,9 @@
 | 组件 | 说明 | 开关 |
 | --- | --- | --- |
 | web | 管理界面和部署 API（`36node/cyclops-admin` 镜像，端口 3000）。启动前由 initContainer `db-push` 用同一个镜像在 `/app/db` 执行 `node schema-push.mjs` 同步 schema（效果和 `prisma db push` 一样）。 | 必装 |
-| postgres | 数据库，单实例，带 PVC。 | `postgres.enabled`，关掉后填 `postgres.externalUrl` |
-| redis | 单实例。目前只有健康检查会访问它。 | `redis.enabled`，关掉后填 `redis.externalUrl` |
-| emqx | MQTT broker，控制端和各集群的 agent 经它通信。用 web 签的 JWT 认证和授权（过渡期还会回调 web 认旧版 agent 的凭证）。 | `emqx.enabled`，关掉后填 `emqx.externalUrl` |
+| postgres | 数据库，单实例，带 PVC。 | 填 `postgres.externalUrl` 就用外部的，不再部署自带的 |
+| redis | 单实例。目前只有健康检查会访问它。 | 填 `redis.externalUrl` 就用外部的，不再部署自带的 |
+| emqx | MQTT broker，控制端和各集群的 agent 经它通信。用 web 签的 JWT 认证和授权（过渡期还会回调 web 认旧版 agent 的凭证）。 | 填 `emqx.externalUrl` 就用外部的，不再部署自带的；同时把 `emqx.jwtSecret` 填成外部 EMQX 配置的 JWT 密钥 |
 | gateway | 观测数据网关：接收各集群 agent 转来的指标和日志，写上集群标签后写入 Prometheus 和 Loki。 | `gateway.enabled`，默认不装 |
 | ingress | 界面和部署 API、给 agent 用的 MQTT over WebSocket（`/mqtt`），以及启用网关后的写入接口。 | `ingress.enabled`，默认不装 |
 
@@ -142,7 +142,8 @@ GET <PROMETHEUS_ENDPOINT>/api/v1/rules
 | `KUBE_NAMESPACE` | chart | web 所在的 namespace，写进登录会话。 |
 | `CYCLOPS_DEPLOY_ENABLED` | chart | 固定为 `true`。设为 `false` 时启动不连 broker，界面也不列出登记的集群。 |
 | `MQTT_BROKER_URL`、`MQTT_USERNAME` | chart | 控制端自己连 EMQX 的地址和用户名。 |
-| `MQTT_JWT_SECRET` | Secret | 签 MQTT JWT 的密钥，web 和 EMQX 共用。 |
+| `MQTT_TOPIC_ROOT` | chart | `emqx.topicRoot`，默认 `cyclops`。同一个 broker 上有多套 cyclops 时各用各的。 |
+| `MQTT_JWT_SECRET` | Secret | 签 MQTT JWT 的密钥，web 和 EMQX 共用。填了 `emqx.jwtSecret` 就用它，否则首次安装随机生成、之后沿用。 |
 | `GATEWAY_AUTH_TOKEN` | Secret | 网关回调 web 校验 agent 凭证时带的 token，至少 20 位；过渡期 EMQX 的 HTTP 回调也用它。升级时沿用旧的 `MQTT_AUTH_HOOK_TOKEN` 的值。 |
 | `MQTT_PASSWORD` | Secret | 弃用，过渡期保留：EMQX 的 HTTP 回调校验控制端旧版本的服务账号。 |
 | `CI_RUNNER_API_TOKEN` | Secret | 部署 API 的全局 token，至少 20 位，能操作所有应用。用来登记集群、签发应用 token，不要放进 CI。 |
