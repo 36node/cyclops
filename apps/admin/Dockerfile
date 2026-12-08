@@ -7,6 +7,7 @@
 
 # ── schema-engine：只取 Prisma 的 schema engine 二进制，版本取自 packages/db/package.json 的 prisma ──
 # 完整的 Prisma CLI 约 250MB，同步 schema 只用得到这个 20MB 出头的二进制（packages/db/schema-push.mjs）
+# 这个阶段只是借 npm 下载二进制，用哪个版本的 node 镜像都行；Alpine 版本要和运行镜像一致（二进制按 musl 和 openssl 版本选）
 FROM node:22-alpine3.23 AS schema-engine
 
 WORKDIR /db
@@ -28,8 +29,31 @@ RUN version="$(node -e ' \
 COPY packages/db/prisma ./prisma
 COPY packages/db/schema-push.mjs ./schema-push.mjs
 
+# ── standalone：整理 Next.js 的 standalone 产物 ──
+# 注意：需要先在镜像外执行 pnpm build（BUILD_STANDALONE=true），生成 standalone 输出
+FROM alpine:3.23 AS standalone
+
+WORKDIR /app
+
+COPY apps/admin/.next/standalone ./
+
+# sharp（next/image 的图片优化）的预编译包按平台分，每套约 17MB。构建机上 pnpm 会把 glibc 和 musl
+# 两套都装进来，在 macOS 上构建还会带上 darwin 的。运行镜像是 Alpine（musl），只留 linuxmusl 那套，
+# 再清掉指向已删目录的软链接。
+RUN cd node_modules/.pnpm && \
+    for dir in @img+sharp-*; do \
+      case "$dir" in \
+        @img+sharp-linuxmusl-*|@img+sharp-libvips-linuxmusl-*) ;; \
+        *) rm -rf "$dir" ;; \
+      esac; \
+    done && \
+    find /app/node_modules -type l -name 'sharp-*' ! -exec test -e {} \; -delete
+
 # ── 运行镜像 ──
-FROM node:22-alpine3.23 AS runner
+# 用 Alpine 自带的 nodejs 包，不用 node 官方镜像：官方镜像里的 node 是 125MB 的静态二进制，还带着
+# npm、yarn 和头文件，运行时都用不到。Node 的大版本跟着 Alpine 分支走（3.23 是 Node 24）。
+# icu-data-full 不能省：没有它 Intl 只有英文，界面里 toLocaleString("zh-CN") 在服务端会渲染成英文日期。
+FROM alpine:3.23 AS runner
 
 LABEL org.opencontainers.image.source="https://github.com/36node/cyclops" \
       org.opencontainers.image.licenses="MIT" \
@@ -44,16 +68,16 @@ ENV __NEXT_PROCESSED_ENV=true
 ENV PORT=3000
 ENV HOSTNAME="0.0.0.0"
 
-# 创建非 root 用户
-RUN addgroup --system --gid 1001 nodejs && \
+# 装 Node，创建非 root 用户
+RUN apk add --no-cache nodejs icu-data-full && \
+    addgroup --system --gid 1001 nodejs && \
     adduser --system --uid 1001 nextjs
 
-# 复制 standalone 构建产物
-# 注意：需要在 CI 中先执行 pnpm build，生成 standalone 输出
-COPY --chown=nextjs:nodejs apps/admin/.next/standalone ./
+# /app/db 很少变，放在前面，升级时这一层不用重新拉
+COPY --chown=nextjs:nodejs --from=schema-engine /db ./db
+COPY --chown=nextjs:nodejs --from=standalone /app ./
 COPY --chown=nextjs:nodejs apps/admin/.next/static ./apps/admin/.next/static
 COPY --chown=nextjs:nodejs apps/admin/data ./apps/admin/data
-COPY --chown=nextjs:nodejs --from=schema-engine /db ./db
 
 USER nextjs
 

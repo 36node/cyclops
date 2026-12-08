@@ -1,4 +1,4 @@
-# 工具链版本。node 主版本与 Dockerfile 基础镜像（node:22）一致。
+# 工具链版本。agent、gateway 镜像用 node:22；admin 镜像用 Alpine 3.23 自带的 Node 24（见 apps/admin/Dockerfile）。
 [tools]
 node = "22"
 pnpm = "10.28.1"
