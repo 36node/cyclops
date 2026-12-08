@@ -1,5 +1,5 @@
 #!/bin/bash
-# 阶段 6 验收：GitHub Action（.github/actions/deploy）的脚本，用本地构建的 CLI 镜像跑一遍。
+# 阶段 6 验收：GitHub Action（根目录 action.yml）的脚本，用本地构建的 CLI 镜像跑一遍。
 # 和 CI 里的区别只有输入从哪里来：这里直接设环境变量，CI 里由 action.yml 从 with: 传入。
 # 前提：cyclops-web 在运行（just dev-web），agent 已安装（just e2e 1 会装）。
 source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
@@ -26,7 +26,7 @@ run_action() {
     CYCLOPS_REGISTRY="$CYCLOPS_REGISTRY_PULL" \
     INPUT_APP=sample-app INPUT_CLUSTER=local-k8s INPUT_PROFILE="$PROFILE" \
     INPUT_CLI_IMAGE="$CLI_IMAGE" INPUT_PLAIN_HTTP=true \
-    "$@" bash "$ROOT_DIR/.github/actions/deploy/run.sh"
+    "$@" bash "$ROOT_DIR/tools/deploy-action/run.sh"
 }
 output() { sed -n "s/^$1=//p" "$OUTPUT"; }
 

@@ -505,7 +505,7 @@ jobs:
       - name: Deploy stage
         id: deploy
         if: ${{ steps.deploy-gate.outputs.enabled == 'true' }}
-        uses: ./.github/actions/deploy
+        uses: ./
         with:
           url: ${{ env.CYCLOPS_BASE_URL }}
           token: ${{ secrets.CYCLOPS_DEPLOY_TOKEN }}

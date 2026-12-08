@@ -60,7 +60,7 @@
 ┌─────────────────────────────────────────────────────────────┐
 │  deploy job                                                 │
 │  ┌─────────────────────────────────────────────────────────┐│
-│  │ .github/actions/deploy：发布 .cyclops/ → 部署 → 等结果  ││
+│  │ action.yml（根目录）：发布 .cyclops/ → 部署 → 等结果    ││
 │  │ 未设置 CYCLOPS_DEPLOY_ENV 时跳过                        ││
 │  │ PR → pr-<number> / main → uat / 其他 → <branch-name>    ││
 │  └─────────────────────────────────────────────────────────┘│
@@ -112,7 +112,7 @@
 
 #### deploy
 
-用 cyclops 部署 cyclops 自己（[ADR-0002](../adr/0002-declarative-deploy-with-agents.md)），通过本仓库的 action `.github/actions/deploy`（用法见[给应用接入 cyclops](./onboard-app.md)）：
+用 cyclops 部署 cyclops 自己（[ADR-0002](../adr/0002-declarative-deploy-with-agents.md)），通过本仓库根目录的 action（`action.yml`）（用法见[给应用接入 cyclops](./onboard-app.md)）：
 
 1. **解析部署名**：PR → `pr-<number>`，main → `uat`，其他分支 → 分支名（转成小写字母、数字和 `-`）。
 2. **检查是否部署**：仓库变量 `CYCLOPS_DEPLOY_ENV`（目标集群 id）没设置时跳过；部署名是 `uat` 而 `CYCLOPS_DEPLOY_UAT` 不是 `true` 时跳过（UAT 切换前的保护）。
@@ -122,7 +122,7 @@
 
 PR 关闭时，`pr-clean.yml` 用同一个 action 卸载 `pr-<number>`（从没部署过不算失败）。它没有构建产物，用的是 main 分支 CI 推的 `cli:main`，所以这个改动合并到 main、CI 跑过一次之后才能工作。
 
-action 的脚本（`.github/actions/deploy/run.sh`）在本机用 `just e2e 6` 验收。
+action 的脚本（`tools/deploy-action/run.sh`）在本机用 `just e2e 6` 验收。
 
 ---
 

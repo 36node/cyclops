@@ -14,5 +14,5 @@ cyclops CLI：在应用仓库（或它的 CI）里运行，读取 `.cyclops/`，
 ```bash
 pnpm --filter cyclops-cli start -- help
 just e2e 2      # 用样例应用验收发布和部署
-just e2e 6      # 验收 .github/actions/deploy（它调用 CLI 镜像；改了 deploy / release 的参数要同步改 run.sh）
+just e2e 6      # 验收根目录的 action.yml（它调用 CLI 镜像；改了 deploy / release 的参数要同步改 tools/deploy-action/run.sh）
 ```

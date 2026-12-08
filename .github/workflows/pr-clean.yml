@@ -34,7 +34,7 @@ jobs:
       - name: Clean PR deployments
         id: clean
         if: ${{ vars.CYCLOPS_DEPLOY_ENV != '' }}
-        uses: ./.github/actions/deploy
+        uses: ./
         with:
           action: uninstall
           url: ${{ env.CYCLOPS_BASE_URL }}

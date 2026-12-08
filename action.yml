@@ -127,4 +127,4 @@ runs:
         INPUT_IF_DEPLOYED: ${{ inputs.if-deployed }}
         INPUT_CLI_IMAGE: ${{ inputs.cli-image }}
         INPUT_PLAIN_HTTP: ${{ inputs.plain-http }}
-      run: bash "$GITHUB_ACTION_PATH/run.sh"
+      run: bash "$GITHUB_ACTION_PATH/tools/deploy-action/run.sh"
