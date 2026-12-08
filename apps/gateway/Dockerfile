@@ -5,6 +5,10 @@
 
 FROM node:22-alpine AS runner
 
+LABEL org.opencontainers.image.source="https://github.com/36node/cyclops" \
+      org.opencontainers.image.licenses="MIT" \
+      org.opencontainers.image.description="Cyclops 观测数据网关：校验 agent 凭证、写上集群标签，再写入 Prometheus / Loki"
+
 WORKDIR /app
 
 ENV NODE_ENV=production
