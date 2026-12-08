@@ -1,10 +1,26 @@
 {
-  "name": "cyclops-cli",
+  "name": "@36node/cyclops-cli",
   "version": "0.2.0",
-  "private": true,
+  "description": "cyclops 命令行：把应用发布到 cyclops 并部署到各个集群",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/36node/cyclops.git",
+    "directory": "apps/cli"
+  },
+  "homepage": "https://github.com/36node/cyclops/tree/main/apps/cli#readme",
   "type": "module",
   "bin": {
     "cyclops": "./dist/index.js"
+  },
+  "files": [
+    "dist"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
+  "publishConfig": {
+    "access": "public"
   },
   "scripts": {
     "start": "tsx src/index.ts",
@@ -14,17 +30,15 @@
     "test": "vitest run",
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
-  "dependencies": {
-    "@repo/agent-protocol": "workspace:*",
-    "yaml": "^2.8.1",
-    "zod": "^4.3.6"
-  },
   "devDependencies": {
+    "@repo/agent-protocol": "workspace:*",
     "@repo/typescript-config": "workspace:*",
     "@types/node": "24.10.1",
     "tsup": "^8.5.1",
     "tsx": "^4.23.12",
     "typescript": "^5.9.3",
-    "vitest": "^4.1.8"
+    "vitest": "^4.1.8",
+    "yaml": "^2.8.1",
+    "zod": "^4.3.6"
   }
 }
