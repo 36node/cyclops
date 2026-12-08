@@ -1,35 +1,36 @@
 # 资源名固定为 sample-app，不带 release 名：cyclops.yaml 的 services 里写的就是工作负载在集群里的名字，
 # 每个 profile 有自己的 namespace，所以不会重名
+{{- $name := .Values.fullnameOverride | default "sample-app" }}
 apiVersion: v1
 kind: ConfigMap
 metadata:
-  name: sample-app
+  name: {{ $name }}
 data:
   index.html: {{ .Values.message | quote }}
 ---
 apiVersion: v1
 kind: Service
 metadata:
-  name: sample-app
+  name: {{ $name }}
 spec:
   selector:
-    app: sample-app
+    app: {{ $name }}
   ports:
     - port: 80
 ---
 apiVersion: apps/v1
 kind: Deployment
 metadata:
-  name: sample-app
+  name: {{ $name }}
 spec:
   replicas: {{ .Values.replicas }}
   selector:
     matchLabels:
-      app: sample-app
+      app: {{ $name }}
   template:
     metadata:
       labels:
-        app: sample-app
+        app: {{ $name }}
       annotations:
         checksum/content: {{ .Values.message | sha256sum }}
         {{- with (.Values.cyclops).secretChecksum }}
@@ -56,4 +57,4 @@ spec:
       volumes:
         - name: content
           configMap:
-            name: sample-app
+            name: {{ $name }}
