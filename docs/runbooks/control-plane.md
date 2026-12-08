@@ -130,6 +130,6 @@ kubectl -n cyclops exec cyclops-postgres-0 -c postgres -- sh -c 'psql -U postgre
 
 ## 已知限制
 
-- postgres、redis、emqx 都是 chart 自带的单实例。要用外部实例时把对应的 `enabled` 关掉并填 `externalUrl`。
+- postgres、redis、emqx 都是 chart 自带的单实例。要用外部实例时填对应的 `externalUrl`，填了就不再部署自带的（把 `enabled` 设成 `false` 也一样）；外部 EMQX 还要把 `emqx.jwtSecret` 填成它配置的 JWT 密钥，同一个 broker 上有别的 cyclops 时再给 `emqx.topicRoot` 换一个值。
 - `authMode: stargate` 没有在这个 chart 上验证过：Stargate 的地址和 API key 要通过 `web.extraEnv` 传入，`STARGATE_JWT_SECRET` 是 chart 随机生成的，和现有 Stargate 对不上。要接 Stargate 需要先补 chart。
 - 卸载不会删除 Secret 和 postgres 的 PVC，彻底清理要手动删。

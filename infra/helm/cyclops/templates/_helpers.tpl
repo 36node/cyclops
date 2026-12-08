@@ -13,12 +13,18 @@ app.kubernetes.io/component: {{ .component }}
 
 {{- define "cyclops.tag" -}}{{ .tag | default .root.Chart.AppVersion }}{{- end -}}
 
+{{/*
+postgres / redis / emqx 是否随 chart 部署：enabled 并且没填 externalUrl。
+填了 externalUrl 就用外部的，不用再把 enabled 设成 false（cyclops release --set 传的都是字符串，"false" 在模板里算真）
+*/}}
+{{- define "cyclops.bundled" -}}{{- if and .enabled (not .externalUrl) -}}true{{- end -}}{{- end -}}
+
 {{- define "cyclops.redisUrl" -}}
-{{- if .Values.redis.enabled -}}redis://{{ include "cyclops.name" . }}-redis:6379{{- else -}}{{ required "redis.externalUrl is required" .Values.redis.externalUrl }}{{- end -}}
+{{- if (include "cyclops.bundled" .Values.redis) -}}redis://{{ include "cyclops.name" . }}-redis:6379{{- else -}}{{ required "redis.externalUrl is required" .Values.redis.externalUrl }}{{- end -}}
 {{- end -}}
 
 {{- define "cyclops.mqttUrl" -}}
-{{- if .Values.emqx.enabled -}}mqtt://{{ include "cyclops.name" . }}-emqx:1883{{- else -}}{{ required "emqx.externalUrl is required" .Values.emqx.externalUrl }}{{- end -}}
+{{- if (include "cyclops.bundled" .Values.emqx) -}}mqtt://{{ include "cyclops.name" . }}-emqx:1883{{- else -}}{{ required "emqx.externalUrl is required" .Values.emqx.externalUrl }}{{- end -}}
 {{- end -}}
 
 {{/*

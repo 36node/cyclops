@@ -92,6 +92,12 @@ client() {
 # 这个 worktree 的 MQTT topic 前缀（.env 里 just setup 写的那一段）
 export MQTT_ROOT="$CYCLOPS_WT_TOPIC_ROOT"
 
+# 读 .env 里的一个变量（和 cyclops-web 读到的一样），没有时为空。只交给命令用，不要打印
+env_value() {
+  (cd "$ROOT_DIR/apps/agent" && node -e \
+    'require("dotenv").config({ quiet: true }); process.stdout.write(process.env[process.argv[1]] ?? "")' "$1")
+}
+
 # 带全局 token 调 cyclops 的 API
 api() {
   curl -s -H "authorization: Bearer $CYCLOPS_TOKEN" -H "content-type: application/json" "$@"

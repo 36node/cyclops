@@ -20,7 +20,7 @@ spec:
     - secretName: {{ .Values.ingress.tlsSecretName }}
       hosts:
         - {{ $webHost }}
-        {{- if and .Values.emqx.enabled (ne $mqttHost $webHost) }}
+        {{- if and (include "cyclops.bundled" .Values.emqx) (ne $mqttHost $webHost) }}
         - {{ $mqttHost }}
         {{- end }}
   {{- end }}
@@ -28,7 +28,7 @@ spec:
     - host: {{ $webHost }}
       http:
         paths:
-          {{- if and .Values.emqx.enabled (eq $mqttHost $webHost) }}
+          {{- if and (include "cyclops.bundled" .Values.emqx) (eq $mqttHost $webHost) }}
           {{- include "cyclops.agentPaths" . | nindent 10 }}
           {{- end }}
           - path: /
@@ -38,7 +38,7 @@ spec:
                 name: {{ $name }}-web
                 port:
                   name: http
-    {{- if and .Values.emqx.enabled (ne $mqttHost $webHost) }}
+    {{- if and (include "cyclops.bundled" .Values.emqx) (ne $mqttHost $webHost) }}
     - host: {{ $mqttHost }}
       http:
         paths:
