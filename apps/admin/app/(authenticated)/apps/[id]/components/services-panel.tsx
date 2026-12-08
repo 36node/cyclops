@@ -64,7 +64,7 @@ const APP_PROFILE = "default";
 const MAX_REPLICAS = 100;
 const SCALABLE_KINDS = ["Deployment", "StatefulSet", "Service"];
 const GRID =
-  "grid grid-cols-[minmax(240px,2fr)_130px_90px_70px_150px_200px] items-center px-4";
+  "grid grid-cols-[minmax(240px,2fr)_130px_180px_70px_150px_200px] items-center gap-x-3 px-4";
 const GHOST = "h-[30px] rounded-lg px-2.5 text-[13px]";
 
 function formatStarted(value: string | undefined): string {
@@ -286,7 +286,9 @@ function ServiceRow({
       <span>
         <Tag tone={status.tone}>{status.label}</Tag>
       </span>
-      <span>{version ?? "—"}</span>
+      <span className="min-w-0 truncate" title={version ?? undefined}>
+        {version ?? "—"}
+      </span>
       <span>{workloadRestarts(workload)}</span>
       <span className="text-[13px]">
         {formatStarted(workloadStartedAt(workload))}
@@ -344,7 +346,12 @@ function InstanceRow({
         />
         {instanceStatusLabel(instance.status)}
       </span>
-      <span className="text-muted-foreground">{version ?? "—"}</span>
+      <span
+        className="min-w-0 truncate text-muted-foreground"
+        title={version ?? undefined}
+      >
+        {version ?? "—"}
+      </span>
       <span className="text-muted-foreground">{instance.restarts}</span>
       <span className="text-muted-foreground">
         {formatStarted(instance.startedAt)}
@@ -453,7 +460,7 @@ export function ServicesPanel({ app, deployed, onLogs }: ServicesPanelProps) {
   return (
     <div>
       <section className="overflow-x-auto rounded-[10px] border">
-        <div className="min-w-[900px]">
+        <div className="min-w-[1100px]">
           <div
             className={cn(
               GRID,

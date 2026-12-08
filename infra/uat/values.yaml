@@ -1,0 +1,17 @@
+# 由 cyclops.adventurer.tech 的 k8s-stage agent 部署。
+# release: cyclops-uat；namespace: cyclops-uat-next（保留旧 UAT 的数据）。
+web:
+  authMode: local
+  replicas: 1
+  image:
+    repository: harbor.36node.com/cyclops/admin
+postgres:
+  storage: 2Gi
+  storageClass: ceph-block
+ingress:
+  enabled: true
+  className: traefik
+  webHost: cyclops-uat.36node.com
+  tlsSecretName: cyclops-uat-tls
+  annotations:
+    cert-manager.io/cluster-issuer: letsencrypt-alidns
