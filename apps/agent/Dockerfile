@@ -14,6 +14,10 @@ FROM alpine/kubectl:1.34.2 AS kubectl
 
 FROM node:22-alpine AS runner
 
+LABEL org.opencontainers.image.source="https://github.com/36node/cyclops" \
+      org.opencontainers.image.licenses="MIT" \
+      org.opencontainers.image.description="Cyclops agent：在目标集群里执行 cyclops 下发的部署指令"
+
 WORKDIR /app
 
 ENV NODE_ENV=production
