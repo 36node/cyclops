@@ -21,7 +21,7 @@
 - 监控页面按集群查询：[architecture/monitoring/multi-cluster.md](./architecture/monitoring/multi-cluster.md)
 - 应用部署设计：[architecture/deploy/overview.md](./architecture/deploy/overview.md)（旧链路 runner + Ansible playbook 的文档 `architecture/application/`、`specs/current/application/` 已于 2026-12-05 删除，需要时看 git 历史）
 - 结构决策：[adr/0001-monorepo-structure.md](./adr/0001-monorepo-structure.md)
-- 部署架构决策：[adr/0002-declarative-deploy-with-agents.md](./adr/0002-declarative-deploy-with-agents.md)，后续调整见 [adr/0003-k8s-only-action-trigger-secrets.md](./adr/0003-k8s-only-action-trigger-secrets.md)、[adr/0004-app-is-a-chart-in-a-namespace.md](./adr/0004-app-is-a-chart-in-a-namespace.md)；不内置镜像仓库见 [adr/0005-no-built-in-registry.md](./adr/0005-no-built-in-registry.md)；CI 用个人令牌按名称创建和部署应用见 [adr/0006-ci-applies-apps-by-name.md](./adr/0006-ci-applies-apps-by-name.md)
+- 部署架构决策：[adr/0002-declarative-deploy-with-agents.md](./adr/0002-declarative-deploy-with-agents.md)，后续调整见 [adr/0003-k8s-only-action-trigger-secrets.md](./adr/0003-k8s-only-action-trigger-secrets.md)、[adr/0004-app-is-a-chart-in-a-namespace.md](./adr/0004-app-is-a-chart-in-a-namespace.md)；不内置镜像仓库见 [adr/0005-no-built-in-registry.md](./adr/0005-no-built-in-registry.md)；CI 用个人令牌按名称创建和部署应用见 [adr/0006-ci-applies-apps-by-name.md](./adr/0006-ci-applies-apps-by-name.md)；MQTT 改用 JWT 认证、topic 加前缀见 [adr/0008-mqtt-jwt-and-topic-root.md](./adr/0008-mqtt-jwt-and-topic-root.md)
 
 ## 写文档的约定
 
