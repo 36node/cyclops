@@ -14,7 +14,6 @@
 | `REDIS_URL`             | 否   | `redis://localhost:6379`              | Redis 连接串（test harness、共享 KV 操作） |
 | `STARGATE_ENDPOINT`     | 否   | `https://cyclops-uat-auth.36node.com` | Stargate 服务端点                          |
 | `STARGATE_API_KEY`      | 否   | `abcdefg`                             | Stargate API Key                           |
-| `STARGATE_JWT_SECRET`   | 否   | `abcdefg`                             | Stargate JWT 签名密钥                      |
 | `MQTT_BROKER_URL` / `MQTT_USERNAME` | 否 | `ws://localhost:8083/mqtt` / `cyclops` | cyclops 连 EMQX 的地址和用户名（和 agent 通信） |
 | `MQTT_JWT_SECRET` | 部署功能必需 | 无 | 签 MQTT JWT 的密钥，和 EMQX 的 JWT 认证一致（ADR-0008） |
 | `MQTT_TOPIC_ROOT` | 否 | `cyclops` | MQTT topic 前缀；共用 broker 的多套 cyclops（如本机的多个 worktree）各用各的 |
@@ -23,3 +22,12 @@
 | `TEST_HARNESS_ENABLED`  | 否   | `false`                               | 节点监控 Test Harness 开关                 |
 
 > 所有变量均提供了开发用默认值，生产环境请务必通过 `.env` 或部署平台注入真实值。
+
+Stargate 认证接入使用 `@36node/stargate-sdk` / `@36node/next-stargate` **0.3.0**。
+`CYCLOPS_AUTH_MODE=local` 保留单管理员登录，不请求 Stargate。
+
+| 变量 | 默认值 | 说明 |
+| --- | --- | --- |
+| `CYCLOPS_ORIGIN` | `http://localhost:3000` | 浏览器访问 Cyclops 的公开 origin，含协议和端口；Stargate 模式的登录/退出校验 Origin |
+| `STARGATE_NAMESPACE` | 不设置（null） | Stargate 账户空间，不是 Cyclops 部署命名空间 |
+| `CYCLOPS_ADMIN_ACCOUNT_IDS` | 空字符串 | Cyclops 管理员的 Stargate accountId，逗号分隔；其余账号为普通用户 |

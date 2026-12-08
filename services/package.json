@@ -20,7 +20,6 @@
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
   "dependencies": {
-    "@36node/auth-sdk": "^2.25.0",
     "@repo/agent-protocol": "workspace:*",
     "@repo/ceph": "workspace:*",
     "@repo/config": "workspace:*",
@@ -33,7 +32,8 @@
     "@repo/redis": "workspace:*",
     "nanoid": "^6.0.1",
     "yaml": "^2.9.1",
-    "zod": "^4.3.6"
+    "zod": "^4.3.6",
+    "@repo/stargate": "workspace:*"
   },
   "devDependencies": {
     "@repo/typescript-config": "workspace:*",

@@ -150,8 +150,7 @@ GET <PROMETHEUS_ENDPOINT>/api/v1/rules
 | `CYCLOPS_AUTH_MODE` | chart | `web.authMode`：`local` 或 `stargate`，chart 默认 `local`。 |
 | `LOCAL_USERNAME` | chart | `web.localUsername`，默认 `admin`。 |
 | `LOCAL_PASSWORD` | Secret | 本地模式的管理员密码。 |
-| `STARGATE_JWT_SECRET` | Secret | chart 随机生成，和现有的 Stargate 对不上，见下面的认证模式。 |
-| `STARGATE_ENDPOINT`、`STARGATE_API_KEY`、`STARGATE_JWT_PUBLIC_KEY` | extraEnv | Stargate 模式才需要。 |
+| `STARGATE_ENDPOINT`、`STARGATE_API_KEY`、`STARGATE_NAMESPACE`、`CYCLOPS_ORIGIN`、`CYCLOPS_ADMIN_ACCOUNT_IDS` | extraEnv | Stargate 模式才需要。 |
 | `PROMETHEUS_ENDPOINT` | extraEnv | 默认 `http://prometheus-kube-prometheus-prometheus.monitoring:9090`，Prometheus 不在这个地址时要改。 |
 | `PROMETHEUS_TIMEOUT_MS` | extraEnv | 查询超时。 |
 | `CYCLOPS_LOCAL_CLUSTER_ID` | extraEnv | 管理集群的集群 id。有其他集群的数据写进同一个 Prometheus 时必须设置，见[监控页面按集群查询](../architecture/monitoring/multi-cluster.md)。 |
@@ -175,7 +174,7 @@ web:
 ### 认证模式
 
 - `local`（chart 默认）：内置一个管理员账号，用户名 `web.localUsername`，密码在 Secret `cyclops-secrets` 的 `LOCAL_PASSWORD` 里，取法见[控制端手册](./control-plane.md)第 2 节。
-- `stargate`：登录走 Stargate，会话用 Stargate 的 JWT 配置校验。**没有在这个 chart 上验证过**：地址和 API key 要经 `web.extraEnv` 传入，而 `STARGATE_JWT_SECRET` 是 chart 随机生成的，和现有的 Stargate 对不上，要先补 chart。
+- `stargate`：接入 Stargate 0.3.0，通过 refresh 接口实时验证会话，不配置 JWT 密钥。经 `web.extraEnv` 传入地址、API key、公开 origin 和管理员 accountId，见 [Stargate 接入](./stargate.md)。尚未做真实集群端到端验证。
 
 ## 安装顺序
 

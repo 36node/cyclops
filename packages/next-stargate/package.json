@@ -11,10 +11,12 @@
   },
   "scripts": {
     "clean": "git clean -xdf .cache .turbo node_modules",
-    "typecheck": "tsc -p tsconfig.json --noEmit"
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run"
   },
   "dependencies": {
-    "jose": "^6.0.12"
+    "jose": "^6.0.12",
+    "@36node/next-stargate": "0.3.0"
   },
   "peerDependencies": {
     "next": "*",
@@ -25,6 +27,7 @@
     "@repo/typescript-config": "workspace:*",
     "@types/react": "*",
     "@types/react-dom": "*",
-    "typescript": "^5.9.3"
+    "typescript": "^5.9.3",
+    "vitest": "^4.1.8"
   }
 }

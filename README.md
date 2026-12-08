@@ -166,7 +166,6 @@ pnpm db:migrate
 | `MQTT_JWT_SECRET`               | -                                                                         | 签 MQTT JWT 的密钥，和 EMQX 的 JWT 认证一致                                 |
 | `STARGATE_ENDPOINT`             | `https://cyclops-uat-auth.36node.com`                                     | Stargate 认证服务端点                                                       |
 | `STARGATE_API_KEY`              | `abcdefg`                                                                 | Stargate API Key                                                            |
-| `STARGATE_JWT_SECRET`           | `abcdefg`                                                                 | Stargate JWT 签名密钥                                                       |
 | `PASSWORD_RSA_PRIVATE_KEY_PATH` | -                                                                         | 登录密码传输私钥文件路径；配置后优先于 `PASSWORD_RSA_PRIVATE_KEY`           |
 | `PASSWORD_RSA_PUBLIC_KEY_PATH`  | -                                                                         | 登录密码传输公钥文件路径；配置后优先于 `PASSWORD_RSA_PUBLIC_KEY`            |
 | `PASSWORD_RSA_PRIVATE_KEY`      | 示例密钥（公开）                                                          | 登录密码传输私钥；未配置 path 时使用。部署时必须配自己的                    |
@@ -260,3 +259,12 @@ CI 构建使用 `build:ci`，其中 Admin 使用 Next.js `compile` 模式，agen
 ## License
 
 [MIT](LICENSE)
+
+Stargate 认证接入使用 `@36node/stargate-sdk` / `@36node/next-stargate` **0.3.0**。
+`CYCLOPS_AUTH_MODE=local` 保留单管理员登录，不请求 Stargate。
+
+| 变量 | 默认值 | 说明 |
+| --- | --- | --- |
+| `CYCLOPS_ORIGIN` | `http://localhost:3000` | 浏览器访问 Cyclops 的公开 origin，含协议和端口；Stargate 模式的登录/退出校验 Origin |
+| `STARGATE_NAMESPACE` | 不设置（null） | Stargate 账户空间，不是 Cyclops 部署命名空间 |
+| `CYCLOPS_ADMIN_ACCOUNT_IDS` | 空字符串 | Cyclops 管理员的 Stargate accountId，逗号分隔；其余账号为普通用户 |

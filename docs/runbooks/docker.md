@@ -75,7 +75,6 @@ services:
       CYCLOPS_AUTH_MODE: local
       LOCAL_USERNAME: admin
       LOCAL_PASSWORD: ${LOCAL_PASSWORD:?}
-      STARGATE_JWT_SECRET: ${STARGATE_JWT_SECRET:?}
       PASSWORD_RSA_PRIVATE_KEY: ${PASSWORD_RSA_PRIVATE_KEY:?}
       # 监控页面查询的 Prometheus / Loki，没有时监控页面没有数据
       PROMETHEUS_ENDPOINT: ${PROMETHEUS_ENDPOINT:-http://prometheus:9090}
@@ -150,7 +149,6 @@ POSTGRES_PASSWORD=$(random 16)
 MQTT_JWT_SECRET=$(random 32)
 GATEWAY_AUTH_TOKEN=$(random 24)
 CI_RUNNER_API_TOKEN=$(random 24)
-STARGATE_JWT_SECRET=$(random 24)
 PASSWORD_RSA_PRIVATE_KEY="$private_key"
 EOF
 )
