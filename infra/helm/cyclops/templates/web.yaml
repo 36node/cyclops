@@ -30,10 +30,11 @@ spec:
       imagePullSecrets: {{- toYaml . | nindent 8 }}
       {{- end }}
       initContainers:
-        # 同步数据库 schema；数据库没就绪时失败重试
+        # 同步数据库 schema；数据库没就绪时失败重试。prisma 在 web 镜像的 /app/db 里
         - name: db-push
-          image: "{{ .Values.db.image.repository }}:{{ include "cyclops.tag" (dict "tag" .Values.db.image.tag "root" .) }}"
-          imagePullPolicy: {{ .Values.db.image.pullPolicy }}
+          image: "{{ .Values.web.image.repository }}:{{ include "cyclops.tag" (dict "tag" .Values.web.image.tag "root" .) }}"
+          imagePullPolicy: {{ .Values.web.image.pullPolicy }}
+          workingDir: /app/db
           command: ["node_modules/.bin/prisma", "db", "push"]
           env:
             - name: DATABASE_URL
