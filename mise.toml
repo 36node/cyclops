@@ -1,4 +1,4 @@
-# 工具链版本。node 主版本与镜像里的一致：agent、gateway 用 node:24，admin 用 Alpine 3.23 自带的 Node 24。
+# 工具链版本。node 主版本与镜像里的一致：三个镜像都用 Alpine 3.23 自带的 Node 24。
 [tools]
 node = "24"
 pnpm = "10.28.1"

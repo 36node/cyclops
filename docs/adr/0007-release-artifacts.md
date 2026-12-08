@@ -37,7 +37,8 @@
 
 ## 后果
 
-- admin 镜像拉取约 61MB、落盘约 174MB（amd64）。运行镜像用 Alpine 自带的 nodejs 包而不是 node 官方镜像，Node 的大版本跟着 Alpine 分支走（3.23 是 Node 24），工具链、CI 和 agent、gateway 镜像也都用 Node 24。运行时不做图片优化（`images.unoptimized`），镜像里不带 sharp，图片提交前自己压成 avif。
+- 三个镜像都用 Alpine 自带的 nodejs 包而不是 node 官方镜像，Node 的大版本跟着 Alpine 分支走（3.23 是 Node 24），工具链和 CI 也用 Node 24。amd64 的拉取 / 落盘体积：admin 约 61MB / 174MB，gateway 约 30MB / 78MB，agent 约 67MB / 199MB（其中 helm 和 kubectl 共 120MB）。
+- admin 运行时不做图片优化（`images.unoptimized`），镜像里不带 sharp，图片提交前自己压成 avif。
 - schema engine 在 admin 镜像里占约 21MB。`schema-push.mjs` 用的是 schema engine 的内部接口，没有公开文档，升级 prisma 时可能变：engine 的版本锁定在 `packages/db/package.json`，CI 每次用 `tools/ci/check-schema-push.sh` 核对脚本的结果和 Prisma CLI 一致。升到 Prisma 8 时这部分要重做。
 - 只改 `packages/db`（schema）的提交不再触发发版，和 `services/` 一样。schema 变更要随 admin 发版：同一个 PR 里要有落在 `apps/admin` 下的 `feat` / `fix` 提交。
 - 发版要用到 3 个 secret：`DOCKERHUB_USERNAME`、`DOCKERHUB_TOKEN`、`NPM_TOKEN`。`HARBOR_*` 只用于 `ci.yml` 推 PR 和预发镜像。
