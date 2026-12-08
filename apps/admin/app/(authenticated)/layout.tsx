@@ -33,8 +33,9 @@ const AppLayout = async ({ children, detail }: AppLayoutProperties) => {
     redirect("/sign-in");
   }
   const routes = await getRoutes(viewer);
+  // 集群切换器只出现在管理员的页面上；普通账号不下发集群列表
   const environments =
-    env.CYCLOPS_DEPLOY_ENABLED === "true"
+    viewer.isAdmin && env.CYCLOPS_DEPLOY_ENABLED === "true"
       ? (await listEnvironments()).map(({ id, online }) => ({ id, online }))
       : [];
   const monitoringView = resolveMonitoringView(environments);
@@ -47,12 +48,13 @@ const AppLayout = async ({ children, detail }: AppLayoutProperties) => {
   return (
     <SidebarProvider>
       <Suspense>
-        <AppSidebar isOps={viewer.isOps} routes={routes} user={user} />
+        <AppSidebar isAdmin={viewer.isAdmin} routes={routes} user={user} />
       </Suspense>
       <SidebarInset className="h-svh min-w-0 overflow-hidden">
         <Suspense>
           <Header
             environments={environments}
+            isAdmin={viewer.isAdmin}
             monitoringClusters={monitoringClusters}
             routes={routes}
           />

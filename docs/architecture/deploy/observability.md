@@ -15,7 +15,7 @@
 
 - **集群内部是拉，出集群是推。** Alloy 在本地采集，用 remote write / Loki push 写给同集群的 agent。集群只需要出站连接。
 - **agent 只转发**：两个固定的写入接口，带上自己的凭证转给网关，不解析、不缓存。凭证只在 agent 手里，Alloy 不需要。
-- **网关（`apps/gateway`）**：校验 agent 凭证（调 cyclops-web 的 `/api/mqtt/auth`，和 EMQX 用同一个接口），把每条序列、每个日志流的 `cluster` 标签改成这个凭证对应的集群 id，再写入上游。无状态，可以水平扩展。
+- **网关（`apps/gateway`）**：校验 agent 凭证（调 cyclops-web 的 `/api/agent/verify`，带 `GATEWAY_AUTH_TOKEN`），把每条序列、每个日志流的 `cluster` 标签改成这个凭证对应的集群 id，再写入上游。无状态，可以水平扩展。
 - **中心的 Prometheus / Loki 不对外暴露**，对外只有网关的两个写入接口，和 MQTT 入口在同一个域名下。
 
 ## 集群标签

@@ -166,7 +166,7 @@ export async function resolveUserToken(
     },
   });
   return {
-    viewer: { username: row.username, isOps: false },
+    viewer: { username: row.username, isAdmin: false },
     tokenId: row.id,
     tokenName: row.name,
     namespaces: row.namespaces,

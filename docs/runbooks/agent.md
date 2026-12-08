@@ -28,6 +28,8 @@ helm upgrade --install cyclops-agent oci://registry-1.docker.io/36node/cyclops-a
 
 装好后集群在「集群监控」里显示在线。
 
+agent 用这个凭证在 `https://<mqtt 域名>/api/agent/mqtt-token` 换 MQTT token（cyclops 的 chart 已经把这个路径挂在 MQTT 入口上），不用额外配置。控制端还是旧版本（这个地址返回 404）时，agent 直接用凭证连接。
+
 ### 集群的默认仓库凭证（可选）
 
 agent 用 helm 从 OCI registry 拉应用的 chart。registry 的项目是私有的话，先在 agent 的 namespace 里建一个登录用的 Secret（用只读账号），安装时加 `--set registry.existingSecret=<名字>`：
@@ -81,14 +83,15 @@ kubectl -n cyclops-agent logs deploy/cyclops-agent | grep 公钥指纹
 - 只执行固定的几种指令：部署、卸载、查状态、日志、describe、重启、扩缩容、暂停 CronJob、读 chart 默认 values、列 chart 版本（直接问仓库的标签列表接口，只读）、设置和删除应用的 Secret、列出 / 设置 / 删除命名空间的共享 Secrets（`shared-secrets`）和仓库凭证（`cyclops-registry-credentials`）。设置和删除仓库凭证、以及每次部署前，agent 会改这个命名空间 `default` 服务账号的 `imagePullSecrets`，只增删 `cyclops-registry-credentials` 这一项。没有执行任意命令的入口，也没有读出 Secret 值的指令。
 - 日志、重启这类操作只能针对 cyclops 部署的应用里的服务和实例。
 - 不能部署到 `kube-system`、`kube-public`、`kube-node-lease` 和 agent 自己所在的 namespace（安装时用 `--set 'protectedNamespaces={ns1,ns2}'` 加更多）。
-- 不接管别的工具装的 release：同名 release 已经存在、但没有 `cyclops.36node.com/managed=true` 标签时，部署和卸载都会被拒绝。确实要接管时，由人给这个 release 最新一版的 Secret 打上标签：`kubectl -n <namespace> label secret -l owner=helm,name=<release>,status=deployed cyclops.36node.com/managed=true`。
-- broker 按集群限制 topic：一个集群的 agent 收不到、也发不出别的集群的消息。
+- 不接管别的工具装的 release：同名 release 已经存在、但没有 `cyclops.36node.com/managed=true` 标签时，部署和卸载都会被拒绝。确实要接管时，由人给这个 release 最新一版的 Secret 打上两个标签：`kubectl -n <namespace> label secret -l owner=helm,name=<release>,status=deployed cyclops.36node.com/managed=true cyclops.36node.com/agent=<agent 所在 namespace>`。
+- 只管自己部署的 release：一个集群里装了多个 agent 时，每个 agent 只发现、只操作带自己 `cyclops.36node.com/agent` 标签的 release，别的 agent 的同名 release 会被拒绝。早先部署、没有这个标签的 release 归 `cyclops-agent` namespace 里的 agent，下次部署时补上标签。
+- broker 按 token 里的授权限制 topic：一个集群的 agent 收不到、也发不出别的集群的消息。
 - agent 目前绑定 `cluster-admin`（要能在任意 namespace 装任意 chart）。
 
 ## 5. 吊销和升级
 
 - 吊销后网关最多晚 1 分钟才拒绝这个集群的指标和日志。
-- **吊销**：这个集群的「接入」页里点「吊销」。之后这个凭证不能再连接，cyclops 也不再向该集群下发指令。已经连着的 agent 要等它下一次重连才会被拒绝；需要立刻断开时重启 EMQX 上对应的连接或直接停掉 agent。
+- **吊销**：这个集群的「接入」页里点「吊销」。之后这个凭证换不到新的 MQTT token，cyclops 也立刻停止向该集群下发指令、丢弃它的上报。agent 手里的 token 最晚 25 小时后到期，broker 随之断开；需要立刻断开时在 EMQX 上踢掉对应的连接或直接停掉 agent。
 - **升级**：先升 cyclops，再升 agent。协议带版本号，版本不一致时 agent 会拒绝指令并说明原因，不会执行。
 
 ## 6. 集群密钥
@@ -102,7 +105,7 @@ kubectl -n cyclops-agent logs deploy/cyclops-agent | grep 公钥指纹
 
 | 现象 | 看哪里 |
 | --- | --- |
-| 集群一直离线 | agent 日志里的 `connection error`：`Not authorized` 是凭证不对或已吊销；连接超时是出站到 MQTT 入口不通 |
+| 集群一直离线 | agent 启动日志：「cyclops 拒绝了这个 agent 凭证」是凭证不对或已吊销；「换 MQTT token 失败」是到 `https://<mqtt 域名>/api/agent/mqtt-token` 不通；`connection error` 加连接超时是出站到 MQTT 入口不通 |
 | 部署提示「指令没有送达 agent」 | 下发后 30 秒内 agent 没有确认，多半是 agent 正在重启，重试即可 |
 | 部署提示「MQTT broker 未连接」 | cyclops 自己连不上 EMQX |
 | 录入 Secret 提示「解不开」 | 页面打开之后 agent 的密钥换过，刷新页面再录；或者录入的机器和集群的时钟相差超过几分钟 |

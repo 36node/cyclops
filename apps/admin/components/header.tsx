@@ -23,6 +23,7 @@ import {
 type HeaderProps = {
   routes: RouteItem[];
   environments: EnvironmentOption[];
+  isAdmin: boolean;
   /** 监控页面可选的集群；只有一个集群（不按集群查询）时为空 */
   monitoringClusters: EnvironmentOption[];
 };
@@ -30,10 +31,11 @@ type HeaderProps = {
 export function Header({
   routes,
   environments,
+  isAdmin,
   monitoringClusters,
 }: HeaderProps) {
   const pathname = usePathname();
-  const breadcrumb = findBreadcrumb(pathname, routes);
+  const breadcrumb = findBreadcrumb(pathname, routes, isAdmin);
 
   return (
     <header className="flex h-14 shrink-0 items-center justify-between border-b px-6">

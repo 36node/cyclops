@@ -6,7 +6,7 @@
 
 - `src/wire.ts`：protobuf 线格式的最小读写，只拆顶层字段，其余字节原样保留。
 - `src/rewrite.ts`：改写 remote write（v1）和 Loki push 请求体里的集群标签。纯函数，测试里用 protobufjs 独立编解码来核对。
-- `src/auth.ts`：用 Basic 认证里的 agent 凭证调 cyclops-web 的 `/api/mqtt/auth` 校验，结果短时间缓存。
+- `src/auth.ts`：用 Basic 认证里的 agent 凭证调 cyclops-web 的 `/api/agent/verify` 校验，结果短时间缓存。
 - `src/server.ts`：两个写入接口（`/api/v1/write`、`/loki/api/v1/push`）和 `/healthz`。
 - `scripts/e2e-push.ts`：验收脚本用，拿某个集群的凭证推一条带伪造标签的数据。
 

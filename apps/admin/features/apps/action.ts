@@ -225,7 +225,7 @@ export const appAlertsAction = createAction(async (id: string) => {
   });
 });
 
-// ─── 命名空间（平台运维，在集群页里管）─────────────────────────────────────
+// ─── 命名空间（管理员，在集群页里管）─────────────────────────────────────
 
 export const createNamespaceAction = createAction(
   async (input: { environmentId: string; name: string }) => {

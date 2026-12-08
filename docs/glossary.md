@@ -3,9 +3,9 @@
 | 术语 | 含义 | 代码 / 文档 |
 | --- | --- | --- |
 | 应用 | 一个 helm chart 在一个集群的一个命名空间里的一次安装，在界面上创建（[ADR-0004](./adr/0004-app-is-a-chart-in-a-namespace.md)）。id 是 `app_` 加 6 位字符，名称可以重名，集群里的 release 名是 `<名称>-<id 后 6 位>`。另有旧的一种：用 `.cyclops/` 声明、由 `cyclops.yaml` 里的 `id` 标识，仍然可用 | `services/deploy/app.ts`；[应用部署](./architecture/deploy/overview.md) |
-| 命名空间（应用管理里的） | 应用隔离和权限的单位：能用一个命名空间的账号，能看到并操作里面全部应用。每个账号在每个集群有一个个人命名空间 `u-<账号>`，平台运维可以建共享命名空间 | `services/deploy/namespace.ts` |
+| 命名空间（应用管理里的） | 应用隔离和权限的单位：能用一个命名空间的账号，能看到并操作里面全部应用。每个账号在每个集群有一个个人命名空间 `u-<账号>`，管理员可以建共享命名空间 | `services/deploy/namespace.ts` |
 | chart 约束 | 界面上创建的应用，chart 只能有命名空间级的资源、不能写别的命名空间、资源名以 release 名开头；agent 部署前用 `helm template` 检查 | `apps/agent/src/executors/helm.ts` 的 `checkRendered` |
-| 平台运维 / 普通用户 | 两种角色。平台运维（会话里有 `admin` 角色）多一组「集群监控」菜单，能管命名空间 | `apps/admin/lib/viewer.ts` |
+| 管理员 / 普通用户 | 两种角色。管理员（会话里有 `admin` 角色）多一组「集群监控」菜单，能管命名空间 | `apps/admin/lib/viewer.ts` |
 | `.cyclops/` | 应用仓库里的部署声明目录：`cyclops.yaml`（类型、受管服务、可覆盖变量、需要的 Secret）、`values.yaml`、`envs/<profile>.yaml` | `packages/agent-protocol/manifest.ts` |
 | 集群（Environment） | 一个接入 cyclops 的 K8s 集群，对应一个 agent 和一份凭证。以前叫「环境」，代码里的标识符、数据库表、API 路径和 MQTT topic 仍然用 environment / env（[ADR-0003](./adr/0003-k8s-only-action-trigger-secrets.md)） | `services/deploy/environment.ts`、`access.ts` |
 | 管理集群 | cyclops 监控页面查询的那个 Prometheus 所在的集群。它的指标没有 `cluster` 标签，由 `CYCLOPS_LOCAL_CLUSTER_ID` 指明是哪个集群 | [监控页面按集群查询](./architecture/monitoring/multi-cluster.md) |

@@ -2,6 +2,7 @@ import { listAlerts } from "@repo/services/cyclops";
 
 import { PageHeader } from "@/components/page-header";
 import { loadMonitoringView } from "@/lib/monitoring-view";
+import { requireAdminPage } from "@/lib/viewer";
 import { AlertInstanceTable } from "./components/data-table";
 
 type AlertDetailPageProps = {
@@ -15,6 +16,8 @@ export default async function AlertDetailPage({
   params,
   searchParams,
 }: AlertDetailPageProps) {
+  // 也作为拦截路由（@detail）渲染，那里不经过 (detail)/monitoring 的 layout
+  await requireAdminPage();
   const { ruleId } = await params;
   const [groupName, ruleName] = decodeURIComponent(ruleId).split(":");
   const view = await loadMonitoringView((await searchParams)?.env);

@@ -1,10 +1,11 @@
 import {
+  createTopics,
   PROTOCOL_VERSION,
   type Snapshot,
   type StateEvent,
   type Target,
+  type Topics,
   targetKey,
-  topics,
 } from "@repo/agent-protocol";
 
 import type { PublishFn } from "./agent";
@@ -15,6 +16,8 @@ const REFRESH_MS = 30_000;
 
 export type ReporterDeps = {
   envId: string;
+  /** topic 前缀以控制端为准（ADR-0008），默认 cyclops */
+  topics?: Topics;
   executor: Executor;
   publish: PublishFn;
   now?: () => Date;
@@ -29,6 +32,7 @@ type Reported = { target: Target; fingerprint: string; at: number };
  */
 export function createReporter(deps: ReporterDeps) {
   const now = deps.now ?? (() => new Date());
+  const topics = deps.topics ?? createTopics();
   const reported = new Map<string, Reported>();
   let running: Promise<void> | undefined;
   let rerun = false;

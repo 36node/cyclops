@@ -45,7 +45,7 @@ vi.mock("./audit", () => ({ audit: mocks.audit }));
 import { deleteApp } from "./app";
 import { AppInvalidError } from "./errors";
 
-const viewer = { username: "ops", isOps: true };
+const viewer = { username: "ops", isAdmin: true };
 const app = {
   id: "app_abc123",
   key: "app-abc123",

@@ -3,11 +3,11 @@ import { join } from "node:path";
 
 import {
   agentUsername,
+  createTopics,
   importSecretPrivateKey,
   openSecret,
   PROTOCOL_VERSION,
   type Presence,
-  topics,
 } from "@repo/agent-protocol";
 import { MqttConnection } from "@repo/mqtt/connection";
 
@@ -16,6 +16,7 @@ import { loadConfig } from "./config";
 import { createHelmExecutor } from "./executors/helm";
 import { startForwarder } from "./forwarder";
 import { type AgentKeyPair, loadOrCreateKeyPair } from "./keypair";
+import { resolveMqttAuth } from "./mqtt-auth";
 import { createReporter } from "./reporter";
 import { createFileStore } from "./store";
 
@@ -56,6 +57,7 @@ async function main() {
     : undefined;
 
   const executor = createHelmExecutor({
+    agentId: config.POD_NAMESPACE ?? config.CYCLOPS_AGENT_NAMESPACE,
     kubeContext,
     plainHttp: config.CYCLOPS_REGISTRY_PLAIN_HTTP,
     registryConfigFile: config.HELM_REGISTRY_CONFIG,
@@ -79,11 +81,24 @@ async function main() {
       at: new Date().toISOString(),
     } satisfies Presence);
 
+  const username = config.MQTT_USERNAME ?? agentUsername(envId);
+  const auth = await resolveMqttAuth({
+    brokerUrl: config.MQTT_BROKER_URL,
+    cyclopsUrl: config.CYCLOPS_URL,
+    username,
+    password: config.MQTT_PASSWORD,
+  });
+  const topics = createTopics(auth.topicRoot);
+  console.log(
+    `[agent] MQTT 认证：${auth.jwt ? "JWT" : "凭证直连（旧方式）"}，topic 前缀 ${auth.topicRoot}`
+  );
+
   const connection = new MqttConnection({
     url: config.MQTT_BROKER_URL,
-    username: config.MQTT_USERNAME ?? agentUsername(envId),
-    password: config.MQTT_PASSWORD,
-    clientId: `cyclops-agent-${envId}`,
+    username,
+    getPassword: auth.getPassword,
+    // 固定的 clientId：重连时接上原来的会话（持久会话，见 MqttConnection）
+    clientId: `${auth.topicRoot}-agent-${envId}`,
     will: {
       topic: topics.presence(envId),
       payload: presence("offline"),
@@ -103,9 +118,10 @@ async function main() {
     options?: { retain?: boolean; expirySeconds?: number }
   ) => connection.publish(topic, payload, options);
 
-  const reporter = createReporter({ envId, executor, publish });
+  const reporter = createReporter({ envId, topics, executor, publish });
   const handle = createCommandHandler({
     envId,
+    topics,
     executor,
     store,
     publish,
@@ -144,7 +160,7 @@ async function main() {
   const forwarder = config.CYCLOPS_GATEWAY_URL
     ? startForwarder({
         gatewayUrl: config.CYCLOPS_GATEWAY_URL,
-        username: config.MQTT_USERNAME ?? agentUsername(envId),
+        username,
         password: config.MQTT_PASSWORD,
         host: config.CYCLOPS_FORWARD_HOST,
         port: config.CYCLOPS_FORWARD_PORT,

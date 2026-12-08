@@ -40,12 +40,12 @@ spec:
             - name: http
               containerPort: 9096
           env:
-            # agent 凭证由 cyclops-web 校验（和 EMQX 用的是同一个接口、同一个 token）
+            # agent 凭证由 cyclops-web 校验
             - name: CYCLOPS_AUTH_URL
-              value: "http://{{ include "cyclops.name" . }}-web:{{ .Values.web.service.port }}/api/mqtt/auth"
+              value: "http://{{ include "cyclops.name" . }}-web:{{ .Values.web.service.port }}/api/agent/verify"
             - name: CYCLOPS_AUTH_TOKEN
               valueFrom:
-                secretKeyRef: { name: {{ $secrets }}, key: MQTT_AUTH_HOOK_TOKEN }
+                secretKeyRef: { name: {{ $secrets }}, key: GATEWAY_AUTH_TOKEN }
             {{- with .Values.gateway.prometheusRemoteWriteUrl }}
             - name: PROMETHEUS_REMOTE_WRITE_URL
               value: {{ . | quote }}

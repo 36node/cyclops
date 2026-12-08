@@ -7,14 +7,18 @@ set -euo pipefail
 E2E_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT_DIR="$(cd "$E2E_DIR/../.." && pwd)"
 export ROOT_DIR
+# 这个 worktree 的库名、端口、agent namespace 和集群 id（主目录是默认值），见 tools/dev/worktree.sh
+# shellcheck source=tools/dev/worktree.sh
+source "$ROOT_DIR/tools/dev/worktree.sh"
+export LOCAL_ENV="$CYCLOPS_WT_ENV_ID"
+export AGENT_NS="$CYCLOPS_WT_AGENT_NAMESPACE"
+export PORT="${PORT:-$CYCLOPS_WT_PORT}"
 
 export KUBE_CONTEXT="orbstack"
 export DOCKER_CONTEXT="orbstack"
 export CYCLOPS_REGISTRY="${CYCLOPS_REGISTRY:-localhost:5001}"
-export MQTT_USERNAME="${MQTT_USERNAME:-cyclops}"
-export MQTT_PASSWORD="${MQTT_PASSWORD:-cyclops-dev-mqtt}"
-export MQTT_BROKER_URL="${MQTT_BROKER_URL:-mqtt://localhost:1883}"
-export DATABASE_URL="${DATABASE_URL:-postgresql://postgres:123456@localhost:5432/cyclops?schema=public}"
+# MQTT：e2e-client 和 cyclops-web 一样从 .env 读 broker 地址、JWT 密钥和 topic 前缀（ADR-0008）
+export DATABASE_URL="$CYCLOPS_WT_DATABASE_URL"
 export REDIS_URL="${REDIS_URL:-redis://localhost:6379}"
 
 info() { echo -e "\033[0;32m[e2e]\033[0m $*"; }
@@ -23,10 +27,23 @@ fail() { echo -e "\033[0;31m[e2e] FAIL:\033[0m $*" >&2; exit 1; }
 k() { kubectl --context "$KUBE_CONTEXT" "$@"; }
 h() { helm --kube-context "$KUBE_CONTEXT" "$@"; }
 
-compose_dev() {
-  # 和 tools/dev/dev-services.sh（just services-up）用同一个 compose 项目，不会重复起一套
-  (cd "$ROOT_DIR" && docker compose --project-directory "$ROOT_DIR" -f infra/docker/compose.dev.yaml "$@")
+port_open() { nc -z 127.0.0.1 "$1"; }
+
+# 本机的 Postgres（共用的或 compose 起的都一样），在容器里访问，宿主机不用装客户端
+# psql_local <库名> <psql 参数...>
+psql_local() {
+  docker run --rm -i postgres:18 psql -v ON_ERROR_STOP=1 \
+    "postgresql://postgres:123456@host.docker.internal:5432/$1" "${@:2}"
 }
+
+# 导出这个 worktree 的库
+pg_dump_local() {
+  docker run --rm postgres:18 pg_dump \
+    "postgresql://postgres:123456@host.docker.internal:5432/$CYCLOPS_WT_DB_NAME" "$@"
+}
+
+# 本机 9090 端口上的 Prometheus 容器（共用的或 compose 起的）
+prometheus_container() { docker ps -q --filter publish=9090 | head -1; }
 
 require_local_cluster() {
   local server
@@ -56,16 +73,24 @@ wait_for() {
 http_ok() { [ "$(curl -s -o /dev/null -w '%{http_code}' "$1")" = "200" ]; }
 
 # ── cyclops-web ────────────────────────────────────────────────────────────
-export CYCLOPS_URL="${CYCLOPS_URL:-http://localhost:3000}"
+export CYCLOPS_URL="${CYCLOPS_URL:-http://localhost:$PORT}"
 # 仅本机开发用的全局部署 API token
 export CI_RUNNER_API_TOKEN="${CI_RUNNER_API_TOKEN:-cyclops-local-dev-token-0000}"
 export CYCLOPS_TOKEN="$CI_RUNNER_API_TOKEN"
 export CYCLOPS_DEPLOY_ENABLED=true
-# EMQX 回调 cyclops-web 做认证 / 授权时带的 token，和 compose.dev.yaml 里的默认值一致
-export MQTT_AUTH_HOOK_TOKEN="${MQTT_AUTH_HOOK_TOKEN:-cyclops-local-dev-mqtt-hook-0000}"
+# gateway 回调 cyclops-web 校验 agent 凭证时带的 token，和 env.example 里的默认值一致
+export GATEWAY_AUTH_TOKEN="${GATEWAY_AUTH_TOKEN:-${MQTT_AUTH_HOOK_TOKEN:-cyclops-local-dev-mqtt-hook-0000}}"
 export CYCLOPS_AUTH_MODE="${CYCLOPS_AUTH_MODE:-local}"
 
 cyclops() { (cd "$ROOT_DIR/apps/cli" && pnpm -s exec tsx src/index.ts "$@"); }
+
+# 直接通过 MQTT 和 agent 交互的 cyclops 侧客户端（apps/agent/scripts/e2e-client.ts），读 .env
+client() {
+  (cd "$ROOT_DIR/apps/agent" && NODE_OPTIONS="--require dotenv/config" pnpm -s exec tsx scripts/e2e-client.ts "$@")
+}
+
+# 这个 worktree 的 MQTT topic 前缀（.env 里 just setup 写的那一段）
+export MQTT_ROOT="$CYCLOPS_WT_TOPIC_ROOT"
 
 # 带全局 token 调 cyclops 的 API
 api() {
@@ -83,7 +108,7 @@ require_web() {
 export AGENT_MQTT_URL="${AGENT_MQTT_URL:-ws://host.docker.internal:8083/mqtt}"
 export CYCLOPS_REGISTRY_PULL="${CYCLOPS_REGISTRY_PULL:-host.docker.internal:5001}"
 export AGENT_IMAGE="${AGENT_IMAGE:-cyclops/agent:dev}"
-E2E_STATE_DIR="${TMPDIR:-/tmp}/cyclops-e2e"
+E2E_STATE_DIR="${TMPDIR:-/tmp}/cyclops-e2e${CYCLOPS_WT_NAME:+-$CYCLOPS_WT_NAME}"
 
 json_field() { python3 -c 'import json,sys; print(json.load(sys.stdin)["credential"][sys.argv[1]])' "$1"; }
 
@@ -104,8 +129,8 @@ agent_password() { cat "$E2E_STATE_DIR/$1.password"; }
 
 # 观测数据：AGENT_GATEWAY_URL 不为空时，agent 开本地转发并带上 Alloy（just e2e 5 用）
 export AGENT_GATEWAY_URL="${AGENT_GATEWAY_URL:-}"
-export PROMETHEUS_URL="${PROMETHEUS_URL:-http://127.0.0.1:9091}"
-export LOKI_URL="${LOKI_URL:-http://127.0.0.1:3101}"
+export PROMETHEUS_URL="${PROMETHEUS_URL:-http://127.0.0.1:9090}"
+export LOKI_URL="${LOKI_URL:-http://127.0.0.1:3100}"
 
 build_agent_image() {
   (cd "$ROOT_DIR" && pnpm -s --filter agent build >/dev/null &&
@@ -116,24 +141,25 @@ build_agent_image() {
 # 第二个集群：只登记、拿凭证，不装 agent。用来验证「一个集群不能冒充另一个集群」
 export OTHER_ENV="e2e-other"
 
-# 在本地 K8s 装 agent（集群 local-k8s），并登记第二个集群
+# 在本地 K8s 装这个 worktree 的 agent（集群 $LOCAL_ENV，namespace $AGENT_NS），并登记第二个集群
 install_agents() {
   require_web
   build_agent_image
-  ensure_environment local-k8s
+  ensure_environment "$LOCAL_ENV"
   ensure_environment "$OTHER_ENV"
   h upgrade --install cyclops-agent "$ROOT_DIR/apps/agent/chart" \
-    -n cyclops-agent --create-namespace \
-    --set envId=local-k8s \
+    -n "$AGENT_NS" --create-namespace \
+    --set envId="$LOCAL_ENV" \
     --set image.repository="${AGENT_IMAGE%:*}" --set image.tag="${AGENT_IMAGE##*:}" \
     --set image.pullPolicy=Never \
     --set mqtt.url="$AGENT_MQTT_URL" \
-    --set mqtt.password="$(agent_password local-k8s)" \
+    --set mqtt.password="$(agent_password "$LOCAL_ENV")" \
+    --set cyclopsUrl="http://host.docker.internal:$PORT" \
     --set registry.plainHttp=true \
     --set gateway.url="$AGENT_GATEWAY_URL" \
     --set alloy.enabled="$([ -n "$AGENT_GATEWAY_URL" ] && echo true || echo false)" >/dev/null
   # 镜像 tag 不变时也要用上新构建的镜像
-  k -n cyclops-agent rollout restart deploy/cyclops-agent >/dev/null
-  k -n cyclops-agent rollout status deploy/cyclops-agent --timeout=120s >/dev/null
+  k -n "$AGENT_NS" rollout restart deploy/cyclops-agent >/dev/null
+  k -n "$AGENT_NS" rollout status deploy/cyclops-agent --timeout=120s >/dev/null
   info "ok: agent 已安装"
 }

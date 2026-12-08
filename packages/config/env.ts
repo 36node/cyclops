@@ -29,10 +29,21 @@ export const env = createEnv({
       .positive()
       .default(30 * 60 * 1000),
     TEST_HARNESS_ENABLED: z.coerce.boolean().default(false),
-    MQTT_BROKER_URL: z.string().default("mqtt://localhost:1883"),
-    MQTT_USERNAME: z.string().optional(),
+    MQTT_BROKER_URL: z.string().default("ws://localhost:8083/mqtt"),
+    /** cyclops 自己连 broker 的用户名，也是它签给自己的 token 的 sub */
+    MQTT_USERNAME: z.string().min(1).default("cyclops"),
+    /** 弃用：只给过渡期 EMQX 的 HTTP 认证回调校验服务账号用（ADR-0008） */
     MQTT_PASSWORD: z.string().optional(),
-    /** EMQX 回调 cyclops 做认证和授权时带的 token，两边配成一样 */
+    /** 签 MQTT JWT（HS256）的密钥，和 EMQX 的 JWT 认证配成一样。不设置就连不上 broker */
+    MQTT_JWT_SECRET: z.string().min(1).optional(),
+    /** MQTT topic 前缀：<root>/env/<集群 id>/…。共用一个 broker 的多套 cyclops 用不同的前缀 */
+    MQTT_TOPIC_ROOT: z
+      .string()
+      .regex(/^[a-z0-9][a-z0-9-]{0,62}$/)
+      .default("cyclops"),
+    /** gateway 回调 cyclops 校验 agent 凭证时带的 token（过渡期 EMQX 的 HTTP 回调也用它） */
+    GATEWAY_AUTH_TOKEN: z.string().min(20).optional(),
+    /** 弃用：GATEWAY_AUTH_TOKEN 的旧名，没设置新名时仍然认 */
     MQTT_AUTH_HOOK_TOKEN: z.string().min(20).optional(),
     /**
      * 管理集群（cyclops 查询的这个 Prometheus 所在的集群）的集群 id。
@@ -66,6 +77,9 @@ export const env = createEnv({
     MQTT_BROKER_URL: process.env.MQTT_BROKER_URL,
     MQTT_USERNAME: process.env.MQTT_USERNAME,
     MQTT_PASSWORD: process.env.MQTT_PASSWORD,
+    MQTT_JWT_SECRET: process.env.MQTT_JWT_SECRET,
+    MQTT_TOPIC_ROOT: process.env.MQTT_TOPIC_ROOT,
+    GATEWAY_AUTH_TOKEN: process.env.GATEWAY_AUTH_TOKEN,
     MQTT_AUTH_HOOK_TOKEN: process.env.MQTT_AUTH_HOOK_TOKEN,
   },
 });

@@ -178,6 +178,16 @@ export class AppInvalidError extends Error {
   }
 }
 
+/** 集群、接入这类操作只有管理员能做 */
+export class AdminRequiredError extends Error {
+  readonly code = "ADMIN_REQUIRED";
+
+  constructor(message = "只有管理员能做这个操作") {
+    super(message);
+    this.name = "AdminRequiredError";
+  }
+}
+
 export class NamespaceForbiddenError extends Error {
   readonly code = "NAMESPACE_FORBIDDEN";
 
@@ -212,5 +222,23 @@ export class AppRepositoryMismatchError extends Error {
   constructor(message = "这个应用不属于发起部署的代码库") {
     super(message);
     this.name = "AppRepositoryMismatchError";
+  }
+}
+
+export class AgentCredentialInvalidError extends Error {
+  readonly code = "AGENT_CREDENTIAL_INVALID";
+
+  constructor(message = "agent 凭证无效、集群不存在或已吊销") {
+    super(message);
+    this.name = "AgentCredentialInvalidError";
+  }
+}
+
+export class MqttJwtNotConfiguredError extends Error {
+  readonly code = "MQTT_JWT_NOT_CONFIGURED";
+
+  constructor(message = "没有设置 MQTT_JWT_SECRET，不能签 MQTT token") {
+    super(message);
+    this.name = "MqttJwtNotConfiguredError";
   }
 }

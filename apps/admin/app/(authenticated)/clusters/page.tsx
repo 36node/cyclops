@@ -6,8 +6,6 @@ import {
   type MonitoringCluster,
 } from "@repo/services/cyclops";
 import { listClusterApps, listEnvironments } from "@repo/services/deploy";
-import type { Metadata } from "next";
-import { notFound } from "next/navigation";
 
 import { AutoRefresh } from "@/components/auto-refresh";
 import { PAGE_TITLE, PAGE_WIDE } from "@/components/design/styles";
@@ -18,11 +16,13 @@ import {
   settled,
 } from "@/features/clusters/data";
 import { loadMonitoringView } from "@/lib/monitoring-view";
-import { requireViewer } from "@/lib/viewer";
+import { adminPageMetadata, requireAdminPage } from "@/lib/viewer";
 import { ClusterCard, type ClusterCardData } from "./components/cluster-card";
 import { CurrentAlerts } from "./components/current-alerts";
 
-export const metadata: Metadata = { title: "运维管理系统 - 集群监控" };
+export const generateMetadata = adminPageMetadata({
+  title: "运维管理系统 - 集群监控",
+});
 
 export const dynamic = "force-dynamic";
 
@@ -68,10 +68,7 @@ function withInstanceCounts(
 }
 
 export default async function ClustersPage() {
-  const viewer = await requireViewer();
-  if (!viewer.isOps) {
-    notFound();
-  }
+  const viewer = await requireAdminPage();
   const [environments, view] = await Promise.all([
     listEnvironments(),
     loadMonitoringView(),

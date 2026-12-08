@@ -15,13 +15,13 @@ VERSION="0.1.0-action.$(date +%s)"
 # 每次用一个新的 profile：「从没部署过」的用例依赖它没有任何部署记录
 PROFILE="pr-$(date +%s | tail -c 7)"
 OUTPUT="$(mktemp)"
-SECRET_ARGS=(--app sample-app --cluster local-k8s --profile uat)
+SECRET_ARGS=(--app sample-app --cluster $LOCAL_ENV --profile uat)
 
 # CLI 在本机运行：推 chart 用本机能访问的 CYCLOPS_REGISTRY，集群里的 agent 用 CYCLOPS_REGISTRY_PULL 拉（都在 lib.sh 里）
 run_action() {
   : >"$OUTPUT"
   env GITHUB_WORKSPACE="$ROOT_DIR/apps/sample-app" GITHUB_OUTPUT="$OUTPUT" \
-    INPUT_APP=sample-app INPUT_CLUSTER=local-k8s INPUT_PROFILE="$PROFILE" \
+    INPUT_APP=sample-app INPUT_CLUSTER=$LOCAL_ENV INPUT_PROFILE="$PROFILE" \
     INPUT_CLI_PATH="$CLI_PATH" INPUT_PLAIN_HTTP=true \
     "$@" bash "$ROOT_DIR/tools/deploy-action/run.sh"
 }
@@ -58,7 +58,7 @@ ID="$(output deployment-id)"
 [ -n "$ID" ] || fail "没有 deployment-id 输出"
 api "$CYCLOPS_URL/api/deploy/deployments/$ID" | grep -q "\"profile\":\"$PROFILE\"" ||
   fail "deployment-id 对不上部署记录"
-image="$(k -n "sample-app-$PROFILE" get deploy "sample-app-$PROFILE" -o jsonpath='{.spec.template.spec.containers[0].image}')"
+image="$(k -n "sample-app-$PROFILE" get deploy sample-app -o jsonpath='{.spec.template.spec.containers[0].image}')"
 [ "$image" = "nginx:stable-alpine" ] || fail "set 没有生效，镜像是 $image"
 info "ok: 发布版本并部署成 sample-app-$PROFILE，set 生效，输出了部署 id、版本和结果"
 [ -z "$(cd "$ROOT_DIR" && git status --porcelain apps/sample-app)" ] || fail "action 在工作目录里留下了文件"

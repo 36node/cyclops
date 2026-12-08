@@ -23,12 +23,33 @@ import {
   ForeignReleaseError,
   type LogsOptions,
   NotInTargetError,
+  OtherAgentReleaseError,
   UnsupportedError,
 } from "./types";
 
 /** cyclops 部署的 release 都带这个标签，agent 据此发现自己管理的目标（不需要本地状态） */
 const WHITESPACE = /\s+/;
 const MANAGED_LABEL = "cyclops.36node.com/managed=true";
+/**
+ * 部署这个 release 的 agent（取 agent 所在的 namespace）。一个集群里可以装多个 agent
+ * （如本机每个 worktree 一个），每个只认自己部署的 release。
+ */
+const AGENT_LABEL = "cyclops.36node.com/agent";
+/** 加这个标签之前部署的 release 没有它，算作默认 namespace 里那个 agent 的 */
+export const DEFAULT_AGENT_ID = "cyclops-agent";
+
+/** 部署时打在 release 上的标签 */
+export function releaseLabels(agentId: string): string {
+  return `${MANAGED_LABEL},${AGENT_LABEL}=${agentId}`;
+}
+
+/** 选出这个 agent 管理的 release：满足任意一个 selector 即可 */
+export function ownedSelectors(agentId: string): string[] {
+  const own = releaseLabels(agentId);
+  return agentId === DEFAULT_AGENT_ID
+    ? [own, `${MANAGED_LABEL},!${AGENT_LABEL}`]
+    : [own];
+}
 
 const WORKLOAD_KINDS = new Set([
   "Deployment",
@@ -41,6 +62,8 @@ const RESTARTABLE_KINDS = new Set(["Deployment", "StatefulSet", "DaemonSet"]);
 const MAX_DESCRIBE_CHARS = 200_000;
 
 type HelmExecutorOptions = {
+  /** agent 的标识（它所在的 namespace），打在部署的 release 上 */
+  agentId: string;
   /** 不在集群内运行时使用的 kube context；集群内留空，用 ServiceAccount */
   kubeContext?: string;
   plainHttp: boolean;
@@ -324,6 +347,7 @@ export function createHelmExecutor(options: HelmExecutorOptions): Executor {
   /**
    * 同名 release 已经存在、但不是 cyclops 部署的（没有管理标签）时拒绝操作：
    * 不接管、也不卸载别的工具装的 release。要接管，由人给它打上标签（见 agent 手册）。
+   * 是 cyclops 部署的、但归同一集群里的另一个 agent 管，也拒绝。
    */
   async function assertNotForeign(target: HelmTarget | HelmDeployTarget) {
     const find = async (selector: string[]) => {
@@ -341,9 +365,18 @@ export function createHelmExecutor(options: HelmExecutorOptions): Executor {
       ]);
       return (JSON.parse(stdout) as unknown[]).length > 0;
     };
-    if ((await find([])) && !(await find(["--selector", MANAGED_LABEL]))) {
+    if (!(await find([]))) {
+      return;
+    }
+    if (!(await find(["--selector", MANAGED_LABEL]))) {
       throw new ForeignReleaseError(target.release, target.namespace);
     }
+    for (const selector of ownedSelectors(options.agentId)) {
+      if (await find(["--selector", selector])) {
+        return;
+      }
+    }
+    throw new OtherAgentReleaseError(target.release, target.namespace);
   }
 
   let namespacedKinds: Promise<Set<string>> | undefined;
@@ -483,7 +516,7 @@ export function createHelmExecutor(options: HelmExecutorOptions): Executor {
         target.namespace,
         ...(target.policy ? [] : ["--create-namespace"]),
         "--labels",
-        MANAGED_LABEL,
+        releaseLabels(options.agentId),
         "-f",
         valuesFile,
       ];
@@ -538,19 +571,21 @@ export function createHelmExecutor(options: HelmExecutorOptions): Executor {
       secrets.delete(target, appId, names, log),
 
     async list() {
-      const { stdout } = await runOrThrow("helm", [
-        ...helmContext,
-        "list",
-        "--all-namespaces",
-        "--selector",
-        MANAGED_LABEL,
-        "-o",
-        "json",
-      ]);
-      const releases = JSON.parse(stdout) as {
-        name: string;
-        namespace: string;
-      }[];
+      const releases: { name: string; namespace: string }[] = [];
+      for (const selector of ownedSelectors(options.agentId)) {
+        const { stdout } = await runOrThrow("helm", [
+          ...helmContext,
+          "list",
+          "--all-namespaces",
+          "--selector",
+          selector,
+          "-o",
+          "json",
+        ]);
+        releases.push(
+          ...(JSON.parse(stdout) as { name: string; namespace: string }[])
+        );
+      }
       return releases.map((release) => ({
         type: "helm" as const,
         release: release.name,

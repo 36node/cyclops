@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "NODE_OPTIONS='--require dotenv/config' __NEXT_PROCESSED_ENV=true next dev -p 3000",
+    "dev": "NODE_OPTIONS='--require dotenv/config' __NEXT_PROCESSED_ENV=true next dev",
     "build": "NODE_OPTIONS='--require dotenv/config' __NEXT_PROCESSED_ENV=true NODE_ENV=production next build",
     "build:ci": "NODE_OPTIONS='--require dotenv/config' __NEXT_PROCESSED_ENV=true next build --experimental-build-mode compile",
     "start": "NODE_OPTIONS='--require dotenv/config' __NEXT_PROCESSED_ENV=true next start",

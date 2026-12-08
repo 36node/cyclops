@@ -22,6 +22,7 @@ export {
   revokeAppToken,
   revokeEnvironment,
   rotateEnvironmentCredential,
+  verifyAgentCredential,
   verifyMqttLogin,
 } from "./access";
 export {
@@ -69,6 +70,11 @@ export { listEnvironments } from "./environment";
 export * from "./errors";
 export { getImageTagRefCounts } from "./image-refs";
 export { ensureDeployListener } from "./listener";
+export {
+  type AgentMqttToken,
+  isMqttJwtConfigured,
+  issueAgentMqttToken,
+} from "./mqtt-token";
 export {
   type ClusterNamespaceSummary,
   createSharedNamespace,
