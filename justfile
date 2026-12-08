@@ -12,6 +12,7 @@ setup:
     mise install
     pnpm install
     tools/ai/sync.sh
+    tools/dev/worktree-env.sh
 
 # 启动 admin
 dev:
@@ -50,7 +51,7 @@ gen:
 build:
     pnpm build
 
-# 启动本地 Postgres、Redis、EMQX、OCI registry
+# 启动本地依赖（Postgres、Redis、EMQX、Prometheus、Loki、OCI registry）：本机已有的直接用，并准备好这个 worktree 的库
 services-up:
     tools/dev/dev-services.sh up
 
@@ -70,6 +71,6 @@ db-studio:
 e2e stage:
     bash tools/e2e/{{stage}}-*.sh
 
-# 用本地 agent 链路的配置启动 cyclops-web（端口 3000）
+# 用本地 agent 链路的配置启动 cyclops-web（端口见 tools/dev/worktree.sh：主目录 3000）
 dev-web:
     bash tools/e2e/dev-web.sh

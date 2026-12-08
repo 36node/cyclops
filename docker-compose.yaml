@@ -1,20 +1,27 @@
+# cyclops 本地开发用的全部依赖。`just services-up`（tools/dev/dev-services.sh）启动它，
+# 本机已经有服务占着同一个端口时（多个项目共用的一套）就跳过那个服务，直接用本机的。
+# 端口、账号和共用的一套保持一致，两种用法下 .env 都不用改。所有 worktree 共用这一个项目。
+name: cyclops-dev
+
 services:
   postgres:
-    image: postgres
+    image: postgres:18
     shm_size: 128mb
     ports:
-      - 5432:5432
+      - 127.0.0.1:5432:5432
     environment:
       POSTGRES_DB: cyclops
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: 123456
     command: >
       postgres -c max_connections=1000
+    volumes:
+      - postgres_data:/var/lib/postgresql
 
   redis:
     image: redis:7-alpine
     ports:
-      - 6379:6379
+      - 127.0.0.1:6379:6379
     volumes:
       - cyclops_redis_data:/data
 
@@ -43,20 +50,20 @@ services:
       EMQX_AUTHORIZATION__CACHE__ENABLE: "false"
 
   # 观测数据（ADR-0002 第 7 条）的本地落点：网关把各集群的指标和日志写到这里。
-  # 端口避开常见的 9090 / 3100，只绑本机。
   prometheus:
     image: prom/prometheus:v3.15.1
     command:
       - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
       - --web.enable-remote-write-receiver
     ports:
-      - 127.0.0.1:9091:9090
+      - 127.0.0.1:9090:9090
 
   loki:
     image: grafana/loki:3.6.23
     command: ["-config.file=/etc/loki/local-config.yaml"]
     ports:
-      - 127.0.0.1:3101:3100
+      - 127.0.0.1:3100:3100
 
   # 本地 OCI registry，替代 Harbor 存放 helm chart（本机 5000 被 macOS 占用）
   registry:
@@ -65,4 +72,5 @@ services:
       - 127.0.0.1:5001:5000
 
 volumes:
+  postgres_data:
   cyclops_redis_data:

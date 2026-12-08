@@ -30,5 +30,5 @@ Cyclops 管理后台：Next.js 16（App Router、Turbopack）+ React 19 + Tailwi
 
 ## 命令
 
-在本目录：`just dev`（端口 3000）、`just check`（biome + typecheck）、`just build`（standalone 构建）。
+在本目录：`just dev`（端口取 `.env` 的 `PORT`，主目录 3000）、`just check`（biome + typecheck）、`just build`（standalone 构建）。
 脚本通过 `dotenv/config` 读取本目录的 `.env`，它是根目录 `.env` 的软链（由 `postinstall` 创建）。

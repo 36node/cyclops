@@ -16,15 +16,15 @@ VERSION="0.1.0-action.$(date +%s)"
 # 每次用一个新的 profile：「从没部署过」的用例依赖它没有任何部署记录
 PROFILE="pr-$(date +%s | tail -c 7)"
 OUTPUT="$(mktemp)"
-SECRET_ARGS=(--app sample-app --cluster local-k8s --profile uat)
+SECRET_ARGS=(--app sample-app --cluster $LOCAL_ENV --profile uat)
 
 # 容器里访问本机的 cyclops 和 registry
 run_action() {
   : >"$OUTPUT"
   env GITHUB_WORKSPACE="$ROOT_DIR/apps/sample-app" GITHUB_OUTPUT="$OUTPUT" \
-    CYCLOPS_URL="http://host.docker.internal:3000" \
+    CYCLOPS_URL="http://host.docker.internal:$PORT" \
     CYCLOPS_REGISTRY="$CYCLOPS_REGISTRY_PULL" \
-    INPUT_APP=sample-app INPUT_CLUSTER=local-k8s INPUT_PROFILE="$PROFILE" \
+    INPUT_APP=sample-app INPUT_CLUSTER=$LOCAL_ENV INPUT_PROFILE="$PROFILE" \
     INPUT_CLI_IMAGE="$CLI_IMAGE" INPUT_PLAIN_HTTP=true \
     "$@" bash "$ROOT_DIR/tools/deploy-action/run.sh"
 }

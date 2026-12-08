@@ -6,7 +6,7 @@ source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 
 require_local_cluster
 require_web
-cyclops envs | grep -q "^local-k8s.*online" || fail "集群 local-k8s 不在线"
+cyclops envs | grep -q "^$LOCAL_ENV.*online" || fail "集群 $LOCAL_ENV 不在线"
 
 TAG="uat-local"
 VERSION="0.1.0-uat.$(date +%s)"
@@ -32,7 +32,7 @@ cyclops release --dir "$ROOT_DIR" --version "$VERSION" \
   --registry "$CYCLOPS_REGISTRY" --pull-registry "$CYCLOPS_REGISTRY_PULL" --plain-http \
   --set web.image.repository=cyclops/admin --set web.image.tag="$TAG" \
   --set db.image.repository=cyclops/db --set db.image.tag="$TAG"
-cyclops deploy --app cyclops --cluster local-k8s --profile uat --version "$VERSION"
+cyclops deploy --app cyclops --cluster $LOCAL_ENV --profile uat --version "$VERSION"
 
 wait_for "cyclops-uat 的 web 就绪" 300 \
   k -n cyclops-uat wait --for=condition=Available deploy/cyclops-uat-web --timeout=1s
@@ -53,10 +53,10 @@ wait_for "cyclops-uat 的 web 连上了自己的 EMQX 并完成 4 个订阅（HT
 
 # 卸载再部署：postgres 的 PVC 会保留，密码必须沿用（chart 里 Secret 标了 keep），否则新实例连不上旧库
 # 旧参数名 --env 仍然可用
-cyclops deploy --app cyclops --env local-k8s --profile uat --uninstall >/dev/null
-cyclops deploy --app cyclops --cluster local-k8s --profile uat --version "$VERSION" >/dev/null
+cyclops deploy --app cyclops --env $LOCAL_ENV --profile uat --uninstall >/dev/null
+cyclops deploy --app cyclops --cluster $LOCAL_ENV --profile uat --version "$VERSION" >/dev/null
 wait_for "卸载后重新部署，web 再次就绪" 300 \
   k -n cyclops-uat wait --for=condition=Available deploy/cyclops-uat-web --timeout=1s
 
-info "阶段 3 通过：cyclops 已由 cyclops 部署到 local-k8s 的 cyclops-uat"
-info "访问：kubectl --context $KUBE_CONTEXT -n cyclops-uat port-forward svc/cyclops-uat-web 3100:3000"
+info "阶段 3 通过：cyclops 已由 cyclops 部署到 $LOCAL_ENV 的 cyclops-uat"
+info "访问：kubectl --context $KUBE_CONTEXT -n cyclops-uat port-forward svc/cyclops-uat-web 3900:3000"
