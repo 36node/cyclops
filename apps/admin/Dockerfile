@@ -37,17 +37,12 @@ WORKDIR /app
 
 COPY apps/admin/.next/standalone ./
 
-# sharp（next/image 的图片优化）的预编译包按平台分，每套约 17MB。构建机上 pnpm 会把 glibc 和 musl
-# 两套都装进来，在 macOS 上构建还会带上 darwin 的。运行镜像是 Alpine（musl），只留 linuxmusl 那套，
+# 图片优化在运行时关掉了（packages/next-config 的 images.unoptimized），图片都是提交前压好的。
+# Next 仍然会把 sharp 和它按平台分的预编译包（每套约 17MB）收进 standalone，这里整个删掉，
 # 再清掉指向已删目录的软链接。
-RUN cd node_modules/.pnpm && \
-    for dir in @img+sharp-*; do \
-      case "$dir" in \
-        @img+sharp-linuxmusl-*|@img+sharp-libvips-linuxmusl-*) ;; \
-        *) rm -rf "$dir" ;; \
-      esac; \
-    done && \
-    find /app/node_modules -type l -name 'sharp-*' ! -exec test -e {} \; -delete
+RUN rm -rf node_modules/.pnpm/sharp@* node_modules/.pnpm/@img+* && \
+    find /app/node_modules -type l ! -exec test -e {} \; \
+      \( -name 'sharp' -o -name 'sharp-*' -o -name 'colour' \) -delete
 
 # ── 运行镜像 ──
 # 用 Alpine 自带的 nodejs 包，不用 node 官方镜像：官方镜像里的 node 是 125MB 的静态二进制，还带着
