@@ -6,32 +6,38 @@ source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 
 require_local_cluster
 require_web
-client() { (cd "$ROOT_DIR/apps/agent" && pnpm -s exec tsx scripts/e2e-client.ts "$@"); }
-mqtt_login() {
-  docker run --rm eclipse-mosquitto:2 mosquitto_pub -h host.docker.internal \
-    -u "$1" -P "$2" -t cyclops/e2e/login -m x >/dev/null 2>&1
+# 用 agent 凭证换 token 再连 broker（换不到就直接拿凭证连），能连上返回 0
+mqtt_login() { [ "$(client login "$1" "$2")" = "connected" ]; }
+# 用 agent 凭证换 MQTT token 的 HTTP 状态码
+token_status() {
+  curl -s -o /dev/null -w '%{http_code}' -u "$1:$2" -X POST "$CYCLOPS_URL/api/agent/mqtt-token"
 }
 [ -f "$E2E_STATE_DIR/$OTHER_ENV.password" ] || fail "没有 agent 凭证：先执行 just e2e 1"
 OTHER="agent:$OTHER_ENV"
 OTHER_PW="$(agent_password "$OTHER_ENV")"
 
-# ── broker ACL ─────────────────────────────────────────────────────────────
-[ "$(client probe pub cyclops/env/$OTHER_ENV/presence "$OTHER" "$OTHER_PW")" = "delivered" ] ||
+# ── broker ACL（token 里的 acl）───────────────────────────────────────────
+T="$MQTT_ROOT/env"
+[ "$(client probe pub "$T/$OTHER_ENV/presence" "$OTHER" "$OTHER_PW")" = "delivered" ] ||
   fail "agent 不能发布自己集群的 presence"
-[ "$(client probe pub cyclops/env/$LOCAL_ENV/cmd "$OTHER" "$OTHER_PW")" = "blocked" ] ||
+[ "$(client probe pub "$T/$LOCAL_ENV/cmd" "$OTHER" "$OTHER_PW")" = "blocked" ] ||
   fail "agent 能给别的集群发指令"
-[ "$(client probe pub cyclops/env/$OTHER_ENV/cmd "$OTHER" "$OTHER_PW")" = "blocked" ] ||
+[ "$(client probe pub "$T/$OTHER_ENV/cmd" "$OTHER" "$OTHER_PW")" = "blocked" ] ||
   fail "agent 能给自己发指令（指令只能由 cyclops 下发）"
-[ "$(client probe pub cyclops/env/$LOCAL_ENV/state/helm.x.y "$OTHER" "$OTHER_PW")" = "blocked" ] ||
+[ "$(client probe pub "$T/$LOCAL_ENV/state/helm.x.y" "$OTHER" "$OTHER_PW")" = "blocked" ] ||
   fail "agent 能冒充别的集群上报状态"
-[ "$(client probe sub cyclops/env/$LOCAL_ENV/cmd "$OTHER" "$OTHER_PW")" = "blocked" ] ||
+[ "$(client probe sub "$T/$LOCAL_ENV/cmd" "$OTHER" "$OTHER_PW")" = "blocked" ] ||
   fail "agent 能订阅别的集群的指令"
-info "ok: agent 只能收发自己集群的 topic"
+[ "$(client probe pub "other-root/env/$OTHER_ENV/presence" "$OTHER" "$OTHER_PW")" = "blocked" ] ||
+  fail "agent 能发布到别的 topic 前缀（共用 broker 时会串到别的 cyclops）"
+info "ok: agent 只能收发自己集群、自己前缀下的 topic"
 
 # ── 登记与吊销 ──────────────────────────────────────────────────────────────
-if mqtt_login agent:no-such-env whatever-password; then fail "没登记的集群连上了 broker"; fi
-if mqtt_login "$OTHER" wrong-password; then fail "错误的密码连上了 broker"; fi
-info "ok: 没登记的集群、错误的密码都连不上"
+[ "$(token_status agent:no-such-env cya_whatever)" = "401" ] || fail "没登记的集群换到了 token"
+[ "$(token_status "$OTHER" cya_wrong-password)" = "401" ] || fail "错误的凭证换到了 token"
+if mqtt_login agent:no-such-env cya_whatever; then fail "没登记的集群连上了 broker"; fi
+if mqtt_login "$OTHER" cya_wrong-password; then fail "错误的凭证连上了 broker"; fi
+info "ok: 没登记的集群、错误的凭证都换不到 token、连不上"
 
 api -X DELETE "$CYCLOPS_URL/api/deploy/environments/e2e-temp/credential" >/dev/null
 ensure_environment e2e-temp
@@ -39,8 +45,13 @@ TEMP_PW="$(agent_password e2e-temp)"
 mqtt_login agent:e2e-temp "$TEMP_PW" || fail "新登记的集群连不上"
 api -X DELETE "$CYCLOPS_URL/api/deploy/environments/e2e-temp/credential" | grep -q '"ok":true' ||
   fail "吊销失败"
+[ "$(token_status agent:e2e-temp "$TEMP_PW")" = "401" ] || fail "吊销后还能换到 token"
 if mqtt_login agent:e2e-temp "$TEMP_PW"; then fail "吊销后还能连上"; fi
-info "ok: 吊销后连不上"
+info "ok: 吊销后换不到 token、连不上"
+
+# 已经换到的 token 在有效期内还能用（ADR-0008）；到期时 broker 断开连接
+[ "$(client expire "$OTHER_ENV" 5)" = "disconnected" ] || fail "token 到期后连接没有被断开"
+info "ok: token 到期后 broker 断开连接"
 
 # ── 应用 token ─────────────────────────────────────────────────────────────
 code="$(curl -s -o /dev/null -w '%{http_code}' -H "authorization: Bearer $CYCLOPS_TOKEN" -H "content-type: application/json" \

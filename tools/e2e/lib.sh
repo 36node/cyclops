@@ -17,9 +17,7 @@ export PORT="${PORT:-$CYCLOPS_WT_PORT}"
 export KUBE_CONTEXT="orbstack"
 export DOCKER_CONTEXT="orbstack"
 export CYCLOPS_REGISTRY="${CYCLOPS_REGISTRY:-localhost:5001}"
-export MQTT_USERNAME="${MQTT_USERNAME:-cyclops}"
-export MQTT_PASSWORD="${MQTT_PASSWORD:-cyclops-dev-mqtt}"
-export MQTT_BROKER_URL="${MQTT_BROKER_URL:-mqtt://localhost:1883}"
+# MQTT：e2e-client 和 cyclops-web 一样从 .env 读 broker 地址、JWT 密钥和 topic 前缀（ADR-0008）
 export DATABASE_URL="$CYCLOPS_WT_DATABASE_URL"
 export REDIS_URL="${REDIS_URL:-redis://localhost:6379}"
 
@@ -80,11 +78,19 @@ export CYCLOPS_URL="${CYCLOPS_URL:-http://localhost:$PORT}"
 export CI_RUNNER_API_TOKEN="${CI_RUNNER_API_TOKEN:-cyclops-local-dev-token-0000}"
 export CYCLOPS_TOKEN="$CI_RUNNER_API_TOKEN"
 export CYCLOPS_DEPLOY_ENABLED=true
-# EMQX 回调 cyclops-web 做认证 / 授权时带的 token，和根目录 docker-compose.yaml 里的默认值一致
-export MQTT_AUTH_HOOK_TOKEN="${MQTT_AUTH_HOOK_TOKEN:-cyclops-local-dev-mqtt-hook-0000}"
+# gateway 回调 cyclops-web 校验 agent 凭证时带的 token，和 env.example 里的默认值一致
+export GATEWAY_AUTH_TOKEN="${GATEWAY_AUTH_TOKEN:-${MQTT_AUTH_HOOK_TOKEN:-cyclops-local-dev-mqtt-hook-0000}}"
 export CYCLOPS_AUTH_MODE="${CYCLOPS_AUTH_MODE:-local}"
 
 cyclops() { (cd "$ROOT_DIR/apps/cli" && pnpm -s exec tsx src/index.ts "$@"); }
+
+# 直接通过 MQTT 和 agent 交互的 cyclops 侧客户端（apps/agent/scripts/e2e-client.ts），读 .env
+client() {
+  (cd "$ROOT_DIR/apps/agent" && NODE_OPTIONS="--require dotenv/config" pnpm -s exec tsx scripts/e2e-client.ts "$@")
+}
+
+# 这个 worktree 的 MQTT topic 前缀（.env 里 just setup 写的那一段）
+export MQTT_ROOT="$CYCLOPS_WT_TOPIC_ROOT"
 
 # 带全局 token 调 cyclops 的 API
 api() {
@@ -148,6 +154,7 @@ install_agents() {
     --set image.pullPolicy=Never \
     --set mqtt.url="$AGENT_MQTT_URL" \
     --set mqtt.password="$(agent_password "$LOCAL_ENV")" \
+    --set cyclopsUrl="http://host.docker.internal:$PORT" \
     --set registry.plainHttp=true \
     --set gateway.url="$AGENT_GATEWAY_URL" \
     --set alloy.enabled="$([ -n "$AGENT_GATEWAY_URL" ] && echo true || echo false)" >/dev/null

@@ -37,10 +37,9 @@ info "ok: 缺少声明的 Secret 时拒绝部署，并说明缺哪个"
 
 # 录入期间旁听 broker 上的所有消息，之后确认里面没有明文
 MQTT_DUMP="$(mktemp)"
-docker rm -f cyclops-e2e-mqtt-dump >/dev/null 2>&1 || true
-docker run -d --name cyclops-e2e-mqtt-dump eclipse-mosquitto:2 mosquitto_sub -h host.docker.internal \
-  -u "$MQTT_USERNAME" -P "$MQTT_PASSWORD" -t 'cyclops/#' -v >/dev/null
-sleep 2
+client dump "$MQTT_ROOT/env/#" >"$MQTT_DUMP" 2>&1 &
+DUMP_PID=$!
+wait_for "旁听连上 broker" 30 grep -q "^# subscribed" "$MQTT_DUMP"
 printf '%s' "$SECRET_ONE" | cyclops secret set "${SECRET_ARGS[@]}" --name SAMPLE_TOKEN | grep -q "SAMPLE_TOKEN.*已设置" ||
   fail "设置 Secret 失败"
 [ "$(uat_secret -o jsonpath='{.data.SAMPLE_TOKEN}' | base64 -d)" = "$SECRET_ONE" ] || fail "集群里的 Secret 不是录入的值"
@@ -78,8 +77,8 @@ fi
 info "ok: 应用通过 Secret 拿到值；只改 Secret 再部署会重启并拿到新值"
 
 # 明文不能出现在 cyclops 的数据库和 broker 上的消息里
-docker logs cyclops-e2e-mqtt-dump >"$MQTT_DUMP" 2>&1
-docker rm -f cyclops-e2e-mqtt-dump >/dev/null
+pkill -f "e2e-client.ts dump $MQTT_ROOT/env/#" >/dev/null 2>&1 || true
+wait "$DUMP_PID" 2>/dev/null || true
 grep -q "secret.set" "$MQTT_DUMP" || fail "没有旁听到 secret.set 指令，旁听本身没生效"
 DB_DUMP="$(mktemp)"
 pg_dump_local --data-only --inserts >"$DB_DUMP" 2>/dev/null

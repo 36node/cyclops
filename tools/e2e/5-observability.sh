@@ -21,8 +21,8 @@ wait_for "Loki 就绪" 120 http_ok "$LOKI_URL/ready"
 docker rm -f "$GATEWAY_NAME" >/dev/null 2>&1 || true
 # 端口绑在所有地址上：本机集群里的 Pod 经 host.docker.internal 访问
 docker run -d --name "$GATEWAY_NAME" -p 9096:9096 \
-  -e CYCLOPS_AUTH_URL="http://host.docker.internal:$PORT/api/mqtt/auth" \
-  -e CYCLOPS_AUTH_TOKEN="$MQTT_AUTH_HOOK_TOKEN" \
+  -e CYCLOPS_AUTH_URL="http://host.docker.internal:$PORT/api/agent/verify" \
+  -e CYCLOPS_AUTH_TOKEN="$GATEWAY_AUTH_TOKEN" \
   -e PROMETHEUS_REMOTE_WRITE_URL="http://host.docker.internal:9090/api/v1/write" \
   -e LOKI_PUSH_URL="http://host.docker.internal:3100/loki/api/v1/push" \
   "$GATEWAY_IMAGE" >/dev/null
@@ -76,9 +76,7 @@ info "ok: 集群标签由网关按凭证写入，不能伪造"
   fail "错误的密码没有被拒绝"
 [ "$(push metric "$GATEWAY_URL" agent:no-such-env whatever x "$OTHER_ENV")" = "401" ] ||
   fail "没登记的集群没有被拒绝"
-[ "$(push metric "$GATEWAY_URL" "$MQTT_USERNAME" "$MQTT_PASSWORD" x "$OTHER_ENV")" = "401" ] ||
-  fail "cyclops 的服务账号不应该能写数据"
-info "ok: 错误的凭证、没登记的集群、服务账号都写不进去"
+info "ok: 错误的凭证、没登记的集群都写不进去"
 
 # ── 上游中断期间不丢数据 ────────────────────────────────────────────────────
 PROM_CONTAINER="$(prometheus_container)"

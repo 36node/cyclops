@@ -7,8 +7,16 @@ const configSchema = z.object({
   MQTT_BROKER_URL: z.string().min(1),
   /** 默认是 agent:<集群 id>，和 cyclops 签发凭证时的用户名一致 */
   MQTT_USERNAME: z.string().min(1).optional(),
-  /** 在 cyclops 里登记集群时签发的凭证 */
+  /** 在 cyclops 里登记集群时签发的凭证（cya_），用它换 MQTT token */
   MQTT_PASSWORD: z.string().min(1),
+  /**
+   * cyclops 的地址，用来换 MQTT token（ADR-0008）。一般不用填：按约定从 MQTT_BROKER_URL 推出
+   * （wss://<域名>/mqtt → https://<域名>/api/agent/mqtt-token）。本地开发 broker 和 cyclops 不在一个地址时才填
+   */
+  CYCLOPS_URL: z.preprocess(
+    (value) => (value === "" ? undefined : value),
+    z.url().optional()
+  ),
   /** 不允许部署到的 namespace（逗号分隔），防止应用装进系统 namespace */
   CYCLOPS_PROTECTED_NAMESPACES: z
     .string()

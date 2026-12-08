@@ -7,7 +7,6 @@ bash "$E2E_DIR/0-env.sh" >/dev/null
 TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
 
-client() { (cd "$ROOT_DIR/apps/agent" && pnpm -s exec tsx scripts/e2e-client.ts "$@"); }
 
 install_agents
 
