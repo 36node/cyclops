@@ -31,6 +31,8 @@ export {
   type AppStatus,
   type AppSummary,
   allowAppRepository,
+  assertDeploymentAccess,
+  assertTargetAccess,
   type BlockedDeploy,
   createApp,
   type DeploySource,

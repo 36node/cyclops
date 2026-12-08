@@ -197,6 +197,19 @@ export class NamespaceForbiddenError extends Error {
   }
 }
 
+/**
+ * 按「应用 × 集群 × profile」或部署记录操作（服务操作、日志、Secret、部署日志）时，
+ * 目标不是这个账号能用的命名空间里的应用。不区分「不存在」和「没权限」
+ */
+export class TargetForbiddenError extends Error {
+  readonly code = "TARGET_FORBIDDEN";
+
+  constructor(message = "应用不存在，或者你没有它所在命名空间的权限") {
+    super(message);
+    this.name = "TargetForbiddenError";
+  }
+}
+
 export class NamespaceInvalidError extends Error {
   readonly code = "NAMESPACE_INVALID";
 
