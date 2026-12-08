@@ -1,6 +1,8 @@
 "use server";
 
 import {
+  assertDeploymentAccess,
+  assertTargetAccess,
   createDeployment,
   createEnvironment,
   deleteTargetSecrets,
@@ -24,6 +26,7 @@ import {
 import { revalidatePath } from "next/cache";
 
 import { createAction } from "@/lib/action";
+import { requireViewer } from "@/lib/viewer";
 import { loadSession } from "@/stargate";
 
 export type DeployActionInput = {
@@ -50,11 +53,9 @@ export const createDeploymentAction = createAction(
   }
 );
 
+/** 应用管理页面也用：只能看自己能用的命名空间里的应用的部署记录 */
 export const getDeploymentAction = createAction(async (id: string) => {
-  const session = await loadSession();
-  if (!session) {
-    throw new Error("未登录");
-  }
+  await assertDeploymentAccess(await requireViewer(), id);
   return await getDeployment(id);
 });
 
@@ -67,25 +68,36 @@ async function requireOperator(): Promise<string> {
   return session.subject;
 }
 
+/**
+ * 下面这些 action 应用管理页面（/apps）和「用 .cyclops/ 发布的应用」页面共用：
+ * 普通账号只能操作自己能用的命名空间里的应用，管理员不限
+ */
+async function requireTargetOperator(
+  ref: Parameters<typeof assertTargetAccess>[1]
+): Promise<string> {
+  await assertTargetAccess(await requireViewer(), ref);
+  return await requireOperator();
+}
+
 const targetPath = (ref: TargetRef) =>
   `/deploy/apps/${ref.appId}/${ref.environmentId}/${ref.profile}`;
 
 /** 重启、扩缩容、CronJob 暂停 / 恢复 */
 export const serviceAction = createAction(async (input: ServiceActionInput) => {
-  await runServiceAction(input, await requireOperator());
+  await runServiceAction(input, await requireTargetOperator(input));
   revalidatePath(targetPath(input));
 });
 
 export const describeInstanceAction = createAction(
   async (input: TargetRef & { instance: string }) => {
-    await requireOperator();
+    await requireTargetOperator(input);
     return await describeInstance(input);
   }
 );
 
 /** 取最近的日志。界面按固定间隔重新取，不保持长连接 */
 export const readLogsAction = createAction(async (input: LogsInput) => {
-  await requireOperator();
+  await requireTargetOperator(input);
   const lines: string[] = [];
   await readLogs({ ...input, followSeconds: 0 }, (line) => lines.push(line));
   return lines;
@@ -104,29 +116,29 @@ export const saveVariablesAction = createAction(
 // ─── Secret：值在浏览器里用集群公钥加密，这里只经手密文 ──────────────────────────
 
 export const getTargetSecretsAction = createAction(async (ref: TargetRef) => {
-  await requireOperator();
+  await requireTargetOperator(ref);
   return await getTargetSecrets(ref);
 });
 
 export const listSecretClustersAction = createAction(
   async (ref: Pick<TargetRef, "appId" | "profile">) => {
-    await requireOperator();
+    await requireTargetOperator(ref);
     return await listSecretClusters(ref);
   }
 );
 
 export const setTargetSecretsAction = createAction(
   async (input: TargetRef & { items: unknown[] }) => {
-    const operator = await requireOperator();
     const { items, ...ref } = input;
+    const operator = await requireTargetOperator(ref);
     return await setTargetSecrets(ref, items, operator);
   }
 );
 
 export const deleteTargetSecretsAction = createAction(
   async (input: TargetRef & { names: string[] | "all" }) => {
-    const operator = await requireOperator();
     const { names, ...ref } = input;
+    const operator = await requireTargetOperator(ref);
     return await deleteTargetSecrets(ref, names, operator);
   }
 );

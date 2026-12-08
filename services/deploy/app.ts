@@ -29,6 +29,8 @@ import {
   AppInvalidError,
   AppNotFoundError,
   DeploymentInProgressError,
+  NamespaceForbiddenError,
+  TargetForbiddenError,
 } from "./errors";
 import {
   assertNamespaceAccess,
@@ -768,6 +770,57 @@ export async function resolveAppRef(
   id: string
 ): Promise<TargetRef> {
   return appTargetRef(await loadApp(viewer, id));
+}
+
+/**
+ * 日志、服务操作、Secret 这些沿用旧接口的地方按 TargetRef 定位（appId 是应用的 key），
+ * 应用管理页面和「用 .cyclops/ 发布的应用」页面共用。普通账号只能碰自己能用的命名空间里的应用；
+ * 平台运维什么都能碰，包括没有应用记录的 .cyclops/ 发布目标。
+ * environmentId 不填（列出能放 Secret 的集群）时只看应用本身。
+ */
+export async function assertTargetAccess(
+  viewer: Viewer,
+  ref: Pick<TargetRef, "appId"> & Partial<Omit<TargetRef, "appId">>
+): Promise<void> {
+  if (viewer.isOps) {
+    return;
+  }
+  const app = await db.app.findUnique({ where: { key: ref.appId } });
+  const matches =
+    app &&
+    (ref.environmentId === undefined ||
+      ref.environmentId === app.environmentId) &&
+    (ref.profile === undefined || ref.profile === APP_PROFILE);
+  if (!matches) {
+    throw new TargetForbiddenError();
+  }
+  try {
+    await assertNamespaceAccess(viewer, app.environmentId, app.namespace);
+  } catch (error) {
+    if (error instanceof NamespaceForbiddenError) {
+      // 和「不存在」一样报，不泄露别人命名空间里有什么
+      throw new TargetForbiddenError();
+    }
+    throw error;
+  }
+}
+
+/** 部署记录（看部署日志）：按它所属的应用和集群检查，同 assertTargetAccess */
+export async function assertDeploymentAccess(
+  viewer: Viewer,
+  deploymentId: string
+): Promise<void> {
+  if (viewer.isOps) {
+    return;
+  }
+  const deployment = await db.deployment.findUnique({
+    where: { id: deploymentId },
+    select: { appId: true, environmentId: true, profile: true },
+  });
+  if (!deployment) {
+    throw new TargetForbiddenError();
+  }
+  await assertTargetAccess(viewer, deployment);
 }
 
 const CHART_VERSIONS_TIMEOUT_MS = 8000;
