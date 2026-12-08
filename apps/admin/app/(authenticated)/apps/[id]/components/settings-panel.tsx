@@ -320,7 +320,7 @@ export function SettingsPanel({ app, busy }: SettingsPanelProps) {
   const remove = async () => {
     const yes = await confirm({
       title: `删除 ${app.name}？`,
-      description: `${app.environmentId} / ${app.namespace} 里 ${app.name} 的记录会被删除。`,
+      description: `${app.environmentId} / ${app.namespace} 里的 ${app.name} 连同它的版本、操作记录和日志都会被删除，不能恢复。`,
       confirmText: "删除",
     });
     if (yes) {

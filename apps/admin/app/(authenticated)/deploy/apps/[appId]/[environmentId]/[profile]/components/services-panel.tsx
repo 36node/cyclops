@@ -6,7 +6,7 @@ import type {
   TargetRef,
   Workload,
 } from "@repo/services/deploy";
-import { Badge, Button, toast } from "@repo/ui";
+import { Badge, Button, confirm, toast } from "@repo/ui";
 import {
   Table,
   TableBody,
@@ -102,7 +102,17 @@ function WorkloadActions({
       ) : (
         <Button
           disabled={disabled || stopped}
-          onClick={() => onAction({ action: "restart" }, "已重启")}
+          onClick={async () => {
+            const yes = await confirm({
+              title: `重启 ${workload.name}？`,
+              description:
+                "这个服务的实例会逐个换成新的，只有一个实例时会有短暂中断。",
+              confirmText: "重启",
+            });
+            if (yes) {
+              onAction({ action: "restart" }, "已重启");
+            }
+          }}
           size="sm"
           variant="outline"
         >

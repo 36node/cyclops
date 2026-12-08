@@ -166,13 +166,6 @@ aio_sha="$(
     "apps/aio/service"
 )"
 
-playground_sha="$(
-  fingerprint \
-    "apps/playground/Dockerfile" \
-    "apps/playground/.next/standalone" \
-    "apps/playground/.next/static"
-)"
-
 cat <<EOF
 admin_sha=$admin_sha
 db_sha=$db_sha
@@ -180,5 +173,4 @@ agent_sha=$agent_sha
 gateway_sha=$gateway_sha
 cli_sha=$cli_sha
 aio_sha=$aio_sha
-playground_sha=$playground_sha
 EOF

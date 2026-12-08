@@ -155,7 +155,7 @@ cyclops 的 CI 现在用旧链路给每个 PR 部署预览环境（应用 id `cy
 ## 不在本计划内
 
 - 观测数据通道（gateway + Alloy，指标和日志汇入中心 Prometheus / Loki）和监控页面多环境化：另开计划。它不阻塞下线旧部署链路，但阻塞「cyclops 和被管集群完全分离」。
-- 最开始讨论的其他简化项：`services/cyclops` 拆域（M6 之后这个域会小很多，届时再拆）、配置来源统一、`apps/playground` 和 `next-*` 包的去留、两个 mqtt 小应用合并。
+- 最开始讨论的其他简化项：`services/cyclops` 拆域（M6 之后这个域会小很多，届时再拆）、配置来源统一、`next-*` 包的去留（`apps/playground` 已在 2026-12-07 删除）、两个 mqtt 小应用合并。
 
 ## 风险
 
@@ -171,7 +171,7 @@ cyclops 的 CI 现在用旧链路给每个 PR 部署预览环境（应用 id `cy
 
 | 应用 | 环境（集群 / namespace） | 触发方式 | 特殊点（vault 变量、前置任务、外部 chart） | 迁移顺序 | 状态 |
 | --- | --- | --- | --- | --- | --- |
-| cyclops（PR 预览、UAT） | stage / `cyclops-<deploy>` | CI（CLI） | 镜像 tag 覆盖；动态 profile；chart 还缺 runner、mqtt 桥、playground | 1 | CI 已改，未在 CI 和 stage 上验证 |
+| cyclops（PR 预览、UAT） | stage / `cyclops-<deploy>` | CI（CLI） | 镜像 tag 覆盖；动态 profile；chart 还缺 runner、mqtt 桥、playground（这几个后来都已从仓库删除，不用再加） | 1 | CI 已改，未在 CI 和 stage 上验证 |
 | sample-app | 本机 / `sample-app-uat` | CLI、界面 | 无 | 2 | 新写的样例，已在本机验证 |
 | （其余待 M0 盘点） | | | | | |
 
@@ -216,7 +216,7 @@ cyclops 的 CI 现在用旧链路给每个 PR 部署预览环境（应用 id `cy
 - PR 预览的动态命名：`cyclops release --alias pr-<编号>=preview` 把 `envs/preview.yaml` 复制成每个 PR 自己的 profile（已有同名 profile 文件时不覆盖，如 main 分支的 `uat`）。没有改数据模型。
 - 需要先配置：仓库变量 `CYCLOPS_DEPLOY_ENV`（目标环境 id）、secret `CYCLOPS_DEPLOY_TOKEN`（应用 `cyclops` 的 token）。**没配时部署步骤会跳过并给出警告，也就是说合并后在配好之前 PR 预览和 UAT 不会自动部署。**
 - **和计划不同**：没有「新旧并行两周」。旧链路在同一个分支里删掉了，无法并行对比。
-- cyclops 的 chart 目前只部署 web、postgres、redis、emqx。旧 playbook 还部署 runner、mqtt-subscriber、mqtt-producer、playground，这些还没有加进 chart。
+- cyclops 的 chart 目前只部署 web、postgres、redis、emqx。旧 playbook 还部署 runner、mqtt-subscriber、mqtt-producer、playground，这些没有加进 chart；它们后来都已从仓库删除（playground 在 2026-12-07），不用再加。stage 上旧的 `cyclops-uat` 命名空间里还跑着旧 playbook 部署的 playground，用的是已有镜像。
 
 ### M5 迁移应用（只做了本仓库里的）
 
@@ -242,13 +242,13 @@ cyclops 的 CI 现在用旧链路给每个 PR 部署预览环境（应用 id `cy
 **没有做的：**
 
 - **runner、`packages/queue`、Redis、`Task` / `TaskLog` 表、任务日志接口都还在**：镜像推送还依赖 runner 和 Docker。要去掉它们得先把镜像推送改成直接调 registry API，这次没有做。
-- **数据库表没有删**：`Application`、`ApplicationHook` 表和 `ANSIBLE_PLAYBOOK_APPLY` 枚举值保留（已经没有代码读写），按改 schema 的约定下一个版本再删。
+- `Application`、`ApplicationHook` 两张表已从 schema 删除（2026-12-06）。`prisma db push` 遇到非空的表会停下来要求确认，所以 stage 上旧 `cyclops`、`cyclops-uat` 的库不能用新的 db 镜像原地升级；旧库里的 `Application` 表是盘点线上应用的来源，迁完之前不要动。
 - `docs/runbooks/ci.md`、`aio.md`、`release.md` 里关于旧链路的内容已清理并按现在的代码改写（2026-12-05）。`docs/runbooks/installation.md` 已按现在的 chart 重写成安装总览（2026-12-05）；`docs/architecture/application/`、`docs/specs/current/application/` 已删除（2026-12-05）。
-- `apps/playground` 里还是旧「应用」页面的 mock。
+- `apps/playground` 已整个删除（2026-12-07）：里面全是旧界面的 mock，现在的 chart 也不部署它。CI、`docker-bake.hcl`、镜像指纹脚本不再构建 `playground` 镜像。
 - aio 的去留没有定：现在的 aio 关闭了应用部署功能（它没有 broker 和 agent）。
 - `.env.example` 没有更新（本会话没有权限读写）：要删旧变量（`RUNNER_ANSIBLE_VAULT_PASSWORD_FILE` 等），加 `MQTT_USERNAME`、`MQTT_PASSWORD`、`MQTT_AUTH_HOOK_TOKEN`、`CYCLOPS_DEPLOY_ENABLED`。
-- `infra/docker/emqx/bootstrap-users.csv` 是用不到的遗留文件，可以删。
-- 根目录 README 里「数据库与队列」「构建与部署」等章节还有旧链路的描述，只新增了 agent 链路一节，没有通读改写。
+- `infra/docker/emqx/bootstrap-users.csv` 已删除（2026-12-06）。
+- 根目录 README、`AGENTS.md`、架构总览里残留的「队列」说法已去掉（2026-12-06）；README 没有通读改写。
 
 代码量（不含文档和锁文件，相对开始做 agent 之前的提交）：新增 9782 行，删除 13501 行，净减 3719 行。
 

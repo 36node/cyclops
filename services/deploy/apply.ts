@@ -18,6 +18,7 @@ import {
   dispatchRevision,
   MAX_NAME_LENGTH,
   newAppId,
+  purgeApp,
   summarize,
   appKey as toAppKey,
   writeDraftRelease,
@@ -454,7 +455,7 @@ export async function removeApp(
   const operator = tokenOperator(actor);
   const [summary] = await summarize([app]);
   if (summary && REMOVABLE.includes(summary.status)) {
-    await db.app.delete({ where: { id: app.id } });
+    await purgeApp(app);
     await audit("app", app.id, "delete", operator);
     return { status: "deleted", deploymentId: null };
   }

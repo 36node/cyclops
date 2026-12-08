@@ -99,7 +99,7 @@ just e2e 6          # GitHub Action（.github/actions/deploy）的脚本，用�
 
 目录、依赖方向、运行时架构和技术栈见 [架构总览](./docs/architecture/overview.md)；文档地图见 [docs/index.md](./docs/index.md)。给 coding agent 的约定在各级 `AGENTS.md`（`CLAUDE.md` 是它的软链）。
 
-## 数据库与队列
+## 数据库
 
 ### 数据库开发
 
@@ -124,7 +124,7 @@ pnpm db:migrate
 
 | 命令                            | 说明                                            |
 | ------------------------------- | ----------------------------------------------- |
-| `tools/dev/dev-services.sh up`    | 启动 Postgres、Redis                             |
+| `tools/dev/dev-services.sh up`    | 启动 Postgres、Redis、EMQX、OCI registry、Prometheus、Loki |
 | `tools/dev/dev-services.sh down`  | 停止本地基础服务                                |
 | `tools/dev/dev-services.sh reset` | 停止服务、删除 Docker volumes，并重新启动初始化 |
 

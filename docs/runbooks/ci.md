@@ -48,7 +48,7 @@
 │  │          ↓                                              ││
 │  │ turbo build:ci --summarize                              ││
 │  │          ↓                                              ││
-│  │ Docker metadata: admin db agent gateway cli playground  ││
+│  │ Docker metadata: admin db agent gateway cli             ││
 │  │          ↓                                              ││
 │  │ Compute image fingerprints                              ││
 │  │          ↓                                              ││
@@ -100,7 +100,7 @@
 
 构建并推送 Docker 镜像，与 `test` job 并行运行。
 
-**Turbo 构建产物**：先执行 `pnpm turbo build:ci --summarize`，利用远程缓存恢复或生成各镜像所需的产物。构建并推送的镜像是 `admin`、`db`、`agent`、`gateway`、`cli`、`playground`；`aio` 只在发版时构建（见[发版](./release.md)）。
+**Turbo 构建产物**：先执行 `pnpm turbo build:ci --summarize`，利用远程缓存恢复或生成各镜像所需的产物。构建并推送的镜像是 `admin`、`db`、`agent`、`gateway`、`cli`；`aio` 只在发版时构建（见[发版](./release.md)）。
 
 **镜像输入指纹**：执行 `tools/ci/docker-image-fingerprint.sh`，分别计算各镜像的输入 SHA。指纹包含 Dockerfile、Docker `COPY` 的运行时输入，以及 Dockerfile `FROM` 基础镜像的 registry manifest。
 
@@ -218,7 +218,6 @@ Docker 镜像是否可复用由每个镜像的输入指纹决定，而不是直�
 - `db` 指纹包含 `packages/db/Dockerfile`、`packages/db/prisma`、`packages/db/prisma.config.ts`、`packages/db/package.json`、`packages/db/studio-proxy.ts` 和基础镜像 manifest
 - `agent`、`gateway`、`cli` 的指纹各自包含 `apps/<名字>/Dockerfile`、`package.json`、`dist` 和基础镜像 manifest
 - `aio` 指纹包含 `apps/aio/Dockerfile`、`package.json`、`dist`、`docker-entrypoint.sh`、`service` 和基础镜像 manifest（脚本会算，但 CI 不构建 aio）
-- `playground` 指纹包含 `apps/playground/Dockerfile`、`apps/playground/.next/standalone`、`apps/playground/.next/static` 和基础镜像 manifest
 - 命中 `input-<sha>` 且 TTL 未过期时只 retag；未命中时只 bake 缺失目标，并推送新的 `input-<sha>` 标签
 - `push` 分支匹配 `IMAGE_REBUILD_BRANCHES` 时会检查指纹标签年龄，超过 `IMAGE_REBUILD_TTL_DAYS` 的镜像强制重建；PR 不检查 TTL
 
@@ -241,7 +240,7 @@ IMAGE_REBUILD_BRANCHES: "main,milestone/*,release/*"
 
 ### 5. Docker Buildx Bake 统一构建配置
 
-使用 `docker-bake.hcl` 配置文件构建镜像（default 组：admin、db、agent、gateway、cli、playground；另有只在发版时用的 aio）：
+使用 `docker-bake.hcl` 配置文件构建镜像（default 组：admin、db、agent、gateway、cli；另有只在发版时用的 aio）：
 
 - 多个 cache miss 目标可由 Bake 统一调度
 - 统一配置管理
@@ -335,7 +334,7 @@ tools/ci/setup-github.sh --prune   # 设置后逐个确认删除清单外的 sec
 
 ## 镜像产物
 
-镜像都推到 `harbor.36node.com/cyclops/`，CI 构建的是 `admin`、`db`、`agent`、`gateway`、`cli`、`playground`。每个镜像有这些标签：
+镜像都推到 `harbor.36node.com/cyclops/`，CI 构建的是 `admin`、`db`、`agent`、`gateway`、`cli`。每个镜像有这些标签：
 
 - `input-<sha>`：输入指纹，部署和缓存复用都用它
 - PR：`pr-<number>`
