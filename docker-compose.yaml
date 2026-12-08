@@ -25,8 +25,9 @@ services:
     volumes:
       - cyclops_redis_data:/data
 
-  # agent 控制通道（ADR-0002）。认证和授权都委托给 cyclops-web（宿主机 3000 端口）：
-  # 每个集群的 agent 有自己的凭证，只能收发自己集群的 topic。cyclops-web 没启动时谁也连不上。
+  # agent 控制通道（ADR-0002、ADR-0008）。cyclops 签 JWT，EMQX 用同一个密钥校验，按 token 里的 acl 授权；
+  # 不同的 worktree 用不同的 topic 前缀，和别的项目共用这个 broker 也不会串。
+  # 第二个认证器和授权回调只给还没升级的 agent（直接拿 cya_ 凭证当密码）用，回调主目录的 cyclops-web。
   # 端口只绑本机；Pod 和容器经 host.docker.internal 访问。
   emqx:
     image: emqx/emqx:5.8
@@ -36,15 +37,18 @@ services:
       - 127.0.0.1:18083:18083 # Dashboard
     environment:
       EMQX_AUTHENTICATION: >-
-        [{mechanism = password_based, backend = http, method = post,
+        [{mechanism = jwt, from = password, use_jwks = false,
+        algorithm = hmac-based, secret = "${MQTT_JWT_SECRET:-cyclops-local-dev-mqtt-jwt-secret}", secret_base64_encoded = false,
+        verify_claims {sub = "$${username}"}, acl_claim_name = acl},
+        {mechanism = password_based, backend = http, method = post,
         url = "http://host.docker.internal:3000/api/mqtt/auth",
-        headers {"content-type" = "application/json", authorization = "Bearer ${MQTT_AUTH_HOOK_TOKEN:-cyclops-local-dev-mqtt-hook-0000}"},
+        headers {"content-type" = "application/json", authorization = "Bearer ${GATEWAY_AUTH_TOKEN:-cyclops-local-dev-mqtt-hook-0000}"},
         body {username = "$${username}", password = "$${password}"}}]
       EMQX_AUTHORIZATION__NO_MATCH: deny
       EMQX_AUTHORIZATION__SOURCES: >-
         [{type = http, method = post,
         url = "http://host.docker.internal:3000/api/mqtt/acl",
-        headers {"content-type" = "application/json", authorization = "Bearer ${MQTT_AUTH_HOOK_TOKEN:-cyclops-local-dev-mqtt-hook-0000}"},
+        headers {"content-type" = "application/json", authorization = "Bearer ${GATEWAY_AUTH_TOKEN:-cyclops-local-dev-mqtt-hook-0000}"},
         body {username = "$${username}", topic = "$${topic}", action = "$${action}"}}]
       # 授权结果不缓存，吊销和 ACL 变化立刻生效
       EMQX_AUTHORIZATION__CACHE__ENABLE: "false"

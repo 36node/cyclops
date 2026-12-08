@@ -34,19 +34,30 @@ spec:
         - name: emqx
           image: {{ .Values.emqx.image }}
           env:
-            - name: MQTT_AUTH_HOOK_TOKEN
+            - name: MQTT_JWT_SECRET
               valueFrom:
                 secretKeyRef:
                   name: {{ include "cyclops.name" . }}-secrets
-                  key: MQTT_AUTH_HOOK_TOKEN
-            # 认证和授权都委托给 cyclops-web：每个集群的 agent 有自己的凭证，
-            # 只能收发自己集群的 topic；吊销在下一次连接时生效。
-            # $(MQTT_AUTH_HOOK_TOKEN) 由 K8s 展开；${username} 等是 EMQX 的占位符。
+                  key: MQTT_JWT_SECRET
+            - name: GATEWAY_AUTH_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "cyclops.name" . }}-secrets
+                  key: GATEWAY_AUTH_TOKEN
+            # 认证（ADR-0008）：先认 cyclops 签的 JWT，sub 必须等于用户名，按 token 里的 acl 授权；
+            # acl 最后一条是拒绝全部，用 JWT 连上的客户端不会走到下面的 HTTP 授权回调。
+            # 过渡期：不是 JWT 的密码交给第二个认证器，回调 cyclops-web 校验，
+            # 给还没升级、直接拿 cya_ 凭证当密码的 agent 用。
+            # token 过期时 broker 断开连接（disconnect_after_expire 默认开启）。
+            # $(VAR) 由 K8s 展开；${username} 等是 EMQX 的占位符。
             - name: EMQX_AUTHENTICATION
               value: >-
-                [{mechanism = password_based, backend = http, method = post,
+                [{mechanism = jwt, from = password, use_jwks = false,
+                algorithm = hmac-based, secret = "$(MQTT_JWT_SECRET)", secret_base64_encoded = false,
+                verify_claims {sub = "${username}"}, acl_claim_name = acl},
+                {mechanism = password_based, backend = http, method = post,
                 url = "{{ $web }}/api/mqtt/auth",
-                headers {"content-type" = "application/json", authorization = "Bearer $(MQTT_AUTH_HOOK_TOKEN)"},
+                headers {"content-type" = "application/json", authorization = "Bearer $(GATEWAY_AUTH_TOKEN)"},
                 body {username = "${username}", password = "${password}"}}]
             - name: EMQX_AUTHORIZATION__NO_MATCH
               value: deny
@@ -54,7 +65,7 @@ spec:
               value: >-
                 [{type = http, method = post,
                 url = "{{ $web }}/api/mqtt/acl",
-                headers {"content-type" = "application/json", authorization = "Bearer $(MQTT_AUTH_HOOK_TOKEN)"},
+                headers {"content-type" = "application/json", authorization = "Bearer $(GATEWAY_AUTH_TOKEN)"},
                 body {username = "${username}", topic = "${topic}", action = "${action}"}}]
             - name: EMQX_AUTHORIZATION__CACHE__ENABLE
               value: "false"

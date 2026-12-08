@@ -63,7 +63,8 @@ gateway:
   resources: {}
 
 # 对外入口。agent 只出站连接：web 是界面和部署 API；mqttHost 是给 agent 用的域名，
-# /mqtt 是 MQTT over WebSocket（wss://<mqttHost>/mqtt），启用 gateway 时指标和日志的写入接口也在这个域名下。
+# /mqtt 是 MQTT over WebSocket（wss://<mqttHost>/mqtt），/api/agent/mqtt-token 是 agent 换 MQTT token 的接口，
+# 启用 gateway 时指标和日志的写入接口也在这个域名下。
 # mqttHost 留空表示和界面共用 webHost（wss://<webHost>/mqtt）
 ingress:
   enabled: false

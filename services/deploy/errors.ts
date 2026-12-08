@@ -214,3 +214,21 @@ export class AppRepositoryMismatchError extends Error {
     this.name = "AppRepositoryMismatchError";
   }
 }
+
+export class AgentCredentialInvalidError extends Error {
+  readonly code = "AGENT_CREDENTIAL_INVALID";
+
+  constructor(message = "agent 凭证无效、集群不存在或已吊销") {
+    super(message);
+    this.name = "AgentCredentialInvalidError";
+  }
+}
+
+export class MqttJwtNotConfiguredError extends Error {
+  readonly code = "MQTT_JWT_NOT_CONFIGURED";
+
+  constructor(message = "没有设置 MQTT_JWT_SECRET，不能签 MQTT token") {
+    super(message);
+    this.name = "MqttJwtNotConfiguredError";
+  }
+}

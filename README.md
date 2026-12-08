@@ -96,8 +96,8 @@ just e2e 6          # GitHub Action（根目录 action.yml）的脚本，用本�
 
 要点：
 
-- 本地 EMQX 的认证和授权委托给 cyclops（`/api/mqtt/auth`、`/api/mqtt/acl`），所以要先 `just dev-web`，agent 和其他 MQTT 客户端才连得上。
-- cyclops 自己连 EMQX 用 `MQTT_USERNAME` / `MQTT_PASSWORD`；EMQX 回调 cyclops 时带 `MQTT_AUTH_HOOK_TOKEN`；`CYCLOPS_DEPLOY_ENABLED=false` 时启动不连 broker，界面也不列出登记的集群。本地默认值见 `tools/e2e/lib.sh`。
+- MQTT 用 JWT 认证（[ADR-0008](docs/adr/0008-mqtt-jwt-and-topic-root.md)）：cyclops 用 `MQTT_JWT_SECRET` 给自己签 token；agent 用登记集群时拿到的凭证到 cyclops 换 token，所以要先 `just dev-web`，agent 才连得上。本地的 agent 经 `cyclopsUrl`（chart 的值）找到本 worktree 的 cyclops-web。
+- topic 前缀是 `MQTT_TOPIC_ROOT`，每个 worktree 不同，共用一个 broker 也不会串；`CYCLOPS_DEPLOY_ENABLED=false` 时启动不连 broker，界面也不列出登记的集群。
 - 验收脚本只在 kube context `orbstack` 上执行，遇到其他 context 会拒绝。
 - 在真实集群安装 agent 见 [docs/runbooks/agent.md](docs/runbooks/agent.md)。
 
@@ -160,7 +160,8 @@ pnpm db:migrate
 | `REDIS_URL`                     | `redis://localhost:6379`                                                  | Redis 连接                                                                  |
 | `NODE_MONITORING_REFRESH_MS`    | `30000`                                                                   | 节点监控页面自动刷新间隔（毫秒）                                            |
 | `STORAGE_MONITORING_REFRESH_MS` | `30000`                                                                   | 存储监控页面自动刷新间隔（毫秒）                                            |
-| `MQTT_BROKER_URL`               | `mqtt://localhost:1883`                                                   | cyclops 连 EMQX 的地址（和各集群的 agent 通信）                             |
+| `MQTT_BROKER_URL`               | `ws://localhost:8083/mqtt`                                                | cyclops 连 EMQX 的地址（和各集群的 agent 通信）                             |
+| `MQTT_JWT_SECRET`               | -                                                                         | 签 MQTT JWT 的密钥，和 EMQX 的 JWT 认证一致                                 |
 | `STARGATE_ENDPOINT`             | `https://cyclops-uat-auth.36node.com`                                     | Stargate 认证服务端点                                                       |
 | `STARGATE_API_KEY`              | `abcdefg`                                                                 | Stargate API Key                                                            |
 | `STARGATE_JWT_SECRET`           | `abcdefg`                                                                 | Stargate JWT 签名密钥                                                       |
