@@ -73,7 +73,7 @@ ensure_database() {
     psql_local postgres -c "create database \"$db\"" > /dev/null
   fi
   print_info "同步 schema 到 $db"
-  (cd "$ROOT_DIR" && DATABASE_URL="$CYCLOPS_WT_DATABASE_URL" pnpm -s db:push > /dev/null)
+  (cd "$ROOT_DIR" && DATABASE_URL="$CYCLOPS_WT_DATABASE_URL" pnpm -s db:migrate > /dev/null)
 }
 
 # 服务名:探测端口。端口已经被本机别的服务（共用的一套）占着，就不起 compose 里的这个

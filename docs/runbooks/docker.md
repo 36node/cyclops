@@ -12,8 +12,8 @@
 | --- | --- | --- | --- |
 | `postgres` | `postgres:17` | 数据库，数据在卷 `postgres-data` | 不对外 |
 | `redis` | `redis:7-alpine` | 缓存，数据在卷 `redis-data` | 不对外 |
-| `db-push` | `36node/cyclops-admin` | 一次性任务：在 `/app/db` 执行 `node schema-push.mjs` 同步 schema（效果和 `prisma db push` 一样），成功后退出 | — |
-| `web` | `36node/cyclops-admin` | 管理后台和部署 API，等 `db-push` 成功后才启动 | `3000`（`WEB_PORT`） |
+| `db-migrate` | `36node/cyclops-admin` | 一次性任务：在 `/app/db` 执行 `node migrate-deploy.mjs` 应用仓库中的 SQL migrations，成功后退出 | — |
+| `web` | `36node/cyclops-admin` | 管理后台和部署 API，等 `db-migrate` 成功后才启动 | `3000`（`WEB_PORT`） |
 | `emqx` | `emqx/emqx:5.8` | agent 的控制通道：用 `web` 签的 JWT 认证和授权，还没升级的 agent 回调 `web` | `8083`（`MQTT_WS_PORT`），MQTT over WebSocket |
 | `gateway` | `36node/cyclops-gateway` | 可选（`--profile gateway`）：接收各集群 agent 转来的指标和日志 | `9096`（`GATEWAY_PORT`） |
 
@@ -50,10 +50,10 @@ services:
     restart: unless-stopped
 
   # 同步数据库 schema，成功后退出；web 等它完成再启动
-  db-push:
+  db-migrate:
     image: *admin-image
     working_dir: /app/db
-    command: ["node", "schema-push.mjs"]
+    command: ["node", "migrate-deploy.mjs"]
     environment:
       DATABASE_URL: postgresql://postgres:${POSTGRES_PASSWORD}@postgres:5432/cyclops?schema=public
     depends_on:
@@ -82,7 +82,7 @@ services:
     ports:
       - "${WEB_PORT:-3000}:3000"
     depends_on:
-      db-push:
+      db-migrate:
         condition: service_completed_successfully
       redis:
         condition: service_started
@@ -160,7 +160,7 @@ EOF
 
 ```bash
 docker compose up -d
-docker compose ps          # db-push 应该是 exited (0)，其余 running
+docker compose ps          # db-migrate 应该是 exited (0)，其余 running
 curl -s http://localhost:3000/health
 ```
 
@@ -185,7 +185,7 @@ curl -s http://localhost:3000/health
 
 ## 升级
 
-改 `.env` 里的 `CYCLOPS_VERSION` 后执行 `docker compose up -d`。`db-push` 会用新镜像重新同步 schema，再启动新的 `web`。
+改 `.env` 里的 `CYCLOPS_VERSION` 后执行 `docker compose up -d`。`db-migrate` 会用新镜像执行待应用的 migrations，再启动新的 `web`。
 
 从 MQTT 还用 HTTP 回调认证的版本升级时（`.env` 里有 `MQTT_AUTH_HOOK_TOKEN`、没有 `MQTT_JWT_SECRET`），先换上本页的 `compose.yaml`，再改 `.env`：
 
@@ -194,12 +194,7 @@ curl -s http://localhost:3000/health
 
 已经装好的 agent 不用动：旧 agent 还用凭证当密码，走 EMQX 的 HTTP 回调；升级到新 agent 后自动改用 JWT。
 
-schema 变更要删字段或删表时，`db-push` 不会执行、以失败退出，原因看 `docker compose logs db-push`。确认数据可以丢弃后：
-
-```bash
-docker compose run --rm db-push node schema-push.mjs --accept-data-loss
-docker compose up -d
-```
+迁移失败时先查看 `docker compose logs db-migrate`，不要使用 db push、reset 或强制接受数据丢失。现有库首次切换必须先备份并建立 baseline，完整步骤见 [数据库迁移](./database-migrations.md)。回滚 web 镜像不会自动撤销已经执行的 SQL。
 
 ## 接入集群
 
@@ -222,7 +217,7 @@ Prometheus 要开 `--web.enable-remote-write-receiver`。数据怎么走见[观�
 
 ```bash
 docker compose logs -f web
-docker compose logs db-push
+docker compose logs db-migrate
 docker compose logs emqx
 ```
 

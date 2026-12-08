@@ -57,7 +57,7 @@ just services-up
 `just services-up` 已经建好库并同步了 schema。schema 改了以后再执行：
 
 ```bash
-just db-push
+just db-migrate
 ```
 
 ### 4. 启动开发服务
@@ -123,7 +123,7 @@ pnpm db:migrate
 | -------------------- | ------------------------------------------ |
 | `pnpm db:push`       | 直接执行 `prisma db push`                  |
 | `pnpm db:push:force` | 强制重置数据库并同步 Prisma schema         |
-| `pnpm db:migrate`    | 同步 Prisma schema（当前等同于 `db push`） |
+| `pnpm db:migrate`    | 执行已提交的 SQL migrations（`prisma migrate deploy`） |
 | `pnpm db:studio`     | 启动 Prisma Studio                         |
 
 默认数据库地址来自 `DATABASE_URL`，未设置时使用 `postgresql://postgres:123456@localhost:5432/cyclops-local?schema=public`。
@@ -244,7 +244,7 @@ pnpm build:ci
 
 项目采用各工作区自己的 Dockerfile 构建镜像：
 
-- `apps/admin/Dockerfile` 构建 Next.js 管理后台，镜像里的 `/app/db` 带着同步数据库 schema 的脚本（`packages/db/schema-push.mjs`）和 Prisma 的 schema engine
+- `apps/admin/Dockerfile` 构建 Next.js 管理后台，镜像里的 `/app/db` 带着schema engine、SQL migrations 和轻量执行入口（与 `prisma migrate deploy` 使用同一 applyMigrations 接口）
 - `apps/gateway/Dockerfile` 构建观测数据网关
 - `apps/agent/Dockerfile` 构建集群 agent
 
@@ -268,3 +268,5 @@ Stargate 认证接入使用 `@36node/stargate-sdk` / `@36node/next-stargate` **0
 | `CYCLOPS_ORIGIN` | `http://localhost:3000` | 浏览器访问 Cyclops 的公开 origin，含协议和端口；Stargate 模式的登录/退出校验 Origin |
 | `STARGATE_NAMESPACE` | 不设置（null） | Stargate 账户空间，不是 Cyclops 部署命名空间 |
 | `CYCLOPS_ADMIN_ACCOUNT_IDS` | 空字符串 | Cyclops 管理员的 Stargate accountId，逗号分隔；其余账号为普通用户 |
+
+现有数据库切换到迁移部署前必须备份并完成 baseline，见 [数据库迁移](docs/runbooks/database-migrations.md)。

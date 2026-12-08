@@ -46,7 +46,7 @@ docs/         architecture/ 架构与模块设计，specs/ 产品规格，adr/ �
 ```bash
 just setup          # 安装工具链（mise）和依赖、生成 agent 配置；新建 worktree 后先跑这个
 just services-up    # 启动本地 Postgres、Redis、EMQX
-just db-push        # 同步 Prisma schema 到本地库
+just db-migrate     # 应用已提交的 SQL migrations 到本地库
 just dev            # 启动 admin
 just check          # 改完代码必须通过：biome + typecheck + 依赖方向 + 文档链接 + test
 just gen            # prisma generate

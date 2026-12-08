@@ -9,7 +9,7 @@
  *
  * 用的是 schema engine 的内部接口（和 CLI 的调用方式一致，没有公开文档），所以：
  * - 二进制的版本必须和 packages/db/package.json 里的 prisma 一致（Dockerfile 按这个版本取）；
- * - 升级 prisma 后跑 tools/ci/check-schema-push.sh 核对结果和 CLI 一致（CI 每次都跑）。
+ * - 仅用于 chart 显式选择 web.migration.mode=db-push；默认部署走 migrate-deploy.mjs。
  *
  * 和 `prisma db push` 一样：
  * - 数据库不存在时先建库；

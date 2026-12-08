@@ -1,12 +1,12 @@
 # ===========================================
 # Admin Application Dockerfile
-# 用于 Next.js standalone 模式的生产镜像。镜像里同时带着同步数据库 schema 用的东西（/app/db）：
-# schema、Prisma 的 schema engine 二进制和 schema-push.mjs，不带 Prisma CLI。
-# chart 用同一个镜像跑 initContainer：workingDir /app/db，执行 node schema-push.mjs
+# 用于 Next.js standalone 模式的生产镜像。镜像里同时带着执行 SQL migrations 用的东西（/app/db）：
+# schema、Prisma 的 schema engine 二进制和 migrate-deploy.mjs，不带 Prisma CLI。
+# chart 用同一个镜像跑 initContainer：workingDir /app/db，执行 node migrate-deploy.mjs
 # ===========================================
 
 # ── schema-engine：只取 Prisma 的 schema engine 二进制，版本取自 packages/db/package.json 的 prisma ──
-# 完整的 Prisma CLI 约 250MB，同步 schema 只用得到这个 20MB 出头的二进制（packages/db/schema-push.mjs）
+# 完整的 Prisma CLI 约 250MB，执行 migrations 只用得到这个 20MB 出头的二进制（packages/db/migrate-deploy.mjs）
 # 这个阶段只是借 npm 下载二进制，用哪个版本的 node 镜像都行；Alpine 版本要和运行镜像一致（二进制按 musl 和 openssl 版本选）
 FROM node:24-alpine3.23 AS schema-engine
 
@@ -27,6 +27,7 @@ RUN version="$(node -e ' \
     rm -rf /tmp/node_modules && npm cache clean --force
 
 COPY packages/db/prisma ./prisma
+COPY packages/db/migrate-deploy.mjs ./migrate-deploy.mjs
 COPY packages/db/schema-push.mjs ./schema-push.mjs
 
 # ── standalone：整理 Next.js 的 standalone 产物 ──
@@ -52,7 +53,7 @@ FROM alpine:3.23 AS runner
 
 LABEL org.opencontainers.image.source="https://github.com/36node/cyclops" \
       org.opencontainers.image.licenses="MIT" \
-      org.opencontainers.image.description="Cyclops 管理后台（带同步数据库 schema 的脚本）"
+      org.opencontainers.image.description="Cyclops 管理后台（带执行 SQL migrations 的脚本）"
 
 WORKDIR /app
 

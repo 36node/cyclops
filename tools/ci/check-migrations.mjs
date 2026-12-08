@@ -1,0 +1,217 @@
+#!/usr/bin/env node
+// biome-ignore-all lint/suspicious/noMisplacedAssertion: Standalone CI verification script, not a test runner module.
+// Isolated databases only: never change the database named by DATABASE_URL.
+import assert from "node:assert/strict";
+import { spawn, spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
+import {
+  cpSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
+import { createRequire } from "node:module";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+const dbDir = fileURLToPath(new URL("../../packages/db/", import.meta.url));
+const require = createRequire(`${dbDir}/package.json`);
+const { Client } = require("pg");
+const prisma = require.resolve("prisma/build/index.js");
+const fromPrisma = createRequire(require.resolve("prisma/package.json"));
+const engineDir = path.dirname(
+  fromPrisma.resolve("@prisma/engines/package.json")
+);
+const engine = path.join(
+  engineDir,
+  readdirSync(engineDir).find((file) => file.startsWith("schema-engine-"))
+);
+const temp = mkdtempSync(path.join(tmpdir(), "cyclops-migrations-"));
+assert.ok(process.env.DATABASE_URL, "DATABASE_URL is required");
+const serverUrl = new URL(process.env.DATABASE_URL);
+const admin = new Client({ connectionString: serverUrl.toString() });
+const databases = [];
+const clients = [];
+
+async function database(label) {
+  const name = `migration_check_${label}_${process.pid}_${Date.now()}`;
+  await admin.query(`CREATE DATABASE "${name}"`);
+  databases.push(name);
+  const url = new URL(serverUrl);
+  url.pathname = `/${name}`;
+  const client = new Client({ connectionString: url.toString() });
+  await client.connect();
+  clients.push(client);
+  return { url: url.toString(), client };
+}
+
+function run(db, args, expected = 0) {
+  const result = spawnSync(process.execPath, args, {
+    cwd: dbDir,
+    env: {
+      ...process.env,
+      DATABASE_URL: db.url,
+      PRISMA_SCHEMA_ENGINE_BINARY: engine,
+    },
+    encoding: "utf8",
+  });
+  if (result.status !== expected) {
+    // Prisma output omits database passwords; additionally redact the full URL.
+    console.error(
+      `${result.stdout}${result.stderr}`.replaceAll(db.url, "[database]")
+    );
+  }
+  assert.equal(result.status, expected, args.join(" "));
+  return `${result.stdout}${result.stderr}`;
+}
+function deploy(db) {
+  run(db, ["migrate-deploy.mjs"]);
+}
+function diff(db, schema = "prisma/schema.prisma") {
+  run(db, [
+    prisma,
+    "migrate",
+    "diff",
+    "--from-config-datasource",
+    "--to-schema",
+    schema,
+    "--exit-code",
+  ]);
+}
+
+await admin.connect();
+try {
+  const fresh = await database("fresh");
+  deploy(fresh);
+  diff(fresh);
+  run(fresh, [prisma, "migrate", "deploy"]);
+  const applied = await fresh.client.query(
+    'SELECT migration_name, checksum FROM "_prisma_migrations" WHERE finished_at IS NOT NULL AND rolled_back_at IS NULL'
+  );
+  assert.ok(applied.rows.some((row) => row.migration_name === "0_init"));
+  const expectedChecksum = createHash("sha256")
+    .update(readFileSync(`${dbDir}/prisma/migrations/0_init/migration.sql`))
+    .digest("hex");
+  assert.equal(
+    applied.rows.find((row) => row.migration_name === "0_init").checksum,
+    expectedChecksum
+  );
+  console.log(
+    "Empty database: migrations match schema, repeated deploy succeeds"
+  );
+
+  const pushed = await database("push");
+  run(pushed, ["schema-push.mjs"]);
+  diff(pushed);
+  run(pushed, ["schema-push.mjs"]);
+  console.log("Explicit db-push: schema matches and repeated push succeeds");
+
+  const legacy = await database("legacy");
+  const baseline = readFileSync(
+    `${dbDir}/prisma/migrations/0_init/migration.sql`,
+    "utf8"
+  );
+  await legacy.client.query(baseline);
+  await legacy.client.query(
+    'INSERT INTO "UserToken" (id, username, name, token_hash) VALUES ($1, $2, $3, $4)',
+    ["migration-fixture", "admin", "保留数据", "fixture-hash"]
+  );
+  const before = await legacy.client.query('SELECT * FROM "UserToken"');
+  diff(legacy, "baseline/schema.prisma");
+  assert.match(run(legacy, ["migrate-deploy.mjs"], 1), /P3005/);
+  assert.match(run(legacy, [prisma, "migrate", "deploy"], 1), /P3005/);
+  run(legacy, ["baseline.mjs"]);
+  deploy(legacy);
+  deploy(legacy);
+  const after = await legacy.client.query('SELECT * FROM "UserToken"');
+  assert.deepEqual(after.rows, before.rows);
+  diff(legacy);
+  console.log(
+    "Existing database: baseline and deploy preserve all fixture fields"
+  );
+
+  const drift = await database("drift");
+  await drift.client.query(baseline);
+  await drift.client.query(
+    'ALTER TABLE "UserToken" DROP COLUMN last_used_from'
+  );
+  run(drift, ["baseline.mjs"], 2);
+  const history = await drift.client.query(
+    "SELECT to_regclass('public._prisma_migrations') AS history"
+  );
+  assert.equal(history.rows[0].history, null);
+  console.log(
+    "Drifted database: baseline refused without creating migration history"
+  );
+
+  // Keep additional test migrations outside the repository.
+  cpSync(`${dbDir}/prisma`, `${temp}/prisma`, { recursive: true });
+  cpSync(`${dbDir}/migrate-deploy.mjs`, `${temp}/migrate-deploy.mjs`);
+  mkdirSync(`${temp}/prisma/migrations/1_failure`);
+  writeFileSync(
+    `${temp}/prisma/migrations/1_failure/migration.sql`,
+    "SELECT 1 / 0;\n"
+  );
+  const failed = await database("failed");
+  assert.match(run(failed, [`${temp}/migrate-deploy.mjs`], 1), /P3018/);
+  assert.match(run(failed, [`${temp}/migrate-deploy.mjs`], 1), /P3009/);
+  writeFileSync(
+    `${temp}/prisma.config.mjs`,
+    `export default { schema: ${JSON.stringify(`${temp}/prisma/schema.prisma`)}, migrations: { path: ${JSON.stringify(`${temp}/prisma/migrations`)} }, datasource: { url: process.env.DATABASE_URL } };`
+  );
+  assert.match(
+    run(
+      failed,
+      [prisma, "migrate", "deploy", "--config", `${temp}/prisma.config.mjs`],
+      1
+    ),
+    /P3009/
+  );
+  console.log("Failed migration: engine and CLI both block subsequent deploy");
+
+  rmSync(`${temp}/prisma/migrations/1_failure`, { recursive: true });
+  mkdirSync(`${temp}/prisma/migrations/1_lock`);
+  writeFileSync(
+    `${temp}/prisma/migrations/1_lock/migration.sql`,
+    "SELECT pg_sleep(1);\n"
+  );
+  const concurrent = await database("concurrent");
+  function worker() {
+    return new Promise((resolve, reject) => {
+      const child = spawn(process.execPath, [`${temp}/migrate-deploy.mjs`], {
+        env: {
+          ...process.env,
+          DATABASE_URL: concurrent.url,
+          PRISMA_SCHEMA_ENGINE_BINARY: engine,
+        },
+        stdio: "ignore",
+      });
+      child.on("error", reject);
+      child.on("close", (code) =>
+        code === 0
+          ? resolve()
+          : reject(new Error(`Concurrent migration exited ${code}`))
+      );
+    });
+  }
+  await Promise.all([worker(), worker()]);
+  const locks = await concurrent.client.query(
+    'SELECT migration_name, count(*)::int AS count FROM "_prisma_migrations" GROUP BY migration_name'
+  );
+  assert.ok(locks.rows.every((row) => row.count === 1));
+  assert.ok(locks.rows.some((row) => row.migration_name === "1_lock"));
+  console.log(
+    "Concurrent deploy: advisory locking applies each migration only once"
+  );
+} finally {
+  await Promise.all(clients.map((client) => client.end()));
+  for (const name of databases) {
+    await admin.query(`DROP DATABASE "${name}" WITH (FORCE)`);
+  }
+  await admin.end();
+  rmSync(temp, { recursive: true, force: true });
+}
