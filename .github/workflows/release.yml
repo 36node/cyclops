@@ -10,9 +10,10 @@ permissions:
   contents: write
   pull-requests: write
 
+# 发布的产物都是公开的：镜像和 chart 在 Docker Hub 的 36node 组织，CLI 在 npm（@36node/cyclops-cli）。
+# PR 和预发的镜像、chart 由 ci.yml 推到内部 Harbor，不经过这里。
 env:
-  HARBOR_DOMAIN: harbor.36node.com
-  HARBOR_PROJECT: cyclops
+  DOCKERHUB_NAMESPACE: 36node
 
 jobs:
   release-please:
@@ -22,15 +23,11 @@ jobs:
       admin_released: ${{ steps.release.outputs['apps/admin--release_created'] }}
       admin_tag: ${{ steps.release.outputs['apps/admin--tag_name'] }}
       agent_released: ${{ steps.release.outputs['apps/agent--release_created'] }}
-      gateway_released: ${{ steps.release.outputs['apps/gateway--release_created'] }}
-      cli_released: ${{ steps.release.outputs['apps/cli--release_created'] }}
       agent_tag: ${{ steps.release.outputs['apps/agent--tag_name'] }}
+      gateway_released: ${{ steps.release.outputs['apps/gateway--release_created'] }}
       gateway_tag: ${{ steps.release.outputs['apps/gateway--tag_name'] }}
+      cli_released: ${{ steps.release.outputs['apps/cli--release_created'] }}
       cli_tag: ${{ steps.release.outputs['apps/cli--tag_name'] }}
-      db_released: ${{ steps.release.outputs['packages/db--release_created'] }}
-      db_tag: ${{ steps.release.outputs['packages/db--tag_name'] }}
-      aio_released: ${{ steps.release.outputs['apps/aio--release_created'] }}
-      aio_tag: ${{ steps.release.outputs['apps/aio--tag_name'] }}
     steps:
       - uses: googleapis/release-please-action@v4
         id: release
@@ -38,58 +35,59 @@ jobs:
           config-file: release-please-config.json
           manifest-file: .release-please-manifest.json
 
-      - name: Debug outputs
+      - name: Release summary
         run: |
-          echo "releases_created: ${{ steps.release.outputs.releases_created }}"
-          echo "admin released: ${{ steps.release.outputs['apps/admin--release_created'] }}"
-          echo "admin tag: ${{ steps.release.outputs['apps/admin--tag_name'] }}"
-          echo "agent released: ${{ steps.release.outputs['apps/agent--release_created'] }}"
-          echo "gateway released: ${{ steps.release.outputs['apps/gateway--release_created'] }}"
-          echo "cli released: ${{ steps.release.outputs['apps/cli--release_created'] }}"
-          echo "agent tag: ${{ steps.release.outputs['apps/agent--tag_name'] }}"
-          echo "gateway tag: ${{ steps.release.outputs['apps/gateway--tag_name'] }}"
-          echo "cli tag: ${{ steps.release.outputs['apps/cli--tag_name'] }}"
-          echo "db released: ${{ steps.release.outputs['packages/db--release_created'] }}"
-          echo "db tag: ${{ steps.release.outputs['packages/db--tag_name'] }}"
-          echo "aio released: ${{ steps.release.outputs['apps/aio--release_created'] }}"
-          echo "aio tag: ${{ steps.release.outputs['apps/aio--tag_name'] }}"
+          {
+            echo "## Release Please"
+            echo ""
+            echo "| 组件 | 发版 | tag |"
+            echo "| --- | --- | --- |"
+            echo "| admin | ${{ steps.release.outputs['apps/admin--release_created'] || 'false' }} | ${{ steps.release.outputs['apps/admin--tag_name'] }} |"
+            echo "| agent | ${{ steps.release.outputs['apps/agent--release_created'] || 'false' }} | ${{ steps.release.outputs['apps/agent--tag_name'] }} |"
+            echo "| gateway | ${{ steps.release.outputs['apps/gateway--release_created'] || 'false' }} | ${{ steps.release.outputs['apps/gateway--tag_name'] }} |"
+            echo "| cli | ${{ steps.release.outputs['apps/cli--release_created'] || 'false' }} | ${{ steps.release.outputs['apps/cli--tag_name'] }} |"
+          } >> "$GITHUB_STEP_SUMMARY"
 
   # ===========================================
-  # 发布 Cyclops Docker 镜像
+  # 镜像和 chart 发到 Docker Hub（36node/cyclops-*）
   # ===========================================
   docker:
     needs: release-please
-    if: ${{ needs.release-please.outputs.releases_created == 'true' }}
-    runs-on: arc-runners-36node
-    timeout-minutes: 30
+    if: ${{ needs.release-please.outputs.admin_released == 'true' || needs.release-please.outputs.agent_released == 'true' || needs.release-please.outputs.gateway_released == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
     steps:
       - name: Checkout
         uses: actions/checkout@v7
         with:
           fetch-depth: 0
 
+      - name: Set up pnpm
+        uses: pnpm/action-setup@v4
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Build
-        run: pnpm turbo build:ci --summarize
+        run: pnpm turbo build:ci --filter=admin --filter=agent --filter=gateway --summarize
         env:
           NODE_ENV: production
           BUILD_STANDALONE: 'true'
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v3
-        with:
-          driver: docker-container
 
-      - name: Login to Harbor
+      - name: Login to Docker Hub
         uses: docker/login-action@v3
         with:
-          registry: ${{ env.HARBOR_DOMAIN }}
-          username: ${{ secrets.HARBOR_USERNAME }}
-          password: ${{ secrets.HARBOR_PASSWORD }}
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
 
       - name: Plan release images
         id: image-plan
@@ -109,57 +107,40 @@ jobs:
             } >> "$GITHUB_OUTPUT"
           }
 
+          # bake 目标 admin / agent / gateway 发到 36node/cyclops-<目标>，tag 是版本号和 latest
           plan_image() {
             local target="$1"
-            local component="$2"
-            local released="$3"
-            local tag="$4"
-            local output_name="$5"
+            local released="$2"
+            local tag="$3"
 
             if [ "$released" != "true" ]; then
               return
             fi
 
-            if [[ "$tag" != "${component}-v"* ]]; then
-              echo "Unexpected ${component} release tag: ${tag}" >&2
+            if [[ "$tag" != "${target}-v"* ]]; then
+              echo "Unexpected ${target} release tag: ${tag}" >&2
               exit 1
             fi
 
-            local version="${tag#"${component}-v"}"
-            local image="${HARBOR_DOMAIN}/${HARBOR_PROJECT}/${target}"
-            local tags="${image}:${version}"$'\n'"${image}:latest"
+            local version="${tag#"${target}-v"}"
+            local image="${DOCKERHUB_NAMESPACE}/cyclops-${target}"
 
             bake_targets+=("$target")
-            write_multiline_output "$output_name" "$tags"
+            write_multiline_output "${target}_tags" "${image}:${version}"$'\n'"${image}:latest"
           }
 
-          plan_image "admin" "admin" "$ADMIN_RELEASED" "$ADMIN_TAG" "admin_tags"
-          plan_image "db" "db" "$DB_RELEASED" "$DB_TAG" "db_tags"
-          plan_image "agent" "agent" "$AGENT_RELEASED" "$AGENT_TAG" "agent_tags"
-          plan_image "gateway" "gateway" "$GATEWAY_RELEASED" "$GATEWAY_TAG" "gateway_tags"
-          plan_image "cli" "cli" "$CLI_RELEASED" "$CLI_TAG" "cli_tags"
-          plan_image "aio" "aio" "$AIO_RELEASED" "$AIO_TAG" "aio_tags"
+          plan_image "admin" "$ADMIN_RELEASED" "$ADMIN_TAG"
+          plan_image "agent" "$AGENT_RELEASED" "$AGENT_TAG"
+          plan_image "gateway" "$GATEWAY_RELEASED" "$GATEWAY_TAG"
 
-          if [ "${#bake_targets[@]}" -gt 0 ]; then
-            joined_targets="$(IFS=,; echo "${bake_targets[*]}")"
-          else
-            joined_targets=""
-          fi
-
-          echo "bake_targets=${joined_targets}" >> "$GITHUB_OUTPUT"
+          echo "bake_targets=$(IFS=,; echo "${bake_targets[*]}")" >> "$GITHUB_OUTPUT"
         env:
           ADMIN_RELEASED: ${{ needs.release-please.outputs.admin_released }}
           ADMIN_TAG: ${{ needs.release-please.outputs.admin_tag }}
-          DB_RELEASED: ${{ needs.release-please.outputs.db_released }}
-          DB_TAG: ${{ needs.release-please.outputs.db_tag }}
           AGENT_RELEASED: ${{ needs.release-please.outputs.agent_released }}
-          GATEWAY_RELEASED: ${{ needs.release-please.outputs.gateway_released }}
-          CLI_RELEASED: ${{ needs.release-please.outputs.cli_released }}
           AGENT_TAG: ${{ needs.release-please.outputs.agent_tag }}
+          GATEWAY_RELEASED: ${{ needs.release-please.outputs.gateway_released }}
           GATEWAY_TAG: ${{ needs.release-please.outputs.gateway_tag }}
-          CLI_TAG: ${{ needs.release-please.outputs.cli_tag }}
-          AIO_RELEASED: ${{ needs.release-please.outputs.aio_released }}
-          AIO_TAG: ${{ needs.release-please.outputs.aio_tag }}
 
       - name: Build and push release images
         if: steps.image-plan.outputs.bake_targets != ''
@@ -171,18 +152,16 @@ jobs:
           targets: ${{ steps.image-plan.outputs.bake_targets }}
         env:
           ADMIN_TAGS: ${{ steps.image-plan.outputs.admin_tags }}
-          DB_TAGS: ${{ steps.image-plan.outputs.db_tags }}
           AGENT_TAGS: ${{ steps.image-plan.outputs.agent_tags }}
           GATEWAY_TAGS: ${{ steps.image-plan.outputs.gateway_tags }}
-          CLI_TAGS: ${{ steps.image-plan.outputs.cli_tags }}
-          AIO_TAGS: ${{ steps.image-plan.outputs.aio_tags }}
 
-      # runner 镜像里没有 helm
       - name: Set up Helm
         if: needs.release-please.outputs.agent_released == 'true' || needs.release-please.outputs.admin_released == 'true'
         uses: azure/setup-helm@v4
 
-      # chart 跟随组件发版：agent 的安装包跟 agent 版本，cyclops 自己的 chart 跟 admin 版本
+      # chart 跟随组件发版：agent 的 chart 跟 agent 版本，控制端的 chart 跟 admin 版本。
+      # 控制端 chart 里的 gateway 是独立发版的：打包时把当前 gateway 的版本写进 values，
+      # 否则它会回落到 Chart.appVersion（admin 的版本），拉不到镜像。
       - name: Publish helm charts
         if: needs.release-please.outputs.agent_released == 'true' || needs.release-please.outputs.admin_released == 'true'
         env:
@@ -190,30 +169,89 @@ jobs:
           AGENT_TAG: ${{ needs.release-please.outputs.agent_tag }}
           ADMIN_RELEASED: ${{ needs.release-please.outputs.admin_released }}
           ADMIN_TAG: ${{ needs.release-please.outputs.admin_tag }}
-          CHART_REPO: oci://${{ env.HARBOR_DOMAIN }}/${{ env.HARBOR_PROJECT }}/charts
-          HARBOR_USERNAME: ${{ secrets.HARBOR_USERNAME }}
-          HARBOR_PASSWORD: ${{ secrets.HARBOR_PASSWORD }}
+          DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
+          DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
         run: |
           set -euo pipefail
 
-          echo "$HARBOR_PASSWORD" | helm registry login "$HARBOR_DOMAIN" --username "$HARBOR_USERNAME" --password-stdin
+          echo "$DOCKERHUB_TOKEN" | helm registry login registry-1.docker.io --username "$DOCKERHUB_USERNAME" --password-stdin
 
-          publish() {
+          package() {
             local dir="$1" tag="$2"
             local version="${tag##*-v}"
             helm package "$dir" --version "$version" --app-version "$version" -d /tmp/charts
           }
 
           mkdir -p /tmp/charts
-          if [ "$AGENT_RELEASED" = "true" ]; then publish apps/agent/chart "$AGENT_TAG"; fi
-          if [ "$ADMIN_RELEASED" = "true" ]; then publish infra/helm/cyclops "$ADMIN_TAG"; fi
+          if [ "$AGENT_RELEASED" = "true" ]; then package apps/agent/chart "$AGENT_TAG"; fi
+          if [ "$ADMIN_RELEASED" = "true" ]; then
+            gateway_version="$(jq -r '.["apps/gateway"]' .release-please-manifest.json)"
+            yq -i ".gateway.image.tag = \"$gateway_version\"" infra/helm/cyclops/values.yaml
+            package infra/helm/cyclops "$ADMIN_TAG"
+          fi
           for chart in /tmp/charts/*.tgz; do
-            helm push "$chart" "$CHART_REPO"
+            helm push "$chart" "oci://registry-1.docker.io/${DOCKERHUB_NAMESPACE}"
           done
 
-      - name: Release image summary
+      - name: Release summary
         if: always()
         run: |
-          echo "## Release images" >> "$GITHUB_STEP_SUMMARY"
-          echo "" >> "$GITHUB_STEP_SUMMARY"
-          echo "Targets: \`${{ steps.image-plan.outputs.bake_targets || 'none' }}\`" >> "$GITHUB_STEP_SUMMARY"
+          {
+            echo "## Release images"
+            echo ""
+            echo "Targets: \`${{ steps.image-plan.outputs.bake_targets || 'none' }}\`"
+            echo ""
+            echo '```text'
+            echo "${{ steps.image-plan.outputs.admin_tags }}"
+            echo "${{ steps.image-plan.outputs.agent_tags }}"
+            echo "${{ steps.image-plan.outputs.gateway_tags }}"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  # ===========================================
+  # CLI 发到 npm（@36node/cyclops-cli）
+  # ===========================================
+  npm:
+    needs: release-please
+    if: ${{ needs.release-please.outputs.cli_released == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      id-token: write # npm provenance
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@v4
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+          registry-url: https://registry.npmjs.org
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile --filter @36node/cyclops-cli...
+
+      - name: Build
+        run: pnpm --filter @36node/cyclops-cli build
+
+      # 用 pnpm publish：它会把 workspace:* 换成真实版本。重跑时这个版本可能已经发过了：跳过，不算失败
+      - name: Publish
+        working-directory: apps/cli
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+          NPM_CONFIG_PROVENANCE: 'true'
+        run: |
+          set -euo pipefail
+          name="$(node -p 'require("./package.json").name')"
+          version="$(node -p 'require("./package.json").version')"
+          if npm view "${name}@${version}" version >/dev/null 2>&1; then
+            echo "${name}@${version} 已经发布过，跳过"
+            exit 0
+          fi
+          pnpm publish --access public --no-git-checks
+          echo "发布了 ${name}@${version}：npm i -g ${name}" >> "$GITHUB_STEP_SUMMARY"

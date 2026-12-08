@@ -18,6 +18,8 @@
 7. **文档按用途分目录**：`architecture/`、`specs/`、`adr/`、`plans/`、`runbooks/`，加 `glossary.md`；链接由 `tools/docs/check-links.ts` 检查。
 
 > 修订（2026-12-05）：`apps/runner`、`packages/queue`，以及 `@repo/services` 里的 `container`、`task` 两个域已删除，见 [ADR-0005](./0005-no-built-in-registry.md)。上面第 2、3 条里提到它们的地方按此理解。
+>
+> 修订（2026-12-08）：`packages/db` 不再单独发版、出镜像，同步 schema 的脚本并进了 admin 镜像；`apps/aio` 已删除，见 [ADR-0007](./0007-release-artifacts.md)。
 
 ## 偏离规范的地方
 
@@ -25,7 +27,7 @@
 
 | 规范的做法 | 这里的做法 | 原因 |
 | --- | --- | --- |
-| 底层基础设施放 `services/platform/{db,config,redis,queue,…}` | 放 `packages/` 下，各自是独立包 | 和 haivivi-next 的布局一致；避免 `services/` 包里再嵌套包；`db` 要单独发版、出镜像，放 `packages/` 更自然 |
+| 底层基础设施放 `services/platform/{db,config,redis,queue,…}` | 放 `packages/` 下，各自是独立包 | 和 haivivi-next 的布局一致；避免 `services/` 包里再嵌套包（`db` 当初要单独发版、出镜像；现在随 admin 发版，见 [ADR-0007](./0007-release-artifacts.md)） |
 | `services/<domain>/` 每个域一个单元 | `services/` 是一个 package，域是目录 | 单包内的域边界 dependency-cruiser 已经能管 |
 | 域内统一 `service.ts / repo.ts / types.ts / errors.ts` | 保留现有按功能命名（`list.ts`、`client.ts` …） | 批量改名是纯机械改动，和结构调整混在一起不好审，留到逐域清理违规时做 |
 | `infra/` 放所有部署相关文件 | `sample-app-cluster` 放 `apps/` | `infra/` 是 cyclops 自己的部署配置；样例集群是被部署的目标，放进去会被误认为 cyclops 的部署文件 |

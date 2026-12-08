@@ -1,9 +1,6 @@
-# 基础 values。镜像 tag 在发布时注入：
-#   cyclops release --version 1.2.0 --set web.image.tag=1.2.0 --set db.image.tag=1.1.0
+# 基础 values。cyclops 自己的 PR 预览和 UAT 用 CI 推到内部 Harbor 的镜像（不是 Docker Hub 上的发布版本），
+# 镜像 tag 在发布时注入：cyclops release --version 1.2.0 --set web.image.tag=1.2.0
 web:
   image:
     repository: harbor.36node.com/cyclops/admin
   authMode: local
-db:
-  image:
-    repository: harbor.36node.com/cyclops/db

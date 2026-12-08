@@ -1,11 +1,11 @@
 name: 'Cyclops Deploy'
-description: '让 cyclops 部署应用：按「集群 + 命名空间 + 名称」创建或更新应用并部署（填 name），或者发布 .cyclops/ 并部署（填 app、profile）。内部调用 cyclops CLI 镜像。'
+description: '让 cyclops 部署应用：按「集群 + 命名空间 + 名称」创建或更新应用并部署（填 name），或者发布 .cyclops/ 并部署（填 app、profile）。内部调用 cyclops CLI（npm 包 @36node/cyclops-cli）。'
 
 # 用法见 docs/runbooks/onboard-app.md。
 # 两种用法：
 # - 填 name（推荐）：用个人令牌按「集群 + 命名空间 + 名称」创建或更新应用并部署，不需要 .cyclops/。
 # - 填 app + profile（旧）：把仓库的 .cyclops/ 发布成一个版本并部署。
-# 前提：runner 上有 docker，并且已经登录能拉取 CLI 镜像的 registry。
+# runner 上没有 Node 22 或更新的版本时会装上 Node 24；旧用法要发布 helm chart 时，没有 helm 也会装上。
 
 inputs:
   url:
@@ -74,9 +74,12 @@ inputs:
   if-deployed:
     description: 'uninstall 时：这个 profile 从没部署过不算失败（status 输出为 not-deployed）'
     default: 'true'
-  cli-image:
-    description: 'cyclops CLI 镜像。版本应当和 cyclops 控制端一致。'
-    default: 'harbor.36node.com/cyclops/cli:latest'
+  cli-version:
+    description: 'cyclops CLI（npm 包 @36node/cyclops-cli）的版本，应当和 cyclops 控制端一致。默认最新版本'
+    default: 'latest'
+  cli-path:
+    description: '改用本地构建的 CLI：dist/index.js 的路径，相对仓库根目录。给 cyclops 仓库自己的 CI 和本地验收用'
+    default: ''
   plain-http:
     description: 'registry 是明文 HTTP（仅本地验证用）'
     default: 'false'
@@ -98,6 +101,25 @@ outputs:
 runs:
   using: 'composite'
   steps:
+    - name: Check tools
+      id: tools
+      shell: bash
+      run: |
+        major="$(node -p 'process.versions.node.split(".")[0]' 2>/dev/null || echo 0)"
+        echo "node=$([ "$major" -ge 22 ] && echo ok || echo missing)" >> "$GITHUB_OUTPUT"
+        echo "helm=$(command -v helm >/dev/null && echo ok || echo missing)" >> "$GITHUB_OUTPUT"
+
+    - name: Set up Node
+      if: steps.tools.outputs.node != 'ok'
+      uses: actions/setup-node@v4
+      with:
+        node-version: 24
+
+    # 只有旧用法发布版本时要用 helm 打包 chart
+    - name: Set up Helm
+      if: steps.tools.outputs.helm != 'ok' && inputs.name == '' && inputs.action == 'deploy' && inputs.publish == 'true' && inputs.version != ''
+      uses: azure/setup-helm@v4
+
     - name: Run cyclops
       id: run
       shell: bash
@@ -125,6 +147,7 @@ runs:
         INPUT_DIR: ${{ inputs.dir }}
         INPUT_WAIT: ${{ inputs.wait }}
         INPUT_IF_DEPLOYED: ${{ inputs.if-deployed }}
-        INPUT_CLI_IMAGE: ${{ inputs.cli-image }}
+        INPUT_CLI_VERSION: ${{ inputs.cli-version }}
+        INPUT_CLI_PATH: ${{ inputs.cli-path }}
         INPUT_PLAIN_HTTP: ${{ inputs.plain-http }}
       run: bash "$GITHUB_ACTION_PATH/tools/deploy-action/run.sh"

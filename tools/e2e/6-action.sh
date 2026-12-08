@@ -1,5 +1,5 @@
 #!/bin/bash
-# 阶段 6 验收：GitHub Action（根目录 action.yml）的脚本，用本地构建的 CLI 镜像跑一遍。
+# 阶段 6 验收：GitHub Action（根目录 action.yml）的脚本，用本地构建的 CLI（cli-path）跑一遍。
 # 和 CI 里的区别只有输入从哪里来：这里直接设环境变量，CI 里由 action.yml 从 with: 传入。
 # 前提：cyclops-web 在运行（just dev-web），agent 已安装（just e2e 1 会装）。
 source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
@@ -7,10 +7,9 @@ source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 require_local_cluster
 require_web
 
-CLI_IMAGE="cyclops/cli:dev"
-(cd "$ROOT_DIR" && pnpm -s --filter cyclops-cli build >/dev/null &&
-  docker build -q -f apps/cli/Dockerfile -t "$CLI_IMAGE" . >/dev/null)
-info "ok: CLI 镜像 $CLI_IMAGE"
+CLI_PATH="$ROOT_DIR/apps/cli/dist/index.js"
+(cd "$ROOT_DIR" && pnpm -s --filter @36node/cyclops-cli build >/dev/null)
+info "ok: CLI $CLI_PATH"
 
 VERSION="0.1.0-action.$(date +%s)"
 # 每次用一个新的 profile：「从没部署过」的用例依赖它没有任何部署记录
@@ -18,14 +17,12 @@ PROFILE="pr-$(date +%s | tail -c 7)"
 OUTPUT="$(mktemp)"
 SECRET_ARGS=(--app sample-app --cluster $LOCAL_ENV --profile uat)
 
-# 容器里访问本机的 cyclops 和 registry
+# CLI 在本机运行：推 chart 用本机能访问的 CYCLOPS_REGISTRY，集群里的 agent 用 CYCLOPS_REGISTRY_PULL 拉（都在 lib.sh 里）
 run_action() {
   : >"$OUTPUT"
   env GITHUB_WORKSPACE="$ROOT_DIR/apps/sample-app" GITHUB_OUTPUT="$OUTPUT" \
-    CYCLOPS_URL="http://host.docker.internal:$PORT" \
-    CYCLOPS_REGISTRY="$CYCLOPS_REGISTRY_PULL" \
     INPUT_APP=sample-app INPUT_CLUSTER=$LOCAL_ENV INPUT_PROFILE="$PROFILE" \
-    INPUT_CLI_IMAGE="$CLI_IMAGE" INPUT_PLAIN_HTTP=true \
+    INPUT_CLI_PATH="$CLI_PATH" INPUT_PLAIN_HTTP=true \
     "$@" bash "$ROOT_DIR/tools/deploy-action/run.sh"
 }
 output() { sed -n "s/^$1=//p" "$OUTPUT"; }

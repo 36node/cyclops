@@ -2,10 +2,6 @@ variable "ADMIN_TAGS" {
   default = ""
 }
 
-variable "DB_TAGS" {
-  default = ""
-}
-
 variable "AGENT_TAGS" {
   default = ""
 }
@@ -14,29 +10,15 @@ variable "GATEWAY_TAGS" {
   default = ""
 }
 
-variable "CLI_TAGS" {
-  default = ""
-}
-
-variable "AIO_TAGS" {
-  default = ""
-}
-
-# 默认构建所有目标（AIO 镜像体积大，仅 release 时构建，不加入 default）
+# 默认构建所有目标
 group "default" {
-  targets = ["admin", "db", "agent", "gateway", "cli"]
+  targets = ["admin", "agent", "gateway"]
 }
 
 target "admin" {
   context    = "."
   dockerfile = "apps/admin/Dockerfile"
   tags       = ADMIN_TAGS != "" ? split("\n", trimspace(ADMIN_TAGS)) : []
-}
-
-target "db" {
-  context    = "."
-  dockerfile = "packages/db/Dockerfile"
-  tags       = DB_TAGS != "" ? split("\n", trimspace(DB_TAGS)) : []
 }
 
 target "agent" {
@@ -51,14 +33,3 @@ target "gateway" {
   tags       = GATEWAY_TAGS != "" ? split("\n", trimspace(GATEWAY_TAGS)) : []
 }
 
-target "cli" {
-  context    = "."
-  dockerfile = "apps/cli/Dockerfile"
-  tags       = CLI_TAGS != "" ? split("\n", trimspace(CLI_TAGS)) : []
-}
-
-target "aio" {
-  context    = "."
-  dockerfile = "apps/aio/Dockerfile"
-  tags       = AIO_TAGS != "" ? split("\n", trimspace(AIO_TAGS)) : []
-}

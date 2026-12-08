@@ -19,7 +19,7 @@ curl -X POST "$CYCLOPS_URL/api/deploy/environments" \
 在目标集群里：
 
 ```bash
-helm upgrade --install cyclops-agent oci://harbor.36node.com/cyclops/charts/cyclops-agent \
+helm upgrade --install cyclops-agent oci://registry-1.docker.io/36node/cyclops-agent-chart \
   -n cyclops-agent --create-namespace \
   --set envId=k8s-prod \
   --set mqtt.url=wss://<mqtt 域名>/mqtt \

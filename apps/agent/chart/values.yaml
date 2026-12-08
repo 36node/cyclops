@@ -2,7 +2,7 @@
 envId: ""
 
 image:
-  repository: harbor.36node.com/cyclops/agent
+  repository: 36node/cyclops-agent
   tag: ""
   pullPolicy: IfNotPresent
 

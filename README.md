@@ -6,11 +6,13 @@ Cyclops 运维管理平台。pnpm + Turborepo monorepo，最初基于 [next-forg
 
 准备将 Cyclops 发布到用户 Kubernetes 集群时，请参考 [Cyclops 安装总览](./docs/runbooks/installation.md)。该文档说明组件、各功能的依赖、Prometheus 指标要求、环境变量和装完后的检查，并指向控制端、agent、应用接入各自的安装手册。
 
+没有 Kubernetes 时，可以在一台机器上用 docker compose 部署控制端，见[用 Docker 部署控制端](./docs/runbooks/docker.md)。
+
 ## 快速开始
 
 ### 环境要求
 
-- Node.js 22.12+
+- Node.js 24+
 - [pnpm](https://pnpm.io) 10.x
 - [Docker](https://www.docker.com/)（用于本地 Postgres 和 Redis）
 
@@ -91,7 +93,7 @@ just e2e 1          # 登记本地集群并安装 agent
 just e2e 2          # 用样例应用验收发布、部署、变量、日志、服务操作
 just e2e 3          # 用根目录的 .cyclops/ 把 cyclops 自己部署成 UAT
 just e2e 4          # 安全验收：凭证、ACL、应用 token
-just e2e 6          # GitHub Action（根目录 action.yml）的脚本，用本地构建的 CLI 镜像
+just e2e 6          # GitHub Action（根目录 action.yml）的脚本，用本地构建的 CLI
 ```
 
 要点：
@@ -243,11 +245,18 @@ pnpm build:ci
 
 项目采用各工作区自己的 Dockerfile 构建镜像：
 
-- `apps/admin/Dockerfile` 构建 Next.js 管理后台
-- `packages/db/Dockerfile` 可用于运行 Prisma Studio
+- `apps/admin/Dockerfile` 构建 Next.js 管理后台，镜像里的 `/app/db` 带着同步数据库 schema 的脚本（`packages/db/schema-push.mjs`）和 Prisma 的 schema engine
+- `apps/gateway/Dockerfile` 构建观测数据网关
+- `apps/agent/Dockerfile` 构建集群 agent
 
 CI 构建使用 `build:ci`，其中 Admin 使用 Next.js `compile` 模式，agent、gateway、cli 等使用 `tsup` 打包。
 
+发布的产物（见 [发版手册](docs/runbooks/release.md)）：
+
+- 镜像：Docker Hub 上的 `36node/cyclops-admin`、`36node/cyclops-gateway`、`36node/cyclops-agent`
+- helm chart：`oci://registry-1.docker.io/36node/cyclops-chart`、`oci://registry-1.docker.io/36node/cyclops-agent-chart`
+- CLI：npm 包 `@36node/cyclops-cli`（`npm i -g @36node/cyclops-cli`，命令是 `cyclops`）
+
 ## License
 
-Private
+[MIT](LICENSE)
