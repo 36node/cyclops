@@ -1,5 +1,66 @@
 # Changelog
 
+## [2.0.0](https://github.com/36node/cyclops/compare/admin-v1.2.0...admin-v2.0.0) (2026-12-08)
+
+
+### ⚠ BREAKING CHANGES
+
+* /api/hooks/*, /api/settings/applications/* and the application pages are gone; deployments need an EMQX broker and an agent in each target environment.
+
+### Features
+
+* **admin:** add deploy pages for environments and app deployments ([8a7d6ea](https://github.com/36node/cyclops/commit/8a7d6ea2ebbeae872558c409335b1b6933073bcd))
+* **admin:** app detail page with services, instances, logs and variables ([04b6d07](https://github.com/36node/cyclops/commit/04b6d074ca17b4a63d789326d70260bbc4abefab))
+* **admin:** app management, cluster pages and role-based menu ([5695129](https://github.com/36node/cyclops/commit/5695129e6f70f556d9b94e92c7b079b8d325b0f1))
+* **admin:** bring the apps, cluster and secrets pages in line with the design ([9fd36f9](https://github.com/36node/cyclops/commit/9fd36f9799df2533b5ef8315923a77163255ca7e))
+* **admin:** credentials and Secrets page per cluster and namespace ([9d0b6f8](https://github.com/36node/cyclops/commit/9d0b6f81cc75b3a8d5515534a5179036856dc2ec))
+* **admin:** keep realtime logs scrolled to the newest line ([aaffa9c](https://github.com/36node/cyclops/commit/aaffa9c5ea168e1355e1f04de58732063876cc9d))
+* **admin:** let CI create and deploy apps by name with personal tokens ([df3c8dd](https://github.com/36node/cyclops/commit/df3c8dd5c6f3144ad34b4aa636981ea232669971))
+* **admin:** limit app tokens to the clusters they may deploy to ([f84111d](https://github.com/36node/cyclops/commit/f84111dafbae1956c31643d9a5b3fb9a9d76a0a6))
+* **admin:** monitoring and app list by cluster ([af491ad](https://github.com/36node/cyclops/commit/af491adabecaefaaeee86215f44f6dee2e8e2b8e))
+* **admin:** pick a service or an instance from one log filter ([a39af17](https://github.com/36node/cyclops/commit/a39af17b6063187f9236e40f28596992704d62e1))
+* **admin:** query an app's saved logs from Loki in the logs tab ([7173fdf](https://github.com/36node/cyclops/commit/7173fdfbc440162b5e9c5dc5ec4b17be834c254a))
+* **admin:** remove the image push task, the runner and the Harbor settings ([280a909](https://github.com/36node/cyclops/commit/280a909f308187d70c0ff9aa7e4012f3c31d9879))
+* **admin:** remove the registry page, load chart versions in the browser ([eba42ee](https://github.com/36node/cyclops/commit/eba42ee4c383d0b4f125264c8e3bf08cf52aff5b))
+* **admin:** remove the tools / message stream module ([0a0e1fa](https://github.com/36node/cyclops/commit/0a0e1fa46e695f5de1fa3fa9f95e581ee153d7fb))
+* **admin:** rework the logs toolbar around a settings menu ([42c7f8a](https://github.com/36node/cyclops/commit/42c7f8a7974ae492b8b9e8a6ae93e6a144e6c568))
+* **agent:** list chart versions straight from the registry ([9ac8e52](https://github.com/36node/cyclops/commit/9ac8e526f43f3d601fdba3702f07456e6406f2a9))
+* **agent:** registry credentials also pull images via the default service account ([b50a0b3](https://github.com/36node/cyclops/commit/b50a0b3f748ff10369d13f83517460c7a1a00f8c))
+* app secrets that stay in the target cluster ([3e4db36](https://github.com/36node/cyclops/commit/3e4db364d178fcb500b57870d930c68743e89a6a))
+* apps created in the UI as a chart in a namespace ([7128d95](https://github.com/36node/cyclops/commit/7128d95c3a3289499d90f5fb67655e09b775aff8))
+* declarative deploy through cluster agents ([b1316c9](https://github.com/36node/cyclops/commit/b1316c92efcca6fd36a309185b73f39ea6b37252))
+* **deploy:** per-environment MQTT credentials, ACL and app tokens ([fd4dfbb](https://github.com/36node/cyclops/commit/fd4dfbb0aead387bbfdca2971d43316a7f25e99e))
+* **deploy:** release and deploy apps declared in .cyclops via agents ([b3e4d9f](https://github.com/36node/cyclops/commit/b3e4d9f602af4e8b23bdb298d90a0349ce10b64a))
+* **deploy:** variable overrides, service actions, logs and rollback ([7918ec9](https://github.com/36node/cyclops/commit/7918ec9c64daf2ffb061224bf8fe57e94c3c1637))
+* let CI create and deploy apps by name with personal tokens ([cbb08fa](https://github.com/36node/cyclops/commit/cbb08fa4c045472ae4b311d38b2ba5e015015d50))
+
+
+### Bug Fixes
+
+* **admin:** cluster cards count alert instances, same as the alerts table ([79b4092](https://github.com/36node/cyclops/commit/79b409221862fabae1bad571cbb6bbc5a8d773f9))
+* **admin:** cluster headline counts the alerts it lists; unique keys for alert rule rows ([ef1c459](https://github.com/36node/cyclops/commit/ef1c459ea36021235e3828ab3f75a6c57c1a14d2))
+* **admin:** confirm before restart and keep the values box at a fixed height ([fa43c61](https://github.com/36node/cyclops/commit/fa43c610b66f98b0cd58917dc12b8e9cfe6eb32e))
+* **admin:** delete an app's releases and operation records with it ([863ad86](https://github.com/36node/cyclops/commit/863ad86455fccc40a5a97612f67df55aea3576d1))
+* **admin:** do not carry a listed chart version over to another chart ([4d0d807](https://github.com/36node/cyclops/commit/4d0d80755047292ef8a1623b79940adcd8fc4f3d))
+* **admin:** do not stack realtime log requests while one is pending ([cf37adb](https://github.com/36node/cyclops/commit/cf37adb404ef70441324e0c3794a5a6459bbb7ba))
+* **admin:** generate the login password key per install ([9f81759](https://github.com/36node/cyclops/commit/9f81759e93f137b29057c522a4e91310aa5adc1e))
+* **admin:** keep the line count menu beside the download button ([ff7588a](https://github.com/36node/cyclops/commit/ff7588a9f35197602541e78c8dc996ef163fa3c3))
+* **admin:** keep the log coverage notice and paging correct at the edges ([c58ad02](https://github.com/36node/cyclops/commit/c58ad027a967aed12d29322c41e774ef5bcab896))
+* **admin:** keep typed chart version on create and count only services ([4d4d0f5](https://github.com/36node/cyclops/commit/4d4d0f5a5e507d62a329a39be4fba82f402a893b))
+* **admin:** list only registered clusters ([ff56527](https://github.com/36node/cyclops/commit/ff56527294e8cc11210b464cb952209ef27d8029))
+* **admin:** secrets page follows the live agent state and ignores stale loads ([2632187](https://github.com/36node/cyclops/commit/263218752d270896633bb488a55985d8148d7697))
+* **admin:** truncate long chart versions and search apps by repository ([8564079](https://github.com/36node/cyclops/commit/8564079f844b70a153cd2aa8b3f4feb429feb1d6))
+* confirm before deleting secrets and refuse them on agents without a key ([8a39266](https://github.com/36node/cyclops/commit/8a392664b2393f66a9a2009a20728f4e50ff932f))
+* **deploy:** agents push target state instead of cyclops polling them ([9271abb](https://github.com/36node/cyclops/commit/9271abb5efb0f2f041cdeddb5349edf3e8cf0d72))
+* **deploy:** keep chart secrets on uninstall, fail fast without broker ([c2006e0](https://github.com/36node/cyclops/commit/c2006e00af052561237879de4903c5628fee8bd4))
+* **deploy:** uninstall from the last deployment, protect targets across apps ([b35ccdc](https://github.com/36node/cyclops/commit/b35ccdc4bf80f0bec0cfafa77e3d5f4e8e5ced80))
+* keep the chosen version on namespace switch, tell loading from unreadable ([76b3770](https://github.com/36node/cyclops/commit/76b37704415996f13892b4b9c793cad67fd83048))
+
+
+### Code Refactoring
+
+* remove the runner playbook deploy chain ([0f0b625](https://github.com/36node/cyclops/commit/0f0b6257c7d64efb9da12a5e0d71a269c3b1deb5))
+
 ## [1.2.0](https://github.com/haivivi/cyclops/compare/admin-v1.1.0...admin-v1.2.0) (2026-10-15)
 
 

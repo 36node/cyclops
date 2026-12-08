@@ -1,8 +1,8 @@
 {
-  "apps/admin": "1.2.0",
-  "apps/aio": "1.1.0",
-  "packages/db": "1.1.0",
-  "apps/agent": "0.1.0",
-  "apps/gateway": "0.1.0",
-  "apps/cli": "0.1.0"
+  "apps/admin": "2.0.0",
+  "apps/aio": "2.0.0",
+  "packages/db": "2.0.0",
+  "apps/agent": "0.2.0",
+  "apps/gateway": "0.2.0",
+  "apps/cli": "0.2.0"
 }
