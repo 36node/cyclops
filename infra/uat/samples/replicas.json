@@ -1,0 +1,5 @@
+{
+  "replicas": 2,
+  "message": "Cyclops UAT: two replicas",
+  "fullnameOverride": "uat-demo-replicas"
+}

@@ -115,10 +115,10 @@
 用 cyclops 部署 cyclops 自己（[ADR-0002](../adr/0002-declarative-deploy-with-agents.md)），通过本仓库根目录的 action（`action.yml`）（用法见[给应用接入 cyclops](./onboard-app.md)）：
 
 1. **解析部署名**：PR → `pr-<number>`，main → `uat`，其他分支 → 分支名（转成小写字母、数字和 `-`）。
-2. **检查是否部署**：仓库变量 `CYCLOPS_DEPLOY_ENV`（目标集群 id）没设置时跳过；部署名是 `uat` 而 `CYCLOPS_DEPLOY_UAT` 不是 `true` 时跳过（UAT 切换前的保护）。
-3. **发布并部署**：action 把仓库根目录的 `.cyclops/` 发布成版本 `0.0.0-<部署名>.<run number>`，profile 是部署名（由 `preview` 复制而来），镜像 tag 用 docker job 输出的指纹标签，然后让目标集群的 agent 部署并等待结果。release 和 namespace 是 `cyclops-<部署名>`。CLI 用这次的代码现场构建（action 的 `cli-path` 指向 `apps/cli/dist/index.js`），不从 npm 装，和要部署的 cyclops 版本一致。
+2. **检查是否部署**：UAT 要求 `CYCLOPS_DEPLOY_UAT=true` 且设置 `CYCLOPS_UAT_CLUSTER`；PR 预览要求设置 `CYCLOPS_DEPLOY_ENV`，两者独立。
+3. **发布并部署**：UAT 打包 `infra/helm/cyclops`，用 `infra/uat/values.yaml` 和镜像指纹标签调用 `apply`，更新控制端应用列表中的 `cyclops-uat-next/cyclops-uat`。PR 仍把 `.cyclops/` 发布成 `0.0.0-pr-<number>.<run number>`，release 和 namespace 都是 `cyclops-pr-<number>`。CLI 用这次的代码现场构建，通过 action 的 `cli-path` 调用。
 
-需要的配置：secret `CYCLOPS_BASE_URL`（控制端地址）、`CYCLOPS_DEPLOY_TOKEN`（应用 `cyclops` 的部署 token，签发时勾选目标集群）、Harbor 账号；仓库变量 `CYCLOPS_DEPLOY_ENV`、`CYCLOPS_DEPLOY_UAT`。
+共同配置为 `CYCLOPS_BASE_URL` 和 Harbor 账号。UAT 使用限定命名空间的个人令牌 `CYCLOPS_UAT_TOKEN`；PR 使用应用令牌 `CYCLOPS_DEPLOY_TOKEN`。UAT 集群、agent、示例和回退流程见 [UAT 手册](./uat.md)。
 
 PR 关闭时，`pr-clean.yml` 用同一个 action 卸载 `pr-<number>`（从没部署过不算失败）。它同样先用检出的代码构建 CLI，再经 `cli-path` 调用。
 
@@ -307,14 +307,16 @@ runner 由 [36node/cluster](https://github.com/36node/cluster) 仓库管理：va
 | `DOCKERHUB_TOKEN` | Docker Hub access token（Read & Write） |
 | `NPM_TOKEN` | npm token，能发布 `@36node/cyclops-cli`（`release.yml` 发 CLI） |
 | `CYCLOPS_BASE_URL` | 负责 PR / UAT 部署的 Cyclops 控制端地址 |
-| `CYCLOPS_DEPLOY_TOKEN` | 应用 `cyclops` 的部署 token，签发时勾选目标集群（见[控制端手册](./control-plane.md)第 3 节） |
+| `CYCLOPS_UAT_TOKEN` | UAT 的个人令牌，仅允许 `k8s-stage/cyclops-uat-next` |
+| `CYCLOPS_DEPLOY_TOKEN` | PR 预览的应用 `cyclops` 的部署 token，签发时勾选目标集群（见[控制端手册](./control-plane.md)第 3 节） |
 | `FEISHU_APP_ID` | 飞书应用 App ID |
 | `FEISHU_APP_SECRET` | 飞书应用 App Secret |
 | `FEISHU_CHAT_ID` | 飞书群聊 ID |
 
 | 仓库变量 | 说明 |
 | --- | --- |
-| `CYCLOPS_DEPLOY_ENV` | 部署的目标集群 id。不设置时 deploy job 和 PR 清理都跳过 |
+| `CYCLOPS_DEPLOY_ENV` | PR 预览的目标集群 id。不设置时 PR 部署和清理跳过 |
+| `CYCLOPS_UAT_CLUSTER` | UAT 的目标集群 id，目前为 `k8s-stage` |
 | `CYCLOPS_DEPLOY_UAT` | `true` 时 main 才部署 `uat` |
 
 Turbo 缓存相关配置（`TURBO_API`、`TURBO_TOKEN`、`TURBO_TEAM`）在 runner pod 里预设，不用配在 GitHub Secrets 里。
@@ -347,10 +349,10 @@ CI 的镜像都推到内部的 `harbor.36node.com/cyclops/`，构建的是 `admi
 
 ## 部署地址
 
-main 部署为 `uat`，PR 部署为 `pr-<number>`，release 和 namespace 都是 `cyclops-<部署名>`。界面地址是 `https://cyclops-<部署名>.36node.com`（如 `https://cyclops-uat.36node.com`、`https://cyclops-pr-12.36node.com`），由 deploy job 经 `ingress.webHost` 传给 chart，通知里也用它。
+main 部署应用 `cyclops-uat` 到 `cyclops-uat-next` namespace；PR 的 release 和 namespace 都是 `cyclops-pr-<number>`。界面地址是 `https://cyclops-<部署名>.36node.com`（如 `https://cyclops-uat.36node.com`、`https://cyclops-pr-12.36node.com`），由 deploy job 经 `ingress.webHost` 传给 chart，通知里也用它。
 
 ## 运行环境
 
 - CI、PR 清理和飞书话题都跑在 `arc-runners-36node`（由 36node/cluster 仓库的 `playbooks/sites/arc/deploy-36node.yaml` 部署），它提供 Docker（dind）和 Turbo 缓存环境；Release workflow（Release Please、发版镜像、npm）全部用 `ubuntu-latest`。
-- 部署和 PR 清理共用 `CYCLOPS_BASE_URL` 和 `CYCLOPS_DEPLOY_TOKEN`。`CYCLOPS_BASE_URL` 是下发指令的控制端，不是 UAT 的访问地址：UAT 和 PR 预览是这个控制端的部署目标（见[控制端手册](./control-plane.md)）。
+- 部署和 PR 清理共用 `CYCLOPS_BASE_URL`；UAT 使用 `CYCLOPS_UAT_TOKEN`，PR 部署和清理使用 `CYCLOPS_DEPLOY_TOKEN`。`CYCLOPS_BASE_URL` 是下发指令的控制端，不是 UAT 的访问地址：UAT 和 PR 预览是这个控制端的部署目标（见[控制端手册](./control-plane.md)）。
 - 目标集群要装好 agent 并在控制端显示在线（见 [agent 手册](./agent.md)）。

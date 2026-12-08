@@ -414,7 +414,7 @@ jobs:
     timeout-minutes: 30
 
     outputs:
-      deploy_outcome: ${{ steps.deploy.outcome }}
+      deploy_outcome: ${{ steps.deploy-name.outputs.deploy_name == 'uat' && steps.deploy-uat.outcome || steps.deploy.outcome }}
       deploy_name: ${{ steps.deploy-name.outputs.deploy_name }}
       admin_url: ${{ steps.deploy-urls.outputs.admin_url }}
 
@@ -450,29 +450,26 @@ jobs:
 
           echo "deploy_name=$DEPLOY_NAME" >> $GITHUB_OUTPUT
 
-      # 用 cyclops 自己部署自己（ADR-0002）：把仓库根目录的 .cyclops/ 发布成一个版本，
-      # 再让目标集群里的 agent 部署。每个 PR / 分支一个 profile（由 preview 复制而来），
-      # release 和 namespace 是 cyclops-<deploy_name>。
-      # 需要：仓库变量 CYCLOPS_DEPLOY_ENV（目标集群 id），secret CYCLOPS_DEPLOY_TOKEN（应用 cyclops 的部署 token）。
+      # UAT 用 apply 更新控制端「应用管理」里的 cyclops-uat；PR 仍走 .cyclops/。
+      # 两条链路分别配置集群，启用 UAT 不会同时启用 PR 预览。
       - name: Check deploy target
         id: deploy-gate
         env:
           DEPLOY_NAME: ${{ steps.deploy-name.outputs.deploy_name }}
           CYCLOPS_DEPLOY_ENV: ${{ vars.CYCLOPS_DEPLOY_ENV }}
+          CYCLOPS_UAT_CLUSTER: ${{ vars.CYCLOPS_UAT_CLUSTER }}
           CYCLOPS_DEPLOY_UAT: ${{ vars.CYCLOPS_DEPLOY_UAT }}
         run: |
           set -euo pipefail
 
-          if [ -z "$CYCLOPS_DEPLOY_ENV" ]; then
+          if [ "$DEPLOY_NAME" = "uat" ]; then
+            if [ "$CYCLOPS_DEPLOY_UAT" != "true" ] || [ -z "$CYCLOPS_UAT_CLUSTER" ]; then
+              echo "::warning::UAT 未启用或 CYCLOPS_UAT_CLUSTER 未设置，跳过部署"
+              echo "enabled=false" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+          elif [ -z "$CYCLOPS_DEPLOY_ENV" ]; then
             echo "::warning::仓库变量 CYCLOPS_DEPLOY_ENV 未设置，跳过部署"
-            echo "enabled=false" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-
-          # 现有的 UAT 是旧链路部署的，release 和 namespace 也叫 cyclops-uat。
-          # 切换是一次有准备的操作（迁移计划「切换 UAT」），做完后把仓库变量 CYCLOPS_DEPLOY_UAT 设为 true。
-          if [ "$DEPLOY_NAME" = "uat" ] && [ "$CYCLOPS_DEPLOY_UAT" != "true" ]; then
-            echo "::warning::仓库变量 CYCLOPS_DEPLOY_UAT 不是 true，跳过 UAT 部署"
             echo "enabled=false" >> "$GITHUB_OUTPUT"
             exit 0
           fi
@@ -493,9 +490,43 @@ jobs:
           pnpm install --frozen-lockfile --filter @36node/cyclops-cli...
           pnpm --filter @36node/cyclops-cli build
 
-      - name: Deploy stage
+      - name: Set up Helm for UAT
+        if: ${{ steps.deploy-gate.outputs.enabled == 'true' && steps.deploy-name.outputs.deploy_name == 'uat' }}
+        uses: azure/setup-helm@v4
+        with:
+          version: v3.17.3
+
+      - name: Publish UAT chart
+        if: ${{ steps.deploy-gate.outputs.enabled == 'true' && steps.deploy-name.outputs.deploy_name == 'uat' }}
+        env:
+          HARBOR_USERNAME: ${{ secrets.HARBOR_USERNAME }}
+          HARBOR_PASSWORD: ${{ secrets.HARBOR_PASSWORD }}
+        run: |
+          set -euo pipefail
+          printf '%s' "$HARBOR_PASSWORD" | helm registry login "$HARBOR_DOMAIN" --username "$HARBOR_USERNAME" --password-stdin
+          mkdir -p "$RUNNER_TEMP/uat-chart"
+          helm package infra/helm/cyclops --version "0.0.0-uat.$GITHUB_RUN_NUMBER" -d "$RUNNER_TEMP/uat-chart"
+          helm push "$RUNNER_TEMP/uat-chart/cyclops-chart-0.0.0-uat.$GITHUB_RUN_NUMBER.tgz" "oci://$HARBOR_DOMAIN/$HARBOR_PROJECT/charts"
+
+      - name: Deploy UAT
+        id: deploy-uat
+        if: ${{ steps.deploy-gate.outputs.enabled == 'true' && steps.deploy-name.outputs.deploy_name == 'uat' }}
+        uses: ./
+        with:
+          url: ${{ env.CYCLOPS_BASE_URL }}
+          token: ${{ secrets.CYCLOPS_UAT_TOKEN }}
+          name: cyclops-uat
+          namespace: cyclops-uat-next
+          cluster: ${{ vars.CYCLOPS_UAT_CLUSTER }}
+          chart: oci://${{ env.HARBOR_DOMAIN }}/${{ env.HARBOR_PROJECT }}/charts/cyclops-chart
+          chart-version: 0.0.0-uat.${{ github.run_number }}
+          values-file: infra/uat/values.yaml
+          set: web.image.tag=${{ needs.docker.outputs.admin_image_tag }}
+          cli-path: apps/cli/dist/index.js
+
+      - name: Deploy preview
         id: deploy
-        if: ${{ steps.deploy-gate.outputs.enabled == 'true' }}
+        if: ${{ steps.deploy-gate.outputs.enabled == 'true' && steps.deploy-name.outputs.deploy_name != 'uat' }}
         uses: ./
         with:
           url: ${{ env.CYCLOPS_BASE_URL }}

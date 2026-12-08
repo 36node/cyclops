@@ -1,0 +1,50 @@
+{
+  "apiVersion": "networking.k8s.io/v1",
+  "kind": "Ingress",
+  "metadata": {
+    "annotations": {
+      "cert-manager.io/cluster-issuer": "letsencrypt-alidns",
+      "meta.helm.sh/release-name": "cyclops",
+      "meta.helm.sh/release-namespace": "cyclops-uat"
+    },
+    "labels": {
+      "app.kubernetes.io/component": "admin",
+      "app.kubernetes.io/instance": "cyclops",
+      "app.kubernetes.io/managed-by": "Helm",
+      "app.kubernetes.io/name": "cyclops-admin",
+      "helm.sh/chart": "cyclops-0.1.0"
+    },
+    "name": "admin",
+    "namespace": "cyclops-uat"
+  },
+  "spec": {
+    "ingressClassName": "traefik",
+    "rules": [
+      {
+        "host": "cyclops-uat.36node.com",
+        "http": {
+          "paths": [
+            {
+              "backend": {
+                "service": {
+                  "name": "admin",
+                  "port": {
+                    "number": 3000
+                  }
+                }
+              },
+              "path": "/",
+              "pathType": "Prefix"
+            }
+          ]
+        }
+      }
+    ],
+    "tls": [
+      {
+        "hosts": ["cyclops-uat.36node.com"],
+        "secretName": "admin-tls"
+      }
+    ]
+  }
+}

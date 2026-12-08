@@ -1,4 +1,6 @@
 replicas: 1
+# 在界面或 apply 中部署时设为应用名，符合资源名称必须以 release 名开头的约束。
+fullnameOverride: ""
 image:
   repository: nginx
   tag: alpine
