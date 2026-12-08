@@ -1,5 +1,5 @@
 {
-  "apps/admin": "2.0.0",
+  "apps/admin": "2.0.1",
   "apps/aio": "2.0.0",
   "packages/db": "2.0.0",
   "apps/agent": "0.2.0",
