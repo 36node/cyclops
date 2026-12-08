@@ -6,6 +6,8 @@ Cyclops 运维管理平台。pnpm + Turborepo monorepo，最初基于 [next-forg
 
 准备将 Cyclops 发布到用户 Kubernetes 集群时，请参考 [Cyclops 安装总览](./docs/runbooks/installation.md)。该文档说明组件、各功能的依赖、Prometheus 指标要求、环境变量和装完后的检查，并指向控制端、agent、应用接入各自的安装手册。
 
+没有 Kubernetes 时，可以在一台机器上用 docker compose 部署控制端，见[用 Docker 部署控制端](./docs/runbooks/docker.md)。
+
 ## 快速开始
 
 ### 环境要求

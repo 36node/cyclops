@@ -23,7 +23,7 @@ Cyclops 是运维管理平台：为 Prometheus、Alertmanager、Kubernetes 等�
 │   ├── ui/                  # 组件库（shadcn/ui + Storybook）
 │   └── next-config/ next-form/ next-stargate/ next-table/ typescript-config/
 ├── .cyclops/                # cyclops 用自己部署自己的声明
-├── infra/                   # docker compose（本地依赖、aio 单机部署）、helm（cyclops 自己的 chart）
+├── infra/                   # docker compose（本地依赖）、helm（cyclops 自己的 chart）
 ├── tools/                   # 仓库脚本：dev、ci、codegen、docs、e2e、guild
 └── docs/                    # 架构、ADR、规格、实施计划、运维手册
 ```

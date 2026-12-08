@@ -21,7 +21,7 @@
 3. **chart 也发 Docker Hub（OCI），名字加 `-chart` 后缀**：`36node/cyclops-chart`、`36node/cyclops-agent-chart`。Docker Hub 只有一层路径，helm 推 OCI 时仓库名就是 chart 名，`cyclops-agent` 会和 agent 镜像撞名、tag 互相覆盖。后缀规则统一，不用逐个判断会不会撞。改 chart 名不影响已有部署：模板里没有用 `.Chart.Name`，release 名也和 chart 名无关。
 4. **控制端 chart 打包时写上 gateway 的版本**：gateway 独立发版，`cyclops.tag` 回落到 `Chart.appVersion`（admin 的版本）会拉不到镜像，所以发版时把 `.release-please-manifest.json` 里 gateway 的版本写进 `gateway.image.tag`。
 5. **CLI 不出镜像，发 npm 包 `@36node/cyclops-cli`**，命令是 `cyclops`，要求本机有 Node 22。tsup 已经把依赖都打进了 `dist/index.js`，发出去的包没有运行时依赖。deploy action 改成直接执行 CLI：先准备 Node，再从 npm 装 `cli-version`；cyclops 自己的 CI 用 `cli-path` 指向这次构建的 CLI。
-6. **aio 改成 docker compose 单机部署**（`infra/docker/aio`）：官方的 Postgres、Redis、EMQX 镜像加上 admin（一次性的 db-push 和 web），gateway 可选。接线和 helm 安装一致，经 agent 的功能都能用。密钥由 `init-env.sh` 随机生成，不放默认值。
+6. **删掉 aio，不用 K8s 的部署方法写成文档**（[用 Docker 部署控制端](../runbooks/docker.md)）：用 docker compose 把官方的 Postgres、Redis、EMQX 镜像和 admin（一次性的 db-push 和 web）接起来，gateway 可选。接线和 helm 安装一致，经 agent 的功能都能用。compose 文件和生成密钥的脚本都写在文档里，仓库里不再有 aio 的目录和名字；密钥随机生成，不放默认值。
 7. **release-please 组件只剩 admin、agent、gateway、cli**，去掉 db 和 aio。
 8. **仓库加 MIT 许可证**，npm 包、镜像标签都标 MIT。
 
@@ -37,7 +37,8 @@
 
 ## 后果
 
-- admin 镜像只多了约 21MB（schema engine）。`schema-push.mjs` 用的是 schema engine 的内部接口，没有公开文档，升级 prisma 时可能变：engine 的版本锁定在 `packages/db/package.json`，CI 每次用 `tools/ci/check-schema-push.sh` 核对脚本的结果和 Prisma CLI 一致。升到 Prisma 8 时这部分要重做。
+- admin 镜像拉取约 73MB、落盘约 195MB（amd64）。运行镜像用 Alpine 自带的 nodejs 包而不是 node 官方镜像，Node 的大版本跟着 Alpine 分支走（3.23 是 Node 24），构建和测试仍在 Node 22 上跑；sharp 只留 musl 那套预编译包。
+- schema engine 在 admin 镜像里占约 21MB。`schema-push.mjs` 用的是 schema engine 的内部接口，没有公开文档，升级 prisma 时可能变：engine 的版本锁定在 `packages/db/package.json`，CI 每次用 `tools/ci/check-schema-push.sh` 核对脚本的结果和 Prisma CLI 一致。升到 Prisma 8 时这部分要重做。
 - 只改 `packages/db`（schema）的提交不再触发发版，和 `services/` 一样。schema 变更要随 admin 发版：同一个 PR 里要有落在 `apps/admin` 下的 `feat` / `fix` 提交。
 - 发版要用到 3 个 secret：`DOCKERHUB_USERNAME`、`DOCKERHUB_TOKEN`、`NPM_TOKEN`。`HARBOR_*` 只用于 `ci.yml` 推 PR 和预发镜像。
 - Docker Hub 对匿名拉取按 IP 限频。

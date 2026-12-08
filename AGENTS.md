@@ -21,7 +21,7 @@ packages/     内部共享包（private，不发布）
   prometheus/ loki/ kubernetes/ ceph/ mqtt/  外部系统 client
   lib/ ui/ next-*/ typescript-config/
 tools/        仓库脚本：dev/、ci/（镜像指纹）、deploy-action/（根目录 action.yml 的脚本）、codegen/、docs/（链接检查）、ai/（agent 配置同步、hooks）、guild/
-infra/        docker compose（本地依赖、aio 单机部署）、helm（cyclops 自己的 chart）
+infra/        docker compose（本地依赖）、helm（cyclops 自己的 chart）
 docs/         architecture/ 架构与模块设计，specs/ 产品规格，adr/ 决策记录，plans/ 实施计划，runbooks/ 运维
 ```
 
@@ -64,4 +64,4 @@ just gen            # prisma generate
 - `docs/specs/`：产品规格，`docs/specs/current/` 描述系统当前行为
 - `docs/adr/`：架构决策。想改结构或推翻既有做法之前先读，尤其是 [ADR-0001](docs/adr/0001-monorepo-structure.md)
 - [docs/glossary.md](docs/glossary.md)：领域术语
-- `docs/runbooks/`：部署、AIO、CI、发版
+- `docs/runbooks/`：部署（helm、docker compose）、CI、发版

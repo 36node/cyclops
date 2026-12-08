@@ -6,13 +6,13 @@
 | [specs/](./specs/index.md) | 产品规格：`current/` 描述当前行为与验收标准，`YYYYMM-NN-slug/spec.md` 是单个功能的规格 | 做功能、判断“应该是什么行为”时 |
 | [adr/](./adr/) | 架构决策记录：为什么这么做、否掉了什么 | 想调整结构或推翻既有做法之前 |
 | [plans/](./plans/) | 进行中的实施计划；完成的放进 `plans/archive/` | 接手进行中的工作时 |
-| [runbooks/](./runbooks/) | 部署、AIO 单机部署、CI、发版 | 部署和运维时 |
+| [runbooks/](./runbooks/) | 部署（helm、docker compose）、CI、发版 | 部署和运维时 |
 | [glossary.md](./glossary.md) | 领域术语 | 碰到不确定的名词时 |
 
 ## 常用入口
 
 - 安装总览（组件、依赖、环境变量）：[runbooks/installation.md](./runbooks/installation.md)
-- AIO 单机部署（docker compose）：[runbooks/aio.md](./runbooks/aio.md)
+- 用 Docker 部署控制端（docker compose）：[runbooks/docker.md](./runbooks/docker.md)
 - 安装控制端 cyclops：[runbooks/control-plane.md](./runbooks/control-plane.md)
 - 安装和管理 agent：[runbooks/agent.md](./runbooks/agent.md)
 - 给应用接入 cyclops（`.cyclops/`、Secret、GitHub Action）：[runbooks/onboard-app.md](./runbooks/onboard-app.md)
