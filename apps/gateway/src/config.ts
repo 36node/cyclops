@@ -2,9 +2,9 @@ import z from "zod";
 
 const configSchema = z.object({
   PORT: z.coerce.number().int().positive().default(9096),
-  /** cyclops-web 校验 agent 凭证的接口，如 http://cyclops-web:3000/api/mqtt/auth */
+  /** cyclops-web 校验 agent 凭证的接口，如 http://cyclops-web:3000/api/agent/verify */
   CYCLOPS_AUTH_URL: z.url(),
-  /** 调上面接口用的 token，和 cyclops-web 的 MQTT_AUTH_HOOK_TOKEN 一致 */
+  /** 调上面接口用的 token，和 cyclops-web 的 GATEWAY_AUTH_TOKEN 一致 */
   CYCLOPS_AUTH_TOKEN: z.string().min(1),
   /** Prometheus 的 remote write 地址，如 http://prometheus:9090/api/v1/write */
   PROMETHEUS_REMOTE_WRITE_URL: z.url().optional(),

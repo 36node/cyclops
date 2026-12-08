@@ -207,7 +207,7 @@ describe("createAuthenticator", () => {
     return { fake, calls };
   };
   const options = {
-    url: "http://web/api/mqtt/auth",
+    url: "http://web/api/agent/verify",
     token: "t",
     timeoutMs: 1000,
   };
