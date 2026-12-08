@@ -19,6 +19,7 @@
 - 安装和管理 agent：[runbooks/agent.md](./runbooks/agent.md)
 - 给应用接入 cyclops（`.cyclops/`、Secret、GitHub Action）：[runbooks/onboard-app.md](./runbooks/onboard-app.md)
 - CI 流程与镜像构建：[runbooks/ci.md](./runbooks/ci.md)
+- 统一版本决策：[ADR-0009](./adr/0009-unified-release-version.md)
 - 发版（release-please）：[runbooks/release.md](./runbooks/release.md)
 - 监控页面按集群查询：[architecture/monitoring/multi-cluster.md](./architecture/monitoring/multi-cluster.md)
 - 应用部署设计：[architecture/deploy/overview.md](./architecture/deploy/overview.md)（旧链路 runner + Ansible playbook 的文档 `architecture/application/`、`specs/current/application/` 已于 2026-12-05 删除，需要时看 git 历史）

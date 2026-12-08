@@ -7,33 +7,20 @@ description: Cyclops 的发版与镜像：release-please 组件、Conventional C
 
 详细流程见 `docs/runbooks/release.md` 和 `docs/runbooks/ci.md`。
 
-## 组件
+## 统一版本
 
-release-please 按路径识别组件，配置在 `release-please-config.json`，当前版本在 `.release-please-manifest.json`：
+从 0.3.0 起采用根版本，见 `docs/adr/0009-unified-release-version.md`。release-please 只跟踪根路径 `.`，manifest 也只有 `.`；统一 Git tag 为 `vX.Y.Z`。根 package.json、admin、agent、gateway、CLI 和两个 chart 的版本由 extra-files 同步。
 
-| 路径 | 组件 / tag | 正式发版的产物（Docker Hub / npm） |
-| --- | --- | --- |
-| `apps/admin` | `admin-vX.Y.Z` | 镜像 `36node/cyclops-admin`（含同步 schema 的脚本）；chart `infra/helm/cyclops` → `36node/cyclops-chart` |
-| `apps/agent` | `agent-vX.Y.Z` | 镜像 `36node/cyclops-agent`；chart `apps/agent/chart` → `36node/cyclops-agent-chart` |
-| `apps/gateway` | `gateway-vX.Y.Z` | 镜像 `36node/cyclops-gateway`（版本写进控制端 chart 的 `gateway.image.tag`） |
-| `apps/cli` | `cli-vX.Y.Z` | npm 包 `@36node/cyclops-cli` |
-
-`services/` 和 `packages/`（包括 `packages/db`）不是组件，改它们只会通过依赖它们的 app 体现。只改了 `packages/db` 的提交不会让 admin 发版，见 `db-schema-change` skill。PR 和预发的镜像、chart 推内部 Harbor，不走 release-please，见 `docs/runbooks/ci.md`。
+每次发布三个 Docker Hub 镜像、两个 chart 和 npm CLI。内部 private 包不单独发布。任何路径（含 services、packages/db）的 feat/fix/perf 都参与统一版本计算，不再要求改到 apps 才发版。
 
 ## 提交信息
 
-- `feat` / `fix` / `perf` 会让改动路径所在的组件发版；`refactor` / `chore` / `docs` / `ci` / `test` 不会。
-- 纯结构调整、搬目录用 `refactor` 或 `chore`，避免误发版。
-- scope 写组件名：`feat(admin): ...`、`feat(agent): ...`、`feat(gateway): ...`、`feat(cli): ...`。
+Conventional Commits：feat/fix/perf 触发发版；纯结构调整用 refactor/chore。scope 描述改动范围，不决定发布组件。
 
-## 改了组件路径或 release 配置时
+## 修改发布配置
 
-1. 同时改 `release-please-config.json`、`.release-please-manifest.json` 的键和 `.github/workflows/release.yml` 里 `steps.release.outputs['<路径>--…']` 的键。
-2. 镜像相关：`docker-bake.hcl` 的 context / dockerfile，`tools/ci/docker-image-fingerprint.sh` 的输入路径。cli 没有镜像，发布的是 npm 包（`apps/cli/package.json`）。
-3. 推送分支后 dry-run，确认组件识别正确、没有意外的 release PR：
-
-   ```bash
-   npx release-please release-pr --dry-run --repo-url=36node/cyclops --target-branch=<分支> --token="$(gh auth token)"
-   ```
-
-4. 本地 `docker buildx bake --print <target>` 看构建参数，必要时 `docker buildx bake <target>` 实际构建。
+1. 同时核对 release-please-config.json、manifest 的根键和 release.yml 的根输出 release_created/tag_name/version。
+2. 核对 extra-files 覆盖四个应用 package.json、两个 chart 的 version/appVersion。
+3. 推送分支后对该分支执行 release-please release-pr --dry-run，确认版本、标题、文件更新和产物一致；令牌只通过环境传入，不输出。
+4. 本地 docker buildx bake --print admin agent gateway 核对构建参数。
+5. 历史组件 tag 保留；迁移的 Release-As: 0.3.0 只使用一次，不配置永久 release-as。

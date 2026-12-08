@@ -23,5 +23,5 @@ description: 修改 Cyclops 的 Prisma 数据库 schema（packages/db/prisma/sch
 
 ## 提交
 
-- `packages/db` 不是 release-please 组件：只改它的提交（哪怕是 `feat(db)`）不会让 admin 发版，新 schema 也就不会进正式镜像。schema 变更要和 `apps/admin` 下的改动放在同一个 `feat(admin): ...` / `fix(admin): ...` 提交里；admin 侧没有对应改动时，也要在 `apps/admin` 下有一处真实改动（比如用到新字段的代码）。
+- 统一版本覆盖整个仓库：`packages/db` 的 `feat(db)` / `fix(db)` 会触发统一发版，不需要为此额外修改 admin 文件。schema 仍随 admin 镜像一起部署。
 - 不要用 `chore` 掩盖 schema 变更。

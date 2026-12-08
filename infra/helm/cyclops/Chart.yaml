@@ -2,5 +2,5 @@ apiVersion: v2
 name: cyclops-chart
 description: Cyclops 控制面（web + postgres + redis + emqx）
 type: application
-version: 0.1.0
-appVersion: "dev"
+version: 0.3.0
+appVersion: "0.3.0"
