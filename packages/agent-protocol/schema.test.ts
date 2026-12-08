@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { commandSchema, isReady, PROTOCOL_VERSION } from "./schema";
-import { parseTopic, topics } from "./topics";
+import { createTopics } from "./topics";
 
 const base = {
   protocol: PROTOCOL_VERSION,
@@ -59,17 +59,43 @@ describe("commandSchema", () => {
 });
 
 describe("topics", () => {
-  it("round-trips", () => {
-    expect(parseTopic(topics.result("local-k8s", "r1"))).toEqual({
+  it("默认前缀 cyclops，生成和解析一致", () => {
+    const topics = createTopics();
+    expect(topics.result("local-k8s", "r1")).toBe(
+      "cyclops/env/local-k8s/result/r1"
+    );
+    expect(topics.parse(topics.result("local-k8s", "r1"))).toEqual({
       kind: "result",
       envId: "local-k8s",
       requestId: "r1",
     });
-    expect(parseTopic(topics.presence("e"))).toEqual({
+    expect(topics.parse(topics.presence("e"))).toEqual({
       kind: "presence",
       envId: "e",
     });
-    expect(parseTopic("other/env/e/presence")).toBeUndefined();
+    expect(topics.parse(topics.state("e", "helm.a.b"))).toEqual({
+      kind: "state",
+      envId: "e",
+      key: "helm.a.b",
+    });
+    expect(topics.parse("other/env/e/presence")).toBeUndefined();
+  });
+
+  it("自定义前缀只解析自己的 topic", () => {
+    const mine = createTopics("cyclops-wt1");
+    expect(mine.cmd("e")).toBe("cyclops-wt1/env/e/cmd");
+    expect(mine.parse("cyclops-wt1/env/e/cmd")).toEqual({
+      kind: "cmd",
+      envId: "e",
+    });
+    expect(mine.parse(createTopics().cmd("e"))).toBeUndefined();
+    expect(createTopics().parse(mine.cmd("e"))).toBeUndefined();
+  });
+
+  it("层数不对的 topic 不解析", () => {
+    const topics = createTopics();
+    expect(topics.parse("cyclops/env/e/log")).toBeUndefined();
+    expect(topics.parse("cyclops/env/e/presence/x")).toBeUndefined();
   });
 });
 

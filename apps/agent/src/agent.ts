@@ -4,6 +4,7 @@ import {
   type AgentType,
   type Command,
   commandSchema,
+  createTopics,
   type LogEvent,
   MUTATING_ACTIONS,
   PROTOCOL_VERSION,
@@ -13,8 +14,8 @@ import {
   type SecretContext,
   sharedSecretContext,
   TARGETLESS_ACTIONS,
+  type Topics,
   targetKey,
-  topics,
 } from "@repo/agent-protocol";
 
 import type { Executor } from "./executors/types";
@@ -33,6 +34,8 @@ export type PublishFn = (
 
 export type CommandHandlerDeps = {
   envId: string;
+  /** topic 前缀以控制端为准（ADR-0008），默认 cyclops */
+  topics?: Topics;
   executor: Executor;
   store: ResultStore;
   publish: PublishFn;
@@ -58,6 +61,7 @@ function describeError(error: unknown): string {
  */
 export function createCommandHandler(deps: CommandHandlerDeps) {
   const now = deps.now ?? (() => new Date());
+  const topics = deps.topics ?? createTopics();
   const agentType: AgentType = deps.executor.type;
   const queues = new Map<string, Promise<void>>();
 

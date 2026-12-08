@@ -2,6 +2,7 @@
 
 - 状态：已采纳（2026-11）。实施情况和与本文的差异见 [MVP 计划](../plans/2026-11-25-agent-deploy-mvp.md) 和 [迁移计划](../plans/2026-11-25-migrate-and-retire-runner.md)；现在的设计见 [应用部署](../architecture/deploy/overview.md)
 - 被部分取代：[ADR-0003](./0003-k8s-only-action-trigger-secrets.md) 去掉了 docker / compose 目标，定下了触发方式和 Secret 管理（2026-12-02，尚未实施，代码目前仍按本文）
+- 被部分取代：[ADR-0008](./0008-mqtt-jwt-and-topic-root.md) 把第 6 条里 EMQX 的认证和授权改成 JWT，topic 加了可配置的前缀（2026-12-08，尚未实施）
 - 部分取代：[ADR-0001](./0001-monorepo-structure.md) 第 6 条（`apps/sample-app-cluster` 作为 runner 的部署目标）
 
 ## 背景
@@ -77,7 +78,7 @@ admin → BullMQ(Redis) → runner → docker login → docker pull cluster:<tag
 
    - **目标状态由 agent 主动上报**：agent 自己发现本环境里由 cyclops 部署的目标，状态变化时和定期把工作负载快照发布到 `state/<target>`（retained）；cyclops 存库，界面只读库，不为了展示向 agent 发请求。
    - **在线状态**：agent 连接时设遗嘱消息（LWT），掉线由 broker 发布离线；在线状态用 retained 消息保存在 `cyclops/env/<envId>/presence`。
-   - **身份与权限**：EMQX 的认证和 ACL 委托给 cyclops 的 HTTP 接口，cyclops 是 agent 身份的唯一来源，吊销即时生效；ACL 限定 agent 只能读写 `cyclops/env/<自己>/#`。
+   - **身份与权限**：EMQX 的认证和 ACL 委托给 cyclops 的 HTTP 接口，cyclops 是 agent 身份的唯一来源，吊销即时生效；ACL 限定 agent 只能读写 `cyclops/env/<自己>/#`。（已被 [ADR-0008](./0008-mqtt-jwt-and-topic-root.md) 取代：改用 cyclops 签发的 JWT）
    - **请求 / 响应**：用 MQTT 5 的 response topic + correlation data（或消息内 `requestId`），cyclops 侧设超时。
    - **幂等**：QoS 1 至少一次投递，agent 按 taskId / requestId 去重。
    - **不执行过期指令**：指令设 MQTT 5 消息过期时间，agent 收到后再校验时间戳，离线期间积压的部署不会在上线后补执行。
@@ -141,5 +142,5 @@ admin → BullMQ(Redis) → runner → docker login → docker pull cluster:<tag
 - 应用 Secret 的管理方式：cyclops 管理（变量标记为 secret，由 agent 写成 K8s Secret / 主机文件）还是接 external-secrets。
 - `.cyclops/` 制品的打包格式细节，以及 `compose` 类型的回滚语义（cyclops 保留历史版本的 compose + 变量）。
 - cyclops ↔ agent 消息协议（topic 结构、消息 schema）的版本协商与兼容策略。
-- `apps/aio` 的去留：cyclops 改为部署在集群后，是否还需要 docker 单机形态。
+- ~~`apps/aio` 的去留：cyclops 改为部署在集群后，是否还需要 docker 单机形态。~~ 已定：aio 镜像删除，不用 K8s 时按[文档](../runbooks/docker.md)用 docker compose 部署，见 [ADR-0007](./0007-release-artifacts.md)。
 - 现有应用的迁移顺序与新旧链路并存期。

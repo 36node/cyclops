@@ -68,11 +68,23 @@ jobs:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
           fetch-depth: 0
 
+      # runner 镜像自带的 Node 版本不由本仓库决定，固定成和 mise.toml 一致的版本
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
       - name: Push database schema
         run: pnpm db:migrate
+        env:
+          DATABASE_URL: postgresql://postgres:postgres@localhost:5432/cyclops-test
+
+      # admin 镜像不带 Prisma CLI，靠 packages/db/schema-push.mjs 同步 schema：核对它的结果和 CLI 一致
+      - name: Check schema-push matches the Prisma CLI
+        run: bash tools/ci/check-schema-push.sh
         env:
           DATABASE_URL: postgresql://postgres:postgres@localhost:5432/cyclops-test
 
@@ -142,10 +154,8 @@ jobs:
 
     outputs:
       admin_image_tag: input-${{ steps.image-fingerprints.outputs.admin_sha }}
-      db_image_tag: input-${{ steps.image-fingerprints.outputs.db_sha }}
       agent_image_tag: input-${{ steps.image-fingerprints.outputs.agent_sha }}
       gateway_image_tag: input-${{ steps.image-fingerprints.outputs.gateway_sha }}
-      cli_image_tag: input-${{ steps.image-fingerprints.outputs.cli_sha }}
 
     steps:
       - name: Checkout
@@ -153,6 +163,12 @@ jobs:
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
           fetch-depth: 0
+
+      # runner 镜像自带的 Node 版本不由本仓库决定，固定成和 mise.toml 一致的版本
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
@@ -191,16 +207,6 @@ jobs:
             type=ref,event=pr
             type=semver,pattern={{version}}
 
-      - name: Docker meta for db
-        id: meta-db
-        uses: docker/metadata-action@v5
-        with:
-          images: ${{ env.HARBOR_DOMAIN }}/${{ env.HARBOR_PROJECT }}/db
-          tags: |
-            type=ref,event=branch
-            type=ref,event=pr
-            type=semver,pattern={{version}}
-
       - name: Docker meta for agent
         id: meta-agent
         uses: docker/metadata-action@v5
@@ -216,16 +222,6 @@ jobs:
         uses: docker/metadata-action@v5
         with:
           images: ${{ env.HARBOR_DOMAIN }}/${{ env.HARBOR_PROJECT }}/gateway
-          tags: |
-            type=ref,event=branch
-            type=ref,event=pr
-            type=semver,pattern={{version}}
-
-      - name: Docker meta for cli
-        id: meta-cli
-        uses: docker/metadata-action@v5
-        with:
-          images: ${{ env.HARBOR_DOMAIN }}/${{ env.HARBOR_PROJECT }}/cli
           tags: |
             type=ref,event=branch
             type=ref,event=pr
@@ -361,10 +357,8 @@ jobs:
           }
 
           plan_image "admin" "$ADMIN_SHA" "$ADMIN_META_TAGS"
-          plan_image "db" "$DB_SHA" "$DB_META_TAGS"
           plan_image "agent" "$AGENT_SHA" "$AGENT_META_TAGS"
           plan_image "gateway" "$GATEWAY_SHA" "$GATEWAY_META_TAGS"
-          plan_image "cli" "$CLI_SHA" "$CLI_META_TAGS"
 
           if [ "${#bake_targets[@]}" -gt 0 ]; then
             joined_targets="$(IFS=,; echo "${bake_targets[*]}")"
@@ -375,15 +369,11 @@ jobs:
           write_output "bake_targets" "$joined_targets"
         env:
           ADMIN_SHA: ${{ steps.image-fingerprints.outputs.admin_sha }}
-          DB_SHA: ${{ steps.image-fingerprints.outputs.db_sha }}
           AGENT_SHA: ${{ steps.image-fingerprints.outputs.agent_sha }}
           GATEWAY_SHA: ${{ steps.image-fingerprints.outputs.gateway_sha }}
-          CLI_SHA: ${{ steps.image-fingerprints.outputs.cli_sha }}
           ADMIN_META_TAGS: ${{ steps.meta-admin.outputs.tags }}
-          DB_META_TAGS: ${{ steps.meta-db.outputs.tags }}
           AGENT_META_TAGS: ${{ steps.meta-agent.outputs.tags }}
           GATEWAY_META_TAGS: ${{ steps.meta-gateway.outputs.tags }}
-          CLI_META_TAGS: ${{ steps.meta-cli.outputs.tags }}
           HARBOR_USERNAME: ${{ secrets.HARBOR_USERNAME }}
           HARBOR_PASSWORD: ${{ secrets.HARBOR_PASSWORD }}
 
@@ -397,10 +387,8 @@ jobs:
           targets: ${{ steps.image-plan.outputs.bake_targets }}
         env:
           ADMIN_TAGS: ${{ steps.image-plan.outputs.admin_tags }}
-          DB_TAGS: ${{ steps.image-plan.outputs.db_tags }}
           AGENT_TAGS: ${{ steps.image-plan.outputs.agent_tags }}
           GATEWAY_TAGS: ${{ steps.image-plan.outputs.gateway_tags }}
-          CLI_TAGS: ${{ steps.image-plan.outputs.cli_tags }}
 
       # ===========================================
       # 构建结果摘要
@@ -413,10 +401,8 @@ jobs:
           echo "| 应用 | 状态 | 镜像地址 | 指纹标签 |" >> $GITHUB_STEP_SUMMARY
           echo "|------|------|----------|----------|" >> $GITHUB_STEP_SUMMARY
           echo "| Admin | \`${{ steps.image-plan.outputs.admin_status || 'not-planned' }}\` | \`${{ env.HARBOR_DOMAIN }}/${{ env.HARBOR_PROJECT }}/admin:${{ steps.meta-admin.outputs.version }}\` | \`${{ steps.image-plan.outputs.admin_fingerprint_tag || 'unavailable' }}\` |" >> $GITHUB_STEP_SUMMARY
-          echo "| DB | \`${{ steps.image-plan.outputs.db_status || 'not-planned' }}\` | \`${{ env.HARBOR_DOMAIN }}/${{ env.HARBOR_PROJECT }}/db:${{ steps.meta-db.outputs.version }}\` | \`${{ steps.image-plan.outputs.db_fingerprint_tag || 'unavailable' }}\` |" >> $GITHUB_STEP_SUMMARY
           echo "| Agent | \`${{ steps.image-plan.outputs.agent_status || 'not-planned' }}\` | \`${{ env.HARBOR_DOMAIN }}/${{ env.HARBOR_PROJECT }}/agent:${{ steps.meta-agent.outputs.version }}\` | \`${{ steps.image-plan.outputs.agent_fingerprint_tag || 'unavailable' }}\` |" >> $GITHUB_STEP_SUMMARY
           echo "| Gateway | \`${{ steps.image-plan.outputs.gateway_status || 'not-planned' }}\` | \`${{ env.HARBOR_DOMAIN }}/${{ env.HARBOR_PROJECT }}/gateway:${{ steps.meta-gateway.outputs.version }}\` | \`${{ steps.image-plan.outputs.gateway_fingerprint_tag || 'unavailable' }}\` |" >> $GITHUB_STEP_SUMMARY
-          echo "| CLI | \`${{ steps.image-plan.outputs.cli_status || 'not-planned' }}\` | \`${{ env.HARBOR_DOMAIN }}/${{ env.HARBOR_PROJECT }}/cli:${{ steps.meta-cli.outputs.version }}\` | \`${{ steps.image-plan.outputs.cli_fingerprint_tag || 'unavailable' }}\` |" >> $GITHUB_STEP_SUMMARY
 
   # ===========================================
   # 部署到 stage（需要两个 Job 都成功）
@@ -464,14 +450,6 @@ jobs:
 
           echo "deploy_name=$DEPLOY_NAME" >> $GITHUB_OUTPUT
 
-      # 部署步骤要从 Harbor 拉 CLI 镜像
-      - name: Login to Harbor
-        uses: docker/login-action@v3
-        with:
-          registry: ${{ env.HARBOR_DOMAIN }}
-          username: ${{ secrets.HARBOR_USERNAME }}
-          password: ${{ secrets.HARBOR_PASSWORD }}
-
       # 用 cyclops 自己部署自己（ADR-0002）：把仓库根目录的 .cyclops/ 发布成一个版本，
       # 再让目标集群里的 agent 部署。每个 PR / 分支一个 profile（由 preview 复制而来），
       # release 和 namespace 是 cyclops-<deploy_name>。
@@ -501,7 +479,20 @@ jobs:
 
           echo "enabled=true" >> "$GITHUB_OUTPUT"
 
-      # CLI 镜像用这次构建出来的，和要部署的 cyclops 版本一致
+      # runner 镜像自带的 Node 版本不由本仓库决定，固定成和 mise.toml 一致的版本
+      - name: Set up Node
+        if: ${{ steps.deploy-gate.outputs.enabled == 'true' }}
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      # CLI 用这次的代码构建，和要部署的 cyclops 版本一致
+      - name: Build CLI
+        if: ${{ steps.deploy-gate.outputs.enabled == 'true' }}
+        run: |
+          pnpm install --frozen-lockfile --filter @36node/cyclops-cli...
+          pnpm --filter @36node/cyclops-cli build
+
       - name: Deploy stage
         id: deploy
         if: ${{ steps.deploy-gate.outputs.enabled == 'true' }}
@@ -518,11 +509,10 @@ jobs:
             web.image.tag=${{ needs.docker.outputs.admin_image_tag }}
             ingress.enabled=true
             ingress.webHost=cyclops-${{ steps.deploy-name.outputs.deploy_name }}.36node.com
-            db.image.tag=${{ needs.docker.outputs.db_image_tag }}
           registry: ${{ env.HARBOR_DOMAIN }}/${{ env.HARBOR_PROJECT }}
           registry-username: ${{ secrets.HARBOR_USERNAME }}
           registry-password: ${{ secrets.HARBOR_PASSWORD }}
-          cli-image: ${{ env.HARBOR_DOMAIN }}/${{ env.HARBOR_PROJECT }}/cli:${{ needs.docker.outputs.cli_image_tag }}
+          cli-path: apps/cli/dist/index.js
 
       - name: Build deploy URLs
         id: deploy-urls

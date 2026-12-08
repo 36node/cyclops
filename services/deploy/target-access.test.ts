@@ -62,8 +62,8 @@ vi.mock("./namespace", async () => {
 import { assertDeploymentAccess, assertTargetAccess } from "./app";
 import { TargetForbiddenError } from "./errors";
 
-const admin = { username: "ops", isOps: true };
-const alice = { username: "alice", isOps: false };
+const admin = { username: "ops", isAdmin: true };
+const alice = { username: "alice", isAdmin: false };
 
 const own = { key: "app-own111", environmentId: "k8s-a", namespace: "u-alice" };
 const shared = { key: "app-shr222", environmentId: "k8s-a", namespace: "team" };

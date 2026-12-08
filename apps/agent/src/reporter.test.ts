@@ -1,8 +1,14 @@
-import { type StateEvent, type Target, topics } from "@repo/agent-protocol";
+import {
+  createTopics,
+  type StateEvent,
+  type Target,
+} from "@repo/agent-protocol";
 import { describe, expect, it, vi } from "vitest";
 
 import type { Executor } from "./executors/types";
 import { createReporter } from "./reporter";
+
+const topics = createTopics();
 
 const target: Target = {
   type: "helm",

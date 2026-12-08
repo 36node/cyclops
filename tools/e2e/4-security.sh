@@ -6,32 +6,38 @@ source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 
 require_local_cluster
 require_web
-client() { (cd "$ROOT_DIR/apps/agent" && pnpm -s exec tsx scripts/e2e-client.ts "$@"); }
-mqtt_login() {
-  docker run --rm eclipse-mosquitto:2 mosquitto_pub -h host.docker.internal \
-    -u "$1" -P "$2" -t cyclops/e2e/login -m x >/dev/null 2>&1
+# 用 agent 凭证换 token 再连 broker（换不到就直接拿凭证连），能连上返回 0
+mqtt_login() { [ "$(client login "$1" "$2")" = "connected" ]; }
+# 用 agent 凭证换 MQTT token 的 HTTP 状态码
+token_status() {
+  curl -s -o /dev/null -w '%{http_code}' -u "$1:$2" -X POST "$CYCLOPS_URL/api/agent/mqtt-token"
 }
 [ -f "$E2E_STATE_DIR/$OTHER_ENV.password" ] || fail "没有 agent 凭证：先执行 just e2e 1"
 OTHER="agent:$OTHER_ENV"
 OTHER_PW="$(agent_password "$OTHER_ENV")"
 
-# ── broker ACL ─────────────────────────────────────────────────────────────
-[ "$(client probe pub cyclops/env/$OTHER_ENV/presence "$OTHER" "$OTHER_PW")" = "delivered" ] ||
+# ── broker ACL（token 里的 acl）───────────────────────────────────────────
+T="$MQTT_ROOT/env"
+[ "$(client probe pub "$T/$OTHER_ENV/presence" "$OTHER" "$OTHER_PW")" = "delivered" ] ||
   fail "agent 不能发布自己集群的 presence"
-[ "$(client probe pub cyclops/env/local-k8s/cmd "$OTHER" "$OTHER_PW")" = "blocked" ] ||
+[ "$(client probe pub "$T/$LOCAL_ENV/cmd" "$OTHER" "$OTHER_PW")" = "blocked" ] ||
   fail "agent 能给别的集群发指令"
-[ "$(client probe pub cyclops/env/$OTHER_ENV/cmd "$OTHER" "$OTHER_PW")" = "blocked" ] ||
+[ "$(client probe pub "$T/$OTHER_ENV/cmd" "$OTHER" "$OTHER_PW")" = "blocked" ] ||
   fail "agent 能给自己发指令（指令只能由 cyclops 下发）"
-[ "$(client probe pub cyclops/env/local-k8s/state/helm.x.y "$OTHER" "$OTHER_PW")" = "blocked" ] ||
+[ "$(client probe pub "$T/$LOCAL_ENV/state/helm.x.y" "$OTHER" "$OTHER_PW")" = "blocked" ] ||
   fail "agent 能冒充别的集群上报状态"
-[ "$(client probe sub cyclops/env/local-k8s/cmd "$OTHER" "$OTHER_PW")" = "blocked" ] ||
+[ "$(client probe sub "$T/$LOCAL_ENV/cmd" "$OTHER" "$OTHER_PW")" = "blocked" ] ||
   fail "agent 能订阅别的集群的指令"
-info "ok: agent 只能收发自己集群的 topic"
+[ "$(client probe pub "other-root/env/$OTHER_ENV/presence" "$OTHER" "$OTHER_PW")" = "blocked" ] ||
+  fail "agent 能发布到别的 topic 前缀（共用 broker 时会串到别的 cyclops）"
+info "ok: agent 只能收发自己集群、自己前缀下的 topic"
 
 # ── 登记与吊销 ──────────────────────────────────────────────────────────────
-if mqtt_login agent:no-such-env whatever-password; then fail "没登记的集群连上了 broker"; fi
-if mqtt_login "$OTHER" wrong-password; then fail "错误的密码连上了 broker"; fi
-info "ok: 没登记的集群、错误的密码都连不上"
+[ "$(token_status agent:no-such-env cya_whatever)" = "401" ] || fail "没登记的集群换到了 token"
+[ "$(token_status "$OTHER" cya_wrong-password)" = "401" ] || fail "错误的凭证换到了 token"
+if mqtt_login agent:no-such-env cya_whatever; then fail "没登记的集群连上了 broker"; fi
+if mqtt_login "$OTHER" cya_wrong-password; then fail "错误的凭证连上了 broker"; fi
+info "ok: 没登记的集群、错误的凭证都换不到 token、连不上"
 
 api -X DELETE "$CYCLOPS_URL/api/deploy/environments/e2e-temp/credential" >/dev/null
 ensure_environment e2e-temp
@@ -39,15 +45,20 @@ TEMP_PW="$(agent_password e2e-temp)"
 mqtt_login agent:e2e-temp "$TEMP_PW" || fail "新登记的集群连不上"
 api -X DELETE "$CYCLOPS_URL/api/deploy/environments/e2e-temp/credential" | grep -q '"ok":true' ||
   fail "吊销失败"
+[ "$(token_status agent:e2e-temp "$TEMP_PW")" = "401" ] || fail "吊销后还能换到 token"
 if mqtt_login agent:e2e-temp "$TEMP_PW"; then fail "吊销后还能连上"; fi
-info "ok: 吊销后连不上"
+info "ok: 吊销后换不到 token、连不上"
+
+# 已经换到的 token 在有效期内还能用（ADR-0008）；到期时 broker 断开连接
+[ "$(client expire "$OTHER_ENV" 5)" = "disconnected" ] || fail "token 到期后连接没有被断开"
+info "ok: token 到期后 broker 断开连接"
 
 # ── 应用 token ─────────────────────────────────────────────────────────────
 code="$(curl -s -o /dev/null -w '%{http_code}' -H "authorization: Bearer $CYCLOPS_TOKEN" -H "content-type: application/json" \
   -X POST "$CYCLOPS_URL/api/deploy/apps/sample-app/token" -d '{"clusters":[]}')"
 [ "$code" = "400" ] || fail "签发应用 token 时不指定集群没有被拒绝（HTTP $code）"
-# 只允许部署到 local-k8s
-APP_TOKEN="$(api -X POST "$CYCLOPS_URL/api/deploy/apps/sample-app/token" -d '{"clusters":["local-k8s"]}' |
+# 只允许部署到 本地集群
+APP_TOKEN="$(api -X POST "$CYCLOPS_URL/api/deploy/apps/sample-app/token" -d '{"clusters":["'"$LOCAL_ENV"'"]}' |
   python3 -c 'import json,sys; print(json.load(sys.stdin)["token"])')"
 [ -n "$APP_TOKEN" ] || fail "签发应用 token 失败"
 VERSION="0.1.0-sec.$(date +%s)"
@@ -65,7 +76,7 @@ if CYCLOPS_TOKEN="$APP_TOKEN" cyclops release --dir "$OTHER_APP" --version "$VER
 fi
 rm -rf "$OTHER_APP"
 code="$(curl -s -o /dev/null -w '%{http_code}' -H "authorization: Bearer $APP_TOKEN" -H "content-type: application/json" \
-  -X POST "$CYCLOPS_URL/api/deploy/deployments" -d '{"appId":"cyclops","environmentId":"local-k8s","profile":"uat"}')"
+  -X POST "$CYCLOPS_URL/api/deploy/deployments" -d '{"appId":"cyclops","environmentId":"'"$LOCAL_ENV"'","profile":"uat"}')"
 [ "$code" = "403" ] || fail "应用 token 部署别的应用没有被拒绝（HTTP $code）"
 code="$(curl -s -o /dev/null -w '%{http_code}' -H "authorization: Bearer $APP_TOKEN" -H "content-type: application/json" \
   -X POST "$CYCLOPS_URL/api/deploy/environments" -d '{"id":"hacked"}')"
@@ -85,7 +96,7 @@ code="$(app_api "$OUT" -X PUT "$CYCLOPS_URL/api/deploy/targets/variables" \
 [ "$code" = "403" ] || fail "token 修改未授权集群上的变量没有被拒绝（HTTP $code）"
 # 授权的集群不会因为这条规则被拒绝（profile 不存在是 400，不是 403）
 code="$(app_api "$OUT" -X POST "$CYCLOPS_URL/api/deploy/deployments" \
-  -d "{\"appId\":\"sample-app\",\"environmentId\":\"local-k8s\",\"profile\":\"nope\",\"version\":\"$VERSION\"}")"
+  -d "{\"appId\":\"sample-app\",\"environmentId\":\"$LOCAL_ENV\",\"profile\":\"nope\",\"version\":\"$VERSION\"}")"
 [ "$code" = "400" ] || fail "token 在授权的集群上应该走到 profile 校验（400），实际 HTTP $code: $(cat "$OUT")"
 rm -f "$OUT"
 info "ok: 应用 token 只能部署到签发时指定的集群"
@@ -100,7 +111,7 @@ printf 'release: cyclops-uat\nnamespace: cyclops-uat\n' >"$SQUAT/.cyclops/envs/u
 cyclops release --dir "$SQUAT" --version "0.1.0-squat.$(date +%s)" \
   --registry "$CYCLOPS_REGISTRY" --pull-registry "$CYCLOPS_REGISTRY_PULL" --plain-http >/dev/null 2>&1
 if k get ns cyclops-uat >/dev/null 2>&1; then
-  out="$(api -X POST "$CYCLOPS_URL/api/deploy/deployments" -d '{"appId":"e2e-squatter","environmentId":"local-k8s","profile":"uat"}')"
+  out="$(api -X POST "$CYCLOPS_URL/api/deploy/deployments" -d '{"appId":"e2e-squatter","environmentId":"'"$LOCAL_ENV"'","profile":"uat"}')"
   echo "$out" | grep -q "TARGET_OWNED_BY_ANOTHER_APP" || fail "一个应用可以覆盖另一个应用的部署目标: $out"
   info "ok: 不能把自己的 release / namespace 指到别的应用的目标上"
 else
@@ -115,7 +126,7 @@ cat >"$TMP/protected.json" <<JSON
 {"type":"helm","release":"e2e-evil","namespace":"kube-system",
  "chart":{"ref":"oci://$CYCLOPS_REGISTRY_PULL/charts/hello","version":"0.1.0"}}
 JSON
-if client send local-k8s deploy "$TMP/protected.json" >"$TMP/out.json" 2>/dev/null; then
+if client send $LOCAL_ENV deploy "$TMP/protected.json" >"$TMP/out.json" 2>/dev/null; then
   fail "agent 接受了部署到 kube-system"
 fi
 grep -q "受保护" "$TMP/out.json" || fail "部署到 kube-system 没有以受保护为由拒绝: $(cat "$TMP/out.json")"
@@ -130,12 +141,12 @@ cat >"$TMP/foreign.json" <<JSON
 {"type":"helm","release":"e2e-foreign","namespace":"e2e-foreign",
  "chart":{"ref":"oci://$CYCLOPS_REGISTRY_PULL/charts/hello","version":"0.1.0"}}
 JSON
-if client send local-k8s deploy "$TMP/foreign.json" >"$TMP/out.json" 2>/dev/null; then
+if client send $LOCAL_ENV deploy "$TMP/foreign.json" >"$TMP/out.json" 2>/dev/null; then
   fail "agent 接管了不是 cyclops 部署的 release"
 fi
 grep -q "拒绝接管" "$TMP/out.json" || fail "部署到已有 release 没有以拒绝接管为由失败: $(cat "$TMP/out.json")"
 printf '{"type":"helm","release":"e2e-foreign","namespace":"e2e-foreign"}' >"$TMP/foreign-target.json"
-if client send local-k8s uninstall "$TMP/foreign-target.json" >"$TMP/out.json" 2>/dev/null; then
+if client send $LOCAL_ENV uninstall "$TMP/foreign-target.json" >"$TMP/out.json" 2>/dev/null; then
   fail "agent 卸载了不是 cyclops 部署的 release"
 fi
 AFTER="$(h status e2e-foreign -n e2e-foreign -o json | python3 -c 'import json,sys; print(json.load(sys.stdin)["version"])')"

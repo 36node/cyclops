@@ -119,21 +119,16 @@ fingerprint() {
   rm -f "$manifest_file"
 }
 
+# admin 镜像里带着同步 schema 用的东西（/app/db）：schema、脚本和 prisma 版本变了也要重新构建
 admin_sha="$(
   fingerprint \
     "apps/admin/Dockerfile" \
     "apps/admin/.next/standalone" \
     "apps/admin/.next/static" \
-    "apps/admin/data"
-)"
-
-db_sha="$(
-  fingerprint \
-    "packages/db/Dockerfile" \
+    "apps/admin/data" \
     "packages/db/prisma" \
-    "packages/db/prisma.config.ts" \
-    "packages/db/package.json" \
-    "packages/db/studio-proxy.ts"
+    "packages/db/schema-push.mjs" \
+    "packages/db/package.json"
 )"
 
 agent_sha="$(
@@ -150,27 +145,8 @@ gateway_sha="$(
     "apps/gateway/dist"
 )"
 
-cli_sha="$(
-  fingerprint \
-    "apps/cli/Dockerfile" \
-    "apps/cli/package.json" \
-    "apps/cli/dist"
-)"
-
-aio_sha="$(
-  fingerprint \
-    "apps/aio/Dockerfile" \
-    "apps/aio/package.json" \
-    "apps/aio/dist" \
-    "apps/aio/docker-entrypoint.sh" \
-    "apps/aio/service"
-)"
-
 cat <<EOF
 admin_sha=$admin_sha
-db_sha=$db_sha
 agent_sha=$agent_sha
 gateway_sha=$gateway_sha
-cli_sha=$cli_sha
-aio_sha=$aio_sha
 EOF

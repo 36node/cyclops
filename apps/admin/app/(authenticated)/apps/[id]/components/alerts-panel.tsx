@@ -89,7 +89,7 @@ export function AlertsPanel({ alerts, error }: AppAlertsState) {
   return (
     <div>
       <p className="text-[13px] text-muted-foreground">
-        只显示和这个应用有关的警报。节点、存储这类集群级的警报由平台运维处理，不在这里显示。
+        只显示和这个应用有关的警报。节点、存储这类集群级的警报由管理员处理，不在这里显示。
       </p>
       <div className={cn(TABLE_FRAME, "mt-3")}>
         <Table className="min-w-[720px]">

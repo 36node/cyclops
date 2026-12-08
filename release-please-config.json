@@ -9,10 +9,6 @@
       "package-name": "admin",
       "release-type": "node"
     },
-    "apps/aio": {
-      "package-name": "aio",
-      "release-type": "node"
-    },
     "apps/agent": {
       "package-name": "agent",
       "release-type": "node"
@@ -23,10 +19,6 @@
     },
     "apps/cli": {
       "package-name": "cli",
-      "release-type": "node"
-    },
-    "packages/db": {
-      "package-name": "db",
       "release-type": "node"
     }
   },

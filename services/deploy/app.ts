@@ -293,8 +293,8 @@ export async function summarize(apps: App[]): Promise<AppSummary[]> {
 
 /** 应用管理：这个账号能用的命名空间里的全部应用 */
 export async function listApps(viewer: Viewer): Promise<AppSummary[]> {
-  if (viewer.isOps) {
-    // 平台运维能看到所有命名空间里的应用
+  if (viewer.isAdmin) {
+    // 管理员能看到所有命名空间里的应用
     return summarize(
       await db.app.findMany({
         orderBy: [{ environmentId: "asc" }, { createdAt: "asc" }],
@@ -317,12 +317,12 @@ export async function listApps(viewer: Viewer): Promise<AppSummary[]> {
   return summarize(apps);
 }
 
-/** 集群页「应用」：这个集群上的全部应用，只有平台运维能看 */
+/** 集群页「应用」：这个集群上的全部应用，只有管理员能看 */
 export async function listClusterApps(
   viewer: Viewer,
   environmentId: string
 ): Promise<AppSummary[]> {
-  if (!viewer.isOps) {
+  if (!viewer.isAdmin) {
     return [];
   }
   const apps = await db.app.findMany({
@@ -337,7 +337,7 @@ export async function loadApp(viewer: Viewer, id: string): Promise<App> {
   if (!app) {
     throw new AppNotFoundError();
   }
-  if (!viewer.isOps) {
+  if (!viewer.isAdmin) {
     try {
       await assertNamespaceAccess(viewer, app.environmentId, app.namespace);
     } catch {
@@ -775,14 +775,14 @@ export async function resolveAppRef(
 /**
  * 日志、服务操作、Secret 这些沿用旧接口的地方按 TargetRef 定位（appId 是应用的 key），
  * 应用管理页面和「用 .cyclops/ 发布的应用」页面共用。普通账号只能碰自己能用的命名空间里的应用；
- * 平台运维什么都能碰，包括没有应用记录的 .cyclops/ 发布目标。
+ * 管理员什么都能碰，包括没有应用记录的 .cyclops/ 发布目标。
  * environmentId 不填（列出能放 Secret 的集群）时只看应用本身。
  */
 export async function assertTargetAccess(
   viewer: Viewer,
   ref: Pick<TargetRef, "appId"> & Partial<Omit<TargetRef, "appId">>
 ): Promise<void> {
-  if (viewer.isOps) {
+  if (viewer.isAdmin) {
     return;
   }
   const app = await db.app.findUnique({ where: { key: ref.appId } });
@@ -810,7 +810,7 @@ export async function assertDeploymentAccess(
   viewer: Viewer,
   deploymentId: string
 ): Promise<void> {
-  if (viewer.isOps) {
+  if (viewer.isAdmin) {
     return;
   }
   const deployment = await db.deployment.findUnique({

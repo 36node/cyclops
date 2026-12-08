@@ -9,9 +9,9 @@
 ```text
 应用仓库                     cyclops（admin + services/deploy）              目标集群
 .cyclops/  ──CLI──▶  /api/deploy/*  ──▶  Release / Deployment（Postgres）
-                                          │ MQTT（EMQX，认证和授权回调 cyclops）
+                                          │ MQTT（EMQX，JWT 认证，按 token 授权）
                                           ▼
-                                    cyclops/env/<envId>/cmd  ──▶  agent ──▶ helm
+                                    <root>/env/<envId>/cmd  ──▶  agent ──▶ helm
                      TargetState ◀── state / log / result / presence ◀──┘
 ```
 
@@ -20,9 +20,9 @@
 | 协议 | `packages/agent-protocol` | MQTT topic、指令 / 结果 / 状态的 Zod schema、`.cyclops/` 清单的 schema |
 | agent | `apps/agent` | 校验、去重、执行指令；发现自己管理的目标并主动上报状态 |
 | 业务层 | `services/deploy` | 集群与凭证、版本、部署、变量覆盖、即时请求（日志等）、MQTT 监听 |
-| CLI | `apps/cli` | 读 `.cyclops/`，推 chart，发布版本、部署 |
-| GitHub Action | 根目录 `action.yml`，脚本在 `tools/deploy-action/` | 在应用仓库的 workflow 里调用 CLI 镜像；用法见[给应用接入 cyclops](../../runbooks/onboard-app.md) |
-| 界面和 API | `apps/admin` 的 `/deploy/*`、`/api/deploy/*`、`/api/mqtt/*` | 页面、给 CI 的部署 API、EMQX 的认证 / 授权回调 |
+| CLI | `apps/cli`，发布成 npm 包 `@36node/cyclops-cli` | 读 `.cyclops/`，推 chart，发布版本、部署；`apply` 按名称创建或更新应用 |
+| GitHub Action | 根目录 `action.yml`，脚本在 `tools/deploy-action/` | 在应用仓库的 workflow 里装上 CLI 并直接执行；用法见[给应用接入 cyclops](../../runbooks/onboard-app.md) |
+| 界面和 API | `apps/admin` 的 `/deploy/*`、`/api/deploy/*`、`/api/agent/*`、`/api/mqtt/*` | 页面、给 CI 的部署 API、agent 换 MQTT token 和网关校验凭证、过渡期 EMQX 的认证 / 授权回调 |
 
 ## 概念
 
@@ -51,11 +51,15 @@ values 的优先级：界面上的变量覆盖 > profile > 基础 values。只�
 
 | topic | 方向 | 内容 |
 | --- | --- | --- |
-| `cyclops/env/<envId>/cmd` | cyclops → agent | 指令。带 requestId、过期时间；会改变目标的指令 agent 先回一行确认 |
-| `cyclops/env/<envId>/presence` | agent → cyclops | 在线状态和集群公钥，retained；掉线由遗嘱消息发布 |
-| `cyclops/env/<envId>/state/<target>` | agent → cyclops | 目标的工作负载和实例快照，retained。变化时和每 30 秒上报，cyclops 存进 `TargetState`，界面只读库 |
-| `cyclops/env/<envId>/log/<requestId>` | agent → cyclops | 执行输出，逐行，带序号 |
-| `cyclops/env/<envId>/result/<requestId>` | agent → cyclops | 最终结果，retained，cyclops 处理后清除（cyclops 重启期间的结果不丢） |
+| `<root>/env/<envId>/cmd` | cyclops → agent | 指令。带 requestId、过期时间；会改变目标的指令 agent 先回一行确认 |
+| `<root>/env/<envId>/presence` | agent → cyclops | 在线状态和集群公钥，retained；掉线由遗嘱消息发布（延迟 5 秒，换 token 重连不误报） |
+| `<root>/env/<envId>/state/<target>` | agent → cyclops | 目标的工作负载和实例快照，retained。变化时和每 30 秒上报，cyclops 存进 `TargetState`，界面只读库 |
+| `<root>/env/<envId>/log/<requestId>` | agent → cyclops | 执行输出，逐行，带序号 |
+| `<root>/env/<envId>/result/<requestId>` | agent → cyclops | 最终结果，retained，cyclops 处理后清除（cyclops 重启期间的结果不丢） |
+
+`<root>` 是 topic 前缀（`MQTT_TOPIC_ROOT`，默认 `cyclops`，[ADR-0008](../../adr/0008-mqtt-jwt-and-topic-root.md)）。共用一个 broker 的多套 cyclops（如本机的多个 worktree）各用各的前缀；agent 不用配置，换 token 时由控制端告诉它。agent 的 clientId 是 `<root>-agent-<envId>`。
+
+连接是 MQTT 5 的持久会话，断开后 broker 保留 2 分钟：换 token 重连、网络闪断期间的指令和上报不丢。
 
 指令集是固定的：`deploy`、`uninstall`、`status`、`logs`、`describe`、`restart`、`scale`、`suspend`、`secret.set`、`secret.delete`。按名字操作的指令，agent 会先确认服务 / 实例属于该目标。
 
@@ -83,11 +87,13 @@ values 的优先级：界面上的变量覆盖 > profile > 基础 values。只�
 
 ## 安全
 
-- **broker**：EMQX 的认证和授权委托给 cyclops（`/api/mqtt/auth`、`/api/mqtt/acl`，带共享的回调 token）。agent 的用户名是 `agent:<envId>`，只能订阅自己的 `cmd`、发布自己集群的上报；cyclops 用服务账号。
-- **集群**：先在 cyclops 登记拿到凭证，agent 才能连接；凭证可重新签发、吊销。
+- **broker**：用 cyclops 签的 JWT 认证（HS256，密钥 `MQTT_JWT_SECRET` 由 cyclops 和 EMQX 共用），按 token 里的 `acl` 授权，不回调 cyclops（[ADR-0008](../../adr/0008-mqtt-jwt-and-topic-root.md)）。agent 的用户名是 `agent:<envId>`，token 只允许订阅自己的 `cmd`、发布自己集群的上报；cyclops 给自己签的 token 收发这个前缀下的所有 topic。`acl` 最后一条都是拒绝全部，没列出的 topic（包括别的前缀）一律拒绝。
+- **token**：有效期 25 小时。agent 用登记集群时拿到的凭证（`cya_`）在 `/api/agent/mqtt-token` 换，地址按约定从 broker 地址推出（`wss://<域名>/mqtt` → `https://<域名>/api/agent/mqtt-token`）；剩 1 小时时换新的，再正常断开重连。token 过期时 broker 断开连接。
+- **集群**：先在 cyclops 登记拿到凭证，agent 才能换到 token；凭证可重新签发、吊销。吊销后立刻换不到新 token，cyclops 也立刻停止下发指令、丢弃这个集群的上报；已经发出的 token 最晚 25 小时后到期断开。
+- **过渡期**：EMQX 的认证链里 JWT 之后还有 HTTP 回调（`/api/mqtt/auth`、`/api/mqtt/acl`，带 `GATEWAY_AUTH_TOKEN`），给还没升级、直接拿 `cya_` 凭证当密码的 agent 用。所有 agent 都升级后去掉。
 - **部署 API**：个人令牌（`cyp_`，[ADR-0006](../../adr/0006-ci-applies-apps-by-name.md)）只能调 `/api/deploy/apps/apply` 和查自己能看到的部署，别的部署接口一律 403。全局 token（`CI_RUNNER_API_TOKEN`）可以做所有事；按应用签发的 token 只能发布这一个应用，并且只能在签发时指定的集群上部署和操作它（返回 403）。集群写在应用仓库的 workflow 里，这个列表是唯一的限制，所以签发时必须选，没有「不限」；没有列表的旧 token 哪个集群都不能部署，要重新签发。
 - **目标归属**：一个集群里的一个目标只能属于一个应用，profile 里指定别的应用的 release / namespace 会被拒绝。
-- **agent**：不能部署到系统 namespace 和它自己所在的 namespace。同名的 helm release 已经存在、但不是 cyclops 部署的（没有管理标签），部署和卸载都拒绝，不接管别的工具装的东西。
+- **agent**：不能部署到系统 namespace 和它自己所在的 namespace。同名的 helm release 已经存在、但不是 cyclops 部署的（没有管理标签），部署和卸载都拒绝，不接管别的工具装的东西。一个集群里可以装多个 agent（各在自己的 namespace）：每个 agent 部署的 release 带 `cyclops.36node.com/agent=<agent 所在 namespace>`，只发现、只操作自己的。
 - **边界**：应用 token 限制的是它能动 cyclops 里的哪些记录。chart 的内容不受限，而 helm agent 是 `cluster-admin`，所以能发布应用的人事实上能在那个集群里做任何事；需要更强的隔离时要收紧 agent 的 RBAC。
 
 ## 失败处理

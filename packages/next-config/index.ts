@@ -13,8 +13,10 @@ let nextConfig: NextConfig = {
     },
   },
 
+  // 不做运行时图片优化：镜像里不带 sharp（两套预编译包约 34MB）。
+  // 图片提交前自己压好（avif），next/image 直接引用静态文件。
   images: {
-    formats: ["image/avif", "image/webp"],
+    unoptimized: true,
   },
 
   // Enable standalone output for Docker deployment

@@ -2,7 +2,7 @@
 envId: ""
 
 image:
-  repository: harbor.36node.com/cyclops/agent
+  repository: 36node/cyclops-agent
   tag: ""
   pullPolicy: IfNotPresent
 
@@ -15,6 +15,11 @@ mqtt:
   password: ""
   # 使用已有 Secret（key: MQTT_PASSWORD）时填这里，password 留空
   existingSecret: ""
+
+# cyclops 的地址，agent 用凭证在这里换 MQTT token（ADR-0008）。一般留空：
+# 按约定从 mqtt.url 推出（wss://<域名>/mqtt → https://<域名>/api/agent/mqtt-token）。
+# 只在 broker 和 cyclops 不在同一个地址时填（如本地开发）
+cyclopsUrl: ""
 
 # 观测数据（指标、日志）。gateway.url 填了以后 agent 开本地转发，把同集群 Alloy 写来的数据
 # 带上凭证转给 cyclops 的网关

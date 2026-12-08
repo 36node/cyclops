@@ -30,11 +30,12 @@ spec:
       imagePullSecrets: {{- toYaml . | nindent 8 }}
       {{- end }}
       initContainers:
-        # 同步数据库 schema；数据库没就绪时失败重试
+        # 同步数据库 schema；数据库没就绪时失败重试。脚本和 schema engine 在 web 镜像的 /app/db 里
         - name: db-push
-          image: "{{ .Values.db.image.repository }}:{{ include "cyclops.tag" (dict "tag" .Values.db.image.tag "root" .) }}"
-          imagePullPolicy: {{ .Values.db.image.pullPolicy }}
-          command: ["node_modules/.bin/prisma", "db", "push"]
+          image: "{{ .Values.web.image.repository }}:{{ include "cyclops.tag" (dict "tag" .Values.web.image.tag "root" .) }}"
+          imagePullPolicy: {{ .Values.web.image.pullPolicy }}
+          workingDir: /app/db
+          command: ["node", "schema-push.mjs"]
           env:
             - name: DATABASE_URL
               valueFrom:
@@ -61,7 +62,7 @@ spec:
               value: {{ .Values.web.authMode | quote }}
             - name: LOCAL_USERNAME
               value: {{ .Values.web.localUsername | quote }}
-            {{- range $key := list "DATABASE_URL" "MQTT_PASSWORD" "MQTT_AUTH_HOOK_TOKEN" "CI_RUNNER_API_TOKEN" "LOCAL_PASSWORD" "STARGATE_JWT_SECRET" "PASSWORD_RSA_PRIVATE_KEY" }}
+            {{- range $key := list "DATABASE_URL" "MQTT_PASSWORD" "MQTT_JWT_SECRET" "GATEWAY_AUTH_TOKEN" "CI_RUNNER_API_TOKEN" "LOCAL_PASSWORD" "STARGATE_JWT_SECRET" "PASSWORD_RSA_PRIVATE_KEY" }}
             - name: {{ $key }}
               valueFrom:
                 secretKeyRef: { name: {{ $secrets }}, key: {{ $key }} }

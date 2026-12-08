@@ -15,8 +15,11 @@
 | `STARGATE_ENDPOINT`     | 否   | `https://cyclops-uat-auth.36node.com` | Stargate 服务端点                          |
 | `STARGATE_API_KEY`      | 否   | `abcdefg`                             | Stargate API Key                           |
 | `STARGATE_JWT_SECRET`   | 否   | `abcdefg`                             | Stargate JWT 签名密钥                      |
-| `MQTT_BROKER_URL` / `MQTT_USERNAME` / `MQTT_PASSWORD` | 否 | `mqtt://localhost:1883` / 无 / 无 | cyclops 连 EMQX 用的服务账号（和 agent 通信） |
-| `MQTT_AUTH_HOOK_TOKEN` | 否 | 无 | EMQX 回调 cyclops 做认证 / 授权时带的 token；不设置则拒绝所有回调 |
+| `MQTT_BROKER_URL` / `MQTT_USERNAME` | 否 | `ws://localhost:8083/mqtt` / `cyclops` | cyclops 连 EMQX 的地址和用户名（和 agent 通信） |
+| `MQTT_JWT_SECRET` | 部署功能必需 | 无 | 签 MQTT JWT 的密钥，和 EMQX 的 JWT 认证一致（ADR-0008） |
+| `MQTT_TOPIC_ROOT` | 否 | `cyclops` | MQTT topic 前缀；共用 broker 的多套 cyclops（如本机的多个 worktree）各用各的 |
+| `GATEWAY_AUTH_TOKEN` | 否 | 无 | gateway 回调 cyclops 校验 agent 凭证时带的 token（至少 20 位）；过渡期 EMQX 的 HTTP 回调也用它。不设置则拒绝所有回调 |
+| `MQTT_PASSWORD` / `MQTT_AUTH_HOOK_TOKEN` | 否 | 无 | 弃用。前者只给过渡期 EMQX 的 HTTP 回调校验服务账号，后者是 `GATEWAY_AUTH_TOKEN` 的旧名 |
 | `TEST_HARNESS_ENABLED`  | 否   | `false`                               | 节点监控 Test Harness 开关                 |
 
 > 所有变量均提供了开发用默认值，生产环境请务必通过 `.env` 或部署平台注入真实值。

@@ -1,11 +1,11 @@
 import { randomUUID } from "node:crypto";
 import { hostname } from "node:os";
 
-import { topics } from "@repo/agent-protocol";
 import { env } from "@repo/config";
 import { MqttConnection } from "@repo/mqtt/connection";
 
 import { BrokerUnavailableError } from "./errors";
+import { deployTopics, signServiceMqttToken } from "./mqtt-token";
 
 /**
  * cyclops 侧的常驻 MQTT 连接。挂在 globalThis 上：Next.js dev 模式下
@@ -19,8 +19,13 @@ export function getDeployConnection(): MqttConnection {
   globalState.__cyclopsDeployMqtt ??= new MqttConnection({
     url: env.MQTT_BROKER_URL,
     username: env.MQTT_USERNAME,
-    password: env.MQTT_PASSWORD,
-    clientId: `cyclops-web-${hostname()}-${randomUUID().slice(0, 8)}`,
+    // 自己签 token（ADR-0008），到期前由连接自己换
+    getPassword: () => {
+      const { token, expiresIn } = signServiceMqttToken();
+      return Promise.resolve({ password: token, expiresIn });
+    },
+    // 进程内固定：重连时接上原来的会话，断开期间 agent 的上报不丢
+    clientId: `${env.MQTT_TOPIC_ROOT}-web-${hostname()}-${randomUUID().slice(0, 8)}`,
   });
   return globalState.__cyclopsDeployMqtt;
 }
@@ -39,7 +44,7 @@ export async function publishCommand(
 ): Promise<void> {
   assertBrokerConnected();
   await getDeployConnection().publish(
-    topics.cmd(envId),
+    deployTopics().cmd(envId),
     JSON.stringify(command),
     { expirySeconds }
   );

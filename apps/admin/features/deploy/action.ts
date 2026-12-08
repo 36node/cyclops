@@ -26,7 +26,7 @@ import {
 import { revalidatePath } from "next/cache";
 
 import { createAction } from "@/lib/action";
-import { requireViewer } from "@/lib/viewer";
+import { requireAdmin, requireViewer } from "@/lib/viewer";
 import { loadSession } from "@/stargate";
 
 export type DeployActionInput = {
@@ -37,17 +37,11 @@ export type DeployActionInput = {
   action: "deploy" | "uninstall";
 };
 
+/** 「用 .cyclops/ 发布的应用」页面直接部署：能部署到任意集群，只给管理员 */
 export const createDeploymentAction = createAction(
   async (input: DeployActionInput) => {
-    const session = await loadSession();
-    if (!session) {
-      throw new Error("未登录");
-    }
-    await ensureDeployListener();
-    const deployment = await createDeployment({
-      ...input,
-      operator: session.subject,
-    });
+    const operator = await requireAdminOperator();
+    const deployment = await createDeployment({ ...input, operator });
     revalidatePath("/deploy/apps");
     return deployment;
   }
@@ -58,6 +52,12 @@ export const getDeploymentAction = createAction(async (id: string) => {
   await assertDeploymentAccess(await requireViewer(), id);
   return await getDeployment(id);
 });
+
+/** 集群凭证和应用 token：只有管理员能管 */
+async function requireAdminOperator(): Promise<string> {
+  await requireAdmin();
+  return await requireOperator();
+}
 
 async function requireOperator(): Promise<string> {
   const session = await loadSession();
@@ -103,9 +103,10 @@ export const readLogsAction = createAction(async (input: LogsInput) => {
   return lines;
 });
 
+/** 只在「用 .cyclops/ 发布的应用」的详情页用，只给管理员 */
 export const saveVariablesAction = createAction(
   async (input: TargetRef & { values: Record<string, string> }) => {
-    const operator = await requireOperator();
+    const operator = await requireAdminOperator();
     const { values, ...ref } = input;
     const variables = await setTargetVariables(ref, values, operator);
     revalidatePath(targetPath(ref));
@@ -147,7 +148,7 @@ export const deleteTargetSecretsAction = createAction(
 
 export const createEnvironmentAction = createAction(
   async (input: { id: string }) => {
-    const operator = await requireOperator();
+    const operator = await requireAdminOperator();
     const credential = await createEnvironment(
       { ...input, type: "helm" },
       operator
@@ -158,14 +159,14 @@ export const createEnvironmentAction = createAction(
 );
 
 export const rotateEnvironmentAction = createAction(async (id: string) => {
-  const operator = await requireOperator();
+  const operator = await requireAdminOperator();
   const credential = await rotateEnvironmentCredential(id, operator);
   revalidatePath("/deploy/environments");
   return credential;
 });
 
 export const revokeEnvironmentAction = createAction(async (id: string) => {
-  await revokeEnvironment(id, await requireOperator());
+  await revokeEnvironment(id, await requireAdminOperator());
   revalidatePath("/deploy/environments");
 });
 
@@ -174,7 +175,7 @@ export const issueAppTokenAction = createAction(
     const token = await issueAppToken(
       input.appId,
       input.clusters,
-      await requireOperator()
+      await requireAdminOperator()
     );
     revalidatePath("/deploy/environments");
     return token;
@@ -182,6 +183,6 @@ export const issueAppTokenAction = createAction(
 );
 
 export const revokeAppTokenAction = createAction(async (appId: string) => {
-  await revokeAppToken(appId, await requireOperator());
+  await revokeAppToken(appId, await requireAdminOperator());
   revalidatePath("/deploy/environments");
 });

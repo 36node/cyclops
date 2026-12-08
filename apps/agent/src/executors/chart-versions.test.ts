@@ -17,7 +17,7 @@ vi.mock("../exec", () => {
   return { run, runOrThrow: run };
 });
 
-import { createHelmExecutor } from "./helm";
+import { createHelmExecutor, DEFAULT_AGENT_ID } from "./helm";
 
 const encode = (text: string) => Buffer.from(text).toString("base64");
 const NAMESPACE_AUTH = encode("ns-user:ns-pw");
@@ -72,6 +72,7 @@ describe("chartVersions 用哪条凭证", () => {
 
   const executor = (file?: string) =>
     createHelmExecutor({
+      agentId: DEFAULT_AGENT_ID,
       plainHttp: false,
       registryConfigFile: file,
       secretChecksumKey: "k",

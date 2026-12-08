@@ -1,14 +1,16 @@
 import {
   type Command,
+  createTopics,
   PROTOCOL_VERSION,
   type Result,
-  topics,
 } from "@repo/agent-protocol";
 import { describe, expect, it, vi } from "vitest";
 
 import { createCommandHandler } from "./agent";
 import type { Executor } from "./executors/types";
 import { createMemoryStore } from "./store";
+
+const topics = createTopics();
 
 const NOW = new Date("2026-11-25T10:00:00.000Z");
 

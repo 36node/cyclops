@@ -9,20 +9,19 @@ pnpm + Turborepo monorepo，主语言 TypeScript（strict、ESM）。应用部�
 
 ```text
 apps/         可部署单元
-  admin/        Next.js 16 管理后台（App Router，端口 3000）
-  aio/          admin + Postgres + Redis 一体化镜像
+  admin/        Next.js 16 管理后台（App Router，主目录端口 3000，worktree 见 tools/dev/worktree.sh）
   agent/        集群 agent：跑在目标集群里，执行 cyclops 下发的部署指令，转发本集群的指标和日志（ADR-0002）
   gateway/      观测数据网关：校验 agent 凭证、写上集群标签，再写入 Prometheus / Loki
-  cli/          cyclops CLI：把应用仓库的 .cyclops/ 发布到 cyclops 并部署
+  cli/          cyclops CLI（npm 包 @36node/cyclops-cli）：把应用发布到 cyclops 并部署
   sample-app*/  用 .cyclops/ 声明部署的样例应用（helm）
 services/     @repo/services：业务层（TS only，不发布、不单独部署）
-packages/     内部共享包（private，不发布；db 单独出镜像）
+packages/     内部共享包（private，不发布）
   config/       @repo/config：环境变量
   db/ redis/    数据层：Prisma、ioredis
   prometheus/ loki/ kubernetes/ ceph/ mqtt/  外部系统 client
   lib/ ui/ next-*/ typescript-config/
 tools/        仓库脚本：dev/、ci/（镜像指纹）、deploy-action/（根目录 action.yml 的脚本）、codegen/、docs/（链接检查）、ai/（agent 配置同步、hooks）、guild/
-infra/        docker compose（本地依赖、aio）、helm（cyclops 自己的 chart）
+infra/        helm（cyclops 自己的 chart）；本地依赖在根目录 docker-compose.yaml
 docs/         architecture/ 架构与模块设计，specs/ 产品规格，adr/ 决策记录，plans/ 实施计划，runbooks/ 运维
 ```
 
@@ -65,4 +64,4 @@ just gen            # prisma generate
 - `docs/specs/`：产品规格，`docs/specs/current/` 描述系统当前行为
 - `docs/adr/`：架构决策。想改结构或推翻既有做法之前先读，尤其是 [ADR-0001](docs/adr/0001-monorepo-structure.md)
 - [docs/glossary.md](docs/glossary.md)：领域术语
-- `docs/runbooks/`：部署、AIO、CI、发版
+- `docs/runbooks/`：部署（helm、docker compose）、CI、发版

@@ -22,7 +22,8 @@ app.kubernetes.io/component: {{ .component }}
 {{- end -}}
 
 {{/*
-agent 用的入口：MQTT over WebSocket（wss://<域名>/mqtt），启用 gateway 时还有指标和日志的写入接口（网关校验 agent 凭证）。
+agent 用的入口：MQTT over WebSocket（wss://<域名>/mqtt）、换 MQTT token 的接口（agent 按约定从 broker 地址推出，ADR-0008），
+启用 gateway 时还有指标和日志的写入接口（网关校验 agent 凭证）。
 */}}
 {{- define "cyclops.agentPaths" -}}
 {{- $name := include "cyclops.name" . -}}
@@ -33,6 +34,13 @@ agent 用的入口：MQTT over WebSocket（wss://<域名>/mqtt），启用 gatew
       name: {{ $name }}-emqx
       port:
         name: ws
+- path: /api/agent/mqtt-token
+  pathType: Exact
+  backend:
+    service:
+      name: {{ $name }}-web
+      port:
+        name: http
 {{- if .Values.gateway.enabled }}
 - path: /api/v1/write
   pathType: Exact

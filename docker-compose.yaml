@@ -1,25 +1,33 @@
+# cyclops 本地开发用的全部依赖。`just services-up`（tools/dev/dev-services.sh）启动它，
+# 本机已经有服务占着同一个端口时（多个项目共用的一套）就跳过那个服务，直接用本机的。
+# 端口、账号和共用的一套保持一致，两种用法下 .env 都不用改。所有 worktree 共用这一个项目。
+name: cyclops-dev
+
 services:
   postgres:
-    image: postgres
+    image: postgres:18
     shm_size: 128mb
     ports:
-      - 5432:5432
+      - 127.0.0.1:5432:5432
     environment:
       POSTGRES_DB: cyclops
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: 123456
     command: >
       postgres -c max_connections=1000
+    volumes:
+      - postgres_data:/var/lib/postgresql
 
   redis:
     image: redis:7-alpine
     ports:
-      - 6379:6379
+      - 127.0.0.1:6379:6379
     volumes:
       - cyclops_redis_data:/data
 
-  # agent 控制通道（ADR-0002）。认证和授权都委托给 cyclops-web（宿主机 3000 端口）：
-  # 每个集群的 agent 有自己的凭证，只能收发自己集群的 topic。cyclops-web 没启动时谁也连不上。
+  # agent 控制通道（ADR-0002、ADR-0008）。cyclops 签 JWT，EMQX 用同一个密钥校验，按 token 里的 acl 授权；
+  # 不同的 worktree 用不同的 topic 前缀，和别的项目共用这个 broker 也不会串。
+  # 第二个认证器和授权回调只给还没升级的 agent（直接拿 cya_ 凭证当密码）用，回调主目录的 cyclops-web。
   # 端口只绑本机；Pod 和容器经 host.docker.internal 访问。
   emqx:
     image: emqx/emqx:5.8
@@ -29,34 +37,37 @@ services:
       - 127.0.0.1:18083:18083 # Dashboard
     environment:
       EMQX_AUTHENTICATION: >-
-        [{mechanism = password_based, backend = http, method = post,
+        [{mechanism = jwt, from = password, use_jwks = false,
+        algorithm = hmac-based, secret = "${MQTT_JWT_SECRET:-cyclops-local-dev-mqtt-jwt-secret}", secret_base64_encoded = false,
+        verify_claims {sub = "$${username}"}, acl_claim_name = acl},
+        {mechanism = password_based, backend = http, method = post,
         url = "http://host.docker.internal:3000/api/mqtt/auth",
-        headers {"content-type" = "application/json", authorization = "Bearer ${MQTT_AUTH_HOOK_TOKEN:-cyclops-local-dev-mqtt-hook-0000}"},
+        headers {"content-type" = "application/json", authorization = "Bearer ${GATEWAY_AUTH_TOKEN:-cyclops-local-dev-mqtt-hook-0000}"},
         body {username = "$${username}", password = "$${password}"}}]
       EMQX_AUTHORIZATION__NO_MATCH: deny
       EMQX_AUTHORIZATION__SOURCES: >-
         [{type = http, method = post,
         url = "http://host.docker.internal:3000/api/mqtt/acl",
-        headers {"content-type" = "application/json", authorization = "Bearer ${MQTT_AUTH_HOOK_TOKEN:-cyclops-local-dev-mqtt-hook-0000}"},
+        headers {"content-type" = "application/json", authorization = "Bearer ${GATEWAY_AUTH_TOKEN:-cyclops-local-dev-mqtt-hook-0000}"},
         body {username = "$${username}", topic = "$${topic}", action = "$${action}"}}]
       # 授权结果不缓存，吊销和 ACL 变化立刻生效
       EMQX_AUTHORIZATION__CACHE__ENABLE: "false"
 
   # 观测数据（ADR-0002 第 7 条）的本地落点：网关把各集群的指标和日志写到这里。
-  # 端口避开常见的 9090 / 3100，只绑本机。
   prometheus:
     image: prom/prometheus:v3.15.1
     command:
       - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
       - --web.enable-remote-write-receiver
     ports:
-      - 127.0.0.1:9091:9090
+      - 127.0.0.1:9090:9090
 
   loki:
     image: grafana/loki:3.6.23
     command: ["-config.file=/etc/loki/local-config.yaml"]
     ports:
-      - 127.0.0.1:3101:3100
+      - 127.0.0.1:3100:3100
 
   # 本地 OCI registry，替代 Harbor 存放 helm chart（本机 5000 被 macOS 占用）
   registry:
@@ -65,4 +76,5 @@ services:
       - 127.0.0.1:5001:5000
 
 volumes:
+  postgres_data:
   cyclops_redis_data:

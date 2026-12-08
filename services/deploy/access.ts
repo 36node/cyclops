@@ -4,8 +4,8 @@ import {
   AGENT_USER_PREFIX,
   type AgentType,
   agentUsername,
+  createTopics,
   nameSchema,
-  topics,
 } from "@repo/agent-protocol";
 import { env } from "@repo/config";
 import { db } from "@repo/db";
@@ -28,9 +28,11 @@ import {
 /**
  * 谁能连 MQTT、能收发哪些 topic，以及谁能调部署 API（ADR-0002 第 5、6 条）。
  *
- * - 每个集群一份 agent 凭证，只能收发 `cyclops/env/<自己>/…`。
- * - cyclops 自己用服务账号（MQTT_USERNAME / MQTT_PASSWORD），可以收发所有集群。
- * - EMQX 把认证和授权委托给这里（HTTP 回调），所以吊销在下一次连接时就生效。
+ * - 每个集群一份 agent 凭证（`cya_`），用它换 MQTT JWT（mqtt-token.ts，ADR-0008），
+ *   token 只能收发 `<root>/env/<自己>/…`。
+ * - cyclops 自己签 token，可以收发这个前缀下的所有集群。
+ * - 过渡期 EMQX 的认证链里还有 HTTP 回调（下面的 verifyMqttLogin、checkMqttAcl），
+ *   给还没升级、直接拿 `cya_` 当密码的 agent 用。
  */
 
 const hash = (token: string) =>
@@ -126,7 +128,33 @@ export async function revokeEnvironment(
   await audit("environment-credential", id, "delete", operator);
 }
 
-// ─── EMQX 回调 ──────────────────────────────────────────────────────────────
+// ─── agent 凭证校验 ─────────────────────────────────────────────────────────
+
+/**
+ * 校验 agent 的 `cya_` 凭证，通过时返回集群 id。集群不存在、已吊销、凭证不对都返回 undefined，
+ * 不区分原因。换 MQTT token、gateway 校验、过渡期的 EMQX 回调都用这一个。
+ */
+export async function verifyAgentCredential(input: {
+  username?: string;
+  password?: string;
+}): Promise<string | undefined> {
+  const { username, password } = input;
+  if (!(username?.startsWith(AGENT_USER_PREFIX) && password)) {
+    return;
+  }
+  const envId = username.slice(AGENT_USER_PREFIX.length);
+  const environment = await db.environment.findUnique({
+    where: { id: envId },
+  });
+  if (!environment?.credentialHash || environment.revokedAt) {
+    return;
+  }
+  return safeEqual(hash(password), environment.credentialHash)
+    ? envId
+    : undefined;
+}
+
+// ─── 过渡期的 EMQX HTTP 回调 ────────────────────────────────────────────────
 
 export type MqttLoginResult = { allow: boolean; superuser: boolean };
 
@@ -147,16 +175,7 @@ export async function verifyMqttLogin(input: {
       : deny;
   }
 
-  if (!username.startsWith(AGENT_USER_PREFIX)) {
-    return deny;
-  }
-  const environment = await db.environment.findUnique({
-    where: { id: username.slice(AGENT_USER_PREFIX.length) },
-  });
-  if (!environment?.credentialHash || environment.revokedAt) {
-    return deny;
-  }
-  return safeEqual(hash(password), environment.credentialHash)
+  return (await verifyAgentCredential({ username, password }))
     ? { allow: true, superuser: false }
     : deny;
 }
@@ -172,6 +191,7 @@ export function checkMqttAcl(input: {
     return false;
   }
   const envId = username.slice(AGENT_USER_PREFIX.length);
+  const topics = createTopics(env.MQTT_TOPIC_ROOT);
 
   if (action === "subscribe") {
     return topic === topics.cmd(envId);

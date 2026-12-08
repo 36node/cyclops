@@ -59,6 +59,10 @@ spec:
               value: {{ required "envId is required" .Values.envId | quote }}
             - name: MQTT_BROKER_URL
               value: {{ required "mqtt.url is required" .Values.mqtt.url | quote }}
+            {{- with .Values.cyclopsUrl }}
+            - name: CYCLOPS_URL
+              value: {{ . | quote }}
+            {{- end }}
             {{- with .Values.mqtt.username }}
             - name: MQTT_USERNAME
               value: {{ . | quote }}

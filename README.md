@@ -6,11 +6,13 @@ Cyclops 运维管理平台。pnpm + Turborepo monorepo，最初基于 [next-forg
 
 准备将 Cyclops 发布到用户 Kubernetes 集群时，请参考 [Cyclops 安装总览](./docs/runbooks/installation.md)。该文档说明组件、各功能的依赖、Prometheus 指标要求、环境变量和装完后的检查，并指向控制端、agent、应用接入各自的安装手册。
 
+没有 Kubernetes 时，可以在一台机器上用 docker compose 部署控制端，见[用 Docker 部署控制端](./docs/runbooks/docker.md)。
+
 ## 快速开始
 
 ### 环境要求
 
-- Node.js 22.12+
+- Node.js 24+
 - [pnpm](https://pnpm.io) 10.x
 - [Docker](https://www.docker.com/)（用于本地 Postgres 和 Redis）
 
@@ -32,25 +34,31 @@ RSA 密钥时生成 `.secrets/password-rsa/` 下的 PEM 文件。
 ### 2. 启动本地基础服务
 
 ```bash
-tools/dev/dev-services.sh up
+just services-up
 ```
 
-该脚本会启动 Postgres、Redis，并等待 Postgres/Redis 就绪。
+依赖都在仓库根目录的 `docker-compose.yaml` 里（compose 项目名 `cyclops-dev`）。脚本逐个检查端口：本机已经有服务占着（比如多个项目共用的一套），就直接用本机的，不再起 compose 里的那个；registry 总是用 compose 里的。之后会建好这个 worktree 的库并同步 schema。
 
-本地服务连接信息：
+| 服务       | 地址                                                        | 用途                         |
+| ---------- | ----------------------------------------------------------- | ---------------------------- |
+| Postgres   | `postgresql://postgres:123456@localhost:5432/<库名>`         | 数据库                       |
+| Redis      | `redis://localhost:6379`                                    | 健康检查、测试桩             |
+| EMQX       | `ws://localhost:8083/mqtt`，控制台 http://localhost:18083   | 给 agent 下发指令            |
+| Prometheus | http://localhost:9090                                       | 网关写入的指标（remote write） |
+| Loki       | http://localhost:3100                                       | 网关写入的日志               |
+| registry   | `localhost:5001`                                            | 本地 helm chart 仓库         |
 
-| 服务     | 地址                                                                      | 默认用途    |
-| -------- | ------------------------------------------------------------------------- | ----------- |
-| Postgres | `postgresql://postgres:123456@localhost:5432/cyclops-local?schema=public` | 数据库      |
-| Redis    | `redis://localhost:6379`                                                  | 健康检查、测试桩 |
+接本机已有的服务时，端口、账号要和上表一致：Postgres 的密码是 `123456`；EMQX 用 JWT 认证，WebSocket 端口要开认证、校验 `sub` 等于用户名、`acl` claim 名为 `acl`，密钥和 `.env` 里的 `MQTT_JWT_SECRET` 相同；Prometheus 要开 `--web.enable-remote-write-receiver`。
+
+**多个 worktree 同时开发**：`just setup` 按 worktree 在 `.env` 末尾写一段配置（`tools/dev/worktree-env.sh`，规则在 `tools/dev/worktree.sh`）。主目录用库 `cyclops`、端口 3000；其他 worktree 用库 `cyclops_<worktree>`、3001～3098 里的一个端口，MQTT topic 前缀、本机 k3s 里的 agent namespace 和集群 id 也各不相同，互不干扰。
 
 ### 3. 初始化数据库
 
-```bash
-pnpm db:migrate
-```
+`just services-up` 已经建好库并同步了 schema。schema 改了以后再执行：
 
-该命令会通过 `prisma db push` 同步 `packages/db/prisma/schema.prisma`，并生成 Prisma Client。
+```bash
+just db-push
+```
 
 ### 4. 启动开发服务
 
@@ -62,7 +70,7 @@ pnpm dev
 
 | 应用              | 地址/说明             |
 | ----------------- | --------------------- |
-| Admin 管理后台    | http://localhost:3000 |
+| Admin 管理后台    | http://localhost:3000（worktree 用 `.env` 里的 `PORT`） |
 
 也可以单独启动某个应用或辅助服务：
 
@@ -79,19 +87,19 @@ pnpm db:studio
 应用用仓库里的 `.cyclops/` 声明部署，cyclops 通过 MQTT 把指令下发给目标集群里的 agent（见 [ADR-0002](docs/adr/0002-declarative-deploy-with-agents.md)、[ADR-0003](docs/adr/0003-k8s-only-action-trigger-secrets.md)）。本地用 OrbStack 的 K8s 验证：
 
 ```bash
-just services-up    # 也会启动 EMQX 和本地 OCI registry
-just dev-web        # 用本地 agent 链路的配置启动 cyclops（端口 3000）
+just services-up    # 本地依赖，见上面第 2 步
+just dev-web        # 用本地 agent 链路的配置启动 cyclops（这个 worktree 的端口）
 just e2e 1          # 登记本地集群并安装 agent
 just e2e 2          # 用样例应用验收发布、部署、变量、日志、服务操作
 just e2e 3          # 用根目录的 .cyclops/ 把 cyclops 自己部署成 UAT
 just e2e 4          # 安全验收：凭证、ACL、应用 token
-just e2e 6          # GitHub Action（根目录 action.yml）的脚本，用本地构建的 CLI 镜像
+just e2e 6          # GitHub Action（根目录 action.yml）的脚本，用本地构建的 CLI
 ```
 
 要点：
 
-- 本地 EMQX 的认证和授权委托给 cyclops（`/api/mqtt/auth`、`/api/mqtt/acl`），所以要先 `just dev-web`，agent 和其他 MQTT 客户端才连得上。
-- cyclops 自己连 EMQX 用 `MQTT_USERNAME` / `MQTT_PASSWORD`；EMQX 回调 cyclops 时带 `MQTT_AUTH_HOOK_TOKEN`；`CYCLOPS_DEPLOY_ENABLED=false` 时启动不连 broker，界面也不列出登记的集群。本地默认值见 `tools/e2e/lib.sh`。
+- MQTT 用 JWT 认证（[ADR-0008](docs/adr/0008-mqtt-jwt-and-topic-root.md)）：cyclops 用 `MQTT_JWT_SECRET` 给自己签 token；agent 用登记集群时拿到的凭证到 cyclops 换 token，所以要先 `just dev-web`，agent 才连得上。本地的 agent 经 `cyclopsUrl`（chart 的值）找到本 worktree 的 cyclops-web。
+- topic 前缀是 `MQTT_TOPIC_ROOT`，每个 worktree 不同，共用一个 broker 也不会串；`CYCLOPS_DEPLOY_ENABLED=false` 时启动不连 broker，界面也不列出登记的集群。
 - 验收脚本只在 kube context `orbstack` 上执行，遇到其他 context 会拒绝。
 - 在真实集群安装 agent 见 [docs/runbooks/agent.md](docs/runbooks/agent.md)。
 
@@ -154,7 +162,8 @@ pnpm db:migrate
 | `REDIS_URL`                     | `redis://localhost:6379`                                                  | Redis 连接                                                                  |
 | `NODE_MONITORING_REFRESH_MS`    | `30000`                                                                   | 节点监控页面自动刷新间隔（毫秒）                                            |
 | `STORAGE_MONITORING_REFRESH_MS` | `30000`                                                                   | 存储监控页面自动刷新间隔（毫秒）                                            |
-| `MQTT_BROKER_URL`               | `mqtt://localhost:1883`                                                   | cyclops 连 EMQX 的地址（和各集群的 agent 通信）                             |
+| `MQTT_BROKER_URL`               | `ws://localhost:8083/mqtt`                                                | cyclops 连 EMQX 的地址（和各集群的 agent 通信）                             |
+| `MQTT_JWT_SECRET`               | -                                                                         | 签 MQTT JWT 的密钥，和 EMQX 的 JWT 认证一致                                 |
 | `STARGATE_ENDPOINT`             | `https://cyclops-uat-auth.36node.com`                                     | Stargate 认证服务端点                                                       |
 | `STARGATE_API_KEY`              | `abcdefg`                                                                 | Stargate API Key                                                            |
 | `STARGATE_JWT_SECRET`           | `abcdefg`                                                                 | Stargate JWT 签名密钥                                                       |
@@ -236,11 +245,18 @@ pnpm build:ci
 
 项目采用各工作区自己的 Dockerfile 构建镜像：
 
-- `apps/admin/Dockerfile` 构建 Next.js 管理后台
-- `packages/db/Dockerfile` 可用于运行 Prisma Studio
+- `apps/admin/Dockerfile` 构建 Next.js 管理后台，镜像里的 `/app/db` 带着同步数据库 schema 的脚本（`packages/db/schema-push.mjs`）和 Prisma 的 schema engine
+- `apps/gateway/Dockerfile` 构建观测数据网关
+- `apps/agent/Dockerfile` 构建集群 agent
 
 CI 构建使用 `build:ci`，其中 Admin 使用 Next.js `compile` 模式，agent、gateway、cli 等使用 `tsup` 打包。
 
+发布的产物（见 [发版手册](docs/runbooks/release.md)）：
+
+- 镜像：Docker Hub 上的 `36node/cyclops-admin`、`36node/cyclops-gateway`、`36node/cyclops-agent`
+- helm chart：`oci://registry-1.docker.io/36node/cyclops-chart`、`oci://registry-1.docker.io/36node/cyclops-agent-chart`
+- CLI：npm 包 `@36node/cyclops-cli`（`npm i -g @36node/cyclops-cli`，命令是 `cyclops`）
+
 ## License
 
-Private
+[MIT](LICENSE)

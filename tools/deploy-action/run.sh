@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# cyclops deploy action 的实现：按输入调用 CLI 镜像，把结果写到 GITHUB_OUTPUT。
+# cyclops deploy action 的实现：按输入调用 cyclops CLI（npm 包 @36node/cyclops-cli），把结果写到 GITHUB_OUTPUT。
 # 输入都来自环境变量（见 action.yml）。本地验收：just e2e 6。
 set -euo pipefail
 
@@ -14,17 +14,34 @@ done
 
 WORKSPACE="${GITHUB_WORKSPACE:-$PWD}"
 DIR="${INPUT_DIR:-.}"
-CLI_IMAGE="${INPUT_CLI_IMAGE:-harbor.36node.com/cyclops/cli:latest}"
-# 结果文件放在工作目录里：CLI 在容器里运行，只有这个目录是挂进去的
-RESULT_NAME=".cyclops-result-$$.json"
-RESULT_FILE="$WORKSPACE/$RESULT_NAME"
-trap 'rm -f "$RESULT_FILE"' EXIT
+# 结果文件和 CLI 都放在临时目录，不在仓库的工作目录里留下文件
+TEMP_DIR="$(mktemp -d "${RUNNER_TEMP:-${TMPDIR:-/tmp}}/cyclops-action.XXXXXX")"
+RESULT_FILE="$TEMP_DIR/result.json"
+trap 'rm -rf "$TEMP_DIR"' EXIT
 
+# CLI：cli-path 指向本地构建的 dist/index.js（cyclops 仓库自己的 CI 和本地验收用），
+# 否则第一次调用时从 npm 装 cli-version（输入校验失败时不必等安装）
+CLI=""
+ensure_cli() {
+  [ -z "$CLI" ] || return 0
+  if [ -n "${INPUT_CLI_PATH:-}" ]; then
+    case "$INPUT_CLI_PATH" in
+      /*) CLI="$INPUT_CLI_PATH" ;;
+      *) CLI="$WORKSPACE/$INPUT_CLI_PATH" ;;
+    esac
+    [ -f "$CLI" ] || fail "找不到 cli-path 指向的 CLI：$INPUT_CLI_PATH"
+    return 0
+  fi
+  local package="@36node/cyclops-cli@${INPUT_CLI_VERSION:-latest}"
+  npm install --prefix "$TEMP_DIR/cli" --no-audit --no-fund --loglevel=error "$package" >/dev/null ||
+    fail "安装 $package 失败"
+  CLI="$TEMP_DIR/cli/node_modules/@36node/cyclops-cli/dist/index.js"
+}
+
+# 相对路径（--dir、--values-file）都相对仓库根目录
 cyclops() {
-  docker run --rm -v "$WORKSPACE:/work" \
-    -e CYCLOPS_URL -e CYCLOPS_TOKEN -e CYCLOPS_REGISTRY -e GITHUB_REPOSITORY \
-    -e CYCLOPS_REGISTRY_USERNAME -e CYCLOPS_REGISTRY_PASSWORD \
-    "$CLI_IMAGE" "$@"
+  ensure_cli
+  (cd "$WORKSPACE" && node "$CLI" "$@")
 }
 
 output() {
@@ -71,14 +88,14 @@ if [ -n "${INPUT_NAME:-}" ]; then
 
   apply_args=(apply --cluster "$INPUT_CLUSTER" --name "$INPUT_NAME"
     --repository "${GITHUB_REPOSITORY:-}" --action "$ACTION"
-    --result-file "/work/$RESULT_NAME")
+    --result-file "$RESULT_FILE")
   [ -n "${GITHUB_REPOSITORY:-}" ] || fail "缺少 GITHUB_REPOSITORY（只能在 GitHub Actions 里用）"
   [ -z "${INPUT_NAMESPACE:-}" ] || apply_args+=(--namespace "$INPUT_NAMESPACE")
   [ -z "${INPUT_CHART:-}" ] || apply_args+=(--chart "$INPUT_CHART")
   [ -z "${INPUT_CHART_VERSION:-}" ] || apply_args+=(--chart-version "$INPUT_CHART_VERSION")
   if [ -n "${INPUT_VALUES_FILE:-}" ]; then
     [ -f "$WORKSPACE/${INPUT_VALUES_FILE#./}" ] || fail "找不到 values 文件 $INPUT_VALUES_FILE（相对仓库根目录）"
-    apply_args+=(--values-file "/work/${INPUT_VALUES_FILE#./}")
+    apply_args+=(--values-file "$WORKSPACE/${INPUT_VALUES_FILE#./}")
   fi
   collect_set_args
   apply_args+=(${SET_ARGS[@]+"${SET_ARGS[@]}"})
@@ -125,7 +142,7 @@ if [ "$ACTION" = "deploy" ] && [ "${INPUT_PUBLISH:-true}" = "true" ] && [ -n "${
 fi
 
 deploy_args=(deploy --app "$INPUT_APP" --cluster "$INPUT_CLUSTER" --profile "$INPUT_PROFILE"
-  --result-file "/work/$RESULT_NAME")
+  --result-file "$RESULT_FILE")
 if [ -n "${INPUT_VERSION:-}" ]; then
   deploy_args+=(--version "$INPUT_VERSION")
 fi

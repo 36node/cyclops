@@ -1,11 +1,11 @@
 import {
   logEventSchema,
-  parseTopic,
+  type ParsedTopic,
   presenceSchema,
   resultSchema,
   stateEventSchema,
-  topics,
 } from "@repo/agent-protocol";
+import { db } from "@repo/db";
 import type { MqttConnection } from "@repo/mqtt/connection";
 
 import { getDeployConnection } from "./connection";
@@ -15,9 +15,12 @@ import {
   recordTargetState,
 } from "./deployment";
 import { recordPresence } from "./environment";
+import { deployTopics } from "./mqtt-token";
 import { deliverRequestLog, deliverRequestResult } from "./request";
 
 const LISTENER_WAIT_MS = 2000;
+/** 集群是否可用（登记了、没吊销）缓存多久：状态上报每几秒一次，不必每条都查库 */
+const ACTIVE_CACHE_MS = 10_000;
 
 const globalState = globalThis as unknown as {
   __cyclopsDeployListener?: Promise<void>;
@@ -31,6 +34,36 @@ function parseJson(payload: string): unknown {
   }
 }
 
+const activeCache = new Map<string, { active: boolean; at: number }>();
+
+/**
+ * 吊销后 agent 手里的 token 最多还能用 25 小时（ADR-0008），这期间它的上报一律丢弃。
+ * presence 在 recordPresence 里已经按 revokedAt 过滤。
+ */
+async function isActiveEnvironment(envId: string): Promise<boolean> {
+  const cached = activeCache.get(envId);
+  if (cached && Date.now() - cached.at < ACTIVE_CACHE_MS) {
+    return cached.active;
+  }
+  const environment = await db.environment.findUnique({
+    where: { id: envId },
+    select: { revokedAt: true },
+  });
+  const active = Boolean(environment) && environment?.revokedAt === null;
+  activeCache.set(envId, { active, at: Date.now() });
+  return active;
+}
+
+/** 发送方的集群 id：topic 是这一类、集群可用时返回。broker 保证 agent 只能发到自己集群的 topic */
+async function activeSender(
+  topic: ParsedTopic | undefined,
+  kind: ParsedTopic["kind"]
+): Promise<string | undefined> {
+  if (topic?.kind === kind && (await isActiveEnvironment(topic.envId))) {
+    return topic.envId;
+  }
+}
+
 async function onPresence(payload: string) {
   const presence = presenceSchema.safeParse(parseJson(payload));
   if (presence.success) {
@@ -38,17 +71,24 @@ async function onPresence(payload: string) {
   }
 }
 
-async function onLog(payload: string) {
+async function onLog(topic: ParsedTopic | undefined, payload: string) {
   const event = logEventSchema.safeParse(parseJson(payload));
+  if (!(event.success && (await activeSender(topic, "log")))) {
+    return;
+  }
   // 即时请求（日志、describe 等）的输出交给等待的调用方，其余是部署的执行输出，入库
-  if (event.success && !deliverRequestLog(event.data)) {
+  if (!deliverRequestLog(event.data)) {
     await recordDeploymentLog(event.data);
   }
 }
 
-async function onState(payload: string) {
+async function onState(topic: ParsedTopic | undefined, payload: string) {
   const event = stateEventSchema.safeParse(parseJson(payload));
-  if (event.success) {
+  // broker 不检查消息体，消息体里的集群 id 也要是发送方自己
+  if (
+    event.success &&
+    (await activeSender(topic, "state")) === event.data.envId
+  ) {
     await recordTargetState(event.data);
   }
 }
@@ -59,7 +99,12 @@ async function onResult(
   payload: string
 ) {
   const result = resultSchema.safeParse(parseJson(payload));
-  if (!result.success) {
+  if (
+    !(
+      result.success &&
+      (await activeSender(deployTopics().parse(topic), "result"))
+    )
+  ) {
     return;
   }
 
@@ -77,6 +122,7 @@ async function onResult(
 
 async function subscribeAll(): Promise<void> {
   const connection = getDeployConnection();
+  const topics = deployTopics();
 
   await connection.subscribe(topics.allPresence, async (message) => {
     if (message.payload) {
@@ -85,14 +131,14 @@ async function subscribeAll(): Promise<void> {
   });
   await connection.subscribe(topics.allStates, async (message) => {
     if (message.payload) {
-      await onState(message.payload);
+      await onState(topics.parse(message.topic), message.payload);
     }
   });
   await connection.subscribe(topics.allLogs, (message) =>
-    onLog(message.payload)
+    onLog(topics.parse(message.topic), message.payload)
   );
   await connection.subscribe(topics.allResults, async (message) => {
-    if (message.payload && parseTopic(message.topic)?.kind === "result") {
+    if (message.payload) {
       await onResult(connection, message.topic, message.payload);
     }
   });

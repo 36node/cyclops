@@ -7,8 +7,6 @@ on:
 env:
   DEPLOY: pr-${{ github.event.pull_request.number }}
   CYCLOPS_BASE_URL: ${{ secrets.CYCLOPS_BASE_URL }}
-  HARBOR_DOMAIN: harbor.36node.com
-  HARBOR_PROJECT: cyclops
 
 jobs:
   clean:
@@ -20,14 +18,12 @@ jobs:
       - name: Checkout (for local actions)
         uses: actions/checkout@v7
 
-      # 清理步骤要从 Harbor 拉 CLI 镜像
-      - name: Login to Harbor
+      # 用这次检出的代码构建 CLI（发布到 npm 之前也能用）
+      - name: Build CLI
         if: ${{ vars.CYCLOPS_DEPLOY_ENV != '' }}
-        uses: docker/login-action@v3
-        with:
-          registry: ${{ env.HARBOR_DOMAIN }}
-          username: ${{ secrets.HARBOR_USERNAME }}
-          password: ${{ secrets.HARBOR_PASSWORD }}
+        run: |
+          pnpm install --frozen-lockfile --filter @36node/cyclops-cli...
+          pnpm --filter @36node/cyclops-cli build
 
       # 卸载这个 PR 的预览实例（cyclops-pr-<编号>）。这个 PR 从没部署过时不算失败。
       # 仓库变量 CYCLOPS_DEPLOY_ENV 未设置时跳过。
@@ -42,8 +38,7 @@ jobs:
           app: cyclops
           cluster: ${{ vars.CYCLOPS_DEPLOY_ENV }}
           profile: ${{ env.DEPLOY }}
-          # 这个 workflow 没有构建产物：用 main 分支 CI 推的 CLI 镜像（每次 push 都会更新）
-          cli-image: ${{ env.HARBOR_DOMAIN }}/${{ env.HARBOR_PROJECT }}/cli:main
+          cli-path: apps/cli/dist/index.js
 
       # 清理失败也要通知
       - name: Get Feishu message ID from PR comments

@@ -7,31 +7,31 @@
 | 在管理集群里安装、升级控制端 | [安装控制端 cyclops](./control-plane.md) |
 | 登记集群、在目标集群装 agent、采集指标和日志 | [安装和管理 agent](./agent.md) |
 | 让一个应用经 cyclops 部署 | [给应用接入 cyclops](./onboard-app.md) |
-| 单机用一个容器跑起来 | [AIO 容器](./aio.md)（只能看监控，没有应用部署） |
+| 不用 K8s，在一台机器上用 docker compose 跑起来 | [用 Docker 部署控制端](./docker.md) |
 
 设计背景见 [ADR-0002](../adr/0002-declarative-deploy-with-agents.md) 和[应用部署](../architecture/deploy/overview.md)。
 
 ## 组件
 
-控制端用 helm chart 安装（仓库里的 `infra/helm/cyclops`，发版后在 `oci://harbor.36node.com/cyclops/charts/cyclops`），装出来的东西：
+控制端用 helm chart 安装（仓库里的 `infra/helm/cyclops`，发版后在 `oci://registry-1.docker.io/36node/cyclops-chart`），装出来的东西：
 
 | 组件 | 说明 | 开关 |
 | --- | --- | --- |
-| web | 管理界面和部署 API（admin 镜像，端口 3000）。启动前由 initContainer `db-push` 用 db 镜像执行 `prisma db push` 同步 schema。 | 必装 |
+| web | 管理界面和部署 API（`36node/cyclops-admin` 镜像，端口 3000）。启动前由 initContainer `db-push` 用同一个镜像在 `/app/db` 执行 `node schema-push.mjs` 同步 schema（效果和 `prisma db push` 一样）。 | 必装 |
 | postgres | 数据库，单实例，带 PVC。 | `postgres.enabled`，关掉后填 `postgres.externalUrl` |
 | redis | 单实例。目前只有健康检查会访问它。 | `redis.enabled`，关掉后填 `redis.externalUrl` |
-| emqx | MQTT broker，控制端和各集群的 agent 经它通信。登录和权限由它回调 web 判定。 | `emqx.enabled`，关掉后填 `emqx.externalUrl` |
+| emqx | MQTT broker，控制端和各集群的 agent 经它通信。用 web 签的 JWT 认证和授权（过渡期还会回调 web 认旧版 agent 的凭证）。 | `emqx.enabled`，关掉后填 `emqx.externalUrl` |
 | gateway | 观测数据网关：接收各集群 agent 转来的指标和日志，写上集群标签后写入 Prometheus 和 Loki。 | `gateway.enabled`，默认不装 |
 | ingress | 界面和部署 API、给 agent 用的 MQTT over WebSocket（`/mqtt`），以及启用网关后的写入接口。 | `ingress.enabled`，默认不装 |
 
-每个要部署应用的集群里再装一个 agent（chart 在 `apps/agent/chart`）。agent 主动连控制端的 MQTT 入口，目标集群不需要开放入站端口。
+每个要部署应用的集群里再装一个 agent（chart 在 `apps/agent/chart`，发版后在 `oci://registry-1.docker.io/36node/cyclops-agent-chart`）。agent 主动连控制端的 MQTT 入口，目标集群不需要开放入站端口。
 
 Prometheus、Loki 不在 chart 里，用集群里已有的。
 
 ## 前置条件
 
 - 管理集群里的一个 namespace，和一个能从各目标集群访问到的域名（agent 要连进来）。对外必须走 HTTPS：录入 Secret 时浏览器端的加密接口只在 HTTPS 下可用。
-- 能拉到 admin、db 镜像（启用网关时还有 gateway 镜像）。三个镜像各自发版，版本号不一样，`db.image.tag` 和 `gateway.image.tag` 必须显式填。
+- 能拉到 Docker Hub 上的 `36node/cyclops-admin`（启用网关时还有 `36node/cyclops-gateway`）。发布的 chart 里已经写好了对应的版本：admin 的版本就是 chart 的版本，gateway 单独发版，打包时写进了 `gateway.image.tag`。
 - 要用监控页面：一个 web 能访问到的 Prometheus，见下面的指标要求。
 - 要接收其他集群的指标：这个 Prometheus 要开 remote write 接收，见[控制端手册](./control-plane.md)第 4 节。
 
@@ -141,9 +141,10 @@ GET <PROMETHEUS_ENDPOINT>/api/v1/rules
 | `REDIS_URL` | chart | 取自带的 redis 或 `redis.externalUrl`。 |
 | `KUBE_NAMESPACE` | chart | web 所在的 namespace，写进登录会话。 |
 | `CYCLOPS_DEPLOY_ENABLED` | chart | 固定为 `true`。设为 `false` 时启动不连 broker，界面也不列出登记的集群。 |
-| `MQTT_BROKER_URL`、`MQTT_USERNAME` | chart | 控制端自己连 EMQX 的地址和服务账号。 |
-| `MQTT_PASSWORD` | Secret | 上面那个服务账号的密码。 |
-| `MQTT_AUTH_HOOK_TOKEN` | Secret | EMQX 回调 web 做登录和权限判定时带的 token，至少 20 位。 |
+| `MQTT_BROKER_URL`、`MQTT_USERNAME` | chart | 控制端自己连 EMQX 的地址和用户名。 |
+| `MQTT_JWT_SECRET` | Secret | 签 MQTT JWT 的密钥，web 和 EMQX 共用。 |
+| `GATEWAY_AUTH_TOKEN` | Secret | 网关回调 web 校验 agent 凭证时带的 token，至少 20 位；过渡期 EMQX 的 HTTP 回调也用它。升级时沿用旧的 `MQTT_AUTH_HOOK_TOKEN` 的值。 |
+| `MQTT_PASSWORD` | Secret | 弃用，过渡期保留：EMQX 的 HTTP 回调校验控制端旧版本的服务账号。 |
 | `CI_RUNNER_API_TOKEN` | Secret | 部署 API 的全局 token，至少 20 位，能操作所有应用。用来登记集群、签发应用 token，不要放进 CI。 |
 | `CYCLOPS_AUTH_MODE` | chart | `web.authMode`：`local` 或 `stargate`，chart 默认 `local`。 |
 | `LOCAL_USERNAME` | chart | `web.localUsername`，默认 `admin`。 |
@@ -207,7 +208,7 @@ curl -fsS https://<界面域名>/health
 
 | 现象 | 先看什么 |
 | --- | --- |
-| 升级后新的 web Pod 起不来，停在 initContainer | `kubectl -n cyclops get pods` 找到停在 `Init` 的那个新 Pod，再 `kubectl -n cyclops logs <新 Pod> -c db-push`。schema 变更会丢数据时 `prisma db push` 会停下来，旧 Pod 继续服务。处理办法见[控制端手册](./control-plane.md)第 5 节。 |
+| 升级后新的 web Pod 起不来，停在 initContainer | `kubectl -n cyclops get pods` 找到停在 `Init` 的那个新 Pod，再 `kubectl -n cyclops logs <新 Pod> -c db-push`。schema 变更会丢数据时同步脚本不会执行、以失败退出，旧 Pod 继续服务。处理办法见[控制端手册](./control-plane.md)第 5 节。 |
 | 升级过程中界面短暂返回 502 | web Pod 切换的那几秒会有，等 rollout 完成。 |
 | 监控页面没有数据或报错 | web 能不能访问 `PROMETHEUS_ENDPOINT`；Prometheus 里有没有上面列的指标。 |
 | 概览、节点页面把几个集群的机器混在一起 | 没有设置 `CYCLOPS_LOCAL_CLUSTER_ID`。 |
