@@ -64,7 +64,7 @@
   | 变量 | 主目录 | worktree |
   | --- | --- | --- |
   | `DATABASE_URL` 的库名 | `cyclops` | `cyclops_<worktree>` |
-  | `PORT` | 3000 | 从 3001 起第一个空闲端口 |
+  | `PORT` | 3000 | 按 worktree 名字的哈希取 3001～3098 里的一个 |
   | `MQTT_TOPIC_ROOT` | `cyclops` | `cyclops-<worktree>` |
   | `CYCLOPS_LOCAL_AGENT_NAMESPACE`（e2e 用） | `cyclops-agent` | `cyclops-agent-<worktree>` |
   | `CYCLOPS_LOCAL_ENV_ID`（e2e 用） | `local-k8s` | `local-<worktree>` |

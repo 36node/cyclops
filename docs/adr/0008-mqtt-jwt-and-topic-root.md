@@ -1,6 +1,6 @@
 # ADR-0008：MQTT 改用 JWT 认证和授权，topic 加可配置的前缀
 
-- 状态：已采纳（2026-12-08），尚未实施，代码目前仍按 ADR-0002
+- 状态：已实施（2026-12-08），过渡中：EMQX 还保留 HTTP 回调给没升级的 agent，所有 agent 升级后去掉（见「后果」里的升级三步）
 - 取代：[ADR-0002](./0002-declarative-deploy-with-agents.md) 第 6 条里的「身份与权限」（EMQX 的认证和 ACL 委托给 cyclops 的 HTTP 接口）
 
 ## 背景
@@ -60,4 +60,4 @@
   1. 先升级控制端。EMQX 的认证链上 JWT 认证器在前，原来的 HTTP 回调在后，授权也保留 HTTP 回调。EMQX 5.8 实测，JWT 认证器收到不是 JWT 的密码时会交给下一个认证器，所以旧 agent 用 `cya_` 凭证照样能连上，由 HTTP 回调认证和授权。默认前缀还是 `cyclops`，旧 agent 的 topic 和 clientId 都不用变。
   2. 再逐个升级 agent，配置不用改，升级后改用 JWT 连接。
   3. 所有 agent 都升级完以后，在下一个版本里去掉 HTTP 回调和 `/api/mqtt/acl`。
-- 要改的地方：`packages/agent-protocol`（topic）、`packages/mqtt`（换 token、持久会话、遗嘱延迟）、`services/deploy`（签 token、换 token 的接口、去掉 ACL 回调）、`apps/agent`（agent 的 chart 不用改）、`apps/gateway`（校验接口和 token 变量改名）、控制端 chart 的 agent 入口路径（`cyclops.agentPaths` 加一条）、`packages/config` 和 `env.example`、helm 的 EMQX 模板、根目录的 `docker-compose.yaml`（取代 `infra/docker/compose.dev.yaml`）和 `tools/dev/dev-services.sh`、`tools/e2e/4-security.sh`。实施后更新 [应用部署](../architecture/deploy/overview.md) 的「安全」一节和 [观测数据通道](../architecture/deploy/observability.md)。
+- 要改的地方：`packages/agent-protocol`（topic）、`packages/mqtt`（换 token、持久会话、遗嘱延迟）、`services/deploy`（签 token、换 token 的接口、去掉 ACL 回调）、`apps/agent`（agent 的 chart 只加了一个本地开发用的 `cyclopsUrl`，生产不用填）、`apps/gateway`（校验接口和 token 变量改名）、控制端 chart 的 agent 入口路径（`cyclops.agentPaths` 加一条）、`packages/config` 和 `env.example`、helm 的 EMQX 模板、根目录的 `docker-compose.yaml`（取代 `infra/docker/compose.dev.yaml`）和 `tools/dev/dev-services.sh`、`tools/e2e/4-security.sh`。实施后更新 [应用部署](../architecture/deploy/overview.md) 的「安全」一节和 [观测数据通道](../architecture/deploy/observability.md)。
