@@ -141,5 +141,5 @@ admin → BullMQ(Redis) → runner → docker login → docker pull cluster:<tag
 - 应用 Secret 的管理方式：cyclops 管理（变量标记为 secret，由 agent 写成 K8s Secret / 主机文件）还是接 external-secrets。
 - `.cyclops/` 制品的打包格式细节，以及 `compose` 类型的回滚语义（cyclops 保留历史版本的 compose + 变量）。
 - cyclops ↔ agent 消息协议（topic 结构、消息 schema）的版本协商与兼容策略。
-- `apps/aio` 的去留：cyclops 改为部署在集群后，是否还需要 docker 单机形态。
+- ~~`apps/aio` 的去留：cyclops 改为部署在集群后，是否还需要 docker 单机形态。~~ 已定：aio 镜像删除，单机形态改为 docker compose（`infra/docker/aio`），见 [ADR-0007](./0007-release-artifacts.md)。
 - 现有应用的迁移顺序与新旧链路并存期。

@@ -13,8 +13,8 @@
 #   3. 交互输入（不回显）；直接回车表示跳过，保留 GitHub 上的现有值
 #
 # 组织级 secret 对本仓库可见时算作已配置；在仓库级再设置同名 secret 会覆盖组织级的值。
-# 注意：组织是 GitHub Free 时，组织级 secret 不会下发给私有仓库（36node/cyclops 就是这种情况），
-# 必须在仓库级配置。
+# 注意：组织是 GitHub Free 时，组织级 secret 不会下发给私有仓库，必须在仓库级配置。
+# 36node/cyclops 公开之前就是这种情况，所以本仓库的 secret 都配在仓库级。
 #
 # 目标仓库默认取 git remote origin，可用 REPO=owner/name 覆盖。
 # 依赖：gh（已 gh auth login，且对仓库有 admin 权限）。
@@ -26,8 +26,11 @@ SECRETS_FILE="$ROOT_DIR/.github/.secrets"
 
 # 名称|说明。与 .github/workflows/*.yml 里的 secrets.* 保持一致；GITHUB_TOKEN 由 GitHub 自动提供。
 SECRETS=(
-  "HARBOR_USERNAME|harbor.36node.com 账号，需要 cyclops 项目的推送权限（ci.yml、release.yml 推镜像）"
+  "HARBOR_USERNAME|harbor.36node.com 账号，需要 cyclops 项目的推送权限（ci.yml 推 PR、预发的镜像和 chart）"
   "HARBOR_PASSWORD|harbor.36node.com 密码或 robot token"
+  "DOCKERHUB_USERNAME|Docker Hub 账号，需要 36node 组织的推送权限（release.yml 推正式发版的镜像和 chart）"
+  "DOCKERHUB_TOKEN|Docker Hub 的 access token（读写）"
+  "NPM_TOKEN|npm 的 automation token，需要 @36node scope 的发布权限（release.yml 发布 @36node/cyclops-cli）"
   "CYCLOPS_BASE_URL|负责 PR/UAT 部署的 Cyclops 控制端地址，例如 https://cyclops.example.com（ci.yml、pr-clean.yml）"
   "CYCLOPS_DEPLOY_TOKEN|应用 cyclops 在该控制端的部署 token（签发时勾选目标集群），用于发布、部署和清理（ci.yml、pr-clean.yml）"
   "FEISHU_APP_ID|飞书应用 App ID（CI 通知、PR 线程）"

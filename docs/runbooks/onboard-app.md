@@ -18,11 +18,6 @@ jobs:
         app: [pudong-uat, chongming-uat]   # 一个仓库部署多个应用：每个应用调用一次
     steps:
       - uses: actions/checkout@v7
-      - uses: docker/login-action@v3
-        with:
-          registry: harbor.36node.com
-          username: ${{ secrets.HARBOR_USERNAME }}
-          password: ${{ secrets.HARBOR_PASSWORD }}
       - uses: 36node/cyclops@main
         with:
           url: ${{ secrets.CYCLOPS_URL }}
@@ -127,7 +122,7 @@ spec:
 
 ## 4. 加 workflow
 
-用本仓库的 action（`36node/cyclops`）。它在 runner 上用 docker 运行 cyclops CLI 镜像，所以 runner 要有 docker，并且先登录能拉到 CLI 镜像的 registry。cyclops 仓库是私有的，要在它的 Settings → Actions → General → Access 里允许组织内的其他仓库使用，别的仓库才能 `uses` 这个 action。
+用本仓库的 action（`36node/cyclops`）。它在 runner 上装 cyclops CLI（npm 包 `@36node/cyclops-cli`）并直接执行，不需要 docker：runner 上没有 Node 22 时会装上，发布 chart 要用的 helm 没有时也会装上。
 
 ```yaml
 jobs:
@@ -135,12 +130,6 @@ jobs:
     runs-on: arc-runners-36node
     steps:
       - uses: actions/checkout@v7
-
-      - uses: docker/login-action@v3
-        with:
-          registry: harbor.36node.com
-          username: ${{ secrets.HARBOR_USERNAME }}
-          password: ${{ secrets.HARBOR_PASSWORD }}
 
       - uses: 36node/cyclops@main
         with:
@@ -174,7 +163,8 @@ jobs:
 | `registry`、`registry-username`、`registry-password` | 推 chart 的 OCI registry |
 | `wait` | 默认 `true`。`false` 时下发后立即返回 |
 | `if-deployed` | 卸载时，从没部署过不算失败。默认 `true` |
-| `cli-image` | CLI 镜像，默认 `harbor.36node.com/cyclops/cli:latest`（CLI 发版时更新）。应当和 cyclops 控制端的版本一致：比控制端旧的 CLI 可能不认识 action 传的参数 |
+| `cli-version` | CLI（npm 包 `@36node/cyclops-cli`）的版本，默认最新版本。应当和 cyclops 控制端的版本一致：比控制端旧的 CLI 可能不认识 action 传的参数 |
+| `cli-path` | 用本地构建的 CLI（如 `apps/cli/dist/index.js`）代替 npm 包。cyclops 仓库自己的 CI 和 e2e 用，应用仓库不用填 |
 
 输出：`deployment-id`、`version`、`status`（`succeeded`、`failed`、`timeout`、`pending`、`not-deployed`）。
 

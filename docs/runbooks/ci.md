@@ -48,7 +48,7 @@
 │  │          ↓                                              ││
 │  │ turbo build:ci --summarize                              ││
 │  │          ↓                                              ││
-│  │ Docker metadata: admin db agent gateway cli             ││
+│  │ Docker metadata: admin agent gateway                    ││
 │  │          ↓                                              ││
 │  │ Compute image fingerprints                              ││
 │  │          ↓                                              ││
@@ -100,7 +100,7 @@
 
 构建并推送 Docker 镜像，与 `test` job 并行运行。
 
-**Turbo 构建产物**：先执行 `pnpm turbo build:ci --summarize`，利用远程缓存恢复或生成各镜像所需的产物。构建并推送的镜像是 `admin`、`db`、`agent`、`gateway`、`cli`；`aio` 只在发版时构建（见[发版](./release.md)）。
+**Turbo 构建产物**：先执行 `pnpm turbo build:ci --summarize`，利用远程缓存恢复或生成各镜像所需的产物。构建并推送的镜像是 `admin`、`agent`、`gateway`，推到内部 Harbor，只给 PR 预览和 UAT 用；正式发版的镜像由 Release workflow 推到 Docker Hub（见[发版](./release.md)）。
 
 **镜像输入指纹**：执行 `tools/ci/docker-image-fingerprint.sh`，分别计算各镜像的输入 SHA。指纹包含 Dockerfile、Docker `COPY` 的运行时输入，以及 Dockerfile `FROM` 基础镜像的 registry manifest。
 
@@ -116,11 +116,11 @@
 
 1. **解析部署名**：PR → `pr-<number>`，main → `uat`，其他分支 → 分支名（转成小写字母、数字和 `-`）。
 2. **检查是否部署**：仓库变量 `CYCLOPS_DEPLOY_ENV`（目标集群 id）没设置时跳过；部署名是 `uat` 而 `CYCLOPS_DEPLOY_UAT` 不是 `true` 时跳过（UAT 切换前的保护）。
-3. **发布并部署**：action 把仓库根目录的 `.cyclops/` 发布成版本 `0.0.0-<部署名>.<run number>`，profile 是部署名（由 `preview` 复制而来），镜像 tag 用 docker job 输出的指纹标签，然后让目标集群的 agent 部署并等待结果。release 和 namespace 是 `cyclops-<部署名>`。CLI 镜像用同一次构建出来的。
+3. **发布并部署**：action 把仓库根目录的 `.cyclops/` 发布成版本 `0.0.0-<部署名>.<run number>`，profile 是部署名（由 `preview` 复制而来），镜像 tag 用 docker job 输出的指纹标签，然后让目标集群的 agent 部署并等待结果。release 和 namespace 是 `cyclops-<部署名>`。CLI 用这次的代码现场构建（action 的 `cli-path` 指向 `apps/cli/dist/index.js`），不从 npm 装，和要部署的 cyclops 版本一致。
 
 需要的配置：secret `CYCLOPS_BASE_URL`（控制端地址）、`CYCLOPS_DEPLOY_TOKEN`（应用 `cyclops` 的部署 token，签发时勾选目标集群）、Harbor 账号；仓库变量 `CYCLOPS_DEPLOY_ENV`、`CYCLOPS_DEPLOY_UAT`。
 
-PR 关闭时，`pr-clean.yml` 用同一个 action 卸载 `pr-<number>`（从没部署过不算失败）。它没有构建产物，用的是 main 分支 CI 推的 `cli:main`，所以这个改动合并到 main、CI 跑过一次之后才能工作。
+PR 关闭时，`pr-clean.yml` 用同一个 action 卸载 `pr-<number>`（从没部署过不算失败）。它同样先用检出的代码构建 CLI，再经 `cli-path` 调用。
 
 action 的脚本（`tools/deploy-action/run.sh`）在本机用 `just e2e 6` 验收。
 
@@ -214,10 +214,8 @@ schema 同步和测试用 Postgres service container，Redis service container �
 
 Docker 镜像是否可复用由每个镜像的输入指纹决定，而不是直接依赖 Turbo cache 命中状态：
 
-- `admin` 指纹包含 `apps/admin/Dockerfile`、`.next/standalone`、`.next/static`、`apps/admin/data` 和基础镜像 manifest
-- `db` 指纹包含 `packages/db/Dockerfile`、`packages/db/prisma`、`packages/db/prisma.config.ts`、`packages/db/package.json`、`packages/db/studio-proxy.ts` 和基础镜像 manifest
-- `agent`、`gateway`、`cli` 的指纹各自包含 `apps/<名字>/Dockerfile`、`package.json`、`dist` 和基础镜像 manifest
-- `aio` 指纹包含 `apps/aio/Dockerfile`、`package.json`、`dist`、`docker-entrypoint.sh`、`service` 和基础镜像 manifest（脚本会算，但 CI 不构建 aio）
+- `admin` 指纹包含 `apps/admin/Dockerfile`、`.next/standalone`、`.next/static`、`apps/admin/data`，以及镜像里 prisma 用到的 `packages/db/prisma`、`packages/db/prisma.config.ts`、`packages/db/package.json`（只改 schema 也会重建），和基础镜像 manifest
+- `agent`、`gateway` 的指纹各自包含 `apps/<名字>/Dockerfile`、`package.json`、`dist` 和基础镜像 manifest
 - 命中 `input-<sha>` 且 TTL 未过期时只 retag；未命中时只 bake 缺失目标，并推送新的 `input-<sha>` 标签
 - `push` 分支匹配 `IMAGE_REBUILD_BRANCHES` 时会检查指纹标签年龄，超过 `IMAGE_REBUILD_TTL_DAYS` 的镜像强制重建；PR 不检查 TTL
 
@@ -240,7 +238,7 @@ IMAGE_REBUILD_BRANCHES: "main,milestone/*,release/*"
 
 ### 5. Docker Buildx Bake 统一构建配置
 
-使用 `docker-bake.hcl` 配置文件构建镜像（default 组：admin、db、agent、gateway、cli；另有只在发版时用的 aio）：
+使用 `docker-bake.hcl` 配置文件构建镜像（default 组：admin、agent、gateway；CI 和发版共用）：
 
 - 多个 cache miss 目标可由 Bake 统一调度
 - 统一配置管理
@@ -303,8 +301,11 @@ runner 由 [36node/cluster](https://github.com/36node/cluster) 仓库管理：va
 
 | Secret | 说明 |
 | --- | --- |
-| `HARBOR_USERNAME` | `harbor.36node.com` 账号，需要 `cyclops` 项目的推送权限 |
+| `HARBOR_USERNAME` | `harbor.36node.com` 账号，需要 `cyclops` 项目的推送权限（`ci.yml` 推 PR 和预发的镜像、chart） |
 | `HARBOR_PASSWORD` | `harbor.36node.com` 密码或 robot token |
+| `DOCKERHUB_USERNAME` | Docker Hub 账号，需要 `36node` 组织的推送权限（`release.yml` 推正式发版的镜像和 chart） |
+| `DOCKERHUB_TOKEN` | Docker Hub access token（Read & Write） |
+| `NPM_TOKEN` | npm token，能发布 `@36node/cyclops-cli`（`release.yml` 发 CLI） |
 | `CYCLOPS_BASE_URL` | 负责 PR / UAT 部署的 Cyclops 控制端地址 |
 | `CYCLOPS_DEPLOY_TOKEN` | 应用 `cyclops` 的部署 token，签发时勾选目标集群（见[控制端手册](./control-plane.md)第 3 节） |
 | `FEISHU_APP_ID` | 飞书应用 App ID |
@@ -334,12 +335,13 @@ tools/ci/setup-github.sh --prune   # 设置后逐个确认删除清单外的 sec
 
 ## 镜像产物
 
-镜像都推到 `harbor.36node.com/cyclops/`，CI 构建的是 `admin`、`db`、`agent`、`gateway`、`cli`。每个镜像有这些标签：
+CI 的镜像都推到内部的 `harbor.36node.com/cyclops/`，构建的是 `admin`、`agent`、`gateway`，只给 PR 预览和 UAT 用。每个镜像有这些标签：
 
 - `input-<sha>`：输入指纹，部署和缓存复用都用它
 - PR：`pr-<number>`
 - 分支：分支名，如 `main`
-- 版本：`<version>`（发版时，见[发版](./release.md)）
+
+正式发版的镜像不在这里，在 Docker Hub（见[发版](./release.md)）。
 
 ---
 
@@ -349,6 +351,6 @@ main 部署为 `uat`，PR 部署为 `pr-<number>`，release 和 namespace 都是
 
 ## 运行环境
 
-- CI、发版的镜像构建、PR 清理和飞书话题都跑在 `arc-runners-36node`（由 36node/cluster 仓库的 `playbooks/sites/arc/deploy-36node.yaml` 部署），它提供 Docker（dind）和 Turbo 缓存环境；Release Please 用 `ubuntu-latest`。
+- CI、PR 清理和飞书话题都跑在 `arc-runners-36node`（由 36node/cluster 仓库的 `playbooks/sites/arc/deploy-36node.yaml` 部署），它提供 Docker（dind）和 Turbo 缓存环境；Release workflow（Release Please、发版镜像、npm）全部用 `ubuntu-latest`。
 - 部署和 PR 清理共用 `CYCLOPS_BASE_URL` 和 `CYCLOPS_DEPLOY_TOKEN`。`CYCLOPS_BASE_URL` 是下发指令的控制端，不是 UAT 的访问地址：UAT 和 PR 预览是这个控制端的部署目标（见[控制端手册](./control-plane.md)）。
 - 目标集群要装好 agent 并在控制端显示在线（见 [agent 手册](./agent.md)）。

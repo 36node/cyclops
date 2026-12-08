@@ -10,13 +10,12 @@ Cyclops 是运维管理平台：为 Prometheus、Alertmanager、Kubernetes 等�
 │   ├── admin/               # 管理后台（Next.js 16 App Router，端口 3000）
 │   ├── agent/               # 集群 agent：在目标集群里执行 cyclops 下发的部署指令，转发本集群的指标和日志
 │   ├── gateway/             # 观测数据网关：校验 agent 凭证、写上集群标签，再写入 Prometheus / Loki
-│   ├── cli/                 # cyclops CLI：把应用仓库的 .cyclops/ 发布到 cyclops 并部署
-│   ├── aio/                 # admin + Postgres + Redis 一体化镜像（不含应用部署）
+│   ├── cli/                 # cyclops CLI（npm 包 @36node/cyclops-cli）：把应用发布到 cyclops 并部署
 │   └── sample-app/          # 用 .cyclops/ 声明部署的样例应用（helm）
 ├── services/                # @repo/services：业务层，不发布、不单独部署
 ├── packages/                # 内部共享包，互不嵌套
 │   ├── config/              # @repo/config：环境变量（t3 env + Zod）
-│   ├── db/                  # @repo/db：Prisma schema 与 client（单独出 db 镜像）
+│   ├── db/                  # @repo/db：Prisma schema 与 client（schema 随 admin 镜像发布）
 │   ├── redis/               # @repo/redis：共享 ioredis 客户端
 │   ├── agent-protocol/      # @repo/agent-protocol：cyclops ↔ agent 的 MQTT 协议、.cyclops/ 清单的 schema
 │   ├── prometheus/ loki/ kubernetes/ ceph/ mqtt/   # 外部系统 client
@@ -24,7 +23,7 @@ Cyclops 是运维管理平台：为 Prometheus、Alertmanager、Kubernetes 等�
 │   ├── ui/                  # 组件库（shadcn/ui + Storybook）
 │   └── next-config/ next-form/ next-stargate/ next-table/ typescript-config/
 ├── .cyclops/                # cyclops 用自己部署自己的声明
-├── infra/                   # docker compose（本地依赖、aio）、helm（cyclops 自己的 chart）
+├── infra/                   # docker compose（本地依赖、aio 单机部署）、helm（cyclops 自己的 chart）
 ├── tools/                   # 仓库脚本：dev、ci、codegen、docs、e2e、guild
 └── docs/                    # 架构、ADR、规格、实施计划、运维手册
 ```

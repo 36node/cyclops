@@ -6,13 +6,13 @@
 | [specs/](./specs/index.md) | 产品规格：`current/` 描述当前行为与验收标准，`YYYYMM-NN-slug/spec.md` 是单个功能的规格 | 做功能、判断“应该是什么行为”时 |
 | [adr/](./adr/) | 架构决策记录：为什么这么做、否掉了什么 | 想调整结构或推翻既有做法之前 |
 | [plans/](./plans/) | 进行中的实施计划；完成的放进 `plans/archive/` | 接手进行中的工作时 |
-| [runbooks/](./runbooks/) | 部署、AIO、CI、发版 | 部署和运维时 |
+| [runbooks/](./runbooks/) | 部署、AIO 单机部署、CI、发版 | 部署和运维时 |
 | [glossary.md](./glossary.md) | 领域术语 | 碰到不确定的名词时 |
 
 ## 常用入口
 
 - 安装总览（组件、依赖、环境变量）：[runbooks/installation.md](./runbooks/installation.md)
-- AIO 一体化镜像：[runbooks/aio.md](./runbooks/aio.md)
+- AIO 单机部署（docker compose）：[runbooks/aio.md](./runbooks/aio.md)
 - 安装控制端 cyclops：[runbooks/control-plane.md](./runbooks/control-plane.md)
 - 安装和管理 agent：[runbooks/agent.md](./runbooks/agent.md)
 - 给应用接入 cyclops（`.cyclops/`、Secret、GitHub Action）：[runbooks/onboard-app.md](./runbooks/onboard-app.md)
@@ -21,7 +21,7 @@
 - 监控页面按集群查询：[architecture/monitoring/multi-cluster.md](./architecture/monitoring/multi-cluster.md)
 - 应用部署设计：[architecture/deploy/overview.md](./architecture/deploy/overview.md)（旧链路 runner + Ansible playbook 的文档 `architecture/application/`、`specs/current/application/` 已于 2026-12-05 删除，需要时看 git 历史）
 - 结构决策：[adr/0001-monorepo-structure.md](./adr/0001-monorepo-structure.md)
-- 部署架构决策：[adr/0002-declarative-deploy-with-agents.md](./adr/0002-declarative-deploy-with-agents.md)，后续调整见 [adr/0003-k8s-only-action-trigger-secrets.md](./adr/0003-k8s-only-action-trigger-secrets.md)、[adr/0004-app-is-a-chart-in-a-namespace.md](./adr/0004-app-is-a-chart-in-a-namespace.md)；不内置镜像仓库见 [adr/0005-no-built-in-registry.md](./adr/0005-no-built-in-registry.md)；CI 用个人令牌按名称创建和部署应用见 [adr/0006-ci-applies-apps-by-name.md](./adr/0006-ci-applies-apps-by-name.md)
+- 部署架构决策：[adr/0002-declarative-deploy-with-agents.md](./adr/0002-declarative-deploy-with-agents.md)，后续调整见 [adr/0003-k8s-only-action-trigger-secrets.md](./adr/0003-k8s-only-action-trigger-secrets.md)、[adr/0004-app-is-a-chart-in-a-namespace.md](./adr/0004-app-is-a-chart-in-a-namespace.md)；不内置镜像仓库见 [adr/0005-no-built-in-registry.md](./adr/0005-no-built-in-registry.md)；CI 用个人令牌按名称创建和部署应用见 [adr/0006-ci-applies-apps-by-name.md](./adr/0006-ci-applies-apps-by-name.md)；发布产物（Docker Hub 上的 3 个镜像和 2 个 chart、npm 上的 CLI）见 [adr/0007-release-artifacts.md](./adr/0007-release-artifacts.md)
 
 ## 写文档的约定
 

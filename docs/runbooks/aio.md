@@ -1,243 +1,85 @@
-# AIO (All-in-One) 容器
+# AIO 单机部署（docker compose）
 
-AIO 把 admin、PostgreSQL、Redis 打进一个镜像，用 runit 管理多个进程，`docker run` 一条命令就能起来。
+在一台装了 Docker 的机器上跑 cyclops 控制端的全部组件，不需要 K8s。配置在 `infra/docker/aio/`，镜像用 Docker Hub 上发布的版本（`36node/cyclops-admin`、`36node/cyclops-gateway`）。
 
-**它只用来看监控。** 镜像里没有 MQTT broker，也没有 agent，所以启动时固定写入 `CYCLOPS_DEPLOY_ENABLED=false`：admin 不连 broker，也不列出登记的集群，经 agent 做的事（应用部署、读日志、录入 Secret）都做不了。要用这些功能，按[安装总览](./installation.md)用 helm 安装控制端。aio 的去留还没有定（见 [ADR-0002](../adr/0002-declarative-deploy-with-agents.md)）。
+它和 helm 安装（[控制端手册](./control-plane.md)）的接线一致：有 EMQX，agent 能连上来，应用部署、读日志、录入 Secret 都能用。以前的 aio 是把 admin、PostgreSQL、Redis 塞进一个镜像，没有 MQTT broker，这些功能都用不了；那个镜像已经不再发布，原因见 [ADR-0007](../adr/0007-release-artifacts.md)。
 
-## 镜像里有什么
+要高可用、多副本，或者已经有 K8s，用 helm 安装。
 
-| 服务 | 来源 | 监听 |
-| --- | --- | --- |
-| PostgreSQL | Debian 官方源 | 127.0.0.1:5432 |
-| Redis | Debian 官方源 | 127.0.0.1:6379 |
-| admin（Next.js） | `apps/admin` | 0.0.0.0:3000 |
-| runit | Debian 官方源 | — |
+## 有哪些服务
 
-另外带了 `packages/db` 和 prisma CLI，用来在启动时同步数据库 schema。
+| 服务 | 镜像 | 作用 | 对外端口 |
+| --- | --- | --- | --- |
+| `postgres` | `postgres:17` | 数据库，数据在卷 `postgres-data` | 不对外 |
+| `redis` | `redis:7-alpine` | 缓存，数据在卷 `redis-data` | 不对外 |
+| `db-push` | `36node/cyclops-admin` | 一次性任务：在 `/app/db` 执行 `prisma db push` 同步 schema，成功后退出 | — |
+| `web` | `36node/cyclops-admin` | 管理后台和部署 API，等 `db-push` 成功后才启动 | `3000`（`WEB_PORT`） |
+| `emqx` | `emqx/emqx:5.8` | agent 的控制通道，认证和授权都回调 `web` | `8083`（`MQTT_WS_PORT`），MQTT over WebSocket |
+| `gateway` | `36node/cyclops-gateway` | 可选（`--profile gateway`）：接收各集群 agent 转来的指标和日志 | `9096`（`GATEWAY_PORT`） |
 
-```text
-┌─────────────────────────────────────────┐
-│                AIO 容器                  │
-│                                         │
-│  runsvdir (PID 1)                       │
-│  ┌──────────┬──────────┬──────────┐     │
-│  │ postgres │  redis   │  admin   │     │
-│  │  :5432   │  :6379   │  :3000   │     │
-│  └──────────┴──────────┴──────────┘     │
-│        每个服务启动前                     │
-│        source /etc/cyclops/env          │
-└─────────────────────────────────────────┘
+## 部署
+
+```bash
+cd infra/docker/aio
+./init-env.sh > .env
+docker compose up -d
 ```
 
-## 启动流程
+`init-env.sh` 用 openssl 随机生成全部密钥（数据库密码、MQTT 密码、EMQX 回调 token、全局 API token、管理员密码、登录页加密密码用的 RSA 私钥），写成 `.env`。compose 里没有任何默认密钥，`.env` 缺项时 `docker compose` 直接报错。
 
-入口是 `apps/aio/docker-entrypoint.sh`：
+**`init-env.sh` 只在第一次部署时执行。** 数据库密码在 PostgreSQL 初始化时写进了数据卷，之后重新生成 `.env` 会连不上旧数据库。`.env` 要和数据卷一起备份，不要提交到代码库。
 
-1. **生成环境变量文件**：`node /app/aio/dist/index.js` 读 `/etc/cyclops/cyclops.yaml`（没有就用默认值），套上 `CYCLOPS_*` 环境变量的覆盖，写出 `/etc/cyclops/env`。
-2. **让容器的环境变量优先**：逐行检查 `/etc/cyclops/env`，容器里已经有的变量（`docker run -e`、compose 的 `environment`）从文件里去掉，再用过滤后的文件覆盖原文件。这样 runit 启动的各个服务也遵循同样的优先级。
-3. **初始化并启动 PostgreSQL**（`database.embedded` 不是 `false` 时）：数据目录是空的就 `initdb`，本机连接免密码（`trust`），然后启动并等 `pg_isready`，最多 30 秒。
-4. **同步 schema**：库不存在就创建，然后执行 `prisma db push`。
-5. **把 PostgreSQL 交给 runit**：停掉刚才手工启动的实例。
-6. **去掉不需要的服务**：`database.embedded: false` 时删掉 `/etc/service/postgres`，`redis.embedded: false` 时删掉 `/etc/service/redis`。
-7. **启动 runit**：`exec runsvdir /etc/service`，它成为 PID 1，子进程退出会被自动拉起。
+启动后：
 
-用外部数据库（`database.embedded: false`）时第 3～5 步都跳过，**schema 不会自动同步**，要自己对外部库执行 `prisma db push`。
+- 界面：`http://<本机>:3000`，账号 `admin`，密码是 `.env` 里的 `LOCAL_PASSWORD`。
+- 全局 API token（登记集群、签发应用 token 用）是 `.env` 里的 `CI_RUNNER_API_TOKEN`。
 
-配置加载的代码在 `apps/aio/src/`：
-
-| 文件 | 职责 |
-| --- | --- |
-| `config-schema.ts` | Zod schema：有哪些配置项、类型和默认值 |
-| `config.ts` | 读 YAML，套上 `CYCLOPS_*` 环境变量的覆盖 |
-| `env.ts` | 把配置转成 `export KEY=VALUE` |
-| `index.ts` | 入口：加载配置，写 `/etc/cyclops/env` |
+```bash
+docker compose ps          # db-push 应该是 exited (0)，其余 running
+curl -s http://localhost:3000/health
+```
 
 ## 配置
 
-### YAML 配置文件
+都写在 `.env` 里，`init-env.sh` 生成的文件里有注释掉的样例：
 
-挂载到 `/etc/cyclops/cyclops.yaml`。下面是全部配置项和默认值：
+| 变量 | 默认 | 说明 |
+| --- | --- | --- |
+| `CYCLOPS_VERSION` | `latest` | `36node/cyclops-admin` 的版本，建议固定成具体版本 |
+| `GATEWAY_VERSION` | `latest` | `36node/cyclops-gateway` 的版本 |
+| `WEB_PORT`、`MQTT_WS_PORT`、`GATEWAY_PORT` | `3000`、`8083`、`9096` | 对外端口 |
+| `PROMETHEUS_ENDPOINT`、`LOKI_ENDPOINT` | `http://prometheus:9090`、`http://loki:3100` | 监控页面查询的 Prometheus / Loki。compose 里不带这两个服务，接已有的；没有时监控页面没有数据 |
+| `PROMETHEUS_REMOTE_WRITE_URL`、`LOKI_PUSH_URL` | 不设 | 启用 gateway 时，agent 转来的指标、日志写到哪里 |
 
-```yaml
-server:
-  port: 3000
+升级：改 `CYCLOPS_VERSION` 后 `docker compose up -d`。`db-push` 会用新镜像重新同步 schema，再启动新的 `web`。schema 变更删字段或删表时 `prisma db push` 会停下来要人确认，看 `docker compose logs db-push`。
 
-auth:
-  mode: local # local | stargate
-  local:
-    username: admin
-    password: change-me # 一定要改
-  # mode 是 stargate 时填：
-  # stargate:
-  #   endpoint: https://...
-  #   apiKey: ...
-  #   jwtSecret: ...
-  #   jwtPublicKey: ...   # 可选
+## 接入集群
 
-database:
-  embedded: true
-  url: postgresql://postgres:123456@127.0.0.1:5432/cyclops-local?schema=public
+agent 装在目标集群里，主动连这台机器的 EMQX（见 [agent 手册](./agent.md)）：
 
-redis:
-  embedded: true
-  url: redis://127.0.0.1:6379
+- MQTT 地址：`ws://<本机>:8083/mqtt`。对外提供时放在 HTTPS 反向代理后面，agent 用 `wss://<域名>/mqtt`。
+- 启用了 gateway 时，agent 的 `gateway.url` 填 `http://<本机>:9096`（同样建议经 HTTPS 反向代理）。
 
-observability:
-  prometheus:
-    endpoint: "" # 监控页面查询的 Prometheus
-    timeoutMs: 5000
-  loki:
-    endpoint: ""
-    timeoutMs: 15000
-    # basicAuth: user:pass
-
-security:
-  passwordRsa: # 登录时加密密码用的 RSA 密钥，不填用内置的开发密钥
-    privateKeyPath: ""
-    publicKeyPath: ""
-    # privateKey: ...
-    # publicKey: ...
-```
-
-旧配置文件里的 `harbor`、`admin`、`seed`、`runner`、`kubernetes`、`queue` 段已经不用了：留着不会报错，会被忽略。
-
-Prometheus 里要有哪些指标见[安装总览](./installation.md)的「指标要求」。`loki` 目前没有页面用到。
-
-### 环境变量覆盖
-
-YAML 里的项可以用 `CYCLOPS_` 开头的环境变量覆盖，层级之间用**两个下划线**分隔：
+## 观测数据网关（可选）
 
 ```bash
-docker run -e CYCLOPS_AUTH__LOCAL__PASSWORD=mypass ...
+# .env 里填 PROMETHEUS_REMOTE_WRITE_URL、LOKI_PUSH_URL（至少一个）
+docker compose --profile gateway up -d
 ```
 
-```yaml
-environment:
-  - CYCLOPS_AUTH__LOCAL__PASSWORD=mypass
-  - CYCLOPS_DATABASE__URL=postgresql://user:pass@host:5432/mydb
-  - CYCLOPS_OBSERVABILITY__PROMETHEUS__ENDPOINT=http://prometheus:9090
-```
+Prometheus 要开 `--web.enable-remote-write-receiver`。数据怎么走见[观测数据通道](../architecture/deploy/observability.md)。
 
-按代码，这种写法只对**字符串类型、名字全小写**的项有效（`auth.mode`、`auth.local.*`、`database.url`、`redis.url`、两个 `endpoint`，以及 `server.port`）：
-
-- 变量名会整个转成小写再去找配置项，所以 `timeoutMs`、`passwordRsa`、`apiKey` 这些带大写字母的项覆盖不到，要写在 YAML 里。
-- 值是原样的字符串，`CYCLOPS_DATABASE__EMBEDDED=false` 过不了布尔类型的校验，容器会启动失败。要关掉内置的 PostgreSQL 或 Redis，在 YAML 里写 `embedded: false`。
-
-也可以直接设 admin 认的变量名（如 `LOCAL_PASSWORD`、`PROMETHEUS_ENDPOINT`、`DATABASE_URL`）。优先级从高到低：容器里直接设的 admin 变量 > `CYCLOPS_*` 覆盖 > YAML 文件 > 默认值。
-
-## 资源
-
-容器的限额在 compose 里设：
-
-```yaml
-deploy:
-  resources:
-    limits:
-      cpus: "4"
-      memory: "4g"
-    reservations:
-      cpus: "2"
-      memory: "2g"
-```
-
-容器里的进程按 cgroup 的内存限额调整自己：
-
-| 进程 | 参数 | 取值 | 读不到限额时 |
-| --- | --- | --- | --- |
-| PostgreSQL | `shared_buffers` | 内存限额 / 4 | 128MB |
-| PostgreSQL | `max_connections` | 固定 20 | 20 |
-| Redis | `maxmemory` | 内存限额 / 8 | 64MB |
-
-Redis 不落盘（没有 RDB 和 AOF），重启后是空的。CPU 没有做内部分配，由容器的限额统一管。
-
-## 用 Docker Compose 运行
-
-仓库里的 `infra/docker/compose.aio.yaml`：
-
-```yaml
-name: cyclops
-services:
-  aio:
-    image: harbor.36node.com/cyclops/aio:latest
-    container_name: cyclops-aio
-    ports:
-      - "3000:3000"
-    volumes:
-      - ../../apps/aio/mini-config.yaml:/etc/cyclops/cyclops.yaml:ro
-      - cyclops-aio-data:/var/lib/cyclops/data
-    restart: unless-stopped
-
-volumes:
-  cyclops-aio-data:
-```
-
-数据（PostgreSQL 的数据目录）在 `/var/lib/cyclops/data` 下，挂卷才能在重建容器后保留。在仓库根目录执行：
+## 日志和排错
 
 ```bash
-docker compose -f infra/docker/compose.aio.yaml up -d
+docker compose logs -f web
+docker compose logs db-push
+docker compose logs emqx
 ```
 
-```bash
-docker logs -f cyclops-aio
-```
+- `web` 刚启动时可能打印一次 `[mqtt] connection error`：EMQX 还没起来，会自动重连。确认 web 连上了：`docker compose exec emqx emqx ctl clients list` 里有 `username=cyclops` 的客户端。
+- agent 连不上：看 `emqx` 的日志里认证回调的结果，确认 agent 用的是这个集群的凭证（见 [agent 手册](./agent.md)）。
 
-```bash
-docker compose -f infra/docker/compose.aio.yaml down
-```
+## 数据
 
-## 本地构建和验证
-
-构建镜像（先出 admin 的 standalone 产物和 aio 的配置加载器，再打镜像）：
-
-```bash
-pnpm build:aio
-```
-
-```bash
-docker build -f apps/aio/Dockerfile -t cyclops-aio:test .
-```
-
-容器起来后一键检查：
-
-```bash
-bash apps/aio/verify.sh
-```
-
-它依次看：容器状态、进程（postgres、redis、node、runsv）、PostgreSQL（`pg_isready`）、Redis（`redis-cli ping`）、admin 的 `/health`、runit 各服务的状态。
-
-常用的手工检查：
-
-```bash
-docker exec cyclops-aio bash -c 'for d in /etc/service/*; do sv status "$d"; done'
-```
-
-```bash
-docker exec cyclops-aio psql -U postgres -d cyclops-local -c '\dt'
-```
-
-验证 `CYCLOPS_*` 覆盖了 YAML（只跑配置加载器，不启动服务）：
-
-```bash
-docker run --rm --entrypoint bash \
-  -e CYCLOPS_AUTH__LOCAL__PASSWORD=override-test \
-  -v "$(pwd)/apps/aio/mini-config.yaml:/etc/cyclops/cyclops.yaml:ro" \
-  cyclops-aio:test \
-  -c 'node /app/aio/dist/index.js && grep LOCAL_PASSWORD /etc/cyclops/env'
-```
-
-## 日志
-
-各服务的标准输出由 runit 的 `svlogd` 写到容器里，自动轮转：
-
-```text
-/var/log/cyclops/
-├── postgres/current
-├── redis/current
-└── admin/current
-```
-
-入口脚本的输出在 `docker logs` 里；排查某个服务时先看上面的文件。
-
-## 镜像什么时候构建
-
-CI（`ci.yml`）不构建 aio。只有 release-please 发了 aio 的版本时，`release.yml` 才构建并推送 `harbor.36node.com/cyclops/aio:<版本>` 和 `:latest`，见[发版](./release.md)。
+数据都在两个命名卷里：`postgres-data`、`redis-data`。`docker compose down` 不删卷，`docker compose down -v` 会连数据一起删掉。
