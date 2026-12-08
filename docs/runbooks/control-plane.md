@@ -6,7 +6,7 @@
 
 - 管理集群里的一个 namespace（下面用 `cyclops`）。**不要用 `cyclops-uat`**，那是 UAT 的部署目标。
 - 域名：界面和部署 API 一个（下面用 `cyclops.example.com`）。MQTT over WebSocket 可以另用一个（`cyclops-mqtt.example.com`），也可以不填 `ingress.mqttHost`、和界面共用一个域名（agent 连 `wss://cyclops.example.com/mqtt`）。agent 从别的集群连进来，这个域名要能从那些集群访问到。
-- admin 和 db 镜像、chart 都由发版流程推到 Harbor（`harbor.36node.com/cyclops/charts/cyclops`）。还没发版时用仓库里的 `infra/helm/cyclops` 目录代替 chart 地址，并用 `--set web.image.tag`、`--set db.image.tag` 指定镜像。
+- 镜像和 chart 由发版流程推到 Docker Hub：chart 是 `oci://registry-1.docker.io/36node/cyclops-chart`，镜像是 `36node/cyclops-admin`（web 和同步 schema 的 initContainer 共用）、`36node/cyclops-gateway`（见[发版](./release.md)）。还没发版时用仓库里的 `infra/helm/cyclops` 目录代替 chart 地址，并用 `--set web.image.tag` 指定镜像。
 
 ## 2. 安装
 
@@ -15,9 +15,6 @@
 ```yaml
 web:
   authMode: local # 内置管理员账号，密码在 Secret 里
-db:
-  image:
-    tag: <db 的版本> # 必须填：chart 的版本跟 admin 走，db 单独发版，版本号不一样
 postgres:
   storage: 10Gi
 ingress:
@@ -29,7 +26,7 @@ ingress:
 ```
 
 ```bash
-helm upgrade --install cyclops oci://harbor.36node.com/cyclops/charts/cyclops \
+helm upgrade --install cyclops oci://registry-1.docker.io/36node/cyclops-chart \
   --version <版本> -n cyclops --create-namespace -f values-control.yaml
 ```
 
@@ -82,8 +79,7 @@ kubectl -n cyclops get secret cyclops-secrets -o jsonpath='{.data.CI_RUNNER_API_
 ```yaml
 gateway:
   enabled: true
-  image:
-    tag: <gateway 的版本> # 必须填：gateway 单独发版，版本号和 chart 不一样
+  # 镜像版本不用填：发布的 chart 里写着打包时 gateway 的版本。用仓库里的 chart 目录安装时才要 --set gateway.image.tag
   prometheusRemoteWriteUrl: http://<prometheus>:9090/api/v1/write
   lokiPushUrl: http://<loki>/loki/api/v1/push
 ```
@@ -95,28 +91,34 @@ ingress 的请求体大小上限要放得下一批数据（建议 8MB 以上，n
 ## 5. 升级
 
 ```bash
-helm upgrade cyclops oci://harbor.36node.com/cyclops/charts/cyclops \
-  --version <新版本> -n cyclops --reuse-values
+helm upgrade cyclops oci://registry-1.docker.io/36node/cyclops-chart \
+  --version <新版本> -n cyclops --reset-then-reuse-values
 ```
+
+用 `--reset-then-reuse-values`（helm 3.14 起）：沿用你自己设过的 values，其余用新 chart 的默认值。`--reuse-values` 会把旧 chart 的默认值（比如旧的镜像地址）也一起带过来。
+
+### 从 Harbor 上的 chart 换到 Docker Hub（2026-12-08 之后的版本）
+
+早先的 chart 叫 `cyclops`，推在 Harbor 上，镜像是 Harbor 上的 admin、db、gateway 三个。现在 chart 叫 `cyclops-chart`，同步 schema 的 initContainer 改用 admin 镜像，不再有 db 镜像（[ADR-0007](../adr/0007-release-artifacts.md)）。换过来时用上面的命令升级；如果安装时显式设过 `web.image.repository`、`gateway.image.repository`、`db.image.*`，删掉或改成 Docker Hub 的地址（`db.image.*` 已经没有用了）。release 名不变，换 chart 名不影响已有资源。
 
 先升控制端，再升各集群的 agent。升级期间 web 和 EMQX 会重启，agent 会自动重连。升级要避开正在进行的部署：重启期间完成的部署，结果能不能补报上来没有验证过。
 
-### 从带任务表的版本升级（2026-12-05 之后的 db 镜像）
+### 从带任务表的版本升级（2026-12-05 之后的版本）
 
-新的 schema 删掉了 `Task`、`TaskLog` 两张表（[ADR-0005](../adr/0005-no-built-in-registry.md)）。web 的 initContainer 执行的是不带确认参数的 `prisma db push`：两张表是空的会直接删掉；有数据时它会停下来报「会丢数据」，新的 web Pod 起不来（旧 Pod 继续服务）。
+新的 schema 删掉了 `Task`、`TaskLog` 两张表（[ADR-0005](../adr/0005-no-built-in-registry.md)）。web 的 initContainer 同步 schema 时不带确认参数（`node schema-push.mjs`，行为和 `prisma db push` 一样）：两张表是空的会直接删掉；有数据时它会停下来报「会丢数据」，新的 web Pod 起不来（旧 Pod 继续服务）。
 
-升级 db 镜像前先看行数；有数据就先确认可以丢弃，再手工删表：
+升级前先看行数；有数据就先确认可以丢弃，再手工删表：
 
 ```bash
 kubectl -n cyclops exec <postgres pod> -- psql -U <用户> -d <库> -c 'select count(*) from "Task"; select count(*) from "TaskLog";'
 kubectl -n cyclops exec <postgres pod> -- psql -U <用户> -d <库> -c 'drop table "TaskLog"; drop table "Task";'
 ```
 
-新版 admin 不读这两张表，所以也可以只升 web 镜像、暂时不升 db 镜像。
+当时 schema 由单独的 db 镜像同步，新版 admin 不读这两张表，所以那时也可以只升 web 镜像、暂时不升 db 镜像；现在两者是同一个镜像，要先处理好表再升级。
 
-### 升级到按名称部署的版本（2026-12-07 之后的 db 镜像）
+### 升级到按名称部署的版本（2026-12-07 之后的版本）
 
-新的 schema 给 `App` 加了「集群 + 命名空间 + 名称」唯一约束（[ADR-0006](../adr/0006-ci-applies-apps-by-name.md)）。`prisma db push` 遇到新增唯一约束一律要求确认（表是空的也一样），initContainer 会停下、新的 web Pod 起不来。升级 db 镜像前先备份，确认没有重名，再手工建好同名索引：
+新的 schema 给 `App` 加了「集群 + 命名空间 + 名称」唯一约束（[ADR-0006](../adr/0006-ci-applies-apps-by-name.md)）。同步 schema 时遇到新增唯一约束一律要求确认（表是空的也一样），initContainer 会失败、新的 web Pod 起不来。升级前先备份，确认没有重名，再手工建好同名索引：
 
 ```bash
 kubectl -n cyclops exec cyclops-postgres-0 -c postgres -- sh -c 'pg_dump -U postgres "$POSTGRES_DB"' > cyclops-backup.sql
@@ -124,7 +126,7 @@ kubectl -n cyclops exec cyclops-postgres-0 -c postgres -- sh -c 'psql -U postgre
 kubectl -n cyclops exec cyclops-postgres-0 -c postgres -- sh -c 'psql -U postgres -d "$POSTGRES_DB" -c "create unique index \"App_environment_id_namespace_name_key\" on \"App\"(environment_id, namespace, name);"'
 ```
 
-索引名和 Prisma 生成的一致，之后 `db push` 认为已经同步，只加其余的新字段和 `UserToken` 表。
+索引名和 Prisma 生成的一致，之后同步脚本认为已经同步，只加其余的新字段和 `UserToken` 表。
 
 ## 已知限制
 

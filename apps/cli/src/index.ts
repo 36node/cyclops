@@ -56,8 +56,23 @@ const USAGE = `cyclops：把应用仓库的 .cyclops/ 发布到 cyclops 并部�
 环境变量：CYCLOPS_URL、CYCLOPS_TOKEN；CYCLOPS_REGISTRY 可代替 --registry；
 设置 CYCLOPS_REGISTRY_USERNAME / CYCLOPS_REGISTRY_PASSWORD 时会先登录 registry`;
 
-function helm(args: string[]) {
-  execFileSync("helm", args, { stdio: ["ignore", "inherit", "inherit"] });
+/** 调用本机的 helm（只有 helm 应用的 release 要用）；没装 helm 时给出明确的提示 */
+function helm(
+  args: string[],
+  options: Parameters<typeof execFileSync>[2] = {
+    stdio: ["ignore", "inherit", "inherit"],
+  }
+) {
+  try {
+    execFileSync("helm", args, options);
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") {
+      throw new Error(
+        "找不到 helm：发布 helm 应用要用本机的 helm 打包 chart，先安装 helm（https://helm.sh/docs/intro/install/）"
+      );
+    }
+    throw error;
+  }
 }
 
 /** CI 里没有现成的 registry 登录状态时，用环境变量里的账号登录（密码走 stdin，不出现在参数里） */
@@ -67,8 +82,7 @@ function registryLogin(registry: string, plainHttp: boolean) {
   if (!(username && password)) {
     return;
   }
-  execFileSync(
-    "helm",
+  helm(
     [
       "registry",
       "login",

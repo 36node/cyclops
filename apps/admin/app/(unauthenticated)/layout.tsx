@@ -2,7 +2,7 @@ import { ModeToggle } from "@repo/ui/components/mode-toggle";
 import Image from "next/image";
 import type { ReactNode } from "react";
 
-import loginBg from "@/app/(unauthenticated)/login.png";
+import loginBg from "@/app/(unauthenticated)/login.avif";
 
 type AuthLayoutProps = {
   readonly children: ReactNode;

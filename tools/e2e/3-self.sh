@@ -12,13 +12,12 @@ TAG="uat-local"
 VERSION="0.1.0-uat.$(date +%s)"
 
 if [ "${SKIP_BUILD:-}" != "1" ]; then
-  info "构建 cyclops 镜像（admin standalone + db）……"
+  info "构建 cyclops 镜像（admin standalone，带 prisma）……"
   (cd "$ROOT_DIR" &&
     BUILD_STANDALONE=true pnpm -s turbo build:ci --filter admin >/dev/null 2>&1 &&
-    docker build -q -f apps/admin/Dockerfile -t "cyclops/admin:$TAG" . >/dev/null &&
-    docker build -q -f packages/db/Dockerfile -t "cyclops/db:$TAG" . >/dev/null) ||
+    docker build -q -f apps/admin/Dockerfile -t "cyclops/admin:$TAG" . >/dev/null) ||
     fail "镜像构建失败"
-  info "ok: 镜像 cyclops/admin:$TAG、cyclops/db:$TAG"
+  info "ok: 镜像 cyclops/admin:$TAG"
 fi
 
 # 清掉阶段 0 手工装的实例，保证这次是经 cyclops 部署出来的
@@ -30,8 +29,7 @@ fi
 
 cyclops release --dir "$ROOT_DIR" --version "$VERSION" \
   --registry "$CYCLOPS_REGISTRY" --pull-registry "$CYCLOPS_REGISTRY_PULL" --plain-http \
-  --set web.image.repository=cyclops/admin --set web.image.tag="$TAG" \
-  --set db.image.repository=cyclops/db --set db.image.tag="$TAG"
+  --set web.image.repository=cyclops/admin --set web.image.tag="$TAG"
 cyclops deploy --app cyclops --cluster local-k8s --profile uat --version "$VERSION"
 
 wait_for "cyclops-uat 的 web 就绪" 300 \
