@@ -1,0 +1,49 @@
+# Changelog
+
+## 0.3.0 (2026-12-09)
+
+
+### Features
+
+* **admin:** deploy versioned database migrations with configurable Helm mode ([04b6a39](https://github.com/36node/cyclops/commit/04b6a39dafa83ca9ee5cf5924b6dcfd70794f80d))
+* **admin:** integrate Stargate 0.3.0 while preserving local auth ([5ffd8e8](https://github.com/36node/cyclops/commit/5ffd8e8289640ed4dd6a53a97674f81bb4c90050))
+* **admin:** rename the ops role to admin and enforce it on cluster pages ([ab1f72e](https://github.com/36node/cyclops/commit/ab1f72e7a4daf9107e7bf36c834c7f60ac067910))
+* **admin:** ship prisma in the admin image and drop the db image ([179e51a](https://github.com/36node/cyclops/commit/179e51a6ae5f6a73c85a0c82a0d5e519908db2ef))
+* **admin:** sign MQTT JWTs and let agents exchange credentials for them ([ebd2d14](https://github.com/36node/cyclops/commit/ebd2d14dcc5bfb2f64052acc67be6a33e586d7d1))
+* **admin:** support resizing the navigation sidebar ([445ce54](https://github.com/36node/cyclops/commit/445ce54c67d7020aaeb0e0b3aca25248a4e11a2c))
+* **admin:** 接入 Stargate 0.3.0，保留本地认证 ([1a14ac6](https://github.com/36node/cyclops/commit/1a14ac6a74ef00bab99099fc994b3da2d3d7aea7))
+* **admin:** 支持拖拽调整导航侧栏宽度 ([4be0037](https://github.com/36node/cyclops/commit/4be00374f33e31d9a7d1ce8bb15d42d9cfaf8cf3))
+* **admin:** 支持版本化数据库迁移与 Helm 迁移模式配置 ([9c0565e](https://github.com/36node/cyclops/commit/9c0565e5807655dadf1bc7ba9cd8314384980d5f))
+* **admin:** 版本只和同组的比新旧，构建版本不参与比较 ([3e831f9](https://github.com/36node/cyclops/commit/3e831f99cc28abfd855445ccb0e03472e7cb3945))
+* **admin:** 版本只和同组的比新旧，构建版本不参与比较 ([a98dd95](https://github.com/36node/cyclops/commit/a98dd9558c76ac6b72d3b43b295da1ff94bb1f4b))
+* **agent:** connect to MQTT with exchanged JWTs ([d87cd5e](https://github.com/36node/cyclops/commit/d87cd5e2fbe6660291fb4a6842a059f2f158ca74))
+* **agent:** publish the agent image and chart to Docker Hub ([9e61dfd](https://github.com/36node/cyclops/commit/9e61dfd3aa84521237e451fe60ba630a2905ae2f))
+* **agent:** report only the releases this agent deployed ([5737816](https://github.com/36node/cyclops/commit/5737816113bfb8f839aacbd9741e583d5a69439a))
+* **cli:** publish the CLI to npm as @36node/cyclops-cli ([7a6c85d](https://github.com/36node/cyclops/commit/7a6c85d034732a8990d0a6f0adba0e42584069e9))
+* **gateway:** label the gateway image for Docker Hub ([ffca05f](https://github.com/36node/cyclops/commit/ffca05fa9966fe77ccd36317f9629e88ed05c24b))
+* **gateway:** verify agent credentials at the new endpoint ([45c6bf3](https://github.com/36node/cyclops/commit/45c6bf399d6ee6a4d96121da69eae53afda56ab3))
+* **helm:** use an external service once its externalUrl is set ([13579c4](https://github.com/36node/cyclops/commit/13579c455001e50d31f1e63024dd50922d6da400))
+* move MQTT auth to JWT, share local infra, and enforce the admin role ([3233731](https://github.com/36node/cyclops/commit/32337315919a037c95ccd9ab579d6b031f9570da))
+
+
+### Bug Fixes
+
+* **admin:** baseline push-era databases on deploy and keep db push for PR previews ([4c9a33a](https://github.com/36node/cyclops/commit/4c9a33a98453634dbd2cff0500fd10fa5ced2404))
+* **admin:** keep admin-only pages from leaking to normal accounts ([7391118](https://github.com/36node/cyclops/commit/739111882b7569c790c4dd79d4d78c2cc1c89ec2))
+* **admin:** keep long service versions inside their column ([4879b54](https://github.com/36node/cyclops/commit/4879b541f5b2fb5817052eb767cad2e95d32bccf))
+* **admin:** 部署时自动 baseline 旧库，PR 预览继续用 db push ([a781e02](https://github.com/36node/cyclops/commit/a781e0211ab40c0788b148c566b96d26f363fc17))
+* **deploy:** check namespace access in actions shared with the apps pages ([903652d](https://github.com/36node/cyclops/commit/903652de8d877f0753971d560083258f6be265fb))
+* **deploy:** check namespace access in actions shared with the apps pages ([47e05b9](https://github.com/36node/cyclops/commit/47e05b94469f93df819a7a3f006abc6f9f2a35a1))
+
+
+### Performance
+
+* **admin:** run on Alpine's own Node and keep only the musl build of sharp ([4852623](https://github.com/36node/cyclops/commit/48526230b4c0592110f417d407931aec4948e40a))
+* **admin:** ship the login background as avif and drop sharp from the image ([28d408e](https://github.com/36node/cyclops/commit/28d408ec3e00415487d34c2a843cbad350524b7a))
+* **admin:** sync the schema with the schema engine instead of the Prisma CLI ([dd1e9b7](https://github.com/36node/cyclops/commit/dd1e9b7df5bb7450cf16ac6cb136a54bc5c1e4a5))
+* **agent,gateway:** run on Alpine's own Node instead of the node image ([592733f](https://github.com/36node/cyclops/commit/592733fd15d18474238cbf67aa59ed1d0b7bbd09))
+
+
+### Miscellaneous
+
+* **release:** unify Cyclops versions at 0.3.0 ([6b8e5f2](https://github.com/36node/cyclops/commit/6b8e5f2bbc58f1396cc58b5b8ce1853f095f8d6e))

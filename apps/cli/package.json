@@ -1,7 +1,7 @@
 {
   "name": "@36node/cyclops-cli",
   "version": "0.3.0",
-  "description": "cyclops \u547d\u4ee4\u884c\uff1a\u628a\u5e94\u7528\u53d1\u5e03\u5230 cyclops \u5e76\u90e8\u7f72\u5230\u5404\u4e2a\u96c6\u7fa4",
+  "description": "cyclops 命令行：把应用发布到 cyclops 并部署到各个集群",
   "license": "MIT",
   "repository": {
     "type": "git",
