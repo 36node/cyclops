@@ -194,7 +194,7 @@ curl -s http://localhost:3000/health
 
 已经装好的 agent 不用动：旧 agent 还用凭证当密码，走 EMQX 的 HTTP 回调；升级到新 agent 后自动改用 JWT。
 
-迁移失败时先查看 `docker compose logs db-migrate`，不要使用 db push、reset 或强制接受数据丢失。现有库首次切换必须先备份并建立 baseline，完整步骤见 [数据库迁移](./database-migrations.md)。回滚 web 镜像不会自动撤销已经执行的 SQL。
+迁移失败时先查看 `docker compose logs db-migrate`，不要使用 db push、reset 或强制接受数据丢失。从 2.0.1 升级时 `db-migrate` 会自动 baseline（日志里有「baseline」那一行），不用额外操作；报出和 0_init 的差异时按 [数据库迁移](./database-migrations.md) 的「不一致时」处理。升级前照常备份。回滚 web 镜像不会自动撤销已经执行的 SQL。
 
 ## 接入集群
 

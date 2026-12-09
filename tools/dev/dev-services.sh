@@ -65,15 +65,19 @@ wait_for_postgres() {
   return 1
 }
 
-# 这个 worktree 的库：不存在就建，再同步 schema
+# 这个 worktree 的库：不存在就建，再应用 migrations
 ensure_database() {
   local db="$CYCLOPS_WT_DB_NAME"
   if [ -z "$(psql_local postgres -tAc "select 1 from pg_database where datname = '$db'")" ]; then
     print_info "创建数据库 $db"
     psql_local postgres -c "create database \"$db\"" > /dev/null
   fi
-  print_info "同步 schema 到 $db"
-  (cd "$ROOT_DIR" && DATABASE_URL="$CYCLOPS_WT_DATABASE_URL" pnpm -s db:migrate > /dev/null)
+  print_info "应用 migrations 到 $db"
+  # 以前 db push 出来、和 0_init 一致的库会自动 baseline；不一致时 migrate-deploy.mjs 报出差异
+  if ! (cd "$ROOT_DIR" && DATABASE_URL="$CYCLOPS_WT_DATABASE_URL" pnpm -s db:migrate); then
+    print_error "$db 没能按 migrations 升级（原因见上）。数据不用保留的话，删掉这个库（drop database \"$db\"）再执行 just services-up"
+    return 1
+  fi
 }
 
 # 服务名:探测端口。端口已经被本机别的服务（共用的一套）占着，就不起 compose 里的这个

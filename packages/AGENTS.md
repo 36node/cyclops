@@ -16,7 +16,7 @@
 |---|---|---|
 | `config` | 环境变量（t3 env + Zod），导出 `env` | 新增变量同时更新根目录 `env.example` 和本包 README |
 | `prometheus`、`loki`、`kubernetes`、`ceph`、`mqtt` | 外部系统 client，没有业务含义 | `kubernetes`、`ceph` 依赖 `prometheus` |
-| `db` | Prisma schema 与 client | 改 schema 时生成并审查 SQL migration，跑 `just db-migrate`、`just gen`；`generated/` 不手改；共享库只用 migrate deploy，现有库按 runbook 建立 baseline；CI 用 `tools/ci/check-migrations.mjs` 验证 |
+| `db` | Prisma schema 与 client | 改 schema 时生成并审查 SQL migration，跑 `just db-migrate`、`just gen`；`generated/` 不手改；共享库只用 migrate deploy（`migrate-deploy.mjs`，会自动 baseline 和 0_init 一致的旧库，不改 `baseline/`）；CI 用 `tools/ci/check-migrations.mjs` 验证 |
 | `redis` | 共享 ioredis 客户端 | 读 `REDIS_URL` |
 | `queue` | BullMQ 队列封装 | 队列名 `BULL_QUEUE_NAME` 默认 `cyclops`，改名会影响线上队列 |
 | `ui` | shadcn/ui 组件库 + Storybook | `components/shadcn/` 由 `pnpm bump-ui` 生成，不手改 |

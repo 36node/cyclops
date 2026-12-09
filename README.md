@@ -54,7 +54,7 @@ just services-up
 
 ### 3. 初始化数据库
 
-`just services-up` 已经建好库并同步了 schema。schema 改了以后再执行：
+`just services-up` 已经建好库并应用了 migrations（以前 db push 出来的库会自动 baseline）。schema 改了以后再执行：
 
 ```bash
 just db-migrate
@@ -123,7 +123,7 @@ pnpm db:migrate
 | -------------------- | ------------------------------------------ |
 | `pnpm db:push`       | 直接执行 `prisma db push`                  |
 | `pnpm db:push:force` | 强制重置数据库并同步 Prisma schema         |
-| `pnpm db:migrate`    | 执行已提交的 SQL migrations（`prisma migrate deploy`） |
+| `pnpm db:migrate`    | 执行已提交的 SQL migrations（`migrate-deploy.mjs`，和镜像里同一个；push 出来的旧库自动 baseline） |
 | `pnpm db:studio`     | 启动 Prisma Studio                         |
 
 默认数据库地址来自 `DATABASE_URL`，未设置时使用 `postgresql://postgres:123456@localhost:5432/cyclops-local?schema=public`。
@@ -269,4 +269,4 @@ Stargate 认证接入使用 `@36node/stargate-sdk` / `@36node/next-stargate` **0
 | `STARGATE_NAMESPACE` | 不设置（null） | Stargate 账户空间，不是 Cyclops 部署命名空间 |
 | `CYCLOPS_ADMIN_ACCOUNT_IDS` | 空字符串 | Cyclops 管理员的 Stargate accountId，逗号分隔；其余账号为普通用户 |
 
-现有数据库切换到迁移部署前必须备份并完成 baseline，见 [数据库迁移](docs/runbooks/database-migrations.md)。
+从用 db push 的版本（2.0.1 及更早）升级时，和 0_init 一致的库会在部署时自动 baseline，见 [数据库迁移](docs/runbooks/database-migrations.md)。

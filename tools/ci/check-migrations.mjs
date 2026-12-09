@@ -122,35 +122,78 @@ try {
   );
   const before = await legacy.client.query('SELECT * FROM "UserToken"');
   diff(legacy, "baseline/schema.prisma");
-  assert.match(run(legacy, ["migrate-deploy.mjs"], 1), /P3005/);
+  // 官方 CLI 拒绝没有迁移历史的非空库；migrate-deploy.mjs 和 0_init 快照一致时自动 baseline
   assert.match(run(legacy, [prisma, "migrate", "deploy"], 1), /P3005/);
-  run(legacy, ["baseline.mjs"]);
-  deploy(legacy);
-  deploy(legacy);
+  assert.match(run(legacy, ["migrate-deploy.mjs"]), /baseline/);
+  assert.match(run(legacy, ["migrate-deploy.mjs"]), /No pending migrations/);
+  run(legacy, [prisma, "migrate", "deploy"]);
   const after = await legacy.client.query('SELECT * FROM "UserToken"');
   assert.deepEqual(after.rows, before.rows);
+  const marked = await legacy.client.query(
+    'SELECT checksum, applied_steps_count FROM "_prisma_migrations" WHERE migration_name = $1',
+    ["0_init"]
+  );
+  assert.equal(marked.rows[0].checksum, expectedChecksum);
+  assert.equal(marked.rows[0].applied_steps_count, 0);
   diff(legacy);
   console.log(
-    "Existing database: baseline and deploy preserve all fixture fields"
+    "Existing database: deploy baselines automatically and preserves fixture fields"
   );
+
+  const manual = await database("manual");
+  await manual.client.query(baseline);
+  run(manual, ["baseline.mjs"]);
+  deploy(manual);
+  diff(manual);
+  console.log("Existing database: explicit baseline tool still works");
 
   const drift = await database("drift");
   await drift.client.query(baseline);
   await drift.client.query(
     'ALTER TABLE "UserToken" DROP COLUMN last_used_from'
   );
+  assert.match(run(drift, ["migrate-deploy.mjs"], 1), /last_used_from/);
   run(drift, ["baseline.mjs"], 2);
   const history = await drift.client.query(
     "SELECT to_regclass('public._prisma_migrations') AS history"
   );
   assert.equal(history.rows[0].history, null);
   console.log(
-    "Drifted database: baseline refused without creating migration history"
+    "Drifted database: deploy and baseline refuse without creating migration history"
   );
 
   // Keep additional test migrations outside the repository.
   cpSync(`${dbDir}/prisma`, `${temp}/prisma`, { recursive: true });
+  cpSync(`${dbDir}/baseline`, `${temp}/baseline`, { recursive: true });
   cpSync(`${dbDir}/migrate-deploy.mjs`, `${temp}/migrate-deploy.mjs`);
+
+  // push 出来的旧库升级到带后续 migration 的版本：只记 0_init，后面的照常执行
+  mkdirSync(`${temp}/prisma/migrations/1_later`);
+  writeFileSync(
+    `${temp}/prisma/migrations/1_later/migration.sql`,
+    'CREATE TABLE "LaterFixture" (id INTEGER PRIMARY KEY);\n'
+  );
+  const upgraded = await database("upgraded");
+  await upgraded.client.query(baseline);
+  assert.match(
+    run(upgraded, [`${temp}/migrate-deploy.mjs`]),
+    /Applied migrations: 1_later/
+  );
+  const steps = await upgraded.client.query(
+    'SELECT migration_name, applied_steps_count FROM "_prisma_migrations" ORDER BY migration_name'
+  );
+  assert.deepEqual(
+    steps.rows.map((row) => [row.migration_name, row.applied_steps_count]),
+    [
+      ["0_init", 0],
+      ["1_later", 1],
+    ]
+  );
+  rmSync(`${temp}/prisma/migrations/1_later`, { recursive: true });
+  console.log(
+    "Existing database with later migrations: baseline 0_init, apply the rest"
+  );
+
   mkdirSync(`${temp}/prisma/migrations/1_failure`);
   writeFileSync(
     `${temp}/prisma/migrations/1_failure/migration.sql`,

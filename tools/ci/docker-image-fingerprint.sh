@@ -127,6 +127,7 @@ admin_sha="$(
     "apps/admin/.next/static" \
     "apps/admin/data" \
     "packages/db/prisma" \
+    "packages/db/baseline" \
     "packages/db/migrate-deploy.mjs" \
     "packages/db/schema-push.mjs" \
     "packages/db/package.json"

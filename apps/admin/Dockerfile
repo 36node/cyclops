@@ -27,6 +27,8 @@ RUN version="$(node -e ' \
     rm -rf /tmp/node_modules && npm cache clean --force
 
 COPY packages/db/prisma ./prisma
+# 0_init 的 schema 快照：migrate-deploy.mjs 据此判断 push 出来的旧库能不能自动 baseline
+COPY packages/db/baseline ./baseline
 COPY packages/db/migrate-deploy.mjs ./migrate-deploy.mjs
 COPY packages/db/schema-push.mjs ./schema-push.mjs
 
