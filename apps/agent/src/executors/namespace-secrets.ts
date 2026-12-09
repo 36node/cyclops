@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { chmod, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -5,12 +6,13 @@ import { join } from "node:path";
 import {
   chartRegistryHost,
   type NamespaceSecrets,
+  patternName,
   REGISTRY_SECRET_NAME,
   SHARED_SECRET_NAME,
 } from "@repo/agent-protocol";
 
 import { run, runOrThrow } from "../exec";
-import { ForeignSecretError, type LogFn } from "./types";
+import { ForeignSecretError, type LogFn, type SecretScope } from "./types";
 
 /**
  * 命名空间级的 Secret（ADR-0004）：共享 Secrets 和仓库凭证，各存成 namespace 里的一个 K8s Secret。
@@ -25,14 +27,32 @@ import { ForeignSecretError, type LogFn } from "./types";
  * 仓库凭证还用于拉镜像：凭证 Secret 登记在 namespace 的 default 服务账号上（imagePullSecrets），
  * 用这个账号的新 Pod 会自动带上它，kubelet 按镜像的仓库地址在里面找登录信息。
  * chart 自己建了服务账号的不在此列，要在 values 里引用这个 Secret。
+ *
+ * 模式的模板（ADR-0011）也是这两种 Secret，但存在 agent 自己所在的命名空间里，
+ * 名字带模式前缀的哈希。部署到派生命名空间前，applyTemplate 把它们写进去。
  */
 
 const MANAGED_LABEL = "cyclops.36node.com/managed";
 const KIND_LABEL = "cyclops.36node.com/secret-kind";
+const TEMPLATE_LABEL = "cyclops.36node.com/template";
+const PATTERN_ANNOTATION = "cyclops.36node.com/pattern";
+const TEMPLATE_HASH_LENGTH = 12;
+/** 新命名空间的 default 服务账号要过一会儿才出现：最多等这么多次，每次间隔 */
+const SERVICE_ACCOUNT_ATTEMPTS = 20;
+const SERVICE_ACCOUNT_INTERVAL_MS = 500;
 const DOCKER_CONFIG_KEY = ".dockerconfigjson";
 const PRIVATE_FILE_MODE = 0o600;
 
 type Kind = "shared" | "registry";
+
+/** Secret 实际在哪：命名空间、名字、标签 */
+type Location = {
+  namespace: string;
+  name: string;
+  labels: Record<string, string>;
+  annotations?: Record<string, string>;
+  template: boolean;
+};
 
 type KubeSecret = {
   metadata: { name: string; labels?: Record<string, string> };
@@ -66,22 +86,70 @@ function parseDockerConfig(secret: KubeSecret | null): DockerConfig {
   }
 }
 
+const templateHash = (prefix: string) =>
+  createHash("sha256")
+    .update(prefix)
+    .digest("hex")
+    .slice(0, TEMPLATE_HASH_LENGTH);
+
+/** 模板 Secret 的名字：模式前缀的哈希加种类 */
+export const templateSecretName = (prefix: string, kind: Kind) =>
+  `cyclops-template-${templateHash(prefix)}-${kind}`;
+
+const defaultSleep = (ms: number) =>
+  new Promise<void>((resolve) => {
+    setTimeout(resolve, ms);
+  });
+
 export function createNamespaceSecretStore(options: {
   kubectlContext: string[];
+  /** 模板存在这个命名空间（agent 自己所在的）；不配就不能用模板 */
+  templateNamespace?: string;
+  sleep?: (ms: number) => Promise<void>;
 }) {
   const context = options.kubectlContext;
+  const sleep = options.sleep ?? defaultSleep;
+
+  function locate(scope: SecretScope, kind: Kind): Location {
+    if ("namespace" in scope) {
+      return {
+        namespace: scope.namespace,
+        name: SECRET_NAMES[kind],
+        labels: { [MANAGED_LABEL]: "true", [KIND_LABEL]: kind },
+        template: false,
+      };
+    }
+    if (!options.templateNamespace) {
+      throw new Error("agent 不知道自己所在的命名空间，不能保存模板");
+    }
+    return {
+      namespace: options.templateNamespace,
+      name: templateSecretName(scope.template, kind),
+      labels: {
+        [MANAGED_LABEL]: "true",
+        [KIND_LABEL]: kind,
+        [TEMPLATE_LABEL]: templateHash(scope.template),
+      },
+      annotations: { [PATTERN_ANNOTATION]: patternName(scope.template) },
+      template: true,
+    };
+  }
+
+  const describeScope = (scope: SecretScope) =>
+    "namespace" in scope ? scope.namespace : patternName(scope.template);
 
   async function read(
-    namespace: string,
+    scope: SecretScope,
     kind: Kind
   ): Promise<KubeSecret | null> {
+    const where = locate(scope, kind);
     const result = await run("kubectl", [
       ...context,
       "get",
       "secret",
-      SECRET_NAMES[kind],
+      where.name,
       "-n",
-      namespace,
+      where.namespace,
       "-o",
       "json",
     ]);
@@ -100,18 +168,23 @@ export function createNamespaceSecretStore(options: {
 
   /** 同名 Secret 已经存在、但不是 cyclops 建的：不读、不写、不删 */
   async function readOwn(
-    namespace: string,
+    scope: SecretScope,
     kind: Kind
   ): Promise<KubeSecret | null> {
-    const secret = await read(namespace, kind);
+    const secret = await read(scope, kind);
     if (secret && !isOwn(secret, kind)) {
-      throw new ForeignSecretError(SECRET_NAMES[kind], namespace);
+      const where = locate(scope, kind);
+      throw new ForeignSecretError(where.name, where.namespace);
     }
     return secret;
   }
 
-  /** 凭证可以先于第一次部署录入，所以这里也要能建 namespace；建的时候打上管理标签 */
-  async function ensureNamespace(namespace: string, log: LogFn) {
+  /** 凭证可以先于第一次部署录入，所以这里也要能建 namespace；建的时候打上管理标签。模板不用建 */
+  async function ensureNamespace(scope: SecretScope, log: LogFn) {
+    if (!("namespace" in scope)) {
+      return;
+    }
+    const { namespace } = scope;
     const result = await run("kubectl", [
       ...context,
       "create",
@@ -135,20 +208,22 @@ export function createNamespaceSecretStore(options: {
   }
 
   async function write(input: {
-    namespace: string;
+    scope: SecretScope;
     kind: Kind;
     data: Record<string, string>;
     exists: boolean;
   }) {
-    const { namespace, kind, data, exists } = input;
+    const { scope, kind, data, exists } = input;
+    const where = locate(scope, kind);
     const manifest = {
       apiVersion: "v1",
       kind: "Secret",
       type: kind === "registry" ? "kubernetes.io/dockerconfigjson" : "Opaque",
       metadata: {
-        name: SECRET_NAMES[kind],
-        namespace,
-        labels: { [MANAGED_LABEL]: "true", [KIND_LABEL]: kind },
+        name: where.name,
+        namespace: where.namespace,
+        labels: where.labels,
+        ...(where.annotations && { annotations: where.annotations }),
       },
       data,
     };
@@ -159,29 +234,30 @@ export function createNamespaceSecretStore(options: {
     );
   }
 
-  async function remove(namespace: string, kind: Kind) {
+  async function remove(scope: SecretScope, kind: Kind) {
+    const where = locate(scope, kind);
     await runOrThrow("kubectl", [
       ...context,
       "delete",
       "secret",
-      SECRET_NAMES[kind],
+      where.name,
       "-n",
-      namespace,
+      where.namespace,
       "--ignore-not-found",
     ]);
   }
 
   async function writeRegistry(
-    namespace: string,
+    scope: SecretScope,
     config: DockerConfig,
     exists: boolean
   ) {
     if (Object.keys(config.auths).length === 0) {
-      await remove(namespace, "registry");
+      await remove(scope, "registry");
       return;
     }
     await write({
-      namespace,
+      scope,
       kind: "registry",
       data: { [DOCKER_CONFIG_KEY]: encode(JSON.stringify(config)) },
       exists,
@@ -192,8 +268,9 @@ export function createNamespaceSecretStore(options: {
    * 让 default 服务账号的 imagePullSecrets 里有（或没有）仓库凭证的 Secret。
    * 只增删这一项，别人登记的不动。办不成不算失败：下次部署还会再对一遍。
    */
-  async function linkImagePull(namespace: string, wanted: boolean, log: LogFn) {
-    try {
+  async function readServiceAccount(namespace: string, wait: boolean) {
+    const attempts = wait ? SERVICE_ACCOUNT_ATTEMPTS : 1;
+    for (let attempt = 1; attempt <= attempts; attempt += 1) {
       const result = await run("kubectl", [
         ...context,
         "get",
@@ -204,39 +281,66 @@ export function createNamespaceSecretStore(options: {
         "-o",
         "json",
       ]);
-      if (result.code !== 0) {
-        // namespace 刚建好时 default 服务账号可能还没出现
-        log("default 服务账号还没有，拉镜像的凭证留到下次部署时登记");
+      if (result.code === 0) {
+        return result.stdout;
+      }
+      if (attempt < attempts) {
+        await sleep(SERVICE_ACCOUNT_INTERVAL_MS);
+      }
+    }
+    return null;
+  }
+
+  /** 服务账号的 imagePullSecrets 里加上或去掉仓库凭证；已经是想要的样子就不动 */
+  async function patchImagePull(
+    namespace: string,
+    account: string,
+    wanted: boolean,
+    log: LogFn
+  ) {
+    const current =
+      (JSON.parse(account) as { imagePullSecrets?: { name?: string }[] })
+        .imagePullSecrets ?? [];
+    const linked = current.some((item) => item.name === REGISTRY_SECRET_NAME);
+    if (linked === wanted) {
+      return;
+    }
+    const next = wanted
+      ? [...current, { name: REGISTRY_SECRET_NAME }]
+      : current.filter((item) => item.name !== REGISTRY_SECRET_NAME);
+    await runOrThrow("kubectl", [
+      ...context,
+      "patch",
+      "serviceaccount",
+      "default",
+      "-n",
+      namespace,
+      "--type",
+      "merge",
+      "-p",
+      JSON.stringify({ imagePullSecrets: next }),
+    ]);
+    log(
+      wanted
+        ? "仓库凭证已登记到 default 服务账号，新建的 Pod 拉镜像时会用它"
+        : "已从 default 服务账号上撤掉仓库凭证"
+    );
+  }
+
+  async function linkImagePull(namespace: string, wanted: boolean, log: LogFn) {
+    try {
+      // namespace 刚建好时 default 服务账号要过一会儿才出现：要登记时等一等，
+      // 否则这次部署的 Pod 拉不到私有镜像（每个 PR 的第一次部署都是这种情况）
+      const account = await readServiceAccount(namespace, wanted);
+      if (account === null) {
+        log(
+          wanted
+            ? "default 服务账号一直没有出现，拉镜像的凭证留到下次部署时登记"
+            : "default 服务账号还没有，不用撤掉拉镜像的凭证"
+        );
         return;
       }
-      const account = JSON.parse(result.stdout) as {
-        imagePullSecrets?: { name?: string }[];
-      };
-      const current = account.imagePullSecrets ?? [];
-      const linked = current.some((item) => item.name === REGISTRY_SECRET_NAME);
-      if (linked === wanted) {
-        return;
-      }
-      const next = wanted
-        ? [...current, { name: REGISTRY_SECRET_NAME }]
-        : current.filter((item) => item.name !== REGISTRY_SECRET_NAME);
-      await runOrThrow("kubectl", [
-        ...context,
-        "patch",
-        "serviceaccount",
-        "default",
-        "-n",
-        namespace,
-        "--type",
-        "merge",
-        "-p",
-        JSON.stringify({ imagePullSecrets: next }),
-      ]);
-      log(
-        wanted
-          ? "仓库凭证已登记到 default 服务账号，新建的 Pod 拉镜像时会用它"
-          : "已从 default 服务账号上撤掉仓库凭证"
-      );
+      await patchImagePull(namespace, account, wanted, log);
     } catch (error) {
       log(
         `登记拉镜像的凭证没有成功：${lastLine(error instanceof Error ? error.message : String(error))}`
@@ -249,18 +353,86 @@ export function createNamespaceSecretStore(options: {
     namespace: string,
     host: string
   ): Promise<string | undefined> {
-    const secret = await read(namespace, "registry");
+    const secret = await read({ namespace }, "registry");
     return secret && isOwn(secret, "registry")
       ? parseDockerConfig(secret).auths[host]?.auth
       : undefined;
   }
 
+  /** 共享 Secrets：模板里有、命名空间里没有的键补上；已有的不改。返回补上的键 */
+  async function fillShared(namespace: string, prefix: string) {
+    const template = await readOwn({ template: prefix }, "shared");
+    const source = template?.data ?? {};
+    if (Object.keys(source).length === 0) {
+      return [];
+    }
+    const existing = await readOwn({ namespace }, "shared");
+    const data = { ...(existing?.data ?? {}) };
+    const added = Object.keys(source)
+      .filter((name) => data[name] === undefined)
+      .sort();
+    if (added.length === 0) {
+      return [];
+    }
+    for (const name of added) {
+      data[name] = source[name] ?? "";
+    }
+    await write({
+      scope: { namespace },
+      kind: "shared",
+      data,
+      exists: existing !== null,
+    });
+    return added;
+  }
+
+  /** 仓库凭证：模板里的每个仓库地址按模板覆盖；命名空间里另外录的不动。返回改了的地址 */
+  async function overlayRegistry(namespace: string, prefix: string) {
+    const template = await readOwn({ template: prefix }, "registry");
+    const source = parseDockerConfig(template).auths;
+    if (Object.keys(source).length === 0) {
+      return [];
+    }
+    const existing = await readOwn({ namespace }, "registry");
+    const config = parseDockerConfig(existing);
+    const changed = Object.keys(source)
+      .filter(
+        (host) =>
+          JSON.stringify(config.auths[host]) !== JSON.stringify(source[host])
+      )
+      .sort();
+    if (changed.length === 0) {
+      return [];
+    }
+    for (const host of changed) {
+      config.auths[host] = source[host] ?? {};
+    }
+    await writeRegistry({ namespace }, config, existing !== null);
+    return changed;
+  }
+
   return {
     authFor,
 
+    /**
+     * 部署到从模式派生的命名空间前，把模式的模板写进去（ADR-0011）。
+     * 命名空间要已经建好。只写不删：模板里删掉的键和仓库地址，命名空间里保留
+     */
+    async applyTemplate(namespace: string, prefix: string, log: LogFn) {
+      const pattern = patternName(prefix);
+      const added = await fillShared(namespace, prefix);
+      if (added.length > 0) {
+        log(`按模式 ${pattern} 的模板补上共享 Secret：${added.join("、")}`);
+      }
+      const hosts = await overlayRegistry(namespace, prefix);
+      if (hosts.length > 0) {
+        log(`按模式 ${pattern} 的模板更新仓库凭证：${hosts.join("、")}`);
+      }
+    },
+
     /** 部署前对一遍：凭证是早先录入的、或者录入时服务账号还没出现，都在这里补上 */
     async syncImagePull(namespace: string, log: LogFn) {
-      const secret = await read(namespace, "registry");
+      const secret = await read({ namespace }, "registry");
       // 同名但不是 cyclops 建的 Secret：登记与否都不是我们的事
       if (secret && !isOwn(secret, "registry")) {
         return;
@@ -269,10 +441,10 @@ export function createNamespaceSecretStore(options: {
     },
 
     /** 这个命名空间现有的共享 Secret 名和仓库凭证（不含值）。不是 cyclops 建的同名 Secret 当作没有 */
-    async list(namespace: string): Promise<NamespaceSecrets> {
+    async list(scope: SecretScope): Promise<NamespaceSecrets> {
       const [shared, registry] = await Promise.all([
-        read(namespace, "shared"),
-        read(namespace, "registry"),
+        read(scope, "shared"),
+        read(scope, "registry"),
       ]);
       const auths =
         registry && isOwn(registry, "registry")
@@ -290,29 +462,31 @@ export function createNamespaceSecretStore(options: {
     },
 
     async setShared(
-      namespace: string,
+      scope: SecretScope,
       values: Record<string, string>,
       log: LogFn
     ) {
-      const existing = await readOwn(namespace, "shared");
+      const existing = await readOwn(scope, "shared");
       if (!existing) {
-        await ensureNamespace(namespace, log);
+        await ensureNamespace(scope, log);
       }
       const data = { ...(existing?.data ?? {}) };
       for (const [name, value] of Object.entries(values)) {
         data[name] = encode(value);
       }
       await write({
-        namespace,
+        scope,
         kind: "shared",
         data,
         exists: existing !== null,
       });
-      log(`已设置共享 Secret：${Object.keys(values).sort().join("、")}`);
+      log(
+        `已设置${"template" in scope ? `模式 ${describeScope(scope)} 的模板里的` : ""}共享 Secret：${Object.keys(values).sort().join("、")}`
+      );
     },
 
-    async deleteShared(namespace: string, names: string[], log: LogFn) {
-      const existing = await readOwn(namespace, "shared");
+    async deleteShared(scope: SecretScope, names: string[], log: LogFn) {
+      const existing = await readOwn(scope, "shared");
       if (!existing) {
         log("没有共享 Secret 可删");
         return;
@@ -322,22 +496,22 @@ export function createNamespaceSecretStore(options: {
         delete data[name];
       }
       if (Object.keys(data).length === 0) {
-        await remove(namespace, "shared");
+        await remove(scope, "shared");
       } else {
-        await write({ namespace, kind: "shared", data, exists: true });
+        await write({ scope, kind: "shared", data, exists: true });
       }
       log(`已删除共享 Secret：${names.join("、")}`);
     },
 
     /** password 是明文 */
     async setRegistry(
-      namespace: string,
+      scope: SecretScope,
       credential: { host: string; username: string; password: string },
       log: LogFn
     ) {
-      const existing = await readOwn(namespace, "registry");
+      const existing = await readOwn(scope, "registry");
       if (!existing) {
-        await ensureNamespace(namespace, log);
+        await ensureNamespace(scope, log);
       }
       const config = parseDockerConfig(existing);
       config.auths[credential.host] = {
@@ -345,22 +519,32 @@ export function createNamespaceSecretStore(options: {
         password: credential.password,
         auth: encode(`${credential.username}:${credential.password}`),
       };
-      await writeRegistry(namespace, config, existing !== null);
-      log(`已设置仓库凭证：${credential.host}（用户 ${credential.username}）`);
-      await linkImagePull(namespace, true, log);
+      await writeRegistry(scope, config, existing !== null);
+      log(
+        `已设置${"template" in scope ? `模式 ${describeScope(scope)} 的模板里的` : ""}仓库凭证：${credential.host}（用户 ${credential.username}）`
+      );
+      if ("namespace" in scope) {
+        await linkImagePull(scope.namespace, true, log);
+      }
     },
 
-    async deleteRegistry(namespace: string, host: string, log: LogFn) {
-      const existing = await readOwn(namespace, "registry");
+    async deleteRegistry(scope: SecretScope, host: string, log: LogFn) {
+      const existing = await readOwn(scope, "registry");
       if (!existing) {
         log("没有仓库凭证可删");
         return;
       }
       const config = parseDockerConfig(existing);
       delete config.auths[host];
-      await writeRegistry(namespace, config, true);
+      await writeRegistry(scope, config, true);
       log(`已删除仓库凭证：${host}`);
-      await linkImagePull(namespace, Object.keys(config.auths).length > 0, log);
+      if ("namespace" in scope) {
+        await linkImagePull(
+          scope.namespace,
+          Object.keys(config.auths).length > 0,
+          log
+        );
+      }
     },
 
     /**

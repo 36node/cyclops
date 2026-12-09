@@ -4,10 +4,12 @@ import {
   namespaceTarget,
   openSecret,
   PROTOCOL_VERSION,
+  patternName,
   type Result,
   registryCredentialContext,
   sealSecret,
   sharedSecretContext,
+  templateTarget,
 } from "@repo/agent-protocol";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 
@@ -41,12 +43,16 @@ function setup() {
     Promise.resolve()
   );
   const status = vi.fn();
+  const deleteNamespace = vi.fn<Executor["deleteNamespace"]>(() =>
+    Promise.resolve()
+  );
   const executor = {
     type: "helm",
     setSharedSecrets,
     deleteSharedSecrets: vi.fn(() => Promise.resolve()),
     setRegistryCredential,
     deleteRegistryCredential: vi.fn(() => Promise.resolve()),
+    deleteNamespace,
     namespaceSecrets: vi.fn(() => Promise.resolve(LISTING)),
     status,
   } as unknown as Executor;
@@ -69,6 +75,7 @@ function setup() {
       .filter((message) => message.status !== undefined);
   return {
     handle,
+    deleteNamespace,
     setSharedSecrets,
     setRegistryCredential,
     status,
@@ -104,7 +111,7 @@ describe("namespace secret commands", () => {
     );
 
     expect(setSharedSecrets.mock.calls[0]?.slice(0, 2)).toEqual([
-      NAMESPACE,
+      { namespace: NAMESPACE },
       { SENTRY_DSN: VALUE },
     ]);
     const [result] = results();
@@ -174,7 +181,7 @@ describe("namespace secret commands", () => {
       command({ action: "registry.set", host: HOST, username: "robot", sealed })
     );
     expect(setRegistryCredential.mock.calls[0]?.slice(0, 2)).toEqual([
-      NAMESPACE,
+      { namespace: NAMESPACE },
       { host: HOST, username: "robot", password: VALUE },
     ]);
     expect(results()[0]?.status).toBe("succeeded");
@@ -228,5 +235,101 @@ describe("namespace secret commands", () => {
     expect(setRegistryCredential).not.toHaveBeenCalled();
     expect(setSharedSecrets).not.toHaveBeenCalled();
     expect(results().every((result) => result.rejected)).toBe(true);
+  });
+
+  describe("模式的模板（ADR-0011）", () => {
+    const PREFIX = "my-app-pr-";
+    const templateCommand = (body: Record<string, unknown>) => {
+      const parsed = JSON.parse(command(body)) as Record<string, unknown>;
+      return JSON.stringify({
+        ...parsed,
+        target: templateTarget(),
+        template: PREFIX,
+      });
+    };
+
+    it("按「前缀*」解开，交给执行器的是模板作用域", async () => {
+      const { handle, setSharedSecrets, results } = setup();
+      const sealed = await sealSecret(
+        publicKey,
+        sharedSecretContext(ENV, patternName(PREFIX), "DB_PASSWORD"),
+        VALUE
+      );
+      await handle(
+        templateCommand({
+          action: "shared.set",
+          items: [{ name: "DB_PASSWORD", sealed }],
+        })
+      );
+      expect(setSharedSecrets.mock.calls[0]?.slice(0, 2)).toEqual([
+        { template: PREFIX },
+        { DB_PASSWORD: VALUE },
+      ]);
+      expect(results()[0]?.status).toBe("succeeded");
+    });
+
+    it("给具体命名空间加密的密文不能当模板用，反过来也不行", async () => {
+      const { handle, setSharedSecrets, setRegistryCredential, results } =
+        setup();
+      const forNamespace = await sealSecret(
+        publicKey,
+        sharedSecretContext(ENV, `${PREFIX}22`, "DB_PASSWORD"),
+        VALUE
+      );
+      await handle(
+        templateCommand({
+          action: "shared.set",
+          items: [{ name: "DB_PASSWORD", sealed: forNamespace }],
+        })
+      );
+      const forTemplate = await sealSecret(
+        publicKey,
+        registryCredentialContext(ENV, patternName(PREFIX), HOST),
+        VALUE
+      );
+      await handle(
+        command(
+          {
+            action: "registry.set",
+            host: HOST,
+            username: "robot",
+            sealed: forTemplate,
+          },
+          `${PREFIX}22`
+        )
+      );
+      expect(setSharedSecrets).not.toHaveBeenCalled();
+      expect(setRegistryCredential).not.toHaveBeenCalled();
+      expect(results().map((result) => result.status)).toEqual([
+        "failed",
+        "failed",
+      ]);
+    });
+
+    it("模板指令的 target 不是占位命名空间时拒绝", async () => {
+      const { handle, setSharedSecrets, results } = setup();
+      await handle(
+        command({ action: "shared.delete", names: ["A"], template: PREFIX })
+      );
+      expect(setSharedSecrets).not.toHaveBeenCalled();
+      expect(results()[0]?.rejected).toBe(true);
+    });
+  });
+
+  describe("删除命名空间", () => {
+    it("交给执行器，不查目标状态", async () => {
+      const { handle, deleteNamespace, status, results } = setup();
+      await handle(command({ action: "namespace.delete" }, "my-app-pr-22"));
+      expect(deleteNamespace.mock.calls[0]?.[0]).toBe("my-app-pr-22");
+      expect(status).not.toHaveBeenCalled();
+      expect(results()[0]?.status).toBe("succeeded");
+    });
+
+    it("受保护的命名空间拒绝", async () => {
+      const { handle, deleteNamespace, results } = setup();
+      await handle(command({ action: "namespace.delete" }, "kube-system"));
+      expect(deleteNamespace).not.toHaveBeenCalled();
+      expect(results()[0]?.rejected).toBe(true);
+    });
   });
 });

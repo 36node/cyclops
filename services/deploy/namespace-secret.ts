@@ -1,21 +1,32 @@
 import {
   chartRegistryHost,
+  FEATURE_NAMESPACE_PATTERNS,
   type NamespaceSecrets,
   namespaceSecretsSchema,
   namespaceTarget,
+  parsePattern,
   type Result,
   registryHostSchema,
   registryUsernameSchema,
   sealedSecretSchema,
   secretNameSchema,
+  templateTarget,
 } from "@repo/agent-protocol";
 import { db } from "@repo/db";
 import z from "zod";
 
 import { audit } from "./audit";
-import { getEnvironmentOrThrow, isEnvironmentOnline } from "./environment";
+import {
+  assertNamespacePatternSupport,
+  getEnvironmentOrThrow,
+  isEnvironmentOnline,
+} from "./environment";
 import { EnvironmentOfflineError, SecretInvalidError } from "./errors";
-import { assertNamespaceAccess, type Viewer } from "./namespace";
+import {
+  assertNamespaceAccess,
+  assertPatternAccess,
+  type Viewer,
+} from "./namespace";
 import { requestAgent } from "./request";
 
 /**
@@ -23,6 +34,9 @@ import { requestAgent } from "./request";
  * 这个命名空间里的应用都能用。和应用的 Secret 一样，cyclops 只做三件事：
  * 告诉录入方用哪把公钥加密、把密文原样转给那个集群的 agent、记下名字、修改人和时间。
  * 值和密文都不落库、不进日志、不进审计。仓库凭证的用户名不是秘密，会记下来。
+ *
+ * namespace 写成「前缀*」时是模式的模板（ADR-0011）：值存在 agent 自己的命名空间里，
+ * 部署到派生的命名空间前由 agent 写进去。录入时的加密上下文就用「前缀*」，和具体命名空间的不通用。
  */
 
 const KIND_REGISTRY = "registry";
@@ -31,7 +45,38 @@ const KIND_SHARED = "shared";
 const WRITE_TIMEOUT_MS = 30_000;
 const LIST_TIMEOUT_MS = 8000;
 
+/** namespace 是命名空间名，或者模式的写法「前缀*」（模板） */
 export type NamespaceScope = { environmentId: string; namespace: string };
+
+/** 这次操作发给 agent 的 target 和附加字段 */
+type Resolved = {
+  /** 模板时是模式的前缀 */
+  prefix: string | null;
+  command: {
+    target: ReturnType<typeof namespaceTarget>;
+    template?: string;
+  };
+};
+
+/** 检查权限，算出指令的 target：具体命名空间要能用；模板要是模式的账号 */
+async function resolveScope(
+  viewer: Viewer,
+  scope: NamespaceScope
+): Promise<Resolved> {
+  if (!scope.namespace.endsWith("*")) {
+    await assertNamespaceAccess(viewer, scope.environmentId, scope.namespace);
+    return {
+      prefix: null,
+      command: { target: namespaceTarget(scope.namespace) },
+    };
+  }
+  const prefix = parsePattern(scope.namespace);
+  if (!prefix) {
+    throw new SecretInvalidError(`模式 ${scope.namespace} 不合法`);
+  }
+  await assertPatternAccess(viewer, scope.environmentId, prefix);
+  return { prefix, command: { target: templateTarget(), template: prefix } };
+}
 
 export type RegistryCredentialEntry = {
   host: string;
@@ -107,10 +152,20 @@ async function buildView(
   scope: NamespaceScope,
   live: NamespaceSecrets | null
 ): Promise<NamespaceSecretsView> {
+  const prefix = parsePattern(scope.namespace);
   const [environment, records, apps] = await Promise.all([
     getEnvironmentOrThrow(scope.environmentId),
     db.namespaceSecret.findMany({ where: scope }),
-    db.app.findMany({ where: scope, orderBy: { name: "asc" } }),
+    // 模板：用到它的是各个派生命名空间里的应用
+    db.app.findMany({
+      where: prefix
+        ? {
+            environmentId: scope.environmentId,
+            namespace: { startsWith: prefix },
+          }
+        : scope,
+      orderBy: { name: "asc" },
+    }),
   ]);
   const recordOf = (kind: string, name: string) =>
     records.find((record) => record.kind === kind && record.name === name);
@@ -160,8 +215,15 @@ async function buildView(
   };
 }
 
-async function requireOnline(environmentId: string): Promise<void> {
+async function requireOnline(
+  environmentId: string,
+  resolved: Resolved
+): Promise<void> {
   const environment = await getEnvironmentOrThrow(environmentId);
+  if (resolved.prefix) {
+    // 旧 agent 不认识 template，会把模板写进占位命名空间
+    assertNamespacePatternSupport(environment);
+  }
   if (!isEnvironmentOnline(environment)) {
     throw new EnvironmentOfflineError(`集群 ${environment.id} 的 agent 不在线`);
   }
@@ -172,18 +234,18 @@ export async function getNamespaceSecrets(
   viewer: Viewer,
   scope: NamespaceScope
 ): Promise<NamespaceSecretsView> {
-  await assertNamespaceAccess(viewer, scope.environmentId, scope.namespace);
+  const resolved = await resolveScope(viewer, scope);
   const environment = await getEnvironmentOrThrow(scope.environmentId);
+  const supported =
+    !resolved.prefix ||
+    environment.agentFeatures.includes(FEATURE_NAMESPACE_PATTERNS);
   let live: NamespaceSecrets | null = null;
-  if (isEnvironmentOnline(environment)) {
+  if (isEnvironmentOnline(environment) && supported) {
     try {
       live = parseListing(
         await requestAgent(
           environment.id,
-          {
-            action: "namespace.secrets",
-            target: namespaceTarget(scope.namespace),
-          },
+          { action: "namespace.secrets", ...resolved.command },
           { timeoutMs: LIST_TIMEOUT_MS }
         )
       );
@@ -230,17 +292,17 @@ export async function setRegistryCredential(
   scope: NamespaceScope,
   input: unknown
 ): Promise<NamespaceSecretsView> {
-  await assertNamespaceAccess(viewer, scope.environmentId, scope.namespace);
+  const resolved = await resolveScope(viewer, scope);
   const parsed = registryInputSchema.safeParse(input);
   if (!parsed.success) {
     throw invalid(parsed.error);
   }
-  await requireOnline(scope.environmentId);
+  await requireOnline(scope.environmentId, resolved);
   const result = await requestAgent(
     scope.environmentId,
     {
       action: "registry.set",
-      target: namespaceTarget(scope.namespace),
+      ...resolved.command,
       ...parsed.data,
     },
     { timeoutMs: WRITE_TIMEOUT_MS }
@@ -266,17 +328,17 @@ export async function deleteRegistryCredential(
   scope: NamespaceScope,
   input: unknown
 ): Promise<NamespaceSecretsView> {
-  await assertNamespaceAccess(viewer, scope.environmentId, scope.namespace);
+  const resolved = await resolveScope(viewer, scope);
   const host = registryHostSchema.safeParse(input);
   if (!host.success) {
     throw invalid(host.error);
   }
-  await requireOnline(scope.environmentId);
+  await requireOnline(scope.environmentId, resolved);
   const result = await requestAgent(
     scope.environmentId,
     {
       action: "registry.delete",
-      target: namespaceTarget(scope.namespace),
+      ...resolved.command,
       host: host.data,
     },
     { timeoutMs: WRITE_TIMEOUT_MS }
@@ -299,7 +361,7 @@ export async function setSharedSecrets(
   scope: NamespaceScope,
   input: unknown
 ): Promise<NamespaceSecretsView> {
-  await assertNamespaceAccess(viewer, scope.environmentId, scope.namespace);
+  const resolved = await resolveScope(viewer, scope);
   const parsed = sharedItemsSchema.safeParse(input);
   if (!parsed.success) {
     throw invalid(parsed.error);
@@ -308,12 +370,12 @@ export async function setSharedSecrets(
   if (new Set(names).size !== names.length) {
     throw new SecretInvalidError("同一个变量出现了两次");
   }
-  await requireOnline(scope.environmentId);
+  await requireOnline(scope.environmentId, resolved);
   const result = await requestAgent(
     scope.environmentId,
     {
       action: "shared.set",
-      target: namespaceTarget(scope.namespace),
+      ...resolved.command,
       items: parsed.data,
     },
     { timeoutMs: WRITE_TIMEOUT_MS }
@@ -335,17 +397,17 @@ export async function deleteSharedSecret(
   scope: NamespaceScope,
   input: unknown
 ): Promise<NamespaceSecretsView> {
-  await assertNamespaceAccess(viewer, scope.environmentId, scope.namespace);
+  const resolved = await resolveScope(viewer, scope);
   const name = secretNameSchema.safeParse(input);
   if (!name.success) {
     throw invalid(name.error);
   }
-  await requireOnline(scope.environmentId);
+  await requireOnline(scope.environmentId, resolved);
   const result = await requestAgent(
     scope.environmentId,
     {
       action: "shared.delete",
-      target: namespaceTarget(scope.namespace),
+      ...resolved.command,
       names: [name.data],
     },
     { timeoutMs: WRITE_TIMEOUT_MS }

@@ -10,6 +10,7 @@ export type AuditResource =
   | "deployment-variables"
   | "deployment-secrets"
   | "namespace"
+  | "namespace-pattern"
   | "namespace-registry"
   | "namespace-secrets"
   | "app"

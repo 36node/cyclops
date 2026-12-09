@@ -8,17 +8,19 @@ import {
   type LogEvent,
   MUTATING_ACTIONS,
   PROTOCOL_VERSION,
+  patternName,
   type Result,
   registryCredentialContext,
   type SealedSecret,
   type SecretContext,
   sharedSecretContext,
   TARGETLESS_ACTIONS,
+  TEMPLATE_TARGET_NAMESPACE,
   type Topics,
   targetKey,
 } from "@repo/agent-protocol";
 
-import type { Executor } from "./executors/types";
+import type { Executor, SecretScope } from "./executors/types";
 import type { ResultStore } from "./store";
 
 /** 最终结果保留的时间：cyclops 处理后会清除，这里兜底避免 retained 消息无限堆积 */
@@ -146,7 +148,7 @@ export function createCommandHandler(deps: CommandHandlerDeps) {
     await deps.executor.setSecrets(command.target, command.appId, values, log);
   }
 
-  /** 命名空间级的 Secret：解密后写进 namespace，返回这个命名空间现有的名字 */
+  /** 命名空间级的 Secret：解密后写进 namespace（或模式的模板），返回现有的名字 */
   async function performNamespaceSecret(
     command: Extract<
       Command,
@@ -162,7 +164,13 @@ export function createCommandHandler(deps: CommandHandlerDeps) {
     log: (line: string) => void
   ): Promise<string> {
     const { executor } = deps;
-    const { namespace } = command.target;
+    // 模板：加密上下文里的 namespace 是「前缀*」，给模板的密文挪不到具体的命名空间，反过来也不行
+    const scope: SecretScope = command.template
+      ? { template: command.template }
+      : { namespace: command.target.namespace };
+    const contextNamespace = command.template
+      ? patternName(command.template)
+      : command.target.namespace;
     const open = (
       name: string,
       context: SecretContext,
@@ -178,28 +186,28 @@ export function createCommandHandler(deps: CommandHandlerDeps) {
       for (const item of command.items) {
         values[item.name] = await open(
           item.name,
-          sharedSecretContext(deps.envId, namespace, item.name),
+          sharedSecretContext(deps.envId, contextNamespace, item.name),
           item.sealed
         );
       }
-      await executor.setSharedSecrets(namespace, values, log);
+      await executor.setSharedSecrets(scope, values, log);
     } else if (command.action === "shared.delete") {
-      await executor.deleteSharedSecrets(namespace, command.names, log);
+      await executor.deleteSharedSecrets(scope, command.names, log);
     } else if (command.action === "registry.set") {
       const password = await open(
         command.host,
-        registryCredentialContext(deps.envId, namespace, command.host),
+        registryCredentialContext(deps.envId, contextNamespace, command.host),
         command.sealed
       );
       await executor.setRegistryCredential(
-        namespace,
+        scope,
         { host: command.host, username: command.username, password },
         log
       );
     } else if (command.action === "registry.delete") {
-      await executor.deleteRegistryCredential(namespace, command.host, log);
+      await executor.deleteRegistryCredential(scope, command.host, log);
     }
-    return JSON.stringify(await executor.namespaceSecrets(namespace));
+    return JSON.stringify(await executor.namespaceSecrets(scope));
   }
 
   /** 执行指令本身，返回要放进结果里的输出（describe、chart.values、命名空间级 Secret 的指令有） */
@@ -275,6 +283,9 @@ export function createCommandHandler(deps: CommandHandlerDeps) {
       case "registry.set":
       case "registry.delete":
         return await performNamespaceSecret(command, log);
+      case "namespace.delete":
+        await executor.deleteNamespace(command.target.namespace, log);
+        return;
       default:
         return;
     }
@@ -344,6 +355,13 @@ export function createCommandHandler(deps: CommandHandlerDeps) {
       deps.protectedNamespaces?.includes(command.target.namespace)
     ) {
       return `namespace ${command.target.namespace} 受保护，不允许通过 cyclops 操作`;
+    }
+    if (
+      "template" in command &&
+      command.template &&
+      command.target.namespace !== TEMPLATE_TARGET_NAMESPACE
+    ) {
+      return "模板指令的 target 必须是模板的占位命名空间";
     }
   }
 

@@ -38,6 +38,8 @@ type ApplyResponse = {
 type RemoveResponse = {
   status: "uninstalling" | "deleted" | "not-found";
   deploymentId: string | null;
+  /** 带了 deleteNamespace 时：deleted 已删；kept 不是派生的命名空间或者里面还有别的应用 */
+  namespace?: "deleted" | "kept" | null;
 };
 
 /** 写给 CI 的结果 */
@@ -57,6 +59,8 @@ type ApplyResult = {
   chartVersion: string | null;
   appUrl: string | null;
   error: string | null;
+  /** --delete-namespace 时命名空间的结果 */
+  namespace: "deleted" | "kept" | null;
 };
 
 /** 结果已经写进结果文件的失败 */
@@ -120,6 +124,7 @@ const EMPTY: ApplyResult = {
   chartVersion: null,
   appUrl: null,
   error: null,
+  namespace: null,
 };
 
 const OPTIONS = {
@@ -132,6 +137,7 @@ const OPTIONS = {
   "values-file": { type: "string" },
   set: { type: "string", multiple: true, default: [] },
   action: { type: "string", default: "deploy" },
+  "delete-namespace": { type: "boolean", default: false },
   "no-wait": { type: "boolean", default: false },
   "no-wait-for-idle": { type: "boolean", default: false },
   "source-sha": { type: "string" },
@@ -152,6 +158,9 @@ function parseFlags(argv: string[]) {
     throw new Error(
       `--action 只能是 deploy、create-only、delete，收到 ${flags.action}`
     );
+  }
+  if (flags["delete-namespace"] && flags.action !== "delete") {
+    throw new Error("--delete-namespace 只能和 --action delete 一起用");
   }
   return {
     ...flags,
@@ -279,9 +288,14 @@ async function deploy(ctx: Context) {
 
 async function remove(ctx: Context) {
   const { config, locator, where } = ctx;
+  // 两段式删除的两次调用都带上；cyclops 在应用已卸载的那一次删命名空间
+  const body = {
+    ...locator,
+    ...(ctx.flags["delete-namespace"] && { deleteNamespace: true }),
+  };
   const call = () =>
     withIdleRetry(ctx.waitForIdle, () =>
-      api<RemoveResponse>(config, "DELETE", "/api/deploy/apps/apply", locator)
+      api<RemoveResponse>(config, "DELETE", "/api/deploy/apps/apply", body)
     );
   let response = await call();
   if (response.status === "uninstalling" && response.deploymentId) {
@@ -298,11 +312,19 @@ async function remove(ctx: Context) {
     }
     response = await call();
   }
+  const namespace = response.namespace ?? null;
+  if (namespace === "deleted") {
+    console.log(
+      `已删除命名空间 ${ctx.flags.namespace ?? ""}（集群里在后台清理）`
+    );
+  } else if (namespace === "kept") {
+    console.log("命名空间保留：它不是从模式派生的，或者里面还有别的应用");
+  }
   if (response.status === "not-found") {
     console.log(`${where} 不存在，不需要删除`);
-    ctx.writeResult({ ...EMPTY, status: "not-found" });
+    ctx.writeResult({ ...EMPTY, status: "not-found", namespace });
     return;
   }
   console.log(`已删除 ${where}`);
-  ctx.writeResult({ ...EMPTY, status: "deleted" });
+  ctx.writeResult({ ...EMPTY, status: "deleted", namespace });
 }

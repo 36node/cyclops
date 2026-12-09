@@ -255,3 +255,13 @@ export class MqttJwtNotConfiguredError extends Error {
     this.name = "MqttJwtNotConfiguredError";
   }
 }
+
+/** 集群的 agent 太旧，不支持这次要用的能力（agent 上报的 features 里没有） */
+export class AgentOutdatedError extends Error {
+  readonly code = "AGENT_OUTDATED";
+
+  constructor(message = "集群的 agent 版本太旧，先升级 agent") {
+    super(message);
+    this.name = "AgentOutdatedError";
+  }
+}

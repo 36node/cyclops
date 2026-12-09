@@ -173,21 +173,25 @@ try {
     `${temp}/prisma/migrations/1_later/migration.sql`,
     'CREATE TABLE "LaterFixture" (id INTEGER PRIMARY KEY);\n'
   );
+  // 仓库里 0_init 之后已有的 migration 也要照常执行（各占一步），按目录名排序
+  const later = readdirSync(`${temp}/prisma/migrations`, {
+    withFileTypes: true,
+  })
+    .filter((entry) => entry.isDirectory() && entry.name !== "0_init")
+    .map((entry) => entry.name)
+    .sort();
   const upgraded = await database("upgraded");
   await upgraded.client.query(baseline);
   assert.match(
     run(upgraded, [`${temp}/migrate-deploy.mjs`]),
-    /Applied migrations: 1_later/
+    new RegExp(`Applied migrations: ${later.join(", ")}`)
   );
   const steps = await upgraded.client.query(
     'SELECT migration_name, applied_steps_count FROM "_prisma_migrations" ORDER BY migration_name'
   );
   assert.deepEqual(
     steps.rows.map((row) => [row.migration_name, row.applied_steps_count]),
-    [
-      ["0_init", 0],
-      ["1_later", 1],
-    ]
+    [["0_init", 0], ...later.map((name) => [name, 1])]
   );
   rmSync(`${temp}/prisma/migrations/1_later`, { recursive: true });
   console.log(

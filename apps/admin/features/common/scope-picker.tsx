@@ -37,6 +37,17 @@ function groupByCluster(namespaces: UsableNamespace[]) {
   return [...groups.entries()];
 }
 
+/** 名字以 * 结尾的是模式的模板（只在「凭证与 Secrets」里出现），有 pattern 的是从模式派生的 */
+function kindLabel(item: UsableNamespace): string {
+  if (item.name.endsWith("*")) {
+    return "模板";
+  }
+  if (item.pattern) {
+    return "派生";
+  }
+  return item.kind === "personal" ? "个人" : "共享";
+}
+
 const ITEM =
   "h-[34px] rounded-md py-0 pl-[22px] font-mono text-[13px] data-[state=checked]:bg-accent data-[state=checked]:font-semibold [&>span:last-child]:flex-1 [&_svg]:!text-foreground";
 
@@ -89,7 +100,7 @@ export function ScopePicker({
               >
                 <span className="flex-1">{item.name}</span>
                 <span className="font-normal font-sans text-muted-foreground text-xs">
-                  {item.kind === "personal" ? "个人" : "共享"}
+                  {kindLabel(item)}
                 </span>
               </SelectItem>
             ))}

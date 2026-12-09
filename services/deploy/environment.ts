@@ -1,8 +1,12 @@
-import { type Presence, publicKeyFingerprint } from "@repo/agent-protocol";
+import {
+  FEATURE_NAMESPACE_PATTERNS,
+  type Presence,
+  publicKeyFingerprint,
+} from "@repo/agent-protocol";
 import { DeployType, db, type Environment, EnvironmentStatus } from "@repo/db";
 
 import { audit } from "./audit";
-import { EnvironmentNotFoundError } from "./errors";
+import { AgentOutdatedError, EnvironmentNotFoundError } from "./errors";
 import type { DeployTypeValue, EnvironmentSummary } from "./types";
 
 /** agent 每 30 秒发一次心跳；超过这个时间没有心跳就不再认为在线 */
@@ -48,8 +52,11 @@ export async function recordPresence(presence: Presence): Promise<void> {
     data: {
       status: online ? EnvironmentStatus.ONLINE : EnvironmentStatus.OFFLINE,
       agentVersion: presence.agentVersion,
-      // 用 cyclops 收到的时间，不依赖 agent 的时钟
-      ...(online && { lastSeenAt: new Date() }),
+      // 用 cyclops 收到的时间，不依赖 agent 的时钟；能力以上线时报的为准
+      ...(online && {
+        lastSeenAt: new Date(),
+        agentFeatures: presence.features ?? [],
+      }),
     },
   });
   await recordPublicKey(presence);
@@ -92,4 +99,16 @@ export async function getEnvironmentOrThrow(id: string): Promise<Environment> {
     throw new EnvironmentNotFoundError(`集群 ${id} 不存在`);
   }
   return environment;
+}
+
+/** 命名空间模式（模板、删除命名空间）要 agent 支持；旧 agent 会忽略模板字段，悄悄少了 Secrets */
+export function assertNamespacePatternSupport(environment: {
+  id: string;
+  agentFeatures: string[];
+}): void {
+  if (!environment.agentFeatures.includes(FEATURE_NAMESPACE_PATTERNS)) {
+    throw new AgentOutdatedError(
+      `集群 ${environment.id} 的 agent 版本太旧，不支持命名空间模式（模板、删除命名空间），先升级 agent`
+    );
+  }
 }

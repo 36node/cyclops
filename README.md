@@ -94,6 +94,7 @@ just e2e 2          # 用样例应用验收发布、部署、变量、日志、�
 just e2e 3          # 用根目录的 .cyclops/ 把 cyclops 自己部署成 UAT
 just e2e 4          # 安全验收：凭证、ACL、应用 token
 just e2e 6          # GitHub Action（根目录 action.yml）的脚本，用本地构建的 CLI
+just e2e 7          # 按模式登记的命名空间：每个 PR 一个命名空间、模板、删应用连命名空间一起删
 ```
 
 要点：

@@ -243,7 +243,10 @@ export function createHelmExecutor(options: HelmExecutorOptions): Executor {
     kubectlContext,
     checksumKey: options.secretChecksumKey,
   });
-  const namespaceSecrets = createNamespaceSecretStore({ kubectlContext });
+  const namespaceSecrets = createNamespaceSecretStore({
+    kubectlContext,
+    templateNamespace: options.agentId,
+  });
   const kubectl = (namespace: string, args: string[]) => [
     ...kubectlContext,
     ...args,
@@ -466,9 +469,13 @@ export function createHelmExecutor(options: HelmExecutorOptions): Executor {
       "namespace",
       namespace,
       "-o",
-      "name",
+      "jsonpath={.status.phase}",
     ]);
     if (exists.code === 0) {
+      // 刚删掉的命名空间（比如 PR 关了又马上重开）还在清理：直接说清楚，不让 helm 报一个看不懂的错
+      if (exists.stdout.trim() === "Terminating") {
+        throw new Error(`命名空间 ${namespace} 正在删除，等它删完再部署`);
+      }
       return;
     }
     log(`创建命名空间 ${namespace}`);
@@ -496,6 +503,14 @@ export function createHelmExecutor(options: HelmExecutorOptions): Executor {
       const valuesFile = join(dir, "values.json");
       if (target.policy) {
         await ensureNamespace(target.namespace, log);
+        // 模板要在登记拉镜像凭证、部署前检查（拉 chart 要用凭证）之前写进去
+        if (target.namespaceTemplate) {
+          await namespaceSecrets.applyTemplate(
+            target.namespace,
+            target.namespaceTemplate,
+            log
+          );
+        }
         await namespaceSecrets.syncImagePull(target.namespace, log);
       }
       await writeFile(
@@ -748,15 +763,67 @@ export function createHelmExecutor(options: HelmExecutorOptions): Executor {
       return pickChartVersions(tags);
     },
 
-    namespaceSecrets: (namespace) => namespaceSecrets.list(namespace),
-    setSharedSecrets: (namespace, values, log) =>
-      namespaceSecrets.setShared(namespace, values, log),
-    deleteSharedSecrets: (namespace, names, log) =>
-      namespaceSecrets.deleteShared(namespace, names, log),
-    setRegistryCredential: (namespace, credential, log) =>
-      namespaceSecrets.setRegistry(namespace, credential, log),
-    deleteRegistryCredential: (namespace, host, log) =>
-      namespaceSecrets.deleteRegistry(namespace, host, log),
+    namespaceSecrets: (scope) => namespaceSecrets.list(scope),
+    setSharedSecrets: (scope, values, log) =>
+      namespaceSecrets.setShared(scope, values, log),
+    deleteSharedSecrets: (scope, names, log) =>
+      namespaceSecrets.deleteShared(scope, names, log),
+    setRegistryCredential: (scope, credential, log) =>
+      namespaceSecrets.setRegistry(scope, credential, log),
+    deleteRegistryCredential: (scope, host, log) =>
+      namespaceSecrets.deleteRegistry(scope, host, log),
+
+    async deleteNamespace(namespace, log) {
+      const found = await run("kubectl", [
+        ...kubectlContext,
+        "get",
+        "namespace",
+        namespace,
+        "-o",
+        "json",
+      ]);
+      if (found.code !== 0) {
+        if (found.stderr.includes("NotFound")) {
+          log(`命名空间 ${namespace} 不存在，不用删`);
+          return;
+        }
+        throw new Error(`读取命名空间失败: ${found.stderr.trim()}`);
+      }
+      const labels =
+        (
+          JSON.parse(found.stdout) as {
+            metadata?: { labels?: Record<string, string> };
+          }
+        ).metadata?.labels ?? {};
+      const [key, value] = MANAGED_LABEL.split("=");
+      if (!key || labels[key] !== value) {
+        throw new Error(
+          `命名空间 ${namespace} 不是 cyclops 建的（没有管理标签），拒绝删除`
+        );
+      }
+      const releases = await runOrThrow("helm", [
+        ...helmContext,
+        "list",
+        "-n",
+        namespace,
+        "--all",
+        "-q",
+      ]);
+      const left = releases.stdout.split(WHITESPACE).filter(Boolean);
+      if (left.length > 0) {
+        throw new Error(
+          `命名空间 ${namespace} 里还有 release：${left.join("、")}，先卸载再删命名空间`
+        );
+      }
+      log(`删除命名空间 ${namespace}（不等它删完）`);
+      await runOrThrow("kubectl", [
+        ...kubectlContext,
+        "delete",
+        "namespace",
+        namespace,
+        "--wait=false",
+      ]);
+    },
 
     async restart(target, service, log) {
       const { workload } = await findWorkload(target, service);

@@ -51,6 +51,7 @@ model Environment {
   type         DeployType /// agent 的模式，决定能部署哪种应用
   status       EnvironmentStatus @default(OFFLINE)
   agentVersion String?           @map("agent_version")
+  agentFeatures String[]         @default([]) @map("agent_features") /// agent 上报的能力（如 namespace-template），旧 agent 没有
   lastSeenAt   DateTime?         @map("last_seen_at") @db.Timestamptz
   credentialHash     String?     @map("credential_hash") /// agent 连接 MQTT 的凭证（sha256）；明文只在签发时显示一次
   credentialIssuedAt DateTime?   @map("credential_issued_at") @db.Timestamptz
@@ -236,10 +237,26 @@ model ClusterNamespace {
   name          String
   kind          NamespaceKind
   accounts      String[]      @default([]) /// 账号的 username
+  /// 从哪个模式派生（模式的前缀，不含 *）。派生的命名空间能不能用看模式的 accounts
+  pattern       String?
   createdBy     String?       @map("created_by")
   createdAt     DateTime      @default(now()) @map("created_at") @db.Timestamptz
 
   @@id([environmentId, name])
+  @@index([environmentId, pattern])
+}
+
+/// 命名空间模式（ADR-0011）：「前缀*」，如 my-app-pr-*。accounts 里的账号第一次部署到
+/// 一个匹配的命名空间时自动登记（ClusterNamespace.pattern 记下前缀）。模式上录的共享 Secrets
+/// 和仓库凭证是模板，NamespaceSecret.namespace 写「前缀*」
+model NamespacePattern {
+  environmentId String   @map("environment_id")
+  prefix        String /// 以 - 结尾，不含 *
+  accounts      String[] @default([])
+  createdBy     String?  @map("created_by")
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  @@id([environmentId, prefix])
 }
 
 /// 挂在「集群 × 命名空间」上的仓库凭证和共享 Secret 的登记：只有名称、修改人和时间，值只在集群里

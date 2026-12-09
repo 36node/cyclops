@@ -26,14 +26,24 @@ import {
 } from "./app";
 import { audit } from "./audit";
 import { createDeployment } from "./deployment";
-import { getEnvironmentOrThrow } from "./environment";
+import {
+  assertNamespacePatternSupport,
+  getEnvironmentOrThrow,
+} from "./environment";
 import {
   AppInvalidError,
   AppNotFoundError,
   AppRepositoryMismatchError,
   NamespaceForbiddenError,
 } from "./errors";
-import { assertNamespaceAccess, personalNamespace } from "./namespace";
+import {
+  assertNamespaceAccess,
+  personalNamespace,
+  registerDerivedNamespace,
+  removeDerivedNamespace,
+  resolveDeployNamespace,
+} from "./namespace";
+import { tokenAllows } from "./namespace-rules";
 import { type TokenActor, tokenOperator } from "./user-token";
 import { mergeCiValues, parseSetPath, type ValuesChange } from "./values-merge";
 
@@ -92,7 +102,13 @@ export const applySchema = locatorSchema.extend({
   mode: z.enum(["deploy", "create-only"]).default("deploy"),
 });
 
-export const removeSchema = locatorSchema;
+export const removeSchema = locatorSchema.extend({
+  /**
+   * 删掉应用后连命名空间一起删（ADR-0011）：只对从模式派生、而且里面没有别的应用的命名空间生效，
+   * 其他情况保留命名空间。删除是两段式，两次调用都带上，在应用已卸载的那一次执行
+   */
+  deleteNamespace: z.boolean().default(false),
+});
 
 export type ApplyResult = {
   /** deployed：已下发；unchanged：和在跑的一样，没有部署；saved：只保存了应用（create-only） */
@@ -115,6 +131,8 @@ export type RemoveResult = {
   /** uninstalling：已下发卸载，等它结束后再调一次删除记录；deleted：已删除；not-found：没有这个应用 */
   status: "uninstalling" | "deleted" | "not-found";
   deploymentId: string | null;
+  /** 带了 deleteNamespace 时命名空间的结果：deleted 已删；kept 不是派生的或者还有别的应用。没带为 null */
+  namespace: "deleted" | "kept" | null;
 };
 
 function parse<T>(schema: z.ZodType<T>, input: unknown): T {
@@ -128,27 +146,41 @@ function parse<T>(schema: z.ZodType<T>, input: unknown): T {
   return parsed.data;
 }
 
-/** 令牌的命名空间范围 + 账号此刻的权限，都满足才放行 */
+type Location = {
+  environmentId: string;
+  namespace: string;
+  /** false：落在模式里、还没登记（第一次创建应用时登记） */
+  registered: boolean;
+  /** 从哪个模式派生（前缀）；不是派生的为 null */
+  prefix: string | null;
+};
+
+/** 令牌的命名空间范围 + 账号此刻的权限，都满足才放行。这里不登记派生的命名空间 */
 async function locate(
   actor: TokenActor,
   input: z.infer<typeof locatorSchema>
-): Promise<{ environmentId: string; namespace: string }> {
+): Promise<Location> {
   const namespace = input.namespace ?? personalNamespace(actor.viewer.username);
-  if (
-    actor.namespaces.length > 0 &&
-    !actor.namespaces.includes(`${input.cluster}/${namespace}`)
-  ) {
+  if (!tokenAllows(actor.namespaces, input.cluster, namespace)) {
     throw new NamespaceForbiddenError(
       `令牌「${actor.tokenName}」不能用 ${input.cluster}/${namespace}`
     );
   }
-  await getEnvironmentOrThrow(input.cluster);
-  await assertNamespaceAccess(actor.viewer, input.cluster, namespace);
+  const environment = await getEnvironmentOrThrow(input.cluster);
+  const { registered, prefix } = await resolveDeployNamespace(
+    actor.viewer,
+    input.cluster,
+    namespace
+  );
+  if (prefix) {
+    // 旧 agent 会忽略模板，应用少了 Secrets 也照样部署：在这里拦住
+    assertNamespacePatternSupport(environment);
+  }
   await db.userToken.update({
     where: { id: actor.tokenId },
     data: { lastUsedFrom: input.repository },
   });
-  return { environmentId: input.cluster, namespace };
+  return { environmentId: input.cluster, namespace, registered, prefix };
 }
 
 const findByName = (where: {
@@ -200,7 +232,8 @@ const isDuplicate = (error: unknown) =>
 async function createFromCi(
   actor: TokenActor,
   input: z.infer<typeof applySchema>,
-  where: { environmentId: string; namespace: string; name: string }
+  where: { environmentId: string; namespace: string; name: string },
+  located: Location
 ): Promise<{ app: App; changes: ValuesChange[] }> {
   if (!input.chartRef) {
     throw new AppInvalidError(
@@ -208,6 +241,14 @@ async function createFromCi(
     );
   }
   await assertNameAvailable(where);
+  if (!located.registered && located.prefix) {
+    await registerDerivedNamespace({
+      environmentId: where.environmentId,
+      namespace: where.namespace,
+      prefix: located.prefix,
+      operator: tokenOperator(actor),
+    });
+  }
   // 以仓库的原文为起点（保留注释和格式），只套 set
   const merged = mergeCiValues({
     current: input.values ?? "",
@@ -342,7 +383,8 @@ type Located = {
 async function findOrCreate(
   actor: TokenActor,
   input: z.infer<typeof applySchema>,
-  where: { environmentId: string; namespace: string; name: string }
+  where: { environmentId: string; namespace: string; name: string },
+  located: Location
 ): Promise<Located> {
   const existing = await findByName(where);
   if (existing) {
@@ -352,7 +394,7 @@ async function findOrCreate(
     return { app: existing, created: false, createdChanges: [] };
   }
   try {
-    const { app, changes } = await createFromCi(actor, input, where);
+    const { app, changes } = await createFromCi(actor, input, where, located);
     return { app, created: true, createdChanges: changes };
   } catch (error) {
     // 同名的并发创建：后到的按「已存在」处理
@@ -372,13 +414,15 @@ export async function applyApp(
   rawInput: unknown
 ): Promise<ApplyResult> {
   const input = parse(applySchema, rawInput);
-  const { environmentId, namespace } = await locate(actor, input);
+  const located = await locate(actor, input);
+  const { environmentId, namespace } = located;
   const operator = tokenOperator(actor);
-  const { app, created, createdChanges } = await findOrCreate(actor, input, {
-    environmentId,
-    namespace,
-    name: input.name,
-  });
+  const { app, created, createdChanges } = await findOrCreate(
+    actor,
+    input,
+    { environmentId, namespace, name: input.name },
+    located
+  );
 
   const plan: Plan = created
     ? { values: app.values, chartRef: app.chartRef, changes: createdChanges }
@@ -436,28 +480,73 @@ export async function applyApp(
 const REMOVABLE: AppStatus[] = ["not-deployed", "uninstalled"];
 
 /**
+ * 应用删掉（或本来就不在）之后，派生的命名空间里没有别的应用时连命名空间一起删。
+ * 先删集群里的，再删记录：agent 失败时什么都不动，CI 重跑能接着来
+ */
+async function cleanupNamespace(
+  located: Location,
+  appId: string | null,
+  operator: string
+): Promise<"deleted" | "kept"> {
+  if (!located.prefix) {
+    return "kept";
+  }
+  const others = await db.app.count({
+    where: {
+      environmentId: located.environmentId,
+      namespace: located.namespace,
+      ...(appId && { id: { not: appId } }),
+    },
+  });
+  if (others > 0) {
+    return "kept";
+  }
+  await removeDerivedNamespace(
+    located.environmentId,
+    located.namespace,
+    operator
+  );
+  return "deleted";
+}
+
+/**
  * CI 删除应用（PR 关闭时清理预览）：还装着就先卸载，返回 uninstalling，
- * 调用方等卸载结束后再调一次，这次删除记录。
+ * 调用方等卸载结束后再调一次，这次删除记录（带 deleteNamespace 时也在这一次删命名空间）。
  */
 export async function removeApp(
   actor: TokenActor,
   rawInput: unknown
 ): Promise<RemoveResult> {
   const input = parse(removeSchema, rawInput);
-  const { environmentId, namespace } = await locate(actor, input);
+  const located = await locate(actor, input);
+  const { environmentId, namespace } = located;
+  const operator = tokenOperator(actor);
   const app = await findByName({ environmentId, namespace, name: input.name });
   if (!app) {
-    return { status: "not-found", deploymentId: null };
+    // 上一次删了应用、命名空间没删成：这次补上
+    return {
+      status: "not-found",
+      deploymentId: null,
+      namespace: input.deleteNamespace
+        ? await cleanupNamespace(located, null, operator)
+        : null,
+    };
   }
   if (app.repository !== input.repository) {
     await block(app, actor, input.repository, undefined);
   }
-  const operator = tokenOperator(actor);
   const [summary] = await summarize([app]);
   if (summary && REMOVABLE.includes(summary.status)) {
+    const namespaceOutcome = input.deleteNamespace
+      ? await cleanupNamespace(located, app.id, operator)
+      : null;
     await purgeApp(app);
     await audit("app", app.id, "delete", operator);
-    return { status: "deleted", deploymentId: null };
+    return {
+      status: "deleted",
+      deploymentId: null,
+      namespace: namespaceOutcome,
+    };
   }
   await assertNoPendingDeployment(app);
   const deployment = await createDeployment({
@@ -467,7 +556,11 @@ export async function removeApp(
     action: "uninstall",
     operator,
   });
-  return { status: "uninstalling", deploymentId: deployment.id };
+  return {
+    status: "uninstalling",
+    deploymentId: deployment.id,
+    namespace: null,
+  };
 }
 
 /** 令牌能不能看这个应用的部署记录（CI 轮询结果用） */
@@ -479,10 +572,7 @@ export async function assertTokenCanSeeApp(
   if (!app) {
     throw new AppNotFoundError();
   }
-  if (
-    actor.namespaces.length > 0 &&
-    !actor.namespaces.includes(`${app.environmentId}/${app.namespace}`)
-  ) {
+  if (!tokenAllows(actor.namespaces, app.environmentId, app.namespace)) {
     throw new AppNotFoundError();
   }
   try {

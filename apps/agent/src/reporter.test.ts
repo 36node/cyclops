@@ -33,6 +33,7 @@ function setup() {
     deleteSharedSecrets: vi.fn(() => Promise.resolve()),
     setRegistryCredential: vi.fn(() => Promise.resolve()),
     deleteRegistryCredential: vi.fn(() => Promise.resolve()),
+    deleteNamespace: vi.fn(() => Promise.resolve()),
     uninstall: vi.fn(() => Promise.resolve()),
     list: vi.fn(() => Promise.resolve(targets)),
     logs: vi.fn(() => Promise.resolve()),

@@ -1,6 +1,7 @@
 import "server-only";
 
 import {
+  AgentOutdatedError,
   AgentRequestError,
   AgentTimeoutError,
   AppInvalidError,
@@ -55,6 +56,7 @@ const STATUS_BY_ERROR: [new () => CodedError, number][] = [
   [VariableInvalidError, 400],
   [TargetNotDeployedError, 409],
   [TargetOwnedError, 409],
+  [AgentOutdatedError, 409],
   [AgentRequestError, 502],
   [BrokerUnavailableError, 503],
   [AgentTimeoutError, 504],

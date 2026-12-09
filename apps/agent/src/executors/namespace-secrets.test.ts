@@ -35,7 +35,9 @@ vi.mock("../exec", () => {
   };
 });
 
-const { createNamespaceSecretStore } = await import("./namespace-secrets");
+const { createNamespaceSecretStore, templateSecretName } = await import(
+  "./namespace-secrets"
+);
 
 const MANAGED = "cyclops.36node.com/managed";
 const KIND = "cyclops.36node.com/secret-kind";
@@ -75,7 +77,11 @@ beforeEach(() => {
 });
 
 describe("namespace secret store", () => {
-  const store = createNamespaceSecretStore({ kubectlContext: [] });
+  const store = createNamespaceSecretStore({
+    kubectlContext: [],
+    templateNamespace: "cyclops-agent",
+    sleep: () => Promise.resolve(),
+  });
 
   it("同名但不是 cyclops 建的 shared-secrets：拒绝写，列出来也当作没有", async () => {
     respond = getSecret({
@@ -83,10 +89,10 @@ describe("namespace secret store", () => {
       data: { FOO: encode("bar") },
     });
     await expect(
-      store.setShared("u-admin", { FOO: "new" }, log)
+      store.setShared({ namespace: "u-admin" }, { FOO: "new" }, log)
     ).rejects.toThrow("拒绝使用");
     expect(calls.some((call) => call.args.includes("replace"))).toBe(false);
-    expect((await store.list("u-admin")).shared).toEqual([]);
+    expect((await store.list({ namespace: "u-admin" })).shared).toEqual([]);
   });
 
   it("共享 Secret 合并写入，值走标准输入，不进命令行参数", async () => {
@@ -97,7 +103,7 @@ describe("namespace secret store", () => {
       },
       data: { OLD: encode("old") },
     });
-    await store.setShared("u-admin", { NEW: PASSWORD }, log);
+    await store.setShared({ namespace: "u-admin" }, { NEW: PASSWORD }, log);
     const write = calls.find((call) => call.args.includes("replace"));
     const manifest = JSON.parse(write?.options?.input ?? "{}") as {
       data: Record<string, string>;
@@ -111,7 +117,7 @@ describe("namespace secret store", () => {
   it("第一次写时建命名空间并打上管理标签", async () => {
     respond = notFound;
     await store.setRegistry(
-      "u-new",
+      { namespace: "u-new" },
       { host: "ghcr.io", username: "robot", password: PASSWORD },
       log
     );
@@ -172,7 +178,7 @@ describe("namespace secret store", () => {
     respond = getSecret(
       registrySecret({ "ghcr.io": { username: "a", auth: encode("a:b") } })
     );
-    await store.deleteRegistry("u-admin", "ghcr.io", log);
+    await store.deleteRegistry({ namespace: "u-admin" }, "ghcr.io", log);
     expect(calls.some((call) => call.args.includes("delete"))).toBe(true);
     expect(calls.some((call) => call.args.includes("replace"))).toBe(false);
   });
@@ -201,7 +207,7 @@ describe("namespace secret store", () => {
     it("设置凭证后登记上去，别人登记的保留", async () => {
       respond = cluster(null, { imagePullSecrets: [{ name: "theirs" }] });
       await store.setRegistry(
-        "u-admin",
+        { namespace: "u-admin" },
         { host: "ghcr.io", username: "a", password: PASSWORD },
         log
       );
@@ -233,12 +239,12 @@ describe("namespace secret store", () => {
         ],
       };
       respond = cluster(oneHost, account);
-      await store.deleteRegistry("u-admin", "ghcr.io", log);
+      await store.deleteRegistry({ namespace: "u-admin" }, "ghcr.io", log);
       expect(patches()).toEqual([{ imagePullSecrets: [{ name: "theirs" }] }]);
 
       calls.length = 0;
       respond = cluster(twoHosts, account);
-      await store.deleteRegistry("u-admin", "ghcr.io", log);
+      await store.deleteRegistry({ namespace: "u-admin" }, "ghcr.io", log);
       expect(patches()).toEqual([]);
     });
 
@@ -268,6 +274,163 @@ describe("namespace secret store", () => {
       );
       await store.syncImagePull("u-admin", log);
       expect(patches()).toEqual([]);
+    });
+  });
+
+  describe("模式的模板（ADR-0011）", () => {
+    const PREFIX = "my-app-pr-";
+    const AGENT_NS = "cyclops-agent";
+    const tplShared = templateSecretName(PREFIX, "shared");
+    const tplRegistry = templateSecretName(PREFIX, "registry");
+    const own = (name: string, kind: string, data: Record<string, string>) => ({
+      metadata: { name, labels: { [MANAGED]: "true", [KIND]: kind } },
+      data,
+    });
+    /** 按「命名空间/Secret 名」应答；服务账号按 accountAfter 次查询后才出现 */
+    const cluster =
+      (secrets: Record<string, unknown>, accountAfter = 0) =>
+      (_command: string, args: string[]) => {
+        if (!args.includes("get")) {
+          return {};
+        }
+        const namespace = args[args.indexOf("-n") + 1];
+        if (args.includes("serviceaccount")) {
+          const seen = calls.filter((call) =>
+            call.args.includes("serviceaccount")
+          ).length;
+          return seen > accountAfter
+            ? { stdout: JSON.stringify({}) }
+            : { code: 1, stderr: "Error: NotFound" };
+        }
+        const name = args[args.indexOf("secret") + 1];
+        const found = secrets[`${namespace}/${name}`];
+        return found
+          ? { stdout: JSON.stringify(found) }
+          : { code: 1, stderr: "Error: NotFound" };
+      };
+    const written = () =>
+      calls
+        .filter(
+          (call) =>
+            call.args.includes("create") || call.args.includes("replace")
+        )
+        .filter((call) => call.options?.input)
+        .map(
+          (call) =>
+            JSON.parse(call.options?.input ?? "{}") as {
+              metadata: {
+                name: string;
+                namespace: string;
+                annotations?: Record<string, string>;
+              };
+              data: Record<string, string>;
+            }
+        );
+
+    it("模板存在 agent 自己的命名空间里，不建命名空间、不碰服务账号", async () => {
+      respond = cluster({});
+      await store.setShared(
+        { template: PREFIX },
+        { DB_PASSWORD: PASSWORD },
+        log
+      );
+      const [manifest] = written();
+      expect(manifest?.metadata.namespace).toBe(AGENT_NS);
+      expect(manifest?.metadata.name).toBe(tplShared);
+      expect(manifest?.metadata.annotations).toEqual({
+        "cyclops.36node.com/pattern": "my-app-pr-*",
+      });
+      const verbs = calls.map((call) => call.args.slice(0, 2).join(" "));
+      expect(verbs).not.toContain("create namespace");
+      expect(verbs.some((verb) => verb.includes("serviceaccount"))).toBe(false);
+    });
+
+    it("共享 Secrets 只补缺的键，已有的不改", async () => {
+      respond = cluster({
+        [`${AGENT_NS}/${tplShared}`]: own(tplShared, "shared", {
+          DB_PASSWORD: encode("from-template"),
+          REDIS_PASSWORD: encode("redis"),
+        }),
+        "my-app-pr-22/shared-secrets": own("shared-secrets", "shared", {
+          DB_PASSWORD: encode("already-set"),
+        }),
+      });
+      await store.applyTemplate("my-app-pr-22", PREFIX, log);
+      const [manifest] = written();
+      expect(manifest?.metadata.namespace).toBe("my-app-pr-22");
+      expect(manifest?.data).toEqual({
+        DB_PASSWORD: encode("already-set"),
+        REDIS_PASSWORD: encode("redis"),
+      });
+    });
+
+    it("仓库凭证按模板覆盖同一个地址，命名空间另外录的保留；没变化不写", async () => {
+      const fresh = {
+        username: "robot",
+        password: "new",
+        auth: encode("robot:new"),
+      };
+      respond = cluster({
+        [`${AGENT_NS}/${tplRegistry}`]: {
+          ...registrySecret({ "registry.example.com": fresh }),
+          metadata: {
+            name: tplRegistry,
+            labels: { [MANAGED]: "true", [KIND]: "registry" },
+          },
+        },
+        "my-app-pr-22/cyclops-registry-credentials": twoHosts,
+      });
+      await store.applyTemplate("my-app-pr-22", PREFIX, log);
+      const [manifest] = written();
+      const config = JSON.parse(
+        Buffer.from(
+          manifest?.data[".dockerconfigjson"] ?? "",
+          "base64"
+        ).toString()
+      ) as { auths: Record<string, unknown> };
+      expect(config.auths["registry.example.com"]).toEqual(fresh);
+      expect(Object.keys(config.auths).sort()).toEqual([
+        "ghcr.io",
+        "registry.example.com",
+      ]);
+
+      calls.length = 0;
+      respond = cluster({
+        [`${AGENT_NS}/${tplRegistry}`]: {
+          ...registrySecret({ "registry.example.com": fresh }),
+          metadata: {
+            name: tplRegistry,
+            labels: { [MANAGED]: "true", [KIND]: "registry" },
+          },
+        },
+        "my-app-pr-22/cyclops-registry-credentials": registrySecret({
+          "registry.example.com": fresh,
+        }),
+      });
+      await store.applyTemplate("my-app-pr-22", PREFIX, log);
+      expect(written()).toEqual([]);
+    });
+
+    it("没有模板时什么都不写", async () => {
+      respond = cluster({});
+      await store.applyTemplate("my-app-pr-22", PREFIX, log);
+      expect(written()).toEqual([]);
+    });
+
+    it("新命名空间：等 default 服务账号出现后再登记拉镜像凭证", async () => {
+      respond = cluster(
+        {
+          "my-app-pr-22/cyclops-registry-credentials": registrySecret({
+            "ghcr.io": { username: "a", auth: encode("a:b") },
+          }),
+        },
+        3
+      );
+      await store.syncImagePull("my-app-pr-22", log);
+      expect(
+        calls.filter((call) => call.args.includes("serviceaccount")).length
+      ).toBe(5);
+      expect(calls.some((call) => call.args.includes("patch"))).toBe(true);
     });
   });
 });

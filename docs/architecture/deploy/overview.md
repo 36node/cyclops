@@ -52,7 +52,7 @@ values 的优先级：界面上的变量覆盖 > profile > 基础 values。只�
 | topic | 方向 | 内容 |
 | --- | --- | --- |
 | `<root>/env/<envId>/cmd` | cyclops → agent | 指令。带 requestId、过期时间；会改变目标的指令 agent 先回一行确认 |
-| `<root>/env/<envId>/presence` | agent → cyclops | 在线状态和集群公钥，retained；掉线由遗嘱消息发布（延迟 5 秒，换 token 重连不误报） |
+| `<root>/env/<envId>/presence` | agent → cyclops | 在线状态、集群公钥和 agent 支持的能力（`features`，如 `namespace-patterns`），retained；掉线由遗嘱消息发布（延迟 5 秒，换 token 重连不误报） |
 | `<root>/env/<envId>/state/<target>` | agent → cyclops | 目标的工作负载和实例快照，retained。变化时和每 30 秒上报，cyclops 存进 `TargetState`，界面只读库 |
 | `<root>/env/<envId>/log/<requestId>` | agent → cyclops | 执行输出，逐行，带序号 |
 | `<root>/env/<envId>/result/<requestId>` | agent → cyclops | 最终结果，retained，cyclops 处理后清除（cyclops 重启期间的结果不丢） |

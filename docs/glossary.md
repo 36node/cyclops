@@ -4,6 +4,7 @@
 | --- | --- | --- |
 | 应用 | 一个 helm chart 在一个集群的一个命名空间里的一次安装，在界面上创建（[ADR-0004](./adr/0004-app-is-a-chart-in-a-namespace.md)）。id 是 `app_` 加 6 位字符，名称可以重名，集群里的 release 名是 `<名称>-<id 后 6 位>`。另有旧的一种：用 `.cyclops/` 声明、由 `cyclops.yaml` 里的 `id` 标识，仍然可用 | `services/deploy/app.ts`；[应用部署](./architecture/deploy/overview.md) |
 | 命名空间（应用管理里的） | 应用隔离和权限的单位：能用一个命名空间的账号，能看到并操作里面全部应用。每个账号在每个集群有一个个人命名空间 `u-<账号>`，管理员可以建共享命名空间 | `services/deploy/namespace.ts` |
+| 命名空间模式 / 派生的命名空间 / 模板 | 管理员登记的「前缀*」（如 `my-app-pr-*`）。账号第一次在匹配的命名空间里创建应用时，这个命名空间自动登记为派生的命名空间，权限跟着模式走；模式上录的共享 Secrets 和仓库凭证是模板，部署前由 agent 写进派生的命名空间（[ADR-0011](./adr/0011-namespace-patterns.md)） | `services/deploy/namespace.ts`、`apps/agent/src/executors/namespace-secrets.ts` |
 | chart 约束 | 界面上创建的应用，chart 只能有命名空间级的资源、不能写别的命名空间、资源名以 release 名开头；agent 部署前用 `helm template` 检查 | `apps/agent/src/executors/helm.ts` 的 `checkRendered` |
 | 管理员 / 普通用户 | 两种角色。管理员（会话里有 `admin` 角色）多一组「集群监控」菜单，能管命名空间 | `apps/admin/lib/viewer.ts` |
 | `.cyclops/` | 应用仓库里的部署声明目录：`cyclops.yaml`（类型、受管服务、可覆盖变量、需要的 Secret）、`values.yaml`、`envs/<profile>.yaml` | `packages/agent-protocol/manifest.ts` |
