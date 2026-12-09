@@ -97,7 +97,7 @@ ADR-0004 写的「应用在界面上创建」来自 12-04 那次改版的目标�
 
 - 小写字母、数字、`-`，以字母开头，最长 53 个字符（helm release 名的上限）。chart 自己有更严的要求时以 chart 为准，cyclops 不替 chart 检查（比如 bus-chart 的定时任务要求 release 名不超过 21 个字符）。
 - 在一个集群的一个命名空间里，名称唯一，release 名也唯一。新应用的 release 名就是名称。
-- 已有的应用（目前只有 `app_mgxmyl`，名称 `chongming-uat`，release `chongming-uat-mgxmyl`）：release 名不变。名称照旧，按名称找得到它。
+- 已有的应用（目前只有一个：名称 `chongming-uat`，release 是名称加 id 后 6 位）：release 名不变。名称照旧，按名称找得到它。
 - 数据库加唯一约束之前，先查一遍有没有重名；有的话先在界面上改名，再加约束。
 - 界面上新建应用时，名称就是 release 名，页面上不再显示 id，也不再给名称加后缀。页面地址里仍然用内部 id。
 
@@ -227,7 +227,7 @@ mekong-next 这样的仓库一次合并要部署好几个应用（浦东 UAT、�
 2. **令牌**：`admin` 签一个个人令牌，范围限定为 `mekong-uat`，存成仓库 secret `CYCLOPS_TOKEN`。
 3. **认证服务**：stargate 先复用 stage 上已有的，在两个应用的 values 文件里填它的地址；两个密钥按崇明 UAT 那次的做法，从那边的 Secret 用管道传进 `mekong-uat`（共享 Secrets 或应用 Secret），不显示。浦东 UAT 用哪一个 stargate，上线时对一下 stage 上现有的再定。
 4. **两个应用都由 CI 第一次部署时创建**：名称 `pudong-uat`、`chongming-uat`，release 名就是名称，都在 21 个字符以内（bus-chart 的定时任务有这个限制）。第一次先用 `create-only` 建出来，录好 Secret，再正常部署。
-5. **旧的崇明 UAT**（`app_mgxmyl`，在 `u-admin`）：新的 `chongming-uat` 在 `mekong-uat` 里跑起来、验证过之后，在界面上卸载并删除。换命名空间等于重新安装，旧应用自带的 postgres 数据不会跟过去；UAT 的数据要不要搬，下线前再确认。两边的域名不同（旧的是 `app-xxxxxx.example.com`），可以同时存在一段时间。
+5. **旧的崇明 UAT**（在 `u-admin`）：新的 `chongming-uat` 在 `mekong-uat` 里跑起来、验证过之后，在界面上卸载并删除。换命名空间等于重新安装，旧应用自带的 postgres 数据不会跟过去；UAT 的数据要不要搬，下线前再确认。两边的域名不同（旧的是 `app-xxxxxx.example.com`），可以同时存在一段时间。
 6. **chart**：两个应用都用 CI 推的 `oci://harbor.36node.com/mekong-next/bus-chart`。`build-helm-chart` 在 main 上输出的是会被覆盖的 `0.0.0-main`，指纹版本只在 PR 上输出，要加一个输出（如 `chart_fingerprint_version`）给部署用。
 7. **values 文件**：仓库里每个应用一份，如 `deploy/cyclops/pudong-uat.yaml`、`deploy/cyclops/chongming-uat.yaml`（可以从 `.cyclops/envs/chongming.yaml` 改过来）。
 8. **镜像 tag**：`set` 填 CI 构建的 6 个镜像（`adminWeb`、`xingxingRobot`、`cpoSandbox`、`db`、`tboxConsumer`、`busJob` 的 `.image.tag`）。崇明开了 `busTbox` 和 `backupLog`，但 CI 不构建这两个镜像，它们的 tag 停在 values 里写的值（chart 默认是会变的 `main`）。要么在 values 文件里固定一个 tag，要么扩充 CI 的构建。
