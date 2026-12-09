@@ -390,9 +390,11 @@ function Patterns({
               </TableCell>
               <TableCell className={TD}>{item.namespaces} 个</TableCell>
               <TableCell className={cn(TD, TABLE_LAST)}>
-                {item.namespaces > 0 ? (
+                {item.namespaces > 0 || item.templates > 0 ? (
                   <span className="text-muted-foreground text-xs">
-                    还有命名空间，不能删除
+                    {item.namespaces > 0
+                      ? "还有命名空间，不能删除"
+                      : "还有模板，先在「凭证与 Secrets」里删掉"}
                   </span>
                 ) : (
                   <Button

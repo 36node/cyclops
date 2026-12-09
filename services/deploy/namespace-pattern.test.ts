@@ -10,6 +10,7 @@ const mocks = vi.hoisted(() => {
         findUnique: vi.fn(),
         findMany: vi.fn(),
         count: vi.fn(),
+        groupBy: vi.fn(),
         createMany: vi.fn(),
         deleteMany: vi.fn((args: unknown) => {
           order.push("delete-registration");
@@ -22,6 +23,7 @@ const mocks = vi.hoisted(() => {
         create: vi.fn(),
       },
       namespaceSecret: {
+        groupBy: vi.fn(),
         deleteMany: vi.fn((args: unknown) => {
           order.push("delete-secret-records");
           return args;
@@ -69,6 +71,7 @@ const {
   createNamespacePattern,
   createSharedNamespace,
   deleteNamespace,
+  listClusterPatterns,
   registerDerivedNamespace,
   resolveDeployNamespace,
   setNamespaceAccount,
@@ -206,6 +209,35 @@ describe("管理员登记模式", () => {
         createdBy: "ops",
       },
     });
+  });
+
+  it("列出模式：带上派生命名空间数和模板数", async () => {
+    mocks.db.namespacePattern.findMany.mockResolvedValue([
+      pattern("my-app-pr-", ["ci"]),
+      pattern("other-pr-", []),
+    ]);
+    mocks.db.clusterNamespace.groupBy.mockResolvedValue([
+      { pattern: "my-app-pr-", _count: { _all: 2 } },
+    ]);
+    mocks.db.namespaceSecret.groupBy.mockResolvedValue([
+      { namespace: "other-pr-*", _count: { _all: 3 } },
+    ]);
+    expect(await listClusterPatterns(ops, "k8s")).toEqual([
+      {
+        prefix: "my-app-pr-",
+        pattern: "my-app-pr-*",
+        accounts: ["ci"],
+        namespaces: 2,
+        templates: 0,
+      },
+      {
+        prefix: "other-pr-",
+        pattern: "other-pr-*",
+        accounts: [],
+        namespaces: 0,
+        templates: 3,
+      },
+    ]);
   });
 
   it("共享命名空间不能落在模式里，也不能用模板的占位名", async () => {

@@ -74,6 +74,8 @@ export type ClusterPatternSummary = {
   accounts: string[];
   /** 已派生的命名空间数 */
   namespaces: number;
+  /** 模板里的共享 Secrets 和仓库凭证数：有模板时不能删模式 */
+  templates: number;
 };
 
 const NON_NAME_CHARS = /[^a-z0-9-]+/g;
@@ -359,7 +361,7 @@ export async function listClusterPatterns(
   environmentId: string
 ): Promise<ClusterPatternSummary[]> {
   assertOps(viewer);
-  const [rows, counts] = await Promise.all([
+  const [rows, counts, templateCounts] = await Promise.all([
     db.namespacePattern.findMany({
       where: { environmentId },
       orderBy: { prefix: "asc" },
@@ -369,15 +371,25 @@ export async function listClusterPatterns(
       where: { environmentId, pattern: { not: null } },
       _count: { _all: true },
     }),
+    // 模板记在「前缀*」这个名字下（见 namespace-secret.ts）
+    db.namespaceSecret.groupBy({
+      by: ["namespace"],
+      where: { environmentId, namespace: { endsWith: "*" } },
+      _count: { _all: true },
+    }),
   ]);
   const derived = new Map(
     counts.map((item) => [item.pattern, item._count._all])
+  );
+  const templates = new Map(
+    templateCounts.map((item) => [item.namespace, item._count._all])
   );
   return rows.map((row) => ({
     prefix: row.prefix,
     pattern: patternName(row.prefix),
     accounts: row.accounts,
     namespaces: derived.get(row.prefix) ?? 0,
+    templates: templates.get(patternName(row.prefix)) ?? 0,
   }));
 }
 

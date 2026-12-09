@@ -210,7 +210,9 @@ function RegistryTable({
           {rows.length === 0 && (
             <EmptyRow
               columns={6}
-              text={view ? "这个命名空间还没有仓库凭证。" : loadingText}
+              text={
+                view ? `这个${ownerLabel(view)}还没有仓库凭证。` : loadingText
+              }
             />
           )}
         </TableBody>
@@ -270,7 +272,11 @@ function SharedTable({
           {rows.length === 0 && (
             <EmptyRow
               columns={6}
-              text={view ? "这个命名空间还没有共享 Secret。" : loadingText}
+              text={
+                view
+                  ? `这个${ownerLabel(view)}还没有共享 Secret。`
+                  : loadingText
+              }
             />
           )}
         </TableBody>
@@ -318,6 +324,10 @@ function EditDialog({ editing, view, onClose, onSaved }: EditDialogProps) {
   );
 }
 
+/** 表格空状态里怎么称呼当前范围：模式的模板（「前缀*」）或命名空间 */
+const ownerLabel = (view: NamespaceSecretsView) =>
+  view.namespace.endsWith("*") ? "模板" : "命名空间";
+
 /** 模式的模板、派生的命名空间：说清楚部署前怎么套模板（ADR-0011） */
 function TemplateNotice({ current }: { current: UsableNamespace | undefined }) {
   if (!current) {
@@ -363,6 +373,7 @@ export function SecretsBoard({
   const current = namespaces.find(
     (item) => item.environmentId === environmentId && item.name === namespace
   );
+  const isTemplate = namespace.endsWith("*");
 
   // 切换得快时，先发出的请求可能后回来：只认最后一次请求的结果
   const latest = useRef(0);
@@ -398,12 +409,17 @@ export function SecretsBoard({
   };
 
   const remove = async (kind: TabValue, name: string) => {
+    let description =
+      kind === "registry"
+        ? "删除后，这个命名空间里的应用再拉这个仓库的 chart 和镜像时不带凭证。正在运行的 Pod 不受影响，之后新建或重启的 Pod 可能拉不到镜像。"
+        : "值只保存在集群里，删除后找不回来。还在引用它的应用下次重启时会因为缺少这个值而启动失败。";
+    if (isTemplate) {
+      description =
+        "只从模板里删掉：之后新建的命名空间不再带它，已经写进各命名空间的不受影响。";
+    }
     const yes = await confirm({
       title: `删除 ${name}？`,
-      description:
-        kind === "registry"
-          ? "删除后，这个命名空间里的应用再拉这个仓库的 chart 和镜像时不带凭证。正在运行的 Pod 不受影响，之后新建或重启的 Pod 可能拉不到镜像。"
-          : "值只保存在集群里，删除后找不回来。还在引用它的应用下次重启时会因为缺少这个值而启动失败。",
+      description,
       confirmText: "删除",
     });
     if (!yes) {
@@ -533,7 +549,9 @@ export function SecretsBoard({
             view={view}
           />
           <p className="mt-2.5 text-muted-foreground text-xs">
-            改动后，引用它的应用要重启才会用上新的值。
+            {isTemplate
+              ? "改动只在之后部署到匹配的命名空间时生效；命名空间里已有的变量不会被改。"
+              : "改动后，引用它的应用要重启才会用上新的值。"}
           </p>
         </TabsContent>
       </Tabs>

@@ -117,7 +117,7 @@ function IssueForm({
             className={FIELD}
             id="token-name"
             onChange={(event) => setName(event.target.value)}
-            placeholder="如 mekong-next CI"
+            placeholder="如 my-app CI"
             value={name}
           />
         </div>
