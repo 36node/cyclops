@@ -236,7 +236,7 @@ jobs:
     timeout-minutes: 15
     permissions:
       contents: read
-      id-token: write # npm provenance
+      id-token: write # npm trusted publishing（OIDC）和 provenance
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -259,12 +259,12 @@ jobs:
       - name: Build
         run: pnpm --filter @36node/cyclops-cli build
 
-      # 用 pnpm publish：它会把 workspace:* 换成真实版本。重跑时这个版本可能已经发过了：跳过，不算失败
+      # 用 pnpm publish：它会把 workspace:* 换成真实版本，实际由 npm 11 上传。
+      # 不用 token：npm 上给这个包配了 trusted publisher（36node/cyclops 的 release.yml），npm 用 OIDC 认证并自动带 provenance。
+      # 重跑时这个版本可能已经发过了：跳过，不算失败
       - name: Publish
         working-directory: apps/cli
         env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
-          NPM_CONFIG_PROVENANCE: 'true'
           RELEASE_LATEST: ${{ needs.release-please.outputs.latest }}
         run: |
           set -euo pipefail

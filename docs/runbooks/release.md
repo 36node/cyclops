@@ -2,12 +2,13 @@
 
 本项目使用 Release Please 做版本管理和发布。为什么是下面这些产物、发在哪里，见 [ADR-0007](../adr/0007-release-artifacts.md)。
 
-发布的产物都是公开的：镜像和 helm chart 发到 Docker Hub 的 `36node` 组织，CLI 发到 npm。整个 Release workflow 跑在 GitHub 托管的 `ubuntu-latest` 上，用到 3 个仓库 secret：
+发布的产物都是公开的：镜像和 helm chart 发到 Docker Hub 的 `36node` 组织，CLI 发到 npm。整个 Release workflow 跑在 GitHub 托管的 `ubuntu-latest` 上，用到 2 个仓库 secret：
 
 | secret | 用途 |
 | --- | --- |
 | `DOCKERHUB_USERNAME`、`DOCKERHUB_TOKEN` | 推镜像和 chart 到 Docker Hub 的 `36node` 组织（需要 Read & Write 权限） |
-| `NPM_TOKEN` | 发布 npm 包 `@36node/cyclops-cli` |
+
+CLI 不用 token：npm 上 `@36node/cyclops-cli` 的 Settings → Trusted Publisher 配了 GitHub Actions（`36node/cyclops`、`release.yml`，允许 `npm publish` 和 `npm dist-tag`），发布时 npm 用 OIDC 认证。trusted publishing 只支持 GitHub 托管的 runner；workflow 文件改名后要在 npm 上重新配。
 
 PR 和预发的镜像、chart 不经过这里，由 CI 推到内部 Harbor，见 [CI](./ci.md)。
 
@@ -45,7 +46,7 @@ Release Please 只跟踪根路径 `.`，标题如 `chore(main): release 0.3.0`�
 
 应用内历史 CHANGELOG 保留；新版本不再生成组件独立 tag。admin-v2.x Git 标签和 Docker Hub 对应旧镜像标签，须在 UAT、prod 均更新成功后清理，门槛见 ADR-0009。
 
-CLI 用 `pnpm publish` 发布（会把 `workspace:*` 换成真实版本），带 npm provenance。重跑 workflow 时，这个版本已经发过就跳过。
+CLI 用 `pnpm publish` 发布（会把 `workspace:*` 换成真实版本，实际由 npm 上传），经 trusted publishing 认证，自动带 provenance。重跑 workflow 时，这个版本已经发过就跳过。
 
 镜像、chart、CLI 都发完后，workflow 把主版本标签（`v0`、以后的 `v1`）强制移到这次的 tag 上，应用仓库用 `uses: 36node/cyclops@v0` 就能跟上最新版本；要固定版本时写完整 tag（`@v0.3.0`）。主版本标签只是 Git 标签，没有对应的 GitHub Release。
 

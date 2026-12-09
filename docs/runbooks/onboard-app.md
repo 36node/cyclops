@@ -18,7 +18,7 @@ jobs:
         app: [web-uat, api-uat]   # 一个仓库部署多个应用：每个应用调用一次
     steps:
       - uses: actions/checkout@v7
-      - uses: 36node/cyclops@main
+      - uses: 36node/cyclops@v0
         with:
           url: ${{ secrets.CYCLOPS_URL }}
           token: ${{ secrets.CYCLOPS_TOKEN }}
@@ -32,6 +32,7 @@ jobs:
             image.tag=${{ needs.build.outputs.image-tag }}
 ```
 
+- `@v0` 跟着 cyclops 的最新发布走；要固定版本就写完整 tag（如 `@v0.3.0`）。action 默认从 npm 装最新的 CLI，控制端版本落后时用 `cli-version` 指定和控制端一致的版本。
 - 应用按「集群 + 命名空间 + 名称」找：没有就创建（helm release 名 = 名称），有就更新。名称在命名空间里唯一。
 - 应用绑定第一次创建它的代码库。同名应用属于别的代码库（或者是界面上建的）时，这一步失败、应用页上出现提示，在那里选「允许这个代码库部署」后重跑。
 - `values-file` 每次都传。cyclops 以上一次传的为基准按键合并：仓库里改了的键覆盖界面，没改的键保留界面上的修改。`set` 每次覆盖。
@@ -59,7 +60,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: 36node/cyclops@main
+      - uses: 36node/cyclops@v0
         with:
           url: ${{ secrets.CYCLOPS_URL }}
           token: ${{ secrets.CYCLOPS_TOKEN }}
@@ -172,7 +173,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      - uses: 36node/cyclops@main
+      - uses: 36node/cyclops@v0
         with:
           url: ${{ secrets.CYCLOPS_URL }}
           token: ${{ secrets.CYCLOPS_TOKEN }}
@@ -214,7 +215,7 @@ jobs:
 UAT 发布过的版本可以原样部署到生产，不重新打包：
 
 ```yaml
-      - uses: 36node/cyclops@main
+      - uses: 36node/cyclops@v0
         with:
           url: ${{ secrets.CYCLOPS_URL }}
           token: ${{ secrets.CYCLOPS_PROD_TOKEN }}
@@ -232,7 +233,7 @@ UAT 发布过的版本可以原样部署到生产，不重新打包：
 写一个 `envs/preview.yaml` 当模板，用 `alias` 给每个 PR 复制出一个 profile。release 和 namespace 是 `<id>-pr-<编号>`，Secret 由 agent 在集群里从 `preview` 的目标复制，不用每个 PR 录一遍（所以要先给 `preview` 录好）。
 
 ```yaml
-      - uses: 36node/cyclops@main
+      - uses: 36node/cyclops@v0
         with:
           # url、token、app、cluster、registry 同上
           profile: pr-${{ github.event.pull_request.number }}
@@ -246,7 +247,7 @@ UAT 发布过的版本可以原样部署到生产，不重新打包：
 PR 关闭时卸载（`on: pull_request: types: [closed]`）：
 
 ```yaml
-      - uses: 36node/cyclops@main
+      - uses: 36node/cyclops@v0
         with:
           action: uninstall
           url: ${{ secrets.CYCLOPS_URL }}
