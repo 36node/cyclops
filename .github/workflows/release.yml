@@ -4,7 +4,14 @@ on:
   push:
     branches:
       - main
+  # 手动补发：某个版本的标签已经存在，但产物没有发出去（或要重发）时用。
+  # 填了 tag 就跳过 Release Please，直接发布这个标签的镜像、chart 和 CLI。
   workflow_dispatch:
+    inputs:
+      tag:
+        description: '补发的版本标签（如 v0.3.0）。标签必须已经存在；留空则照常运行 Release Please'
+        required: false
+        type: string
 
 permissions:
   contents: write
@@ -19,25 +26,85 @@ jobs:
   release-please:
     runs-on: ubuntu-latest
     outputs:
-      releases_created: ${{ steps.release.outputs.releases_created }}
-      release_created: ${{ steps.release.outputs.release_created }}
-      tag: ${{ steps.release.outputs.tag_name }}
-      version: ${{ steps.release.outputs.version }}
+      release_created: ${{ steps.resolve.outputs.release_created }}
+      tag: ${{ steps.resolve.outputs.tag }}
+      version: ${{ steps.resolve.outputs.version }}
+      latest: ${{ steps.resolve.outputs.latest }}
     steps:
       - uses: googleapis/release-please-action@v4
         id: release
+        if: ${{ !inputs.tag }}
         with:
           config-file: release-please-config.json
           manifest-file: .release-please-manifest.json
 
+      - name: Checkout for manual republish
+        if: ${{ inputs.tag }}
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      # 下游作业只看这一步的输出：自动发版时取自 Release Please，手动补发时取自输入的标签。
+      # latest 只跟随 main 上的当前版本，补发旧版本不会把 latest 拉回去。
+      - name: Resolve release
+        id: resolve
+        env:
+          INPUT_TAG: ${{ inputs.tag }}
+          RP_RELEASE_CREATED: ${{ steps.release.outputs.release_created }}
+          RP_TAG: ${{ steps.release.outputs.tag_name }}
+          RP_VERSION: ${{ steps.release.outputs.version }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        run: |
+          set -euo pipefail
+
+          if [ -z "$INPUT_TAG" ]; then
+            {
+              echo "release_created=${RP_RELEASE_CREATED:-false}"
+              echo "tag=$RP_TAG"
+              echo "version=$RP_VERSION"
+              echo "latest=true"
+            } >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          if [[ ! "$INPUT_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "tag 必须是 vX.Y.Z：$INPUT_TAG" >&2
+            exit 1
+          fi
+          version="${INPUT_TAG#v}"
+
+          if ! git rev-parse --verify --quiet "refs/tags/$INPUT_TAG^{commit}" >/dev/null; then
+            echo "标签 $INPUT_TAG 不存在，先建标签再补发" >&2
+            exit 1
+          fi
+
+          tagged_version="$(git show "refs/tags/$INPUT_TAG:package.json" | jq -r .version)"
+          if [ "$tagged_version" != "$version" ]; then
+            echo "标签 $INPUT_TAG 下 package.json 的版本是 $tagged_version，和标签不一致" >&2
+            exit 1
+          fi
+
+          current_version="$(git show "origin/$DEFAULT_BRANCH:.release-please-manifest.json" | jq -r '.["."]')"
+          latest=false
+          if [ "$current_version" = "$version" ]; then latest=true; fi
+
+          {
+            echo "release_created=true"
+            echo "tag=$INPUT_TAG"
+            echo "version=$version"
+            echo "latest=$latest"
+          } >> "$GITHUB_OUTPUT"
+
       - name: Release summary
         run: |
           {
-            echo "## Release Please"
+            echo "## Release"
             echo ""
-            echo "统一版本：${{ steps.release.outputs.version }}"
-            echo "Tag：${{ steps.release.outputs.tag_name }}"
-            echo "发版：${{ steps.release.outputs.release_created || 'false' }}"
+            echo "方式：${{ inputs.tag && '手动补发' || 'Release Please' }}"
+            echo "统一版本：${{ steps.resolve.outputs.version }}"
+            echo "Tag：${{ steps.resolve.outputs.tag }}"
+            echo "发版：${{ steps.resolve.outputs.release_created || 'false' }}"
+            echo "更新 latest：${{ steps.resolve.outputs.latest }}"
           } >> "$GITHUB_STEP_SUMMARY"
 
   # ===========================================
@@ -95,7 +162,9 @@ jobs:
             {
               echo "${target}_tags<<EOF"
               echo "${DOCKERHUB_NAMESPACE}/cyclops-${target}:${RELEASE_VERSION}"
-              echo "${DOCKERHUB_NAMESPACE}/cyclops-${target}:latest"
+              if [ "$RELEASE_LATEST" = "true" ]; then
+                echo "${DOCKERHUB_NAMESPACE}/cyclops-${target}:latest"
+              fi
               echo "EOF"
             } >> "$GITHUB_OUTPUT"
           done
@@ -103,6 +172,7 @@ jobs:
         env:
           RELEASE_TAG: ${{ needs.release-please.outputs.tag }}
           RELEASE_VERSION: ${{ needs.release-please.outputs.version }}
+          RELEASE_LATEST: ${{ needs.release-please.outputs.latest }}
 
       - name: Build and push release images
         if: steps.image-plan.outputs.bake_targets != ''
@@ -195,6 +265,7 @@ jobs:
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
           NPM_CONFIG_PROVENANCE: 'true'
+          RELEASE_LATEST: ${{ needs.release-please.outputs.latest }}
         run: |
           set -euo pipefail
           name="$(node -p 'require("./package.json").name')"
@@ -203,5 +274,8 @@ jobs:
             echo "${name}@${version} 已经发布过，跳过"
             exit 0
           fi
-          pnpm publish --access public --no-git-checks
+          # 补发旧版本时不动 npm 的 latest
+          dist_tag=latest
+          if [ "$RELEASE_LATEST" != "true" ]; then dist_tag=republished; fi
+          pnpm publish --access public --no-git-checks --tag "$dist_tag"
           echo "发布了 ${name}@${version}：npm i -g ${name}" >> "$GITHUB_STEP_SUMMARY"
