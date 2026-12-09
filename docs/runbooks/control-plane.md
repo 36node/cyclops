@@ -107,7 +107,7 @@ helm upgrade cyclops oci://registry-1.docker.io/36node/cyclops-chart \
 
 ### 切换到 Prisma Migrate
 
-现有数据库必须先完成备份、恢复验证和 baseline，再升级新镜像。详见 [数据库迁移](./database-migrations.md)。新 Pod 的 `db-migrate` initContainer 执行 `prisma migrate deploy`；首次基线只标记已有结构，不重建业务表。仍包含 Task/TaskLog 或缺少新字段、索引的更早数据库会被基线校验拒绝，需要单独设计数据保留迁移，不能直接删表后跳过。
+升级前先备份数据库。新 Pod 的 `db-migrate` initContainer 执行 `node migrate-deploy.mjs`：2.0.1 用 db push 同步出来的库和 0_init 一致，会自动 baseline（只把 0_init 记成已应用，不重建业务表），再应用后续 migration。更老的库（还有 Task/TaskLog，或缺少新字段、索引）会被拒绝，新 Pod 停在 initContainer、旧 Pod 继续服务，按 [数据库迁移](./database-migrations.md) 的「不一致时」处理。
 
 ## 已知限制
 

@@ -5,7 +5,7 @@ description: 修改 Cyclops 的 Prisma 数据库 schema（packages/db/prisma/sch
 
 # 修改数据库 schema
 
-数据库 schema 只有一份：`packages/db/prisma/schema.prisma`。SQL 历史在 `prisma/migrations/`。本地初始化、CI 使用官方 `prisma migrate deploy`；精简镜像调用同版本 schema engine 的 applyMigrations（相同迁移语义）；现有库首次切换按 `docs/runbooks/database-migrations.md` 备份和 baseline。
+数据库 schema 只有一份：`packages/db/prisma/schema.prisma`。SQL 历史在 `prisma/migrations/`。本地、CI 和 admin 镜像都用 `packages/db/migrate-deploy.mjs` 执行 migrations（调用同版本 schema engine 的 applyMigrations，和 `prisma migrate deploy` 语义相同）；db push 出来、和 0_init 一致的旧库会被它自动 baseline，见 `docs/runbooks/database-migrations.md`。PR 预览用 db-push。
 
 ## 步骤
 
@@ -18,8 +18,8 @@ description: 修改 Cyclops 的 Prisma 数据库 schema（packages/db/prisma/sch
 ## 会受影响的地方
 
 - **admin 镜像**：`/app/db` 包含 schema engine、migrations 和轻量入口，不包含完整 CLI；chart 的 db-migrate initContainer 和 docker compose 执行 `node migrate-deploy.mjs`。
-- **镜像指纹**：包含 migrations、配置、baseline 工具和 Prisma 版本。升级 Prisma 后跑 `tools/ci/check-migrations.mjs`。
-- **基线**：baseline 快照和已经应用的 SQL 不可改。只有 schema diff 一致才能显式 migrate resolve；不能在部署时自动 baseline。共享库禁止 migrate dev/reset/db push。
+- **镜像指纹**：包含 migrations、baseline 快照、脚本和 Prisma 版本。升级 Prisma 后跑 `tools/ci/check-migrations.mjs`。
+- **基线**：baseline 快照和已经应用的 SQL 不可改。部署时只自动 baseline 和快照完全一致的库，其他情况一律停下，不能硬 resolve。共享库禁止 migrate dev/reset/db push。
 - **破坏性变更**（删字段、改类型、加非空无默认值字段）：同步时可能丢数据或失败（migrate deploy 会执行已提交 SQL，不会自动阻止破坏性操作）。先在 PR 里说明，必要时分两步：先加可空字段、回填数据，再收紧约束。
 
 ## 提交

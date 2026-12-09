@@ -30,7 +30,7 @@
 │  ┌─────────────────────────────────────────────────────────┐│
 │  │ Checkout + pnpm install                                 ││
 │  │          ↓                                              ││
-│  │ pnpm db:migrate（prisma migrate deploy）                       ││
+│  │ pnpm db:migrate（migrate-deploy.mjs）                   ││
 │  │          ↓                                              ││
 │  │ Biome + typecheck + lint:deps + lint:docs + agent 配置  ││
 │  │          ↓                                              ││
@@ -90,7 +90,7 @@
 
 #### test
 
-应用 SQL migrations（`pnpm db:migrate`，执行 `prisma migrate deploy`）、验证空库迁移、已有库 baseline 数据保留与漂移拒绝（`tools/ci/check-migrations.mjs`）、代码检查、类型检查、依赖方向、文档链接、agent 配置是否同步（`tools/ai/sync.sh` 之后不能有差异）和单元测试。PR 上类型检查和单元测试只跑受影响的包（见[关键设计决策 8](#8-pr-上-typecheck--test-只跑受影响的包)）。
+应用 SQL migrations（`pnpm db:migrate`，执行镜像里同一个 `migrate-deploy.mjs`）、和官方 CLI 对照验证空库迁移、旧库自动 baseline 与数据保留、漂移拒绝（`tools/ci/check-migrations.mjs`）、代码检查、类型检查、依赖方向、文档链接、agent 配置是否同步（`tools/ai/sync.sh` 之后不能有差异）和单元测试。PR 上类型检查和单元测试只跑受影响的包（见[关键设计决策 8](#8-pr-上-typecheck--test-只跑受影响的包)）。
 
 **Postgres Service**：Job 中启动 Postgres 16 容器，供数据库迁移和测试使用。
 

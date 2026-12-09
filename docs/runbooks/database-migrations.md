@@ -17,7 +17,7 @@ web:
 
 `migrate-deploy` 使用 `db-migrate` initContainer；`db-push` 使用 `db-push` initContainer 和原 `schema-push.mjs`，不强制接受数据丢失。非法 mode 会使 Helm 渲染失败。切换模式不会自动建立或修正迁移历史；使用 db-push 后改回 migrate-deploy，必须核对实际 schema 与历史一致，不能盲目 resolve。
 
-UAT 和 prod 使用 migrate-deploy。baseline 只做一次，不由 Helm 自动执行。
+UAT 和生产用 migrate-deploy；PR 预览（`.cyclops/envs/preview.yaml`）用 db-push：PR 里的 schema 还在改，预览库不需要迁移历史。
 
 ## 空库
 
@@ -25,26 +25,33 @@ UAT 和 prod 使用 migrate-deploy。baseline 只做一次，不由 Helm 自动�
 
 ## 从 db push 管理的现有库升级
 
-baseline 必须在升级到新镜像前完成。此流程只建立迁移历史，不部署新应用、不修改业务数据。
+admin 2.0.1 及更早的版本用 db push 同步 schema，库里没有 `_prisma_migrations`。升级到用 migrations 的版本时，`migrate-deploy.mjs` 会先把库和 `baseline/schema.prisma`（0_init 的快照，随镜像打包）比较：
 
-已有本地开发库同样需要 baseline；`just services-up` 现在执行 migrations，遇到未建迁移历史的非空库会停止。保留数据时按下述流程处理，不要为启动开发环境直接 reset。
+- **完全一致**（2.0.1 的库就是这样）：把 0_init 记成已应用，不执行它的 SQL，再照常应用后续 migration。日志里会有一行「已把 0_init 记成已应用（baseline）」。业务表不变，只多一张 `_prisma_migrations`。
+- **不一致**：打印从库到 0_init 的差异后退出，不做任何改动；新 Pod 停在 initContainer，旧 Pod 继续服务（docker compose 是 `db-migrate` 以失败退出，web 不会启动）。
 
-1. 明确集群 context、namespace、数据库名，确认没有并行 schema 变更；记录业务表行数与关键数据校验值。
-2. 创建完整备份（包括数据），保存到权限受限的存储，并在隔离 PostgreSQL 恢复副本验证可用。不要只备份 schema，不要把备份提交到 Git。
-3. 在恢复副本执行本节命令，确认 schema 一致、迁移成功，前后业务数据一致。
-4. 使用同一提交的代码和 migration，在目标库执行显式 baseline。DATABASE_URL 通过安全的运行环境提供，不打印、不放到命令历史或文档。
+升级前照常备份（包括数据），保存到权限受限的地方，不要提交到 Git。chart 和 docker compose 都不用额外操作，按[控制端](./control-plane.md)或 [Docker Compose](./docker.md) 的升级步骤走即可。本地开发库由 `just services-up` 同样处理。
+
+### 不一致时
+
+先看差异是怎么来的：
+
+- **比 2.0.1 更老的库**（比如还有 `Task`、`TaskLog` 表，或缺 `App` 的唯一约束）：先升到 admin 2.0.1，按当时的手册把库追平，再升级。
+- **用 `web.migration.mode=db-push` 部署过、schema 比 0_init 新的库**：不能直接切回 migrate-deploy。确认库和某个版本的 schema 一致后，用 `prisma migrate resolve --applied` 逐个标记已经体现在库里的 migration，再切回。
+- **手工改过的库**：按差异补回或撤销手工改动，直到和 0_init 一致。
+
+不要为了让部署通过而 reset 库、强制接受数据丢失，或者把 migration 硬标记成已应用。
+
+### 显式 baseline（可选）
+
+想在升级前单独建立迁移历史（比如先在恢复副本上演练），在装好仓库依赖的环境里执行。DATABASE_URL 通过安全的运行环境提供，不打印、不写进命令历史或文档：
 
 ```sh
 pnpm --filter @repo/db migrate:baseline
 pnpm --filter @repo/db exec prisma migrate status
-pnpm db:migrate
 ```
 
-`migrate:baseline` 先比较目标库与 `packages/db/baseline/schema.prisma`。只有无差异才执行 `prisma migrate resolve --applied 0_init`；diff 退出 2 表示 schema 不一致，必须停止并单独分析差异，不能把旧库硬标记为已迁移。它不是日常部署命令，不应重复执行或放进 initContainer。
-
-5. 验证 `_prisma_migrations` 中 0_init 的 checksum 与仓库 SQL SHA-256 一致、finished_at 有值、rolled_back_at 为空；再次 deploy 应无待执行迁移。核对业务表结构和数据，之后才能升级应用。
-
-baseline 工具需在安装了仓库依赖的运维环境运行；精简运行镜像不包含 Prisma CLI 或 baseline 工具。UAT 是 `z-aliyun-stage/cyclops-uat-next` 的 `cyclops` 数据库，prod 是 `z-aliyun-prod/cyclops` 的 `cyclops` 数据库。更早版本若还含 Task 等旧表或缺少新索引，必须先做独立的数据保留迁移；本基线工具不会删除这些表或补建后直接跳过验证。
+`migrate:baseline` 和自动 baseline 的判断一样：库和 `packages/db/baseline/schema.prisma` 无差异才执行 `prisma migrate resolve --applied 0_init`；diff 退出 2 表示不一致，按上一节处理。完成后 `_prisma_migrations` 里 0_init 的 checksum 应等于仓库 SQL 的 SHA-256，`finished_at` 有值、`rolled_back_at` 为空，再次 deploy 应没有待执行的 migration。
 
 ## 后续 schema 变更
 
