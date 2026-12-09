@@ -42,13 +42,16 @@ const USAGE = `cyclops：把应用仓库的 .cyclops/ 发布到 cyclops 并部�
   cyclops apply --cluster <集群 id> [--namespace <命名空间>] --name <名称>
                 --repository <owner/name> [--chart oci://…] [--chart-version <v>]
                 [--values-file <路径>] [--set key=value ...]
-                [--action deploy|create-only|delete] [--no-wait] [--no-wait-for-idle]
+                [--action deploy|create-only|delete] [--delete-namespace]
+                [--no-wait] [--no-wait-for-idle]
                 [--source-sha <sha>] [--source-ref <ref>] [--source-run-url <url>]
                 [--result-file <路径>]
       用个人令牌按「集群 + 命名空间 + 名称」创建或更新应用并部署，不存在就创建。
       values 文件每次都传，和界面上的修改按键合并；--set 每次都覆盖（镜像 tag）。
       名称已经被别的代码库占用时会被拦下，到 cyclops 的应用页处理。
       --action delete：先卸载再删除应用（PR 关闭时清理预览）
+      --delete-namespace：和 --action delete 一起用。命名空间是从模式派生的（如 my-app-pr-*）、
+        里面没有别的应用时，连命名空间一起删（里面的数据卷也会删掉）
 
   cyclops clusters
       列出集群和 agent 在线状态（旧名字 envs 仍然可用）

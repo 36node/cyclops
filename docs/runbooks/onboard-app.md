@@ -38,7 +38,48 @@ jobs:
 - chart、版本和合并后的 values 都和在跑的一样时不部署，`status` 输出 `unchanged`。
 - `action: delete` 卸载并删除应用（PR 预览用完清理）。
 
-输出：`status`（`succeeded`、`failed`、`timeout`、`pending`、`unchanged`、`saved`、`blocked`、`deleted`、`not-found`）、`deployment-id`、`version`（版本号 `rN`）、`app-url`。
+输出：`status`（`succeeded`、`failed`、`timeout`、`pending`、`unchanged`、`saved`、`blocked`、`deleted`、`not-found`）、`deployment-id`、`version`（版本号 `rN`）、`app-url`、`namespace-deleted`（带 `delete-namespace` 时）。
+
+### PR 预览：每个 PR 一个命名空间
+
+每个 PR 部署进自己的命名空间（如 `my-app-pr-22`），PR 关闭时连命名空间一起删（[ADR-0011](../adr/0011-namespace-patterns.md)）。应用可以自带数据库等子 chart，删的时候数据卷一起清掉。
+
+1. 管理员在集群页「命名空间」里新建模式：名称写 `my-app-pr-*`，把 CI 令牌的主人加进去。需要目标集群的 agent 支持命名空间模式（旧 agent 会被拒绝，提示升级）。
+2. 在「凭证与 Secrets」里选这个模式（标「模板」），录 PR 应用都要用的共享 Secrets（如数据库密码）和私有仓库的凭证。每次部署到匹配的命名空间前，agent 把它们写进去：仓库凭证按模板覆盖同一个仓库地址，共享 Secrets 只补那边还没有的变量，已有的不改（自带数据库的密码第一次启动就定下了）。
+3. 签令牌时勾上 `<集群>/my-app-pr-*`。
+4. workflow：
+
+```yaml
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, closed]
+
+jobs:
+  preview:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: 36node/cyclops@main
+        with:
+          url: ${{ secrets.CYCLOPS_URL }}
+          token: ${{ secrets.CYCLOPS_TOKEN }}
+          cluster: my-cluster
+          namespace: my-app-pr-${{ github.event.pull_request.number }}
+          name: my-app
+          action: ${{ github.event.action == 'closed' && 'delete' || 'deploy' }}
+          delete-namespace: true        # 只在 delete 时生效
+          chart: oci://registry.example.com/my-project/my-chart
+          chart-version: ${{ needs.build.outputs.chart-version }}
+          values-file: deploy/preview.values.yaml
+          set: |
+            image.tag=${{ github.event.pull_request.head.sha }}
+            ingress.host=my-app-pr-${{ github.event.pull_request.number }}.example.com
+```
+
+- 第一次部署时 cyclops 自动登记这个命名空间（集群页上标「来自 my-app-pr-*」），agent 建好命名空间、写进模板，然后部署。每个模式同时最多 30 个命名空间，超出时部署失败，先清理已经关闭的 PR。
+- `delete-namespace: true` 时，命名空间里没有别的应用就连命名空间一起删（里面的数据卷也会删掉，不能恢复）；不是从模式派生的命名空间只删应用。删命名空间没成功时应用也不删，重跑这一步即可。
+- PR 关了又马上重开时，旧命名空间可能还在删除中，部署会报「命名空间正在删除」，稍后重跑。
+- CI 没跑成功留下的命名空间，管理员可以在集群页删除（会连集群里的命名空间一起删）。
 
 ---
 

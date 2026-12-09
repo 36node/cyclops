@@ -68,6 +68,7 @@ write_outputs() {
     output version "$(jq -r '.version // .revision // ""' "$RESULT_FILE")"
     output status "$(jq -r '.status' "$RESULT_FILE")"
     output app-url "$(jq -r '.appUrl // ""' "$RESULT_FILE")"
+    output namespace-deleted "$(jq -r 'if .namespace == "deleted" then "true" else "false" end' "$RESULT_FILE")"
   else
     output status failed
   fi
@@ -101,6 +102,10 @@ if [ -n "${INPUT_NAME:-}" ]; then
   apply_args+=(${SET_ARGS[@]+"${SET_ARGS[@]}"})
   [ "${INPUT_WAIT:-true}" = "true" ] || apply_args+=(--no-wait)
   [ "${INPUT_WAIT_FOR_IDLE:-true}" = "true" ] || apply_args+=(--no-wait-for-idle)
+  if [ "${INPUT_DELETE_NAMESPACE:-false}" = "true" ]; then
+    # deploy 时也会传 true（一个 workflow 里 deploy 和 delete 共用一组输入），只在 delete 时生效
+    [ "$ACTION" != "delete" ] || apply_args+=(--delete-namespace)
+  fi
   [ -z "${GITHUB_SHA:-}" ] || apply_args+=(--source-sha "$GITHUB_SHA")
   [ -z "${GITHUB_REF:-}" ] || apply_args+=(--source-ref "$GITHUB_REF")
   if [ -n "${GITHUB_RUN_ID:-}" ]; then

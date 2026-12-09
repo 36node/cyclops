@@ -44,6 +44,9 @@ inputs:
   action:
     description: '填 name 时：deploy、create-only（只创建不部署）或 delete（卸载并删除）。旧用法：deploy 或 uninstall'
     default: 'deploy'
+  delete-namespace:
+    description: '填 name 且 action 是 delete 时：命名空间是从模式派生的（如 my-app-pr-*）、里面没有别的应用，就连命名空间一起删（里面的数据卷也会删掉）。其他 action 时忽略'
+    default: 'false'
   version:
     description: '版本号。deploy 时：publish 为 true 则先把 .cyclops/ 发布成这个版本；不填则部署最新版本。'
     default: ''
@@ -97,6 +100,9 @@ outputs:
   app-url:
     description: '填 name 时：应用在 cyclops 里的页面'
     value: ${{ steps.run.outputs.app-url }}
+  namespace-deleted:
+    description: 'delete-namespace 时：命名空间是否已删除（true / false）'
+    value: ${{ steps.run.outputs.namespace-deleted }}
 
 runs:
   using: 'composite'
@@ -140,6 +146,7 @@ runs:
         INPUT_CLUSTER: ${{ inputs.cluster }}
         INPUT_PROFILE: ${{ inputs.profile }}
         INPUT_ACTION: ${{ inputs.action }}
+        INPUT_DELETE_NAMESPACE: ${{ inputs.delete-namespace }}
         INPUT_VERSION: ${{ inputs.version }}
         INPUT_PUBLISH: ${{ inputs.publish }}
         INPUT_ALIAS: ${{ inputs.alias }}
