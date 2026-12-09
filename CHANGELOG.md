@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.4.0](https://github.com/36node/cyclops/compare/v0.3.0...v0.4.0) (2026-12-09)
+
+
+### Features
+
+* **admin:** 模板的文案和有模板时的删除提示 ([8996d1b](https://github.com/36node/cyclops/commit/8996d1b6fbc3b1a221aa91fa8bce40d35cd8d137))
+* 按模式登记命名空间，每个 PR 部署到自己的命名空间 ([b220b4c](https://github.com/36node/cyclops/commit/b220b4cfbce9e96c859f470fa862aa1ae940211c))
+
+
+### Bug Fixes
+
+* **admin:** 访问令牌页和接入文档的 action 示例改用 [@v0](https://github.com/v0) ([96ffb50](https://github.com/36node/cyclops/commit/96ffb5081d4472fb0b7a67761988ca9b809ad266))
+* **ci:** 迁移检查按仓库里已有的 migration 计算期望值 ([032d357](https://github.com/36node/cyclops/commit/032d357fb5a8bf9367fb00df4d292621dda45fbb))
+
 ## 0.3.0 (2026-12-09)
 
 
