@@ -163,6 +163,159 @@ describe("chart versions", () => {
     ).toEqual(["3.2.0", "3.2.0-pilot.10", "3.2.0-pilot.2", "1.10.0", "1.2.0"]);
   });
 
+  it("版本分组：正式是一组，「名字.编号」按名字分组，其他都是构建", async () => {
+    const { versionGroup } = await import("./namespace");
+    expect(versionGroup("3.12.0")).toBe("");
+    expect(versionGroup("3.13.0-rc.1")).toBe("rc");
+    expect(versionGroup("3.14.0-rc.12")).toBe("rc");
+    expect(versionGroup("3.2.0-pilot.2")).toBe("pilot");
+    expect(versionGroup("3.12.0-pr-22.7")).toBe("pr-22");
+    expect(versionGroup("3.12.0-sha-0123456")).toBeNull();
+    expect(versionGroup("0.0.0-main")).toBeNull();
+    expect(versionGroup("3.13.0-7")).toBeNull();
+    expect(versionGroup("随手填的")).toBeNull();
+  });
+
+  it("各有上限：构建再多也不把正式版本挤出列表", async () => {
+    const { pickChartVersions, versionGroup, MAX_CHART_VERSIONS } =
+      await import("./namespace");
+    const builds = Array.from(
+      { length: 200 },
+      (_, i) => `9.0.0-sha-${String(i).padStart(7, "a")}`
+    );
+    const candidates = Array.from({ length: 30 }, (_, i) => `9.0.0-rc.${i}`);
+    const pilots = Array.from({ length: 30 }, (_, i) => `9.0.0-pilot.${i}`);
+    const nightlies = Array.from(
+      { length: 30 },
+      (_, i) => `9.0.0-nightly.${i}`
+    );
+    const releases = Array.from({ length: 60 }, (_, i) => `1.${i}.0`);
+    const picked = pickChartVersions([
+      ...builds,
+      ...candidates,
+      ...pilots,
+      ...nightlies,
+      ...releases,
+    ]);
+    const count = (group: string | null) =>
+      picked.filter((item) => versionGroup(item) === group).length;
+    expect(count("")).toBe(50);
+    expect(count(null)).toBe(50);
+    // 每个预发布组最多 20 个，所有预发布加起来最多 50 个
+    expect(count("rc")).toBe(20);
+    expect(count("rc") + count("pilot") + count("nightly")).toBe(50);
+    expect(picked.length).toBeLessThanOrEqual(MAX_CHART_VERSIONS);
+    // 留下的是各组里最新的
+    expect(picked).toContain("1.59.0");
+    expect(picked).not.toContain("1.9.0");
+    expect(picked).toContain("9.0.0-rc.29");
+    expect(picked).not.toContain("9.0.0-rc.9");
+  });
+
+  const mixed = [
+    "3.13.0-rc.2",
+    "3.13.0-rc.1",
+    "3.12.0",
+    "3.12.0-sha-0123456",
+    "3.11.0",
+    "3.10.0",
+    "3.2.0-pilot.10",
+    "3.2.0-pilot.2",
+    "0.0.0-main",
+  ];
+
+  it("只和同组比：构建不比，正式和各种预发布各比各的", async () => {
+    const { compareChartVersion, pickChartVersions } = await import(
+      "./namespace"
+    );
+    const versions = pickChartVersions(mixed);
+    expect(versions).toEqual(mixed);
+    // 正式版本看不到 rc 和构建
+    expect(compareChartVersion("3.12.0", versions)).toEqual({
+      latest: "3.12.0",
+      behind: 0,
+      upgrade: null,
+    });
+    expect(compareChartVersion("3.10.0", versions)).toEqual({
+      latest: "3.12.0",
+      behind: 2,
+      upgrade: "3.12.0",
+    });
+    expect(compareChartVersion("3.13.0-rc.1", versions)).toEqual({
+      latest: "3.13.0-rc.2",
+      behind: 1,
+      upgrade: "3.13.0-rc.2",
+    });
+    expect(compareChartVersion("3.2.0-pilot.2", versions)).toEqual({
+      latest: "3.2.0-pilot.10",
+      behind: 1,
+      upgrade: "3.2.0-pilot.10",
+    });
+    // 构建：原来 0.0.0-main 会被报成落后于所有正式版本
+    for (const build of [
+      "0.0.0-main",
+      "3.12.0-sha-0123456",
+      "0.0.0-input-ab",
+    ]) {
+      expect(compareChartVersion(build, versions)).toEqual({
+        latest: null,
+        behind: null,
+        upgrade: null,
+      });
+    }
+    // 还没部署过：告诉他最新的正式版本，但谈不上升级
+    expect(compareChartVersion(null, versions)).toEqual({
+      latest: "3.12.0",
+      behind: null,
+      upgrade: null,
+    });
+    // 当前版本不在列表里：比列表新就不提示升级，比列表旧才提示
+    expect(compareChartVersion("3.99.0", versions).upgrade).toBeNull();
+    expect(compareChartVersion("3.1.0", versions)).toEqual({
+      latest: "3.12.0",
+      behind: null,
+      upgrade: "3.12.0",
+    });
+    // 列表里没有同组的
+    expect(compareChartVersion("3.12.0", ["0.0.0-main"]).latest).toBeNull();
+  });
+
+  it("版本表每一行的操作：同组里才有升级和回滚", async () => {
+    const { chartVersionActions } = await import("./namespace");
+    const of = (current: string | null) =>
+      Object.fromEntries(chartVersionActions(current, mixed));
+    const allDeploy = Object.fromEntries(mixed.map((v) => [v, "deploy"]));
+    // 正式版本在中间：更新的正式版本是升级，更旧的是回滚，其他组不分新旧
+    expect(of("3.11.0")).toEqual({
+      ...allDeploy,
+      "3.12.0": "upgrade",
+      "3.11.0": "redeploy",
+      "3.10.0": "rollback",
+    });
+    // 已经是同组最新：没有升级
+    expect(of("3.12.0")).toEqual({
+      ...allDeploy,
+      "3.12.0": "redeploy",
+      "3.11.0": "rollback",
+      "3.10.0": "rollback",
+    });
+    expect(of("3.13.0-rc.1")).toEqual({
+      ...allDeploy,
+      "3.13.0-rc.2": "upgrade",
+      "3.13.0-rc.1": "redeploy",
+    });
+    // 构建：只有自己是重新部署
+    expect(of("0.0.0-main")).toEqual({
+      ...allDeploy,
+      "0.0.0-main": "redeploy",
+    });
+    // 当前版本不在列表里：只知道能不能升级，不知道哪些更旧
+    expect(of("3.1.0")).toEqual({ ...allDeploy, "3.12.0": "upgrade" });
+    expect(of("3.99.0")).toEqual(allDeploy);
+    // 还没部署过
+    expect(of(null)).toEqual(allDeploy);
+  });
+
   it("chart 地址拆成仓库地址和路径", async () => {
     const { chartLocation } = await import("./namespace");
     expect(chartLocation("oci://Harbor.Example.com/team/charts/app")).toEqual({
@@ -187,6 +340,20 @@ describe("chart versions", () => {
 
 describe("chooseChartVersion", () => {
   const list = ["2.0.0", "1.0.0"];
+  it("默认选最新的正式版本，不选排在前面的发版候选和构建；没有正式版本才退回第一个", async () => {
+    const { chooseChartVersion } = await import("./namespace");
+    const changed = { chartChanged: true, pickedFromList: false, current: "" };
+    expect(
+      chooseChartVersion({
+        ...changed,
+        versions: ["3.0.0-rc.1", "2.0.0", "2.0.0-sha-abcdef0", "1.0.0"],
+      })
+    ).toBe("2.0.0");
+    expect(chooseChartVersion({ ...changed, versions: ["0.0.0-main"] })).toBe(
+      "0.0.0-main"
+    );
+  });
+
   it("chart 换了：选最新的；读不到时保留手填的，不带上一个 chart 列表里选的", async () => {
     const { chooseChartVersion } = await import("./namespace");
     const changed = { chartChanged: true, pickedFromList: false };

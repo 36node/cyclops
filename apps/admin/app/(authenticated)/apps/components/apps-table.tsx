@@ -77,7 +77,7 @@ function useLatestVersions(apps: AppSummary[]): LatestVersions {
   return latest;
 }
 
-/** 能升级到的版本；不知道最新版本、还没部署过、已经是最新时返回 null */
+/** 能升级到的版本（服务端按同组比出来的）；没有更新的、还没部署过、刚升到这个版本时返回 null */
 function upgradeTarget(app: AppSummary, latest: LatestVersions): string | null {
   const version = latest[app.id];
   if (!(version && app.chartVersion) || version === app.chartVersion) {
