@@ -1,5 +1,9 @@
 "use client";
 
+import {
+  compareChartVersion,
+  versionGroup,
+} from "@repo/agent-protocol/namespace";
 import type {
   AppDetail,
   AppOperation,
@@ -104,15 +108,21 @@ function summarizeVersion(app: AppDetail, versions: string[] | null): CardText {
   if (versions === null) {
     return { value, note: "正在读取版本列表…" };
   }
-  const latest = versions[0];
-  if (!latest) {
+  if (versions.length === 0) {
     return { value, note: "没有读到版本列表" };
   }
-  const behind = app.chartVersion ? versions.indexOf(app.chartVersion) : -1;
+  // 只和同组比：正式版本比正式版本，rc 比 rc，构建不比
+  if (app.chartVersion && versionGroup(app.chartVersion) === null) {
+    return { value, note: "构建版本，不和其他版本比新旧" };
+  }
+  const { latest, behind } = compareChartVersion(app.chartVersion, versions);
+  if (!latest) {
+    return { value, note: "列表里没有同组的版本可比" };
+  }
   if (behind === 0) {
     return { value, note: "已经是最新版本" };
   }
-  if (behind > 0) {
+  if (behind !== null && behind > 0) {
     return {
       value,
       note: `最新 ${latest}，落后 ${behind} 个版本`,
@@ -178,6 +188,7 @@ function HeaderActions({
   onRedeploy,
 }: {
   current: string | null;
+  /** 同组里比当前新的最新版本；没有就不显示升级 */
   latest: string | undefined;
   /** 现在这次之前最近一次成功的部署，回滚的去处 */
   previous: AppOperation | undefined;
@@ -342,7 +353,10 @@ export function AppDetailView({ app, operations, target }: AppDetailViewProps) {
         <HeaderActions
           busy={busy}
           current={app.chartVersion}
-          latest={versions?.[0]}
+          latest={
+            compareChartVersion(app.chartVersion, versions ?? []).upgrade ??
+            undefined
+          }
           onRedeploy={redeploy}
           onRequest={setRequest}
           previous={previous}
