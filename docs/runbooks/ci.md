@@ -305,7 +305,6 @@ runner（Actions Runner Controller）和缓存服务由维护团队的基础设�
 | `HARBOR_PASSWORD` | `harbor.36node.com` 密码或 robot token |
 | `DOCKERHUB_USERNAME` | Docker Hub 账号，需要 `36node` 组织的推送权限（`release.yml` 推正式发版的镜像和 chart） |
 | `DOCKERHUB_TOKEN` | Docker Hub access token（Read & Write） |
-| `NPM_TOKEN` | npm token，能发布 `@36node/cyclops-cli`（`release.yml` 发 CLI） |
 | `CYCLOPS_BASE_URL` | 负责 PR / UAT 部署的 Cyclops 控制端地址 |
 | `CYCLOPS_UAT_TOKEN` | UAT 的个人令牌，只允许 `<UAT 集群>/cyclops-uat-next` |
 | `CYCLOPS_DEPLOY_TOKEN` | PR 预览的应用 `cyclops` 的部署 token，签发时勾选目标集群（见[控制端手册](./control-plane.md)第 3 节） |
