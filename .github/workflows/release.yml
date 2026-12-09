@@ -279,3 +279,32 @@ jobs:
           if [ "$RELEASE_LATEST" != "true" ]; then dist_tag=republished; fi
           pnpm publish --access public --no-git-checks --tag "$dist_tag"
           echo "发布了 ${name}@${version}：npm i -g ${name}" >> "$GITHUB_STEP_SUMMARY"
+
+  # ===========================================
+  # GitHub Action 的主版本标签（v0、v1…）
+  # ===========================================
+  # 根目录 action.yml 给应用仓库用：`uses: 36node/cyclops@v0`。镜像、chart、CLI 都发完后，
+  # 把主版本标签移到这次的版本上；补发旧版本（latest=false）时不动。只打标签，不建 Release。
+  action-tag:
+    needs: [release-please, docker, npm]
+    if: ${{ needs.release-please.outputs.release_created == 'true' && needs.release-please.outputs.latest == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.release-please.outputs.tag }}
+
+      - name: Move major tag
+        env:
+          RELEASE_TAG: ${{ needs.release-please.outputs.tag }}
+          RELEASE_VERSION: ${{ needs.release-please.outputs.version }}
+        run: |
+          set -euo pipefail
+          major="v${RELEASE_VERSION%%.*}"
+          git tag -f "$major" HEAD
+          git push -f origin "refs/tags/$major"
+          echo "Action 标签 ${major} → ${RELEASE_TAG}（$(git rev-parse --short HEAD)）" >> "$GITHUB_STEP_SUMMARY"
