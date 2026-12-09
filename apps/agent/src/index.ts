@@ -2,6 +2,7 @@ import { randomBytes } from "node:crypto";
 import { join } from "node:path";
 
 import {
+  AGENT_FEATURES,
   agentUsername,
   createTopics,
   importSecretPrivateKey,
@@ -77,6 +78,7 @@ async function main() {
       status,
       type,
       agentVersion: AGENT_VERSION,
+      features: [...AGENT_FEATURES],
       publicKey: keyPair?.publicKey,
       at: new Date().toISOString(),
     } satisfies Presence);

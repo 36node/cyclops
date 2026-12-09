@@ -8,6 +8,9 @@ import type {
 
 export type LogFn = (line: string) => void;
 
+/** 命名空间级 Secret 的作用范围：一个命名空间，或者一个模式的模板（值是模式的前缀，ADR-0011） */
+export type SecretScope = { namespace: string } | { template: string };
+
 export type LogsOptions = {
   /** 工作负载名；和 instance 都不填时取整个目标的日志 */
   service?: string;
@@ -61,29 +64,34 @@ export type Executor = {
   /** chart 在仓库里的版本号，新的在前。namespace 用来找这个仓库的凭证 */
   chartVersions(chart: { ref: string }, namespace: string): Promise<string[]>;
   /** 命名空间级的 Secret（ADR-0004）：现有的共享 Secret 名和仓库凭证，不含值 */
-  namespaceSecrets(namespace: string): Promise<NamespaceSecrets>;
-  /** 写进 namespace 的 `shared-secrets`（合并）。values 是明文 */
+  namespaceSecrets(scope: SecretScope): Promise<NamespaceSecrets>;
+  /** 写进 namespace（或模板）的 `shared-secrets`（合并）。values 是明文 */
   setSharedSecrets(
-    namespace: string,
+    scope: SecretScope,
     values: Record<string, string>,
     log: LogFn
   ): Promise<void>;
   deleteSharedSecrets(
-    namespace: string,
+    scope: SecretScope,
     names: string[],
     log: LogFn
   ): Promise<void>;
   /** 设置一个仓库的凭证，之后这个 namespace 里拉这个仓库的 chart 都用它。password 是明文 */
   setRegistryCredential(
-    namespace: string,
+    scope: SecretScope,
     credential: { host: string; username: string; password: string },
     log: LogFn
   ): Promise<void>;
   deleteRegistryCredential(
-    namespace: string,
+    scope: SecretScope,
     host: string,
     log: LogFn
   ): Promise<void>;
+  /**
+   * 删除整个命名空间（ADR-0011，从模式派生的命名空间用完清理）。只删带 cyclops 管理标签、
+   * 里面没有 helm release 的；不存在算成功；不等它删完
+   */
+  deleteNamespace(namespace: string, log: LogFn): Promise<void>;
   restart(target: Target, service: string, log: LogFn): Promise<void>;
   scale(
     target: Target,

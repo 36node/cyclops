@@ -1,6 +1,10 @@
 import z from "zod";
 
-import { registryHostSchema, registryUsernameSchema } from "./namespace";
+import {
+  namespacePrefixSchema,
+  registryHostSchema,
+  registryUsernameSchema,
+} from "./namespace";
 import { sealedSecretSchema, secretNameSchema } from "./secret";
 
 /** 协议版本。不兼容的改动要加一，agent 拒绝版本不同的指令。 */
@@ -35,9 +39,19 @@ export const presenceSchema = z.object({
    * cyclops 以它为准。离线消息里可以没有，cyclops 不会因此清掉已经存下的公钥
    */
   publicKey: z.string().min(1).max(4096).optional(),
+  /**
+   * agent 支持的能力。协议里加了可选字段时旧 agent 会静默忽略（zod 去掉不认识的键），
+   * cyclops 据此判断能不能下发依赖新字段的指令。旧 agent 不带这个字段
+   */
+  features: z.array(z.string().max(64)).max(50).optional(),
   at: z.iso.datetime(),
 });
 export type Presence = z.infer<typeof presenceSchema>;
+
+/** 模式的模板（deploy 的 namespaceTemplate、命名空间级指令的 template）和 namespace.delete（ADR-0011） */
+export const FEATURE_NAMESPACE_PATTERNS = "namespace-patterns";
+/** 本版本 agent 支持的能力 */
+export const AGENT_FEATURES: readonly string[] = [FEATURE_NAMESPACE_PATTERNS];
 
 // ─── 指令 ───────────────────────────────────────────────────────────────────
 
@@ -73,6 +87,11 @@ const helmDeploySchema = helmTargetSchema.extend({
    * 部署前检查（ADR-0004）。带上它时 agent 先用 helm template 渲染 chart，不满足就拒绝部署；
    * 并且不让 helm 建 namespace：namespace 由 agent 自己先建好。不带时和以前一样（.cyclops/ 发布的应用）
    */
+  /**
+   * 命名空间从这个模式派生（ADR-0011，值是模式的前缀）：agent 在部署前把模式的模板写进命名空间——
+   * 仓库凭证按模板覆盖同一个仓库地址，共享 Secrets 只补命名空间里没有的键
+   */
+  namespaceTemplate: namespacePrefixSchema.optional(),
   policy: z
     .object({
       /** 只允许命名空间级的资源，而且不能写别的 namespace */
@@ -222,11 +241,15 @@ export const chartVersionsCommandSchema = z.object({
 /**
  * 命名空间级的 Secret（ADR-0004）。这几条指令的 target 只用到 namespace，
  * release 是占位值（namespaceTarget）。结果的 output 是这个命名空间现有的名字（NamespaceSecrets）。
+ * 带 template（模式的前缀，ADR-0011）时操作的是这个模式的模板，target 是 templateTarget()。
  */
+const templateField = { template: namespacePrefixSchema.optional() };
+
 export const namespaceSecretsCommandSchema = z.object({
   ...commandBase,
   action: z.literal("namespace.secrets"),
   target: targetSchema,
+  ...templateField,
 });
 
 /** 设置共享 Secrets：解密后写进目标 namespace 的 K8s Secret `shared-secrets` */
@@ -234,6 +257,7 @@ export const sharedSetCommandSchema = z.object({
   ...commandBase,
   action: z.literal("shared.set"),
   target: targetSchema,
+  ...templateField,
   items: z
     .array(z.object({ name: secretNameSchema, sealed: sealedSecretSchema }))
     .min(1)
@@ -244,6 +268,7 @@ export const sharedDeleteCommandSchema = z.object({
   ...commandBase,
   action: z.literal("shared.delete"),
   target: targetSchema,
+  ...templateField,
   names: z.array(secretNameSchema).min(1).max(200),
 });
 
@@ -252,6 +277,7 @@ export const registrySetCommandSchema = z.object({
   ...commandBase,
   action: z.literal("registry.set"),
   target: targetSchema,
+  ...templateField,
   host: registryHostSchema,
   username: registryUsernameSchema,
   sealed: sealedSecretSchema,
@@ -261,7 +287,18 @@ export const registryDeleteCommandSchema = z.object({
   ...commandBase,
   action: z.literal("registry.delete"),
   target: targetSchema,
+  ...templateField,
   host: registryHostSchema,
+});
+
+/**
+ * 删除整个命名空间（ADR-0011）：只用于从模式派生的命名空间。agent 再核一遍：
+ * 带 cyclops 的管理标签、不受保护、里面没有 helm release，才删（不等它删完）
+ */
+export const namespaceDeleteCommandSchema = z.object({
+  ...commandBase,
+  action: z.literal("namespace.delete"),
+  target: targetSchema,
 });
 
 export const commandSchema = z.discriminatedUnion("action", [
@@ -282,6 +319,7 @@ export const commandSchema = z.discriminatedUnion("action", [
   sharedDeleteCommandSchema,
   registrySetCommandSchema,
   registryDeleteCommandSchema,
+  namespaceDeleteCommandSchema,
 ]);
 export const ACTIONS = [
   "deploy",
@@ -301,6 +339,7 @@ export const ACTIONS = [
   "shared.delete",
   "registry.set",
   "registry.delete",
+  "namespace.delete",
 ] as const;
 export type Action = (typeof ACTIONS)[number];
 /** 会改变目标的指令：agent 对它们去重，执行后立刻上报状态 */
@@ -316,6 +355,7 @@ export const MUTATING_ACTIONS: readonly Action[] = [
   "shared.delete",
   "registry.set",
   "registry.delete",
+  "namespace.delete",
 ];
 /** 不针对某个应用的指令：执行后不查目标状态，结果在 output 里 */
 export const TARGETLESS_ACTIONS: readonly Action[] = [
@@ -328,6 +368,7 @@ export const TARGETLESS_ACTIONS: readonly Action[] = [
   "shared.delete",
   "registry.set",
   "registry.delete",
+  "namespace.delete",
 ];
 export type LogsCommand = z.infer<typeof logsCommandSchema>;
 export type Command = z.infer<typeof commandSchema>;

@@ -29,6 +29,52 @@ export const namespaceTarget = (namespace: string) =>
   }) as const;
 
 /**
+ * 命名空间模式（ADR-0011）：「前缀*」，如 my-app-pr-*。前缀以 - 结尾，不含 *。
+ * 模式上录的共享 Secrets 和仓库凭证是模板，存在 agent 自己的命名空间里；
+ * 部署到匹配的命名空间前，agent 把模板写进去。
+ */
+export const namespacePrefixSchema = z
+  .string()
+  .min(3, "前缀至少 3 个字符")
+  .max(50, "前缀最多 50 个字符")
+  .regex(
+    /^[a-z0-9][a-z0-9-]*-$/,
+    "模式写成「前缀*」，前缀只能包含小写字母、数字和 -，以 - 结尾"
+  );
+
+const NAMESPACE_NAME = /^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$/;
+const PATTERN_SUFFIX = "*";
+
+/** 前缀 → 模式的写法（my-app-pr- → my-app-pr-*） */
+export const patternName = (prefix: string) => `${prefix}${PATTERN_SUFFIX}`;
+
+/** 模式的写法 → 前缀；不是合法的模式返回 null */
+export function parsePattern(text: string): string | null {
+  if (!text.endsWith(PATTERN_SUFFIX)) {
+    return null;
+  }
+  const prefix = text.slice(0, -PATTERN_SUFFIX.length);
+  return namespacePrefixSchema.safeParse(prefix).success ? prefix : null;
+}
+
+/** 命名空间是否落在这个模式里：以前缀开头、后面还有字符、整个名字是合法的命名空间名 */
+export function matchesPrefix(prefix: string, namespace: string): boolean {
+  return (
+    namespace.length > prefix.length &&
+    namespace.startsWith(prefix) &&
+    NAMESPACE_NAME.test(namespace)
+  );
+}
+
+/**
+ * 模板指令（带 template 字段）的 target.namespace 填这个占位值：模板存在哪由 agent 决定，
+ * cyclops 不能借模板指令把 target 指到任意命名空间
+ */
+export const TEMPLATE_TARGET_NAMESPACE = "cyclops-template";
+
+export const templateTarget = () => namespaceTarget(TEMPLATE_TARGET_NAMESPACE);
+
+/**
  * 加密时的上下文。appId / release 用应用起不出来的名字（带 @），
  * 所以给应用加密的密文不能挪来当共享 Secret 或仓库凭证，反过来也不行
  */

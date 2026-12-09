@@ -31,6 +31,7 @@ function setup(type: Executor["type"] = "helm") {
     deleteSharedSecrets: vi.fn(() => Promise.resolve()),
     setRegistryCredential: vi.fn(() => Promise.resolve()),
     deleteRegistryCredential: vi.fn(() => Promise.resolve()),
+    deleteNamespace: vi.fn(() => Promise.resolve()),
     uninstall: vi.fn(() => Promise.resolve()),
     list: vi.fn(() => Promise.resolve([])),
     logs: vi.fn((_target, _options, onLine) => {
