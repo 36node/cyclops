@@ -79,15 +79,23 @@ export {
 } from "./mqtt-token";
 export {
   type ClusterNamespaceSummary,
+  type ClusterPatternSummary,
+  createNamespacePattern,
   createSharedNamespace,
   deleteNamespace,
+  deleteNamespacePattern,
   listClusterNamespaces,
+  listClusterPatterns,
   listUsableNamespaces,
+  listUsablePatterns,
   personalNamespace,
   setNamespaceAccount,
+  setPatternAccount,
   type UsableNamespace,
+  type UsablePattern,
   type Viewer,
 } from "./namespace";
+export { MAX_DERIVED_NAMESPACES } from "./namespace-rules";
 export {
   deleteRegistryCredential,
   deleteSharedSecret,

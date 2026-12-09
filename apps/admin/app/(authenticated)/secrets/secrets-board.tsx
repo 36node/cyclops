@@ -318,6 +318,34 @@ function EditDialog({ editing, view, onClose, onSaved }: EditDialogProps) {
   );
 }
 
+/** 模式的模板、派生的命名空间：说清楚部署前怎么套模板（ADR-0011） */
+function TemplateNotice({ current }: { current: UsableNamespace | undefined }) {
+  if (!current) {
+    return null;
+  }
+  const rule =
+    "仓库凭证按模板覆盖同一个仓库地址，共享 Secrets 只补那边还没有的变量，已有的不改；模板里删掉的不会从命名空间里删。";
+  if (current.name.endsWith("*")) {
+    return (
+      <p className="mt-4 rounded-lg border px-4 py-3 text-muted-foreground text-sm">
+        这是模式 <span className="font-mono">{current.name}</span>{" "}
+        的模板。每次部署到匹配的命名空间前，agent 把这里的值写进那个命名空间：
+        {rule}
+      </p>
+    );
+  }
+  if (current.pattern) {
+    return (
+      <p className="mt-4 rounded-lg border px-4 py-3 text-muted-foreground text-sm">
+        这个命名空间来自模式{" "}
+        <span className="font-mono">{current.pattern}</span>
+        ，每次部署前按模板补齐：{rule}
+      </p>
+    );
+  }
+  return null;
+}
+
 export function SecretsBoard({
   namespaces,
   initialScope,
@@ -420,6 +448,8 @@ export function SecretsBoard({
           value={scope}
         />
       </div>
+
+      <TemplateNotice current={current} />
 
       {offline && (
         <p className="mt-4 rounded-lg border border-destructive/40 px-4 py-3 text-destructive text-sm">

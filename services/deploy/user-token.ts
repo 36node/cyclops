@@ -1,17 +1,18 @@
 import { createHash, randomBytes } from "node:crypto";
 
-import { nameSchema } from "@repo/agent-protocol";
+import { nameSchema, parsePattern } from "@repo/agent-protocol";
 import { db } from "@repo/db";
 import z from "zod";
 
 import { audit } from "./audit";
 import { UserTokenInvalidError } from "./errors";
-import type { Viewer } from "./namespace";
+import type { Viewer } from "./viewer";
 
 /**
  * 个人访问令牌（docs/plans/2026-12-07-ci-deploy-ui-apps.md 第 1 节）：给应用仓库的 CI 用。
  * 令牌代表签发它的账号，但不带运维权限；能用哪些命名空间按账号调用时的权限算，
- * namespaces 不为空时再和它取交集。
+ * namespaces 不为空时再和它取交集。范围里可以写模式（`集群/前缀*`，ADR-0011），
+ * 匹配它的命名空间都算。
  */
 
 const TOKEN_PREFIX = "cyp_";
@@ -26,7 +27,7 @@ const hash = (token: string) =>
 export type UserTokenSummary = {
   id: string;
   name: string;
-  /** 「集群/命名空间」；空表示这个账号能用的全部命名空间 */
+  /** 「集群/命名空间」或「集群/前缀*」；空表示这个账号能用的全部命名空间 */
   namespaces: string[];
   expiresAt: string | null;
   lastUsedAt: string | null;
@@ -44,7 +45,10 @@ export type TokenActor = {
 
 const namespaceRef = z
   .string()
-  .regex(/^[a-z0-9-]+\/[a-z0-9-]+$/, "命名空间要写成「集群/命名空间」");
+  .regex(
+    /^[a-z0-9-]+\/[a-z0-9-]+\*?$/,
+    "命名空间要写成「集群/命名空间」或「集群/前缀*」"
+  );
 
 const issueSchema = z.object({
   name: z.string().trim().min(1, "请填写名称").max(60),
@@ -102,7 +106,10 @@ export async function issueUserToken(
   const data = parsed.data;
   for (const ref of data.namespaces) {
     const [cluster, namespace] = ref.split("/");
-    if (!(nameSchema.safeParse(cluster).success && namespace)) {
+    const valid = namespace?.endsWith("*")
+      ? parsePattern(namespace) !== null
+      : nameSchema.safeParse(namespace).success;
+    if (!(nameSchema.safeParse(cluster).success && valid)) {
       throw new UserTokenInvalidError(`命名空间 ${ref} 不合法`);
     }
   }

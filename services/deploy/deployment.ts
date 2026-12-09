@@ -17,6 +17,7 @@ import {
   DeploymentStatus,
   DeployType,
   db,
+  type Environment,
   type Prisma,
   type Release,
 } from "@repo/db";
@@ -24,6 +25,7 @@ import {
 import { audit } from "./audit";
 import { assertBrokerConnected, publishCommand } from "./connection";
 import {
+  assertNamespacePatternSupport,
   fromDeployType,
   getEnvironmentOrThrow,
   isEnvironmentOnline,
@@ -264,12 +266,25 @@ export async function assertTargetNotOwnedByAnotherApp(
 /** 下发前对部署目标的检查和补充 */
 async function prepareDeployTarget(
   appId: string,
-  environment: Parameters<typeof assertAgentHandlesSecrets>[0],
+  environment: Environment,
   deployTarget: DeployTarget
 ): Promise<void> {
   if ((await db.app.count({ where: { key: appId } })) > 0) {
     // 界面上创建的应用（ADR-0004）：agent 部署前检查 chart，namespace 由 agent 建
     deployTarget.policy = { namespacedOnly: true, namePrefix: true };
+    // 派生的命名空间（ADR-0011）：agent 部署前把模式的模板写进去
+    const registration = await db.clusterNamespace.findUnique({
+      where: {
+        environmentId_name: {
+          environmentId: environment.id,
+          name: deployTarget.namespace,
+        },
+      },
+    });
+    if (registration?.pattern) {
+      assertNamespacePatternSupport(environment);
+      deployTarget.namespaceTemplate = registration.pattern;
+    }
   }
   assertAgentHandlesSecrets(environment, deployTarget);
   await assertTargetNotOwnedByAnotherApp(

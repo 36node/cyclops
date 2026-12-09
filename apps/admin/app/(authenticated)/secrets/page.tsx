@@ -1,4 +1,8 @@
-import { listUsableNamespaces } from "@repo/services/deploy";
+import {
+  listUsableNamespaces,
+  listUsablePatterns,
+  type UsableNamespace,
+} from "@repo/services/deploy";
 import type { Metadata } from "next";
 
 import { PAGE_TITLE, PAGE_WIDE } from "@/components/design/styles";
@@ -15,7 +19,21 @@ type SecretsPageProps = {
 
 export default async function SecretsPage({ searchParams }: SecretsPageProps) {
   const [viewer, params] = await Promise.all([requireViewer(), searchParams]);
-  const namespaces = await listUsableNamespaces(viewer);
+  const [usable, patterns] = await Promise.all([
+    listUsableNamespaces(viewer),
+    listUsablePatterns(viewer),
+  ]);
+  // 模式的模板也在这里录（ADR-0011）：名字写成「前缀*」，排在同一个集群的命名空间后面
+  const templates: UsableNamespace[] = patterns.map((item) => ({
+    environmentId: item.environmentId,
+    name: item.pattern,
+    kind: "shared",
+    pattern: null,
+    online: item.online,
+  }));
+  const namespaces = [...usable, ...templates].sort((a, b) =>
+    a.environmentId.localeCompare(b.environmentId)
+  );
   const keys = namespaces.map((item) => `${item.environmentId}/${item.name}`);
   const initialScope =
     params.scope && keys.includes(params.scope)

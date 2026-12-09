@@ -12,9 +12,11 @@ import {
 import {
   allowAppRepository,
   createApp,
+  createNamespacePattern,
   createSharedNamespace,
   deleteApp,
   deleteNamespace,
+  deleteNamespacePattern,
   deployApp,
   dismissBlockedDeploy,
   ensureDeployListener,
@@ -24,6 +26,7 @@ import {
   newAppId,
   rollbackApp,
   setNamespaceAccount,
+  setPatternAccount,
   unbindAppRepository,
   uninstallApp,
   updateAppChart,
@@ -246,6 +249,40 @@ export const setNamespaceAccountAction = createAction(
     allowed: boolean;
   }) => {
     await setNamespaceAccount(await requireViewer(), input);
+    revalidatePath(`/clusters/${input.environmentId}`);
+  }
+);
+
+export const createNamespacePatternAction = createAction(
+  async (input: { environmentId: string; pattern: string }) => {
+    await createNamespacePattern(
+      await requireViewer(),
+      input.environmentId,
+      input.pattern
+    );
+    revalidatePath(`/clusters/${input.environmentId}`);
+  }
+);
+
+export const setPatternAccountAction = createAction(
+  async (input: {
+    environmentId: string;
+    pattern: string;
+    account: string;
+    allowed: boolean;
+  }) => {
+    await setPatternAccount(await requireViewer(), input);
+    revalidatePath(`/clusters/${input.environmentId}`);
+  }
+);
+
+export const deleteNamespacePatternAction = createAction(
+  async (input: { environmentId: string; pattern: string }) => {
+    await deleteNamespacePattern(
+      await requireViewer(),
+      input.environmentId,
+      input.pattern
+    );
     revalidatePath(`/clusters/${input.environmentId}`);
   }
 );
