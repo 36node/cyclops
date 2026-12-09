@@ -1,6 +1,1 @@
-{
-  "apps/admin": "2.0.1",
-  "apps/agent": "0.2.0",
-  "apps/gateway": "0.2.0",
-  "apps/cli": "0.2.0"
-}
+{}

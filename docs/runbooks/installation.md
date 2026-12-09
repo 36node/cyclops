@@ -31,7 +31,7 @@ Prometheus、Loki 不在 chart 里，用集群里已有的。
 ## 前置条件
 
 - 管理集群里的一个 namespace，和一个能从各目标集群访问到的域名（agent 要连进来）。对外必须走 HTTPS：录入 Secret 时浏览器端的加密接口只在 HTTPS 下可用。
-- 能拉到 Docker Hub 上的 `36node/cyclops-admin`（启用网关时还有 `36node/cyclops-gateway`）。发布的 chart 里已经写好了对应的版本：admin 的版本就是 chart 的版本，gateway 单独发版，打包时写进了 `gateway.image.tag`。
+- 能拉到 Docker Hub 上的 `36node/cyclops-admin`（启用网关时还有 `36node/cyclops-gateway`）。发布的 chart 里已经写好了对应的版本：从 0.3.0 起所有组件使用统一版本，打包时也写进 `gateway.image.tag`。
 - 要用监控页面：一个 web 能访问到的 Prometheus，见下面的指标要求。
 - 要接收其他集群的指标：这个 Prometheus 要开 remote write 接收，见[控制端手册](./control-plane.md)第 4 节。
 

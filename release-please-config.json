@@ -1,25 +1,39 @@
 {
   "$schema": "https://raw.githubusercontent.com/googleapis/release-please/main/schemas/config.json",
   "release-type": "node",
-  "include-component-in-tag": true,
+  "include-component-in-tag": false,
   "include-v-in-tag": true,
   "separate-pull-requests": false,
   "packages": {
-    "apps/admin": {
-      "package-name": "admin",
-      "release-type": "node"
-    },
-    "apps/agent": {
-      "package-name": "agent",
-      "release-type": "node"
-    },
-    "apps/gateway": {
-      "package-name": "gateway",
-      "release-type": "node"
-    },
-    "apps/cli": {
-      "package-name": "cli",
-      "release-type": "node"
+    ".": {
+      "package-name": "cyclops",
+      "release-type": "node",
+      "extra-files": [
+        "apps/admin/package.json",
+        "apps/agent/package.json",
+        "apps/gateway/package.json",
+        "apps/cli/package.json",
+        {
+          "type": "yaml",
+          "path": "infra/helm/cyclops/Chart.yaml",
+          "jsonpath": "$.version"
+        },
+        {
+          "type": "yaml",
+          "path": "apps/agent/chart/Chart.yaml",
+          "jsonpath": "$.version"
+        },
+        {
+          "type": "yaml",
+          "path": "infra/helm/cyclops/Chart.yaml",
+          "jsonpath": "$.appVersion"
+        },
+        {
+          "type": "yaml",
+          "path": "apps/agent/chart/Chart.yaml",
+          "jsonpath": "$.appVersion"
+        }
+      ]
     }
   },
   "changelog-sections": [
@@ -78,5 +92,7 @@
       "section": "CI",
       "hidden": true
     }
-  ]
+  ],
+  "bootstrap-sha": "ac8497cb1dd093f98bcfc6cf012d8a45795e5f4d",
+  "group-pull-request-title-pattern": "chore${scope}: release ${version}"
 }

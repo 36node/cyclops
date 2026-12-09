@@ -20,14 +20,9 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       releases_created: ${{ steps.release.outputs.releases_created }}
-      admin_released: ${{ steps.release.outputs['apps/admin--release_created'] }}
-      admin_tag: ${{ steps.release.outputs['apps/admin--tag_name'] }}
-      agent_released: ${{ steps.release.outputs['apps/agent--release_created'] }}
-      agent_tag: ${{ steps.release.outputs['apps/agent--tag_name'] }}
-      gateway_released: ${{ steps.release.outputs['apps/gateway--release_created'] }}
-      gateway_tag: ${{ steps.release.outputs['apps/gateway--tag_name'] }}
-      cli_released: ${{ steps.release.outputs['apps/cli--release_created'] }}
-      cli_tag: ${{ steps.release.outputs['apps/cli--tag_name'] }}
+      release_created: ${{ steps.release.outputs.release_created }}
+      tag: ${{ steps.release.outputs.tag_name }}
+      version: ${{ steps.release.outputs.version }}
     steps:
       - uses: googleapis/release-please-action@v4
         id: release
@@ -40,12 +35,9 @@ jobs:
           {
             echo "## Release Please"
             echo ""
-            echo "| 组件 | 发版 | tag |"
-            echo "| --- | --- | --- |"
-            echo "| admin | ${{ steps.release.outputs['apps/admin--release_created'] || 'false' }} | ${{ steps.release.outputs['apps/admin--tag_name'] }} |"
-            echo "| agent | ${{ steps.release.outputs['apps/agent--release_created'] || 'false' }} | ${{ steps.release.outputs['apps/agent--tag_name'] }} |"
-            echo "| gateway | ${{ steps.release.outputs['apps/gateway--release_created'] || 'false' }} | ${{ steps.release.outputs['apps/gateway--tag_name'] }} |"
-            echo "| cli | ${{ steps.release.outputs['apps/cli--release_created'] || 'false' }} | ${{ steps.release.outputs['apps/cli--tag_name'] }} |"
+            echo "统一版本：${{ steps.release.outputs.version }}"
+            echo "Tag：${{ steps.release.outputs.tag_name }}"
+            echo "发版：${{ steps.release.outputs.release_created || 'false' }}"
           } >> "$GITHUB_STEP_SUMMARY"
 
   # ===========================================
@@ -53,7 +45,7 @@ jobs:
   # ===========================================
   docker:
     needs: release-please
-    if: ${{ needs.release-please.outputs.admin_released == 'true' || needs.release-please.outputs.agent_released == 'true' || needs.release-please.outputs.gateway_released == 'true' }}
+    if: ${{ needs.release-please.outputs.release_created == 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
@@ -61,6 +53,7 @@ jobs:
         uses: actions/checkout@v7
         with:
           fetch-depth: 0
+          ref: ${{ needs.release-please.outputs.tag }}
 
       - name: Set up pnpm
         uses: pnpm/action-setup@v4
@@ -94,53 +87,22 @@ jobs:
         run: |
           set -euo pipefail
 
-          bake_targets=()
-
-          write_multiline_output() {
-            local name="$1"
-            local value="$2"
-
+          if [[ "$RELEASE_TAG" != "v$RELEASE_VERSION" ]]; then
+            echo "Release tag and version disagree" >&2
+            exit 1
+          fi
+          for target in admin agent gateway; do
             {
-              echo "${name}<<EOF"
-              printf '%s\n' "$value"
+              echo "${target}_tags<<EOF"
+              echo "${DOCKERHUB_NAMESPACE}/cyclops-${target}:${RELEASE_VERSION}"
+              echo "${DOCKERHUB_NAMESPACE}/cyclops-${target}:latest"
               echo "EOF"
             } >> "$GITHUB_OUTPUT"
-          }
-
-          # bake 目标 admin / agent / gateway 发到 36node/cyclops-<目标>，tag 是版本号和 latest
-          plan_image() {
-            local target="$1"
-            local released="$2"
-            local tag="$3"
-
-            if [ "$released" != "true" ]; then
-              return
-            fi
-
-            if [[ "$tag" != "${target}-v"* ]]; then
-              echo "Unexpected ${target} release tag: ${tag}" >&2
-              exit 1
-            fi
-
-            local version="${tag#"${target}-v"}"
-            local image="${DOCKERHUB_NAMESPACE}/cyclops-${target}"
-
-            bake_targets+=("$target")
-            write_multiline_output "${target}_tags" "${image}:${version}"$'\n'"${image}:latest"
-          }
-
-          plan_image "admin" "$ADMIN_RELEASED" "$ADMIN_TAG"
-          plan_image "agent" "$AGENT_RELEASED" "$AGENT_TAG"
-          plan_image "gateway" "$GATEWAY_RELEASED" "$GATEWAY_TAG"
-
-          echo "bake_targets=$(IFS=,; echo "${bake_targets[*]}")" >> "$GITHUB_OUTPUT"
+          done
+          echo "bake_targets=admin,agent,gateway" >> "$GITHUB_OUTPUT"
         env:
-          ADMIN_RELEASED: ${{ needs.release-please.outputs.admin_released }}
-          ADMIN_TAG: ${{ needs.release-please.outputs.admin_tag }}
-          AGENT_RELEASED: ${{ needs.release-please.outputs.agent_released }}
-          AGENT_TAG: ${{ needs.release-please.outputs.agent_tag }}
-          GATEWAY_RELEASED: ${{ needs.release-please.outputs.gateway_released }}
-          GATEWAY_TAG: ${{ needs.release-please.outputs.gateway_tag }}
+          RELEASE_TAG: ${{ needs.release-please.outputs.tag }}
+          RELEASE_VERSION: ${{ needs.release-please.outputs.version }}
 
       - name: Build and push release images
         if: steps.image-plan.outputs.bake_targets != ''
@@ -156,19 +118,12 @@ jobs:
           GATEWAY_TAGS: ${{ steps.image-plan.outputs.gateway_tags }}
 
       - name: Set up Helm
-        if: needs.release-please.outputs.agent_released == 'true' || needs.release-please.outputs.admin_released == 'true'
         uses: azure/setup-helm@v4
 
-      # chart 跟随组件发版：agent 的 chart 跟 agent 版本，控制端的 chart 跟 admin 版本。
-      # 控制端 chart 里的 gateway 是独立发版的：打包时把当前 gateway 的版本写进 values，
-      # 否则它会回落到 Chart.appVersion（admin 的版本），拉不到镜像。
+      # 两个 chart 与三个镜像和 CLI 使用同一个版本。
       - name: Publish helm charts
-        if: needs.release-please.outputs.agent_released == 'true' || needs.release-please.outputs.admin_released == 'true'
         env:
-          AGENT_RELEASED: ${{ needs.release-please.outputs.agent_released }}
-          AGENT_TAG: ${{ needs.release-please.outputs.agent_tag }}
-          ADMIN_RELEASED: ${{ needs.release-please.outputs.admin_released }}
-          ADMIN_TAG: ${{ needs.release-please.outputs.admin_tag }}
+          RELEASE_VERSION: ${{ needs.release-please.outputs.version }}
           DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
           DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
         run: |
@@ -176,19 +131,12 @@ jobs:
 
           echo "$DOCKERHUB_TOKEN" | helm registry login registry-1.docker.io --username "$DOCKERHUB_USERNAME" --password-stdin
 
-          package() {
-            local dir="$1" tag="$2"
-            local version="${tag##*-v}"
-            helm package "$dir" --version "$version" --app-version "$version" -d /tmp/charts
-          }
-
           mkdir -p /tmp/charts
-          if [ "$AGENT_RELEASED" = "true" ]; then package apps/agent/chart "$AGENT_TAG"; fi
-          if [ "$ADMIN_RELEASED" = "true" ]; then
-            gateway_version="$(jq -r '.["apps/gateway"]' .release-please-manifest.json)"
-            yq -i ".gateway.image.tag = \"$gateway_version\"" infra/helm/cyclops/values.yaml
-            package infra/helm/cyclops "$ADMIN_TAG"
-          fi
+          # 显式绑定 gateway，避免 values 中残留旧版本。
+          yq -i '.gateway.image.tag = strenv(RELEASE_VERSION)' infra/helm/cyclops/values.yaml
+          for dir in apps/agent/chart infra/helm/cyclops; do
+            helm package "$dir" --version "$RELEASE_VERSION" --app-version "$RELEASE_VERSION" -d /tmp/charts
+          done
           for chart in /tmp/charts/*.tgz; do
             helm push "$chart" "oci://registry-1.docker.io/${DOCKERHUB_NAMESPACE}"
           done
@@ -213,7 +161,7 @@ jobs:
   # ===========================================
   npm:
     needs: release-please
-    if: ${{ needs.release-please.outputs.cli_released == 'true' }}
+    if: ${{ needs.release-please.outputs.release_created == 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
@@ -222,6 +170,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.release-please.outputs.tag }}
 
       - name: Set up pnpm
         uses: pnpm/action-setup@v4
