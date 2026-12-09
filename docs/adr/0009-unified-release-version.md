@@ -25,6 +25,6 @@ workflow 从统一 release 输出读取 tag/version，所有构建检出该 tag�
 
 ## 旧版本清理门槛
 
-确认 z-aliyun-stage 的 cyclops-uat-next/cyclops-uat 和 z-aliyun-prod 的 cyclops/cyclops 均已更新到统一版本，工作负载 rollout 完成、实际镜像已切换后，才删除 GitHub 的 admin-v2.x Git 标签和 Docker Hub 的 cyclops-admin:2.x 镜像标签。核对 image digest，避免删除新版本或 latest；不删除共享 manifest digest。当前已知 Git 标签为 admin-v2.0.0、admin-v2.0.1，执行前重新枚举。
+确认预发集群上的 UAT 控制端和生产集群上的控制端均已更新到统一版本，工作负载 rollout 完成、实际镜像已切换后，才删除 GitHub 的 admin-v2.x Git 标签和 Docker Hub 的 cyclops-admin:2.x 镜像标签。核对 image digest，避免删除新版本或 latest；不删除共享 manifest digest。当前已知 Git 标签为 admin-v2.0.0、admin-v2.0.1，执行前重新枚举。
 
 这个清理授权不包含生产部署、Harbor 镜像、其他组件标签或 GitHub Release。Docker Hub 标签须经有权限的账号列出后确定；公开 API 的 404 不能当作已清理。
