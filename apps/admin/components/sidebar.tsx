@@ -21,6 +21,7 @@ import { usePathname, useSearchParams } from "next/navigation";
 
 import type { RouteItem } from "@/types/route";
 import { NavUser } from "./nav-user";
+import { SidebarResizeHandle } from "./resizable-sidebar";
 import { SidebarLogo } from "./sidebar-logo";
 
 const STATUS_DOT = {
@@ -109,7 +110,11 @@ function SidebarMenuContent({ items }: { items: RouteItem[] }) {
                         className="h-8 data-[active=true]:font-semibold"
                         isActive={isRouteActive(subItem)}
                       >
-                        <Link href={subItem.href ?? "#"} prefetch={false}>
+                        <Link
+                          href={subItem.href ?? "#"}
+                          prefetch={false}
+                          title={subItem.title}
+                        >
                           {/* 应用：状态点在名字前；集群：没有小字，状态点在最右 */}
                           {subItem.note && <StatusDot item={subItem} />}
                           <span className="truncate">{subItem.title}</span>
@@ -179,6 +184,7 @@ export function AppSidebar({ routes, user, isAdmin }: AppSidebarProps) {
       <SidebarFooter className="px-3 group-data-[collapsible=icon]:px-2">
         <NavUser isAdmin={isAdmin} user={user} />
       </SidebarFooter>
+      <SidebarResizeHandle />
     </Sidebar>
   );
 }

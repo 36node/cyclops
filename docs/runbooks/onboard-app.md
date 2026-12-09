@@ -15,15 +15,15 @@ jobs:
     runs-on: arc-runners-36node
     strategy:
       matrix:
-        app: [pudong-uat, chongming-uat]   # 一个仓库部署多个应用：每个应用调用一次
+        app: [web-uat, api-uat]   # 一个仓库部署多个应用：每个应用调用一次
     steps:
       - uses: actions/checkout@v7
       - uses: 36node/cyclops@main
         with:
           url: ${{ secrets.CYCLOPS_URL }}
           token: ${{ secrets.CYCLOPS_TOKEN }}
-          cluster: k8s-stage
-          namespace: mekong-uat
+          cluster: k8s-uat
+          namespace: my-team-uat
           name: ${{ matrix.app }}
           chart: oci://harbor.36node.com/my-project/my-chart
           chart-version: ${{ needs.build.outputs.chart-version }}

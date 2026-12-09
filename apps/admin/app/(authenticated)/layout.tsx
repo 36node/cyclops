@@ -1,12 +1,13 @@
 import { getUserSafe } from "@repo/services/auth";
 import { resolveMonitoringView } from "@repo/services/cyclops";
 import { listEnvironments } from "@repo/services/deploy";
-import { SidebarInset, SidebarProvider } from "@repo/ui";
+import { SidebarInset } from "@repo/ui";
 import { redirect } from "next/navigation";
 import type { ReactNode } from "react";
 import { Suspense } from "react";
 
 import { Header } from "@/components/header";
+import { ResizableSidebarProvider } from "@/components/resizable-sidebar";
 import { AppSidebar } from "@/components/sidebar";
 import { env } from "@/env";
 import { loadViewer } from "@/lib/viewer";
@@ -46,7 +47,7 @@ const AppLayout = async ({ children, detail }: AppLayoutProperties) => {
       : monitoringView.clusters.map(({ id, online }) => ({ id, online }));
 
   return (
-    <SidebarProvider>
+    <ResizableSidebarProvider>
       <Suspense>
         <AppSidebar isAdmin={viewer.isAdmin} routes={routes} user={user} />
       </Suspense>
@@ -66,7 +67,7 @@ const AppLayout = async ({ children, detail }: AppLayoutProperties) => {
           <Suspense>{detail}</Suspense>
         </div>
       </SidebarInset>
-    </SidebarProvider>
+    </ResizableSidebarProvider>
   );
 };
 

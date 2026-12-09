@@ -1,5 +1,10 @@
 "use client";
 
+import {
+  type ChartVersionAction,
+  chartVersionActions,
+  compareChartVersion,
+} from "@repo/agent-protocol/namespace";
 import type {
   AppDetail,
   AppOperation,
@@ -42,32 +47,14 @@ type VersionsPanelProps = {
   onRequest: (request: DeployRequest) => void;
 };
 
-/** 版本表里一行该做什么：列表是新的在前，排在当前版本后面的就是更旧的 */
-type RowAction = "redeploy" | "upgrade" | "deploy" | "rollback";
-
 const VERSION_PATTERN = /^[0-9A-Za-z][0-9A-Za-z.+-]{0,127}$/;
 const SMALL = "h-[30px] rounded-lg px-2.5 text-[13px]";
-const ROW_LABELS: Record<RowAction, string> = {
+const ROW_LABELS: Record<ChartVersionAction, string> = {
   redeploy: "重新部署",
   upgrade: "升级",
   deploy: "部署这个版本",
   rollback: "回滚到这个版本",
 };
-
-function rowAction(
-  index: number,
-  currentIndex: number,
-  hasCurrent: boolean
-): RowAction {
-  if (index === currentIndex) {
-    return "redeploy";
-  }
-  if (currentIndex >= 0 && index > currentIndex) {
-    return "rollback";
-  }
-  // 还没部署过的应用没有「升级」可言
-  return index === 0 && hasCurrent ? "upgrade" : "deploy";
-}
 
 /** 上一个成功部署过、又不是现在这个的版本 */
 function previousVersion(
@@ -103,7 +90,7 @@ function VersionRow({
   onAct,
 }: {
   version: string;
-  action: RowAction;
+  action: ChartVersionAction;
   latest: boolean;
   current: boolean;
   note: string;
@@ -325,9 +312,9 @@ export function VersionsPanel({
   const [logsOf, setLogsOf] = useState<string | null>(null);
   const detail = useOperationLogs(logsOf);
   const disabled = busy || pending;
-  const currentIndex = app.chartVersion
-    ? versions.indexOf(app.chartVersion)
-    : -1;
+  const actions = chartVersionActions(app.chartVersion, versions);
+  // 「最新」标在和当前版本同组的最新版本上；当前是构建版本时不标
+  const { latest } = compareChartVersion(app.chartVersion, versions);
   const previous = previousVersion(app, operations);
 
   const deploy = (chartVersion: string) =>
@@ -342,7 +329,7 @@ export function VersionsPanel({
       }
     });
 
-  const act = (action: RowAction, version: string) => {
+  const act = (action: ChartVersionAction, version: string) => {
     if (action === "upgrade") {
       onRequest({ kind: "upgrade", toVersion: version });
     } else if (action === "rollback") {
@@ -371,19 +358,15 @@ export function VersionsPanel({
               </TableRow>
             </TableHeader>
             <TableBody>
-              {versions.map((version, index) => {
-                const action = rowAction(
-                  index,
-                  currentIndex,
-                  app.chartVersion !== null
-                );
+              {versions.map((version) => {
+                const action = actions.get(version) ?? "deploy";
                 return (
                   <VersionRow
                     action={action}
                     current={version === app.chartVersion}
                     disabled={disabled}
                     key={version}
-                    latest={index === 0}
+                    latest={version === latest}
                     note={version === previous ? "上一个成功部署的版本" : ""}
                     onAct={() => act(action, version)}
                     version={version}

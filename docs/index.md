@@ -16,6 +16,7 @@
 - 安装控制端 cyclops：[runbooks/control-plane.md](./runbooks/control-plane.md)
 - Stargate 0.3.0 接入与本地认证：[runbooks/stargate.md](./runbooks/stargate.md)
 - UAT 与示例集群：[runbooks/uat.md](./runbooks/uat.md)
+- 数据库迁移与 baseline：[runbooks/database-migrations.md](./runbooks/database-migrations.md)
 - 安装和管理 agent：[runbooks/agent.md](./runbooks/agent.md)
 - 给应用接入 cyclops（`.cyclops/`、Secret、GitHub Action）：[runbooks/onboard-app.md](./runbooks/onboard-app.md)
 - CI 流程与镜像构建：[runbooks/ci.md](./runbooks/ci.md)

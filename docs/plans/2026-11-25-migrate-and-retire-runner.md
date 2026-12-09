@@ -226,7 +226,7 @@ cyclops 的 CI 现在用旧链路给每个 PR 部署预览环境（应用 id `cy
 
 ### M0 盘点（没有做）
 
-- 线上的 `Application` 表和各应用的 playbook 我这里看不到。`docs/runbooks/ci.md` 里提到 cyclops 自己的部署 playbook 在 [36node/cluster](https://github.com/36node/cluster) 仓库（镜像 `harbor.36node.com/36node/cluster`，inventory `stage-cluster`），真实应用的 playbook 应该也在那里。
+- 线上的 `Application` 表和各应用的 playbook 我这里看不到。cyclops 自己的部署 playbook 在维护团队的基础设施仓库里（不在本仓库），真实应用的 playbook 应该也在那里。
 - 下面「应用清单」里除了前两行都还是空的。
 
 ### M6 下线旧链路（部分完成）

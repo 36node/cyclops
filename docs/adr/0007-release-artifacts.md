@@ -1,6 +1,6 @@
 # ADR-0007：发布产物：3 个镜像发 Docker Hub，CLI 发 npm
 
-- 状态：已采纳（2026-12-08）；独立版本规则由 [ADR-0009](./0009-unified-release-version.md) 调整为统一版本
+- 状态：已采纳（2026-12-08）；独立版本规则由 [ADR-0009](./0009-unified-release-version.md) 调整为统一版本；数据库发布方式由 [ADR-0010](./0010-prisma-migrate-deploy.md) 调整为官方 Prisma Migrate
 - 调整：[ADR-0001](./0001-monorepo-structure.md)（`db` 不再单独发版、出镜像）、[ADR-0002](./0002-declarative-deploy-with-agents.md) 待定项里 `apps/aio` 的去留
 
 ## 背景

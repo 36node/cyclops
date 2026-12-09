@@ -3,5 +3,8 @@
 values:
   web:
     replicas: 1
+    # PR 里的 schema 还在改，migration 不一定写好：预览库直接按 schema 同步（ADR-0010）
+    migration:
+      mode: db-push
   postgres:
     storage: 1Gi

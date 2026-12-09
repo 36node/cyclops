@@ -107,7 +107,6 @@ export function chartLocation(
 /** 版本号：主.次.修订，可以带预发布后缀。仓库里的 latest、签名之类的标签不算 */
 const VERSION = /^v?(\d+)\.(\d+)\.(\d+)(?:-([0-9A-Za-z.-]+))?$/;
 const NUMERIC = /^\d+$/;
-export const MAX_CHART_VERSIONS = 50;
 
 /** 预发布后缀里的一段：数字按大小比，数字排在字母前面 */
 function compareIdentifier(x: string, y: string): number {
@@ -140,30 +139,90 @@ function comparePrerelease(a: string | undefined, b: string | undefined) {
   return left.length - right.length;
 }
 
-/** 从仓库的标签里挑出版本号，新的在前，最多 MAX_CHART_VERSIONS 个 */
-export function pickChartVersions(tags: readonly string[]): string[] {
-  const parsed = [...new Set(tags)].flatMap((tag) => {
-    const match = VERSION.exec(tag);
-    return match
-      ? [
-          {
-            tag,
-            core: [Number(match[1]), Number(match[2]), Number(match[3])],
-            prerelease: match[4],
-          },
-        ]
-      : [];
-  });
-  parsed.sort((a, b) => {
-    for (let i = 0; i < a.core.length; i += 1) {
-      const diff = (b.core[i] ?? 0) - (a.core[i] ?? 0);
-      if (diff !== 0) {
-        return diff;
+type ParsedVersion = {
+  tag: string;
+  core: [number, number, number];
+  prerelease: string | undefined;
+};
+
+function parseVersion(tag: string): ParsedVersion | null {
+  const match = VERSION.exec(tag);
+  return match
+    ? {
+        tag,
+        core: [Number(match[1]), Number(match[2]), Number(match[3])],
+        prerelease: match[4],
       }
+    : null;
+}
+
+/** 正数：a 比 b 新 */
+function compareParsed(a: ParsedVersion, b: ParsedVersion): number {
+  for (let i = 0; i < a.core.length; i += 1) {
+    const diff = (a.core[i] ?? 0) - (b.core[i] ?? 0);
+    if (diff !== 0) {
+      return diff;
     }
-    return comparePrerelease(b.prerelease, a.prerelease);
-  });
-  return parsed.slice(0, MAX_CHART_VERSIONS).map((item) => item.tag);
+  }
+  return comparePrerelease(a.prerelease, b.prerelease);
+}
+
+/**
+ * 版本属于哪一组。只有同组之间才比新旧：
+ * - ""：正式版本，不带后缀（3.12.0）
+ * - 名字：后缀是「名字.编号」的预发布版本，组名是去掉编号剩下的部分，不带前面的版本号
+ *   （3.13.0-rc.1 和 3.14.0-rc.1 都是 rc，3.2.0-pilot.2 是 pilot）
+ * - null：其他带后缀的，都当成某一次构建（3.12.0-sha-0123456、0.0.0-main）。
+ *   后缀里没有先后信息，按版本号排出来的顺序不代表新旧，所以不参与比较。
+ *   认不出来的版本号（手填的）也算这一种。
+ */
+export function versionGroup(version: string): string | null {
+  const parsed = parseVersion(version);
+  return parsed ? groupOf(parsed.prerelease) : null;
+}
+
+const NUMBERED = /^(.+)\.\d+$/;
+
+function groupOf(prerelease: string | undefined): string | null {
+  if (prerelease === undefined) {
+    return "";
+  }
+  return NUMBERED.exec(prerelease)?.[1] ?? null;
+}
+
+/** 列表里各留多少个：构建多，不能把正式版本挤出列表 */
+const MAX_RELEASES = 50;
+const MAX_PER_PRERELEASE_GROUP = 20;
+const MAX_PRERELEASES = 50;
+const MAX_BUILDS = 50;
+export const MAX_CHART_VERSIONS = MAX_RELEASES + MAX_PRERELEASES + MAX_BUILDS;
+
+/** 从仓库的标签里挑出版本号，新的在前；正式版本、预发布、构建各有上限 */
+export function pickChartVersions(tags: readonly string[]): string[] {
+  const parsed = [...new Set(tags)].flatMap((tag) => parseVersion(tag) ?? []);
+  parsed.sort((a, b) => compareParsed(b, a));
+  const perGroup = new Map<string, number>();
+  let [releases, prereleases, builds] = [0, 0, 0];
+  return parsed
+    .filter((item) => {
+      const group = groupOf(item.prerelease);
+      if (group === "") {
+        releases += 1;
+        return releases <= MAX_RELEASES;
+      }
+      if (group === null) {
+        builds += 1;
+        return builds <= MAX_BUILDS;
+      }
+      const seen = perGroup.get(group) ?? 0;
+      if (seen >= MAX_PER_PRERELEASE_GROUP || prereleases >= MAX_PRERELEASES) {
+        return false;
+      }
+      perGroup.set(group, seen + 1);
+      prereleases += 1;
+      return true;
+    })
+    .map((item) => item.tag);
 }
 
 /** chart.versions 指令结果的 output */
@@ -172,8 +231,72 @@ export const chartVersionsSchema = z
   .max(MAX_CHART_VERSIONS);
 
 /**
+ * 拿当前版本和列表里同组的比（versions 是 pickChartVersions 的结果，新的在前）。
+ * - latest：同组里最新的；当前是构建时没有可比的，为 null。还没部署过的按正式版本算。
+ * - behind：同组里有几个比当前新；当前不在列表里、或者不参与比较时为 null。
+ * - upgrade：同组里有比当前新的才有值。
+ */
+export function compareChartVersion(
+  current: string | null | undefined,
+  versions: readonly string[]
+): { latest: string | null; behind: number | null; upgrade: string | null } {
+  const group = current ? versionGroup(current) : "";
+  if (group === null) {
+    return { latest: null, behind: null, upgrade: null };
+  }
+  const peers = versions.filter((item) => versionGroup(item) === group);
+  const latest = peers[0] ?? null;
+  if (!(current && latest)) {
+    return { latest, behind: null, upgrade: null };
+  }
+  const index = peers.indexOf(current);
+  const [mine, newest] = [parseVersion(current), parseVersion(latest)];
+  const newer = mine && newest ? compareParsed(newest, mine) > 0 : false;
+  return {
+    latest,
+    behind: index >= 0 ? index : null,
+    upgrade: newer ? latest : null,
+  };
+}
+
+export type ChartVersionAction = "redeploy" | "upgrade" | "deploy" | "rollback";
+
+/**
+ * 版本表里每一行该做什么。只有和当前版本同组的才分新旧：
+ * 同组里最新的是「升级」，比当前旧的是「回滚」，当前这个是「重新部署」；
+ * 其他一律是「部署这个版本」（别的组、构建、同组里夹在中间的、还没部署过）。
+ */
+export function chartVersionActions(
+  current: string | null | undefined,
+  versions: readonly string[]
+): Map<string, ChartVersionAction> {
+  const actions = new Map<string, ChartVersionAction>(
+    versions.map((version) => [version, "deploy"])
+  );
+  if (!current) {
+    return actions;
+  }
+  const group = versionGroup(current);
+  if (group !== null) {
+    const peers = versions.filter((item) => versionGroup(item) === group);
+    const index = peers.indexOf(current);
+    for (const older of index >= 0 ? peers.slice(index + 1) : []) {
+      actions.set(older, "rollback");
+    }
+    const { upgrade } = compareChartVersion(current, versions);
+    if (upgrade) {
+      actions.set(upgrade, "upgrade");
+    }
+  }
+  if (actions.has(current)) {
+    actions.set(current, "redeploy");
+  }
+  return actions;
+}
+
+/**
  * 版本列表重新读回来之后，表单里该选哪个版本。
- * - chart 换了：选最新的；读不到列表时保留手填的，但上一个 chart 列表里选的不带过来。
+ * - chart 换了：选最新的正式版本；读不到列表时保留手填的，但上一个 chart 列表里选的不带过来。
  * - chart 没换（只是换了集群或命名空间）：不动用户已经定的，除非它不在新列表里。
  * keep 里的值（比如「先不部署」）永远保留。
  */
@@ -189,7 +312,8 @@ export function chooseChartVersion(input: {
   if (input.keep?.includes(current)) {
     return current;
   }
-  const latest = versions[0];
+  // 默认选最新的正式版本；仓库里没有正式版本时退回列表第一个
+  const latest = compareChartVersion(null, versions).latest ?? versions[0];
   if (latest === undefined) {
     return chartChanged && pickedFromList ? "" : current;
   }

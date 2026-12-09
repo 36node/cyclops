@@ -59,9 +59,17 @@ services-up:
 services-down:
     tools/dev/dev-services.sh down
 
-# 同步 Prisma schema 到数据库
+# 仅本地原型开发：直接同步 schema（共享数据库禁止使用）
 db-push:
     pnpm db:push
+
+# 应用已提交的数据库迁移
+db-migrate:
+    pnpm db:migrate
+
+# 生成开发迁移（仅本地库）
+db-migrate-dev name:
+    pnpm --filter @repo/db migrate:dev --name {{name}}
 
 # 启动 Prisma Studio（http://localhost:5555）
 db-studio:

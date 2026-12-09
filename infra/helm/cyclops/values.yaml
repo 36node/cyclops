@@ -1,8 +1,12 @@
 # Cyclops 控制面。postgres / redis / emqx 默认随 chart 部署（单实例，适合 UAT）；
 # 生产环境填对应的 externalUrl，填了就用外部的、不再部署自带的（enabled 设成 false 也一样）。
 
-# web 的 Pod 里还有一个 initContainer，用同一个镜像执行 /app/db/schema-push.mjs 同步数据库 schema
+# web 的 initContainer 使用同一个镜像，按 migration.mode 选择执行 SQL migrations 或直接同步 schema
 web:
+  migration:
+    # migrate-deploy：执行版本化 SQL migrations（默认）；db-push：直接同步 schema。
+    # 已有数据库切换到 migrate-deploy 前必须先建立 baseline。
+    mode: migrate-deploy
   image:
     repository: 36node/cyclops-admin
     tag: ""            # 默认用 Chart.appVersion
