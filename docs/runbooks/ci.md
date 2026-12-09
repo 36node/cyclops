@@ -293,7 +293,7 @@ TURBO_TOKEN: <从 k8s secret turborepo-remote-cache-token 读取>
 TURBO_TEAM: 36node
 ```
 
-runner 由 [36node/cluster](https://github.com/36node/cluster) 仓库管理：values 在 `inventories/stage-cluster/group_vars/all/arc.yaml`，playbook 是 `playbooks/sites/arc/deploy-36node.yaml`，部署在 stage-cluster 集群的 `arc-runners` 命名空间。
+runner（Actions Runner Controller）和缓存服务由维护团队的基础设施仓库管理，不在本仓库。
 
 ---
 
@@ -307,7 +307,7 @@ runner 由 [36node/cluster](https://github.com/36node/cluster) 仓库管理：va
 | `DOCKERHUB_TOKEN` | Docker Hub access token（Read & Write） |
 | `NPM_TOKEN` | npm token，能发布 `@36node/cyclops-cli`（`release.yml` 发 CLI） |
 | `CYCLOPS_BASE_URL` | 负责 PR / UAT 部署的 Cyclops 控制端地址 |
-| `CYCLOPS_UAT_TOKEN` | UAT 的个人令牌，仅允许 `k8s-stage/cyclops-uat-next` |
+| `CYCLOPS_UAT_TOKEN` | UAT 的个人令牌，只允许 `<UAT 集群>/cyclops-uat-next` |
 | `CYCLOPS_DEPLOY_TOKEN` | PR 预览的应用 `cyclops` 的部署 token，签发时勾选目标集群（见[控制端手册](./control-plane.md)第 3 节） |
 | `FEISHU_APP_ID` | 飞书应用 App ID |
 | `FEISHU_APP_SECRET` | 飞书应用 App Secret |
@@ -316,7 +316,7 @@ runner 由 [36node/cluster](https://github.com/36node/cluster) 仓库管理：va
 | 仓库变量 | 说明 |
 | --- | --- |
 | `CYCLOPS_DEPLOY_ENV` | PR 预览的目标集群 id。不设置时 PR 部署和清理跳过 |
-| `CYCLOPS_UAT_CLUSTER` | UAT 的目标集群 id，目前为 `k8s-stage` |
+| `CYCLOPS_UAT_CLUSTER` | UAT 的目标集群 id |
 | `CYCLOPS_DEPLOY_UAT` | `true` 时 main 才部署 `uat` |
 
 Turbo 缓存相关配置（`TURBO_API`、`TURBO_TOKEN`、`TURBO_TEAM`）在 runner pod 里预设，不用配在 GitHub Secrets 里。
@@ -353,6 +353,6 @@ main 部署应用 `cyclops-uat` 到 `cyclops-uat-next` namespace；PR 的 releas
 
 ## 运行环境
 
-- CI、PR 清理和飞书话题都跑在 `arc-runners-36node`（由 36node/cluster 仓库的 `playbooks/sites/arc/deploy-36node.yaml` 部署），它提供 Docker（dind）和 Turbo 缓存环境；Release workflow（Release Please、发版镜像、npm）全部用 `ubuntu-latest`。
+- CI、PR 清理和飞书话题都跑在 self-hosted runner `arc-runners-36node`，它提供 Docker（dind）和 Turbo 缓存环境；Release workflow（Release Please、发版镜像、npm）全部用 `ubuntu-latest`。
 - 部署和 PR 清理共用 `CYCLOPS_BASE_URL`；UAT 使用 `CYCLOPS_UAT_TOKEN`，PR 部署和清理使用 `CYCLOPS_DEPLOY_TOKEN`。`CYCLOPS_BASE_URL` 是下发指令的控制端，不是 UAT 的访问地址：UAT 和 PR 预览是这个控制端的部署目标（见[控制端手册](./control-plane.md)）。
 - 目标集群要装好 agent 并在控制端显示在线（见 [agent 手册](./agent.md)）。

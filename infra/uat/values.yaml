@@ -1,4 +1,4 @@
-# 由 cyclops.adventurer.tech 的 k8s-stage agent 部署。
+# 由部署 UAT 的控制端（CYCLOPS_BASE_URL）经 CYCLOPS_UAT_CLUSTER 集群的 agent 部署，见 docs/runbooks/uat.md。
 # release: cyclops-uat；namespace: cyclops-uat-next（保留旧 UAT 的数据）。
 web:
   authMode: local
