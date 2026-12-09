@@ -34,7 +34,9 @@
       // 排除框架自动生成的代码检查
       "!packages/db/generated",
       // dependency-cruiser 生成的已知违规基线
-      "!.dependency-cruiser-known-violations.json"
+      "!.dependency-cruiser-known-violations.json",
+      // Release Please 每次发版重写的 manifest，格式由它决定
+      "!.release-please-manifest.json"
     ]
   },
   "linter": {
