@@ -2,5 +2,5 @@ apiVersion: v2
 name: cyclops-agent-chart
 description: Cyclops agent（helm 模式）：在集群内执行 cyclops 下发的部署指令
 type: application
-version: 0.3.0
-appVersion: 0.3.0
+version: 0.4.0
+appVersion: 0.4.0
