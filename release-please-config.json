@@ -3,7 +3,6 @@
   "release-type": "node",
   "include-component-in-tag": false,
   "include-v-in-tag": true,
-  "separate-pull-requests": false,
   "packages": {
     ".": {
       "package-name": "cyclops",
@@ -93,6 +92,5 @@
       "hidden": true
     }
   ],
-  "bootstrap-sha": "ac8497cb1dd093f98bcfc6cf012d8a45795e5f4d",
-  "group-pull-request-title-pattern": "chore${scope}: release ${version}"
+  "bootstrap-sha": "ac8497cb1dd093f98bcfc6cf012d8a45795e5f4d"
 }

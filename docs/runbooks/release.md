@@ -25,7 +25,8 @@ push conventional commits 到 main
    ├─ 更新 CHANGELOG
    ├─ 构建并推送三个组件的镜像（Docker Hub）
    ├─ 推送 helm chart（两个 chart，Docker Hub）
-   └─ 发布 CLI 的 npm 包（每次统一发版）
+   ├─ 发布 CLI 的 npm 包（每次统一发版）
+   └─ 把 Action 的主版本标签（v0）移到这个版本
 ```
 
 ## 版本管理
@@ -38,12 +39,29 @@ push conventional commits 到 main
 | admin / agent / gateway 镜像 | `36node/cyclops-<组件>:0.3.0`，另更新 `latest` |
 | 控制端 / agent chart | `oci://registry-1.docker.io/36node/cyclops-chart:0.3.0` / `cyclops-agent-chart:0.3.0` |
 | CLI | `@36node/cyclops-cli@0.3.0` |
+| GitHub Action（根目录 `action.yml`） | `36node/cyclops@v0.3.0`；主版本标签 `v0` 跟随最新发布 |
 
-Release Please 只跟踪根路径 `.`，标题如 `chore(main): release 0.3.0`，更新根 `CHANGELOG.md`。`extra-files` 同步四个应用 package.json 和两个 chart 的 version/appVersion；发布 workflow 用统一 tag 检出代码，以统一版本打包所有产物，并写入 gateway image tag。
+Release Please 只跟踪根路径 `.`，标题如 `chore(main): release 0.3.0`，分支为 `release-please--branches--main--components--cyclops`，更新根 `CHANGELOG.md`。`extra-files` 同步四个应用 package.json 和两个 chart 的 version/appVersion；发布 workflow 用统一 tag 检出代码，以统一版本打包所有产物，并写入 gateway image tag。
 
 应用内历史 CHANGELOG 保留；新版本不再生成组件独立 tag。admin-v2.x Git 标签和 Docker Hub 对应旧镜像标签，须在 UAT、prod 均更新成功后清理，门槛见 ADR-0009。
 
 CLI 用 `pnpm publish` 发布（会把 `workspace:*` 换成真实版本），带 npm provenance。重跑 workflow 时，这个版本已经发过就跳过。
+
+镜像、chart、CLI 都发完后，workflow 把主版本标签（`v0`、以后的 `v1`）强制移到这次的 tag 上，应用仓库用 `uses: 36node/cyclops@v0` 就能跟上最新版本；要固定版本时写完整 tag（`@v0.3.0`）。主版本标签只是 Git 标签，没有对应的 GitHub Release。
+
+### 发版 PR 必须带组件名
+
+配置里不要写 `"separate-pull-requests": false`。只有一个包时，它会让发版 PR 走合并插件，分支名变成不带组件的 `release-please--branches--main`；合并后 Release Please 拿分支里的组件（空）和配置的 `package-name`（`cyclops`）比对，对不上就不建 Release、不打 tag，日志里只有一行 `PR component: undefined does not match configured component: cyclops`，workflow 仍显示成功。0.3.0 就是这样没发出去的，后来手动补发。
+
+## 手动补发
+
+某个版本的发版 PR 已经合并，但 tag 或产物没发出去（或者要重发）时用。Release workflow 的手动触发（`workflow_dispatch`）有一个 `tag` 输入：填了就跳过 Release Please，校验这个 tag 后直接发布它的镜像、chart 和 CLI；留空时照常运行 Release Please。
+
+1. 先建 tag 和 GitHub Release：tag 指向发版 PR 的合并提交，名为 `vX.Y.Z`，正文用发版 PR 里的 changelog。workflow 要求 tag 已经存在，且该 tag 下根 `package.json` 的版本与之一致。
+2. 再把发版 PR 的标签从 `autorelease: pending` 改成 `autorelease: tagged`。顺序不能反：还有已合并、带 pending 的发版 PR 时，Release Please 会中止（`There are untagged, merged release PRs outstanding`）；而先摘掉 pending、tag 又还不存在时，下一次推送 main 可能再提一次同一个版本。
+3. 在 main 上手动触发 Release workflow，`tag` 填 `vX.Y.Z`。workflow 定义取自 main，构建用的代码、`docker-bake.hcl` 和 chart 取自 tag。
+
+只有补发的版本等于 main 上 manifest 的当前版本时，才更新镜像的 `latest`、npm 的 `latest` 和 Action 的主版本标签；补发旧版本时镜像只推版本号标签，npm 用 dist-tag `republished`。已经发过的 npm 版本会跳过，镜像和 chart 会按 tag 的代码重新推送同一个版本号。
 
 ## Commit 规范
 
@@ -63,5 +81,5 @@ CLI 用 `pnpm publish` 发布（会把 `workspace:*` 换成真实版本），带
 | --- | --- |
 | `release-please-config.json` | Release Please 配置（根版本、额外文件、CHANGELOG 分节） |
 | `.release-please-manifest.json` | 统一版本基线（键为 `.`） |
-| `.github/workflows/release.yml` | Release workflow |
+| `.github/workflows/release.yml` | Release workflow（含手动补发入口） |
 | `docker-bake.hcl` | 镜像的构建配置，和 CI 共用 |

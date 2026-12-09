@@ -19,8 +19,10 @@ Conventional Commits：feat/fix/perf 触发发版；纯结构调整用 refactor/
 
 ## 修改发布配置
 
-1. 同时核对 release-please-config.json、manifest 的根键和 release.yml 的根输出 release_created/tag_name/version。
+1. 同时核对 release-please-config.json、manifest 的根键和 release.yml 里 `Resolve release` 步骤的输出 release_created/tag/version/latest（下游作业只读这一步，自动发版时它取自 Release Please 的 release_created/tag_name/version）。
+   不要写 `"separate-pull-requests": false`：单个包时它让发版 PR 的分支不带组件名，合并后 Release Please 认不出来，不打 tag 也不发布（0.3.0 就是这样，见 `docs/runbooks/release.md`）。
 2. 核对 extra-files 覆盖四个应用 package.json、两个 chart 的 version/appVersion。
-3. 推送分支后对该分支执行 release-please release-pr --dry-run，确认版本、标题、文件更新和产物一致；令牌只通过环境传入，不输出。
+3. 推送分支后对该分支执行 release-please release-pr --dry-run，确认版本、标题、文件更新和产物一致，并确认发版 PR 的分支是 `release-please--branches--main--components--cyclops`；令牌只通过环境传入，不输出。dry-run 只能证明能生成发版 PR，证明不了合并后能被认出来：分支名里的组件要和 package-name 一致，后者才成立。
 4. 本地 docker buildx bake --print admin agent gateway 核对构建参数。
-5. 旧 admin-v2.x Git 标签和 Docker Hub 对应镜像只能在 UAT、prod 均更新成功后清理（ADR-0009）；迁移的 Release-As: 0.3.0 只使用一次，不配置永久 release-as。
+5. tag 或产物没发出去时按 `docs/runbooks/release.md` 的「手动补发」做：先建 tag 和 Release，再把发版 PR 的标签改成 `autorelease: tagged`，最后带 `tag` 手动触发 Release workflow。
+6. 旧 admin-v2.x Git 标签和 Docker Hub 对应镜像只能在 UAT、prod 均更新成功后清理（ADR-0009）；迁移的 Release-As: 0.3.0 只使用一次，不配置永久 release-as。
