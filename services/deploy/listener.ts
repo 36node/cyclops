@@ -19,6 +19,7 @@ import {
 import { recordPresence } from "./environment";
 import { deployTopics } from "./mqtt-token";
 import { deliverRequestLog, deliverRequestResult } from "./request";
+import { reconcileMissingStates } from "./state-reconcile";
 
 const LISTENER_WAIT_MS = 2000;
 /** 集群是否可用（登记了、没吊销）缓存多久：状态上报每几秒一次，不必每条都查库 */
@@ -71,6 +72,9 @@ async function onPresence(payload: string) {
   if (presence.success) {
     await recordPresence(presence.data);
     if (presence.data.status === "online") {
+      reconcileMissingStates(presence.data.envId).catch(() => {
+        /* 下一次心跳重试，不阻塞结果订阅。 */
+      });
       syncPendingRegistry(presence.data.envId).catch(() => {
         /* 下次心跳重试；不要阻塞 MQTT 结果接收。 */
       });

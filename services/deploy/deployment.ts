@@ -526,6 +526,7 @@ export async function listDeploymentTargets(
       state.reportedAt.getTime() > freshAfter;
     return {
       ...summary,
+      online: online.has(summary.environmentId),
       live: usable ? (state.snapshot as Snapshot) : null,
       liveAt: usable ? state.reportedAt.toISOString() : null,
     };

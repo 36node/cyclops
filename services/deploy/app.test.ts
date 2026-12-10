@@ -16,11 +16,32 @@ vi.mock("./environment", () => ({}));
 vi.mock("./request", () => ({}));
 vi.mock("./audit", () => ({ audit: vi.fn() }));
 
-import { appKey, newAppId, parseValues } from "./app";
+import { appKey, deriveStatus, newAppId, parseValues } from "./app";
 import { AppInvalidError } from "./errors";
 import { personalNamespace } from "./namespace";
 
 const APP_ID = /^app_[a-z0-9]{6}$/;
+
+describe("应用实时状态", () => {
+  const last = { status: "SUCCEEDED", action: "DEPLOY", error: null } as const;
+
+  it("在线但快照过期时不误报集群离线", () => {
+    expect(deriveStatus(last, null, true)).toEqual({
+      status: "unknown",
+      note: "agent 在线，应用状态尚未上报或已过期，正在重新查询",
+    });
+    expect(deriveStatus(last, null, false).note).toContain("agent 离线");
+  });
+
+  it("agent 确认 release 不存在后显示未安装", () => {
+    expect(
+      deriveStatus(last, { installed: false, workloads: [] }, true)
+    ).toEqual({
+      status: "uninstalled",
+      note: "agent 已确认集群中未安装此应用",
+    });
+  });
+});
 
 describe("应用 id", () => {
   it("是 app_ 加 6 位小写字母数字，内部标识把下划线换成连字符", () => {

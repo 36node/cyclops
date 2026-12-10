@@ -66,7 +66,7 @@ const helmTargetSchema = z.object({
   namespace: nameSchema,
 });
 
-const targetSchema = helmTargetSchema;
+export const targetSchema = helmTargetSchema;
 export type Target = z.infer<typeof targetSchema>;
 
 const helmDeploySchema = helmTargetSchema.extend({
