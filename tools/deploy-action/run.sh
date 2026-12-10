@@ -103,8 +103,7 @@ if [ -n "${INPUT_NAME:-}" ]; then
   [ "${INPUT_WAIT:-true}" = "true" ] || apply_args+=(--no-wait)
   [ "${INPUT_WAIT_FOR_IDLE:-true}" = "true" ] || apply_args+=(--no-wait-for-idle)
   if [ "${INPUT_DELETE_NAMESPACE:-false}" = "true" ]; then
-    # deploy 时也会传 true（一个 workflow 里 deploy 和 delete 共用一组输入），只在 delete 时生效
-    [ "$ACTION" != "delete" ] || apply_args+=(--delete-namespace)
+    echo "::warning::delete-namespace 已废弃并忽略；删除应用保留命名空间"
   fi
   [ -z "${GITHUB_SHA:-}" ] || apply_args+=(--source-sha "$GITHUB_SHA")
   [ -z "${GITHUB_REF:-}" ] || apply_args+=(--source-ref "$GITHUB_REF")

@@ -6,22 +6,12 @@ import {
   namespaceTarget,
   parsePattern,
   type Result,
-  registryHostSchema,
-  registryUsernameSchema,
-  sealedSecretSchema,
-  secretNameSchema,
   templateTarget,
 } from "@repo/agent-protocol";
 import { db } from "@repo/db";
-import z from "zod";
 
-import { audit } from "./audit";
-import {
-  assertNamespacePatternSupport,
-  getEnvironmentOrThrow,
-  isEnvironmentOnline,
-} from "./environment";
-import { EnvironmentOfflineError, SecretInvalidError } from "./errors";
+import { getEnvironmentOrThrow, isEnvironmentOnline } from "./environment";
+import { SecretInvalidError } from "./errors";
 import {
   assertNamespaceAccess,
   assertPatternAccess,
@@ -42,7 +32,6 @@ import { requestAgent } from "./request";
 const KIND_REGISTRY = "registry";
 const KIND_SHARED = "shared";
 
-const WRITE_TIMEOUT_MS = 30_000;
 const LIST_TIMEOUT_MS = 8000;
 
 /** namespace 是命名空间名，或者模式的写法「前缀*」（模板） */
@@ -105,21 +94,6 @@ export type NamespaceSecretsView = NamespaceScope & {
   registry: RegistryCredentialEntry[];
   shared: SharedSecretEntry[];
 };
-
-const sharedItemsSchema = z
-  .array(z.object({ name: secretNameSchema, sealed: sealedSecretSchema }))
-  .min(1)
-  .max(100);
-const sharedNamesSchema = z.array(secretNameSchema).min(1).max(200);
-const registryInputSchema = z.object({
-  host: registryHostSchema,
-  username: registryUsernameSchema,
-  sealed: sealedSecretSchema,
-});
-
-function invalid(error: z.ZodError): SecretInvalidError {
-  return new SecretInvalidError(error.issues[0]?.message ?? "输入不合法");
-}
 
 const WORD_CHARS = /[A-Za-z0-9_]/;
 
@@ -216,20 +190,6 @@ async function buildView(
   };
 }
 
-async function requireOnline(
-  environmentId: string,
-  resolved: Resolved
-): Promise<void> {
-  const environment = await getEnvironmentOrThrow(environmentId);
-  if (resolved.prefix) {
-    // 旧 agent 不认识 template，会把模板写进占位命名空间
-    assertNamespacePatternSupport(environment);
-  }
-  if (!isEnvironmentOnline(environment)) {
-    throw new EnvironmentOfflineError(`集群 ${environment.id} 的 agent 不在线`);
-  }
-}
-
 /** 一个命名空间的仓库凭证和共享 Secrets。「是否已设置」现问 agent，问不到就是未知 */
 export async function getNamespaceSecrets(
   viewer: Viewer,
@@ -258,166 +218,56 @@ export async function getNamespaceSecrets(
   return buildView(scope, live);
 }
 
-async function saveRecord(
-  scope: NamespaceScope,
-  kind: string,
-  entry: { name: string; username?: string },
-  operator: string
-) {
-  await db.namespaceSecret.upsert({
-    where: {
-      environmentId_namespace_kind_name: { ...scope, kind, name: entry.name },
-    },
-    create: {
-      ...scope,
-      kind,
-      name: entry.name,
-      username: entry.username,
-      updatedBy: operator,
-    },
-    // updatedAt 由 @updatedAt 维护；operator 没变时也要刷新时间
-    update: {
-      username: entry.username,
-      updatedBy: operator,
-      updatedAt: new Date(),
-    },
-  });
-}
-
-const auditId = (scope: NamespaceScope, names: string[]) =>
-  `${scope.environmentId}/${scope.namespace}:${names.join(",")}`;
-
 /** 设置一个仓库的凭证。sealed 是录入方用集群公钥加密的密码，这里解不开，也不保存 */
-export async function setRegistryCredential(
-  viewer: Viewer,
-  scope: NamespaceScope,
-  input: unknown
+export function setRegistryCredential(
+  _viewer: Viewer,
+  _scope: NamespaceScope,
+  _input: unknown
 ): Promise<NamespaceSecretsView> {
-  const resolved = await resolveScope(viewer, scope);
-  const parsed = registryInputSchema.safeParse(input);
-  if (!parsed.success) {
-    throw invalid(parsed.error);
-  }
-  await requireOnline(scope.environmentId, resolved);
-  const result = await requestAgent(
-    scope.environmentId,
-    {
-      action: "registry.set",
-      ...resolved.command,
-      ...parsed.data,
-    },
-    { timeoutMs: WRITE_TIMEOUT_MS }
+  return Promise.reject(
+    new SecretInvalidError(
+      "共享 Secrets 和命名空间凭证写入已取消，请在应用配置或账号仓库凭证中维护"
+    )
   );
-  const { host, username } = parsed.data;
-  await saveRecord(
-    scope,
-    KIND_REGISTRY,
-    { name: host, username },
-    viewer.username
-  );
-  await audit(
-    "namespace-registry",
-    auditId(scope, [host]),
-    "update",
-    viewer.username
-  );
-  return buildView(scope, parseListing(result));
 }
 
-export async function deleteRegistryCredential(
-  viewer: Viewer,
-  scope: NamespaceScope,
-  input: unknown
+export function deleteRegistryCredential(
+  _viewer: Viewer,
+  _scope: NamespaceScope,
+  _input: unknown
 ): Promise<NamespaceSecretsView> {
-  const resolved = await resolveScope(viewer, scope);
-  const host = registryHostSchema.safeParse(input);
-  if (!host.success) {
-    throw invalid(host.error);
-  }
-  await requireOnline(scope.environmentId, resolved);
-  const result = await requestAgent(
-    scope.environmentId,
-    {
-      action: "registry.delete",
-      ...resolved.command,
-      host: host.data,
-    },
-    { timeoutMs: WRITE_TIMEOUT_MS }
+  return Promise.reject(
+    new SecretInvalidError(
+      "共享 Secrets 和命名空间凭证写入已取消，请在应用配置或账号仓库凭证中维护"
+    )
   );
-  await db.namespaceSecret.deleteMany({
-    where: { ...scope, kind: KIND_REGISTRY, name: host.data },
-  });
-  await audit(
-    "namespace-registry",
-    auditId(scope, [host.data]),
-    "delete",
-    viewer.username
-  );
-  return buildView(scope, parseListing(result));
 }
 
 /** 设置共享 Secrets。items 里的值已经由录入方用集群公钥加密 */
-export async function setSharedSecrets(
+export function setSharedSecrets(
   viewer: Viewer,
-  scope: NamespaceScope,
-  input: unknown,
+  _scope: NamespaceScope,
+  _input: unknown,
   /** 审计和登记里的操作人；用个人令牌时是「账号（令牌名）」 */
-  operator = viewer.username
+  _operator = viewer.username
 ): Promise<NamespaceSecretsView> {
-  const resolved = await resolveScope(viewer, scope);
-  const parsed = sharedItemsSchema.safeParse(input);
-  if (!parsed.success) {
-    throw invalid(parsed.error);
-  }
-  const names = parsed.data.map((item) => item.name);
-  if (new Set(names).size !== names.length) {
-    throw new SecretInvalidError("同一个变量出现了两次");
-  }
-  await requireOnline(scope.environmentId, resolved);
-  const result = await requestAgent(
-    scope.environmentId,
-    {
-      action: "shared.set",
-      ...resolved.command,
-      items: parsed.data,
-    },
-    { timeoutMs: WRITE_TIMEOUT_MS }
+  return Promise.reject(
+    new SecretInvalidError(
+      "共享 Secrets 和命名空间凭证写入已取消，请在应用配置或账号仓库凭证中维护"
+    )
   );
-  for (const name of names) {
-    await saveRecord(scope, KIND_SHARED, { name }, operator);
-  }
-  await audit("namespace-secrets", auditId(scope, names), "update", operator);
-  return buildView(scope, parseListing(result));
 }
 
 /** input 是一个变量名，或者一组变量名 */
-export async function deleteSharedSecret(
+export function deleteSharedSecret(
   viewer: Viewer,
-  scope: NamespaceScope,
-  input: unknown,
-  operator = viewer.username
+  _scope: NamespaceScope,
+  _input: unknown,
+  _operator = viewer.username
 ): Promise<NamespaceSecretsView> {
-  const resolved = await resolveScope(viewer, scope);
-  const parsed = sharedNamesSchema.safeParse(
-    Array.isArray(input) ? input : [input]
+  return Promise.reject(
+    new SecretInvalidError(
+      "共享 Secrets 和命名空间凭证写入已取消，请在应用配置或账号仓库凭证中维护"
+    )
   );
-  if (!parsed.success) {
-    throw invalid(parsed.error);
-  }
-  const names = [...new Set(parsed.data)];
-  await requireOnline(scope.environmentId, resolved);
-  const result = await requestAgent(
-    scope.environmentId,
-    {
-      action: "shared.delete",
-      ...resolved.command,
-      names,
-    },
-    { timeoutMs: WRITE_TIMEOUT_MS }
-  );
-  await db.namespaceSecret.deleteMany({
-    where: { ...scope, kind: KIND_SHARED, name: { in: names } },
-  });
-  await audit("namespace-secrets", auditId(scope, names), "delete", operator);
-  return buildView(scope, parseListing(result));
 }

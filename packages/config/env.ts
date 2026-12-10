@@ -3,6 +3,8 @@ import z from "zod";
 
 export const env = createEnv({
   server: {
+    REGISTRY_CREDENTIAL_KEYS: z.string().optional(),
+    REGISTRY_CREDENTIAL_ACTIVE_KEY: z.string().default("v1"),
     PROMETHEUS_ENDPOINT: z
       .url()
       .default("http://prometheus-kube-prometheus-prometheus.monitoring:9090"),
@@ -69,6 +71,8 @@ export const env = createEnv({
       .optional(),
   },
   runtimeEnv: {
+    REGISTRY_CREDENTIAL_KEYS: process.env.REGISTRY_CREDENTIAL_KEYS,
+    REGISTRY_CREDENTIAL_ACTIVE_KEY: process.env.REGISTRY_CREDENTIAL_ACTIVE_KEY,
     CYCLOPS_LOCAL_CLUSTER_ID: process.env.CYCLOPS_LOCAL_CLUSTER_ID,
     PROMETHEUS_ENDPOINT: process.env.PROMETHEUS_ENDPOINT,
     PROMETHEUS_TIMEOUT_MS: process.env.PROMETHEUS_TIMEOUT_MS,

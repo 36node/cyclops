@@ -8,6 +8,8 @@ import {
 import { db } from "@repo/db";
 import type { MqttConnection } from "@repo/mqtt/connection";
 
+import { syncPendingRegistry } from "./account-registry";
+import { recordAppCleanupResult } from "./app-cleanup";
 import { getDeployConnection } from "./connection";
 import {
   recordDeploymentLog,
@@ -68,6 +70,11 @@ async function onPresence(payload: string) {
   const presence = presenceSchema.safeParse(parseJson(payload));
   if (presence.success) {
     await recordPresence(presence.data);
+    if (presence.data.status === "online") {
+      syncPendingRegistry(presence.data.envId).catch(() => {
+        /* 下次心跳重试；不要阻塞 MQTT 结果接收。 */
+      });
+    }
   }
 }
 
@@ -108,7 +115,9 @@ async function onResult(
     return;
   }
 
+  const sender = await activeSender(deployTopics().parse(topic), "result");
   const handled =
+    (sender ? await recordAppCleanupResult(sender, result.data) : false) ||
     deliverRequestResult(result.data) ||
     ((result.data.action === "deploy" || result.data.action === "uninstall") &&
       (await recordDeploymentResult(result.data)));

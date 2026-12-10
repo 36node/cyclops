@@ -37,7 +37,7 @@ CLI 的版本应当和 cyclops 控制端一致：比控制端旧的 CLI 可能�
 cyclops apply    按「集群 + 命名空间 + 名称」创建或更新应用并部署（推荐）
 cyclops release  读取 .cyclops/，打包推送 chart 并登记版本（旧做法）
 cyclops deploy   把已登记的版本部署到集群，默认等待结果（旧做法）
-cyclops secret   list / set / delete 应用的 Secret 和命名空间的共享 Secrets；值在本机用目标集群的公钥加密
+cyclops secret   list / set / delete 应用的 Secret（必须指定 --app）；值在本机用目标集群的公钥加密
 cyclops clusters 列出集群和 agent 在线状态
 ```
 
@@ -62,9 +62,7 @@ printf '%s' "$DB_PASSWORD" | cyclops secret set DB_PASSWORD --cluster k8s-stage 
 cyclops secret list --cluster k8s-stage --namespace my-ns --app my-app
 cyclops secret delete DB_PASSWORD --cluster k8s-stage --namespace my-ns --app my-app
 
-# 不带 --app：命名空间的共享 Secrets；命名空间写成「前缀*」是模式的模板（PR 预览用）
-cyclops secret set SHARED_KEY --cluster k8s-stage --namespace my-ns
-cyclops secret set SHARED_KEY --cluster k8s-stage --namespace 'my-app-pr-*'
+# 共享 Secrets 和模式模板已取消。
 ```
 
 用 `.cyclops/` 发布的应用（应用 token）按「应用 id + 集群 + profile」定位：

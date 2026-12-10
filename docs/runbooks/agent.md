@@ -58,18 +58,9 @@ helm upgrade cyclops-agent oci://registry-1.docker.io/36node/cyclops-chart -n cy
 
 agent 用这个凭证在 `https://<mqtt 域名>/api/agent/mqtt-token` 换 MQTT token（cyclops 的 chart 已经把这个路径挂在 MQTT 入口上），不用额外配置。控制端还是旧版本（这个地址返回 404）时，agent 直接用凭证连接。
 
-### 集群的默认仓库凭证（可选）
+### 账号默认仓库凭证
 
-agent 用 helm 从 OCI registry 拉应用的 chart。registry 的项目是私有的话，先在 agent 的 namespace 里建一个登录用的 Secret（用只读账号），安装时加 `--set agent.registry.existingSecret=<名字>`：
-
-```bash
-kubectl -n cyclops-agent create secret docker-registry cyclops-agent-registry \
-  --docker-server=harbor.36node.com --docker-username=<只读账号> --docker-password=<密码>
-```
-
-没有配置时，部署会失败并提示 `unauthorized to access repository`。
-
-这是整个集群共用的凭证。用户也可以在管理后台「凭证与 Secrets」里给自己的命名空间加仓库凭证：存在那个命名空间的 Secret `cyclops-registry-credentials` 里，chart 地址里的仓库地址和它完全相同时优先用它（agent 把这一条写成只有自己能读的临时文件，用 `--registry-config` 交给 helm，用完删除），匹配不到才用这里配的。
+在控制端「仓库凭证」页录入。控制端加密保存，按命名空间的归属账号下发全量快照；agent 写入 `cyclops-registry-credentials` 并挂到 default ServiceAccount。chart 拉取只使用目标命名空间匹配的凭证，没有匹配则匿名。`agent.registry.existingSecret` 已废弃，不再挂载或回退到集群全局凭证。详见[升级指引](./deploy-simplification.md)。
 
 ### 核对公钥指纹
 
@@ -108,7 +99,7 @@ kubectl -n cyclops-agent logs deploy/cyclops-agent | grep 公钥指纹
 
 ## 4. agent 能做什么、不能做什么
 
-- 只执行固定的几种指令：部署、卸载、查状态、日志、describe、重启、扩缩容、暂停 CronJob、读 chart 默认 values、列 chart 版本（直接问仓库的标签列表接口，只读）、设置和删除应用的 Secret、列出 / 设置 / 删除命名空间的共享 Secrets（`shared-secrets`）和仓库凭证（`cyclops-registry-credentials`）。设置和删除仓库凭证、以及每次部署前，agent 会改这个命名空间 `default` 服务账号的 `imagePullSecrets`，只增删 `cyclops-registry-credentials` 这一项。没有执行任意命令的入口，也没有读出 Secret 值的指令。
+- 只执行固定的几种指令：部署、卸载、查状态、日志、describe、重启、扩缩容、暂停 CronJob、读 chart 默认 values、列 chart 版本（直接问仓库的标签列表接口，只读）、设置和删除应用的 Secret、完整删除应用、同步账号仓库凭证快照（`registry.sync`）、读取旧 Secret 元数据供迁移核对。同步账号凭证、以及每次部署前，agent 会改这个命名空间 `default` 服务账号的 `imagePullSecrets`，只增删 `cyclops-registry-credentials` 这一项。没有执行任意命令的入口，也没有读出 Secret 值的指令。
 - 日志、重启这类操作只能针对 cyclops 部署的应用里的服务和实例。
 - 不能部署到 `kube-system`、`kube-public`、`kube-node-lease` 和 agent 自己所在的 namespace（安装时用 `--set 'agent.protectedNamespaces={ns1,ns2}'` 加更多）。
 - 不接管别的工具装的 release：同名 release 已经存在、但没有 `cyclops.36node.com/managed=true` 标签时，部署和卸载都会被拒绝。确实要接管时，由人给这个 release 最新一版的 Secret 打上两个标签：`kubectl -n <namespace> label secret -l owner=helm,name=<release>,status=deployed cyclops.36node.com/managed=true cyclops.36node.com/agent=<agent 所在 namespace>`。

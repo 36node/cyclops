@@ -1,497 +1,183 @@
 "use client";
 
-import type {
-  ClusterNamespaceSummary,
-  ClusterPatternSummary,
-} from "@repo/services/deploy";
-import {
-  Button,
-  cn,
-  confirm,
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-  Input,
-  Label,
-  toast,
-} from "@repo/ui";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@repo/ui/components/shadcn/table";
-import { useState } from "react";
+import type { ClusterNamespaceSummary } from "@repo/services/deploy";
+import { Button, Input, Label, toast } from "@repo/ui";
+import { useRouter } from "next/navigation";
+import { useState, useTransition } from "react";
 
-import {
-  FIELD,
-  TABLE_FIRST,
-  TABLE_FRAME,
-  TABLE_LAST,
-  TABLE_ROW,
-  TD,
-  TH,
-} from "@/components/design/styles";
-import { Tag } from "@/components/design/tag";
 import {
   createNamespaceAction,
-  createNamespacePatternAction,
-  deleteNamespaceAction,
-  deleteNamespacePatternAction,
+  enableNamespaceRegistryAction,
   setNamespaceAccountAction,
-  setPatternAccountAction,
+  transferNamespaceOwnerAction,
 } from "@/features/apps/action";
-import { BTN, BTN_DANGER, BTN_SM, MONO_SM, useRun } from "@/features/clusters";
 
-type Run = ReturnType<typeof useRun>["run"];
-
-type NamespacesPanelProps = {
-  environmentId: string;
-  namespaces: ClusterNamespaceSummary[];
-  patterns: ClusterPatternSummary[];
-};
-
-type RowProps = {
-  environmentId: string;
-  item: ClusterNamespaceSummary;
-  pending: boolean;
-  run: Run;
-};
-
-/** 名称以 * 结尾的是模式（ADR-0011） */
-const isPattern = (name: string) => name.endsWith("*");
-
-/** 「新建命名空间」按钮和它的对话框 */
-function CreateNamespace({
+function NamespaceRow({
   environmentId,
-  pending,
-  run,
-}: Omit<RowProps, "item">) {
-  const [open, setOpen] = useState(false);
-  const [name, setName] = useState("");
-
-  const pattern = isPattern(name);
-  const submit = () =>
-    run(
-      () =>
-        pattern
-          ? createNamespacePatternAction({ environmentId, pattern: name })
-          : createNamespaceAction({ environmentId, name }),
-      () => {
-        setOpen(false);
-        setName("");
-        toast.success(pattern ? "已新建模式" : "已新建命名空间");
-      }
-    );
-
-  return (
-    <>
-      <Button className={BTN_SM} onClick={() => setOpen(true)} size="sm">
-        新建命名空间
-      </Button>
-      <Dialog onOpenChange={setOpen} open={open}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>新建命名空间</DialogTitle>
-            <DialogDescription>
-              建好后再把账号加进去（管理员不用加，能用全部命名空间）。名称写成「前缀*」（如
-              my-app-pr-*）就是模式：模式的账号第一次部署到匹配的命名空间时自动登记它，用来给每个
-              PR 一个命名空间。
-            </DialogDescription>
-          </DialogHeader>
-          <div className="grid gap-2">
-            <Label htmlFor="namespace-name">名称</Label>
-            <Input
-              className={cn(FIELD, "font-mono")}
-              id="namespace-name"
-              onChange={(event) => setName(event.target.value.trim())}
-              placeholder="如 team-data 或 my-app-pr-*"
-              value={name}
-            />
-          </div>
-          <DialogFooter>
-            <Button
-              className={BTN}
-              disabled={pending || name === ""}
-              onClick={submit}
-            >
-              {pattern ? "新建模式" : "新建"}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-    </>
-  );
-}
-
-type AccountsProps = {
-  /** 命名空间名或模式，只用在提示里 */
-  label: string;
-  accounts: string[];
-  /** 命名空间和模式可以改；派生的不能（跟着模式走） */
-  editable: boolean;
-  pending: boolean;
-  /** 成功后调用 onDone */
-  setAccount: (account: string, allowed: boolean, onDone?: () => void) => void;
-};
-
-/** 「添加账号」：虚线按钮，点了才出现输入框 */
-function AddAccount({
-  label,
-  pending,
-  setAccount: save,
-}: Pick<AccountsProps, "label" | "pending" | "setAccount">) {
-  const [open, setOpen] = useState(false);
-  const [account, setAccount] = useState("");
-
-  if (!open) {
-    return (
-      <button
-        className="h-[22px] rounded-lg border border-dashed px-2 font-medium text-xs hover:bg-accent"
-        onClick={() => setOpen(true)}
-        type="button"
-      >
-        添加账号
-      </button>
-    );
-  }
-
-  const submit = () =>
-    save(account, true, () => {
-      setOpen(false);
-      setAccount("");
-    });
-
-  return (
-    <form
-      className="flex items-center gap-1.5"
-      onSubmit={(event) => {
-        event.preventDefault();
-        submit();
-      }}
-    >
-      <Input
-        aria-label={`要加进 ${label} 的账号`}
-        autoFocus
-        className={cn(FIELD, "h-7 w-28 text-xs")}
-        onChange={(event) => setAccount(event.target.value.trim())}
-        placeholder="账号"
-        value={account}
-      />
-      <Button
-        className={cn(BTN_SM, "h-7")}
-        disabled={pending || account === ""}
-        size="sm"
-        type="submit"
-        variant="outline"
-      >
-        添加
-      </Button>
-      <Button
-        className={cn(BTN_SM, "h-7")}
-        onClick={() => setOpen(false)}
-        size="sm"
-        type="button"
-        variant="ghost"
-      >
-        取消
-      </Button>
-    </form>
-  );
-}
-
-/** 能用的账号。命名空间和模式可以移除、添加账号，派生的不能改（跟着模式走） */
-function Accounts({
-  label,
-  accounts,
-  editable,
-  pending,
-  setAccount,
-}: AccountsProps) {
-  return (
-    <div className="flex flex-wrap items-center gap-1.5">
-      {accounts.map((account) => (
-        <Tag className="gap-1" key={account}>
-          {account}
-          {editable && (
-            <button
-              aria-label={`移除 ${account}`}
-              className="-mr-[3px] text-muted-foreground text-sm leading-none hover:text-foreground"
-              disabled={pending}
-              onClick={() => setAccount(account, false)}
-              type="button"
-            >
-              ×
-            </button>
-          )}
-        </Tag>
-      ))}
-      {editable && (
-        <AddAccount label={label} pending={pending} setAccount={setAccount} />
-      )}
-    </div>
-  );
-}
-
-function NamespaceAccounts({ environmentId, item, pending, run }: RowProps) {
-  return (
-    <Accounts
-      accounts={item.accounts}
-      editable={item.pattern === null}
-      label={item.name}
-      pending={pending}
-      setAccount={(account, allowed, onDone) =>
-        run(
-          () =>
-            setNamespaceAccountAction({
-              environmentId,
-              name: item.name,
-              account,
-              allowed,
-            }),
-          () => {
-            toast.success(allowed ? "已添加" : "已移除");
-            onDone?.();
-          }
-        )
-      }
-    />
-  );
-}
-
-/** 删除：里面还有应用时不能删，只写明原因 */
-function DeleteNamespace({ environmentId, item, pending, run }: RowProps) {
-  if (item.apps > 0) {
-    return (
-      <span className="text-muted-foreground text-xs">还有应用，不能删除</span>
-    );
-  }
-
-  const remove = async () => {
-    const yes = await confirm({
-      title: `删除命名空间 ${item.name}？`,
-      description: item.pattern
-        ? "会同时删除集群里的这个命名空间和里面的全部资源（包括数据卷），不能恢复。"
-        : "只删除 cyclops 里的登记，不会删除集群里的命名空间。",
-      confirmText: "删除",
-    });
-    if (yes) {
-      run(
-        () => deleteNamespaceAction({ environmentId, name: item.name }),
-        () => toast.success("已删除")
-      );
-    }
-  };
-
-  return (
-    <Button
-      className={cn(BTN_SM, BTN_DANGER)}
-      disabled={pending}
-      onClick={remove}
-      size="sm"
-      variant="ghost"
-    >
-      删除
-    </Button>
-  );
-}
-
-/** 从模式派生的命名空间标上来源 */
-function DerivedFrom({ item }: { item: ClusterNamespaceSummary }) {
-  if (!item.pattern) {
-    return null;
-  }
-  return <Tag className={cn(MONO_SM, "ml-2")}>来自 {item.pattern}</Tag>;
-}
-
-/** 模式：账号可以改；还有派生的命名空间时不能删 */
-function Patterns({
-  environmentId,
-  patterns,
-  pending,
-  run,
+  item,
 }: {
   environmentId: string;
-  patterns: ClusterPatternSummary[];
-  pending: boolean;
-  run: Run;
+  item: ClusterNamespaceSummary;
 }) {
-  if (patterns.length === 0) {
-    return null;
-  }
-  const remove = async (item: ClusterPatternSummary) => {
-    const yes = await confirm({
-      title: `删除模式 ${item.pattern}？`,
-      description: "删除后匹配它的命名空间不再自动登记。",
-      confirmText: "删除",
+  const router = useRouter();
+  const [owner, setOwner] = useState(item.owner ?? "");
+  const [account, setAccount] = useState("");
+  const [pending, startTransition] = useTransition();
+  const run = (
+    action: () => Promise<{ success: boolean; error?: { message: string } }>
+  ) =>
+    startTransition(async () => {
+      const result = await action();
+      if (!result.success) {
+        toast.error(result.error?.message ?? "操作失败");
+        return;
+      }
+      toast.success("已保存");
+      router.refresh();
     });
-    if (yes) {
-      run(
-        () =>
-          deleteNamespacePatternAction({
-            environmentId,
-            pattern: item.pattern,
-          }),
-        () => toast.success("已删除")
-      );
-    }
-  };
-
+  const setAccess = (username: string, allowed: boolean) =>
+    run(() =>
+      setNamespaceAccountAction({
+        environmentId,
+        name: item.name,
+        account: username,
+        allowed,
+      })
+    );
   return (
-    <div className={cn(TABLE_FRAME, "mt-3")}>
-      <Table className="min-w-[760px]">
-        <TableHeader>
-          <TableRow className="hover:bg-transparent">
-            <TableHead className={cn(TH, TABLE_FIRST)}>模式</TableHead>
-            <TableHead className={TH}>可以使用的账号</TableHead>
-            <TableHead className={TH}>已登记的命名空间</TableHead>
-            <TableHead className={cn(TH, TABLE_LAST)}>操作</TableHead>
-          </TableRow>
-        </TableHeader>
-        <TableBody>
-          {patterns.map((item) => (
-            <TableRow className={TABLE_ROW} key={item.prefix}>
-              <TableCell
-                className={cn(TD, TABLE_FIRST, MONO_SM, "font-semibold")}
-              >
-                {item.pattern}
-              </TableCell>
-              <TableCell className={cn(TD, "whitespace-normal")}>
-                <Accounts
-                  accounts={item.accounts}
-                  editable
-                  label={item.pattern}
-                  pending={pending}
-                  setAccount={(account, allowed, onDone) =>
-                    run(
-                      () =>
-                        setPatternAccountAction({
-                          environmentId,
-                          pattern: item.pattern,
-                          account,
-                          allowed,
-                        }),
-                      () => {
-                        toast.success(allowed ? "已添加" : "已移除");
-                        onDone?.();
-                      }
-                    )
-                  }
-                />
-              </TableCell>
-              <TableCell className={TD}>{item.namespaces} 个</TableCell>
-              <TableCell className={cn(TD, TABLE_LAST)}>
-                {item.namespaces > 0 || item.templates > 0 ? (
-                  <span className="text-muted-foreground text-xs">
-                    {item.namespaces > 0
-                      ? "还有命名空间，不能删除"
-                      : "还有模板，先在「凭证与 Secrets」里删掉"}
-                  </span>
-                ) : (
-                  <Button
-                    className={cn(BTN_SM, BTN_DANGER)}
-                    disabled={pending}
-                    onClick={() => remove(item)}
-                    size="sm"
-                    variant="ghost"
-                  >
-                    删除
-                  </Button>
-                )}
-              </TableCell>
-            </TableRow>
-          ))}
-        </TableBody>
-      </Table>
-    </div>
+    <section className="space-y-3 rounded-lg border p-4">
+      {item.registryMigrationPending && (
+        <div className="rounded border p-3">
+          <p>
+            请先重新录入归属账号的仓库凭证，并迁移特殊镜像凭证。启用后将整组替换此命名空间的旧默认凭证。
+          </p>
+          <Button
+            disabled={pending || !item.owner}
+            onClick={() =>
+              run(() =>
+                enableNamespaceRegistryAction({
+                  environmentId,
+                  name: item.name,
+                })
+              )
+            }
+          >
+            确认已迁移，启用账号默认凭证
+          </Button>
+        </div>
+      )}
+      <div className="flex justify-between gap-3">
+        <h3 className="font-mono font-semibold">{item.name}</h3>
+        <span>{item.apps} 个应用</span>
+      </div>
+      <div className="flex items-center gap-2">
+        <Label htmlFor={`owner-${item.name}`}>归属账号</Label>
+        <Input
+          className="max-w-xs"
+          id={`owner-${item.name}`}
+          onChange={(event) => setOwner(event.target.value)}
+          value={owner}
+        />
+        <Button
+          disabled={pending || !owner.trim() || owner === item.owner}
+          onClick={() =>
+            run(() =>
+              transferNamespaceOwnerAction({
+                environmentId,
+                name: item.name,
+                owner,
+              })
+            )
+          }
+          variant="outline"
+        >
+          保存归属
+        </Button>
+      </div>
+      <p className="text-muted-foreground text-sm">
+        {item.registryError ??
+          (item.registryPending ? "默认仓库凭证待同步" : "默认仓库凭证已同步")}
+        。更改归属会替换默认凭证，不改变访问名单。
+      </p>
+      <div className="flex flex-wrap gap-2">
+        {item.accounts.map((username) => (
+          <Button
+            disabled={pending}
+            key={username}
+            onClick={() => setAccess(username, false)}
+            variant="outline"
+          >
+            {username} ×
+          </Button>
+        ))}
+      </div>
+      <div className="flex gap-2">
+        <Input
+          aria-label={`为 ${item.name} 添加访问账号`}
+          className="max-w-xs"
+          onChange={(event) => setAccount(event.target.value)}
+          placeholder="可访问账号"
+          value={account}
+        />
+        <Button
+          disabled={pending || !account.trim()}
+          onClick={() => setAccess(account, true)}
+          variant="outline"
+        >
+          添加访问账号
+        </Button>
+      </div>
+    </section>
   );
 }
 
-/** 「命名空间」tab */
 export function NamespacesPanel({
   environmentId,
   namespaces,
-  patterns,
-}: NamespacesPanelProps) {
-  const { pending, run } = useRun();
-
+}: {
+  environmentId: string;
+  namespaces: ClusterNamespaceSummary[];
+}) {
+  const router = useRouter();
+  const [name, setName] = useState("");
+  const [pending, startTransition] = useTransition();
   return (
-    <div>
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <p className="max-w-[640px] text-[13px] text-muted-foreground">
-          这个集群里由 Cyclops
-          管理的命名空间。账号只能把应用装到分配给自己的命名空间里（管理员能用全部），同一个命名空间里的账号能看到并操作其中的全部应用。
-        </p>
-        <CreateNamespace
-          environmentId={environmentId}
-          pending={pending}
-          run={run}
-        />
-      </div>
-      <Patterns
-        environmentId={environmentId}
-        patterns={patterns}
-        pending={pending}
-        run={run}
-      />
-      <div className={cn(TABLE_FRAME, "mt-3")}>
-        <Table className="min-w-[760px]">
-          <TableHeader>
-            <TableRow className="hover:bg-transparent">
-              <TableHead className={cn(TH, TABLE_FIRST)}>命名空间</TableHead>
-              <TableHead className={TH}>可以使用的账号</TableHead>
-              <TableHead className={TH}>应用</TableHead>
-              <TableHead className={cn(TH, TABLE_LAST)}>操作</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {namespaces.map((item) => (
-              <TableRow className={TABLE_ROW} key={item.name}>
-                <TableCell
-                  className={cn(TD, TABLE_FIRST, MONO_SM, "font-semibold")}
-                >
-                  {item.name}
-                  <DerivedFrom item={item} />
-                </TableCell>
-                <TableCell className={cn(TD, "whitespace-normal")}>
-                  <NamespaceAccounts
-                    environmentId={environmentId}
-                    item={item}
-                    pending={pending}
-                    run={run}
-                  />
-                </TableCell>
-                <TableCell className={TD}>{item.apps} 个</TableCell>
-                <TableCell className={cn(TD, TABLE_LAST)}>
-                  <DeleteNamespace
-                    environmentId={environmentId}
-                    item={item}
-                    pending={pending}
-                    run={run}
-                  />
-                </TableCell>
-              </TableRow>
-            ))}
-          </TableBody>
-        </Table>
-        {namespaces.length === 0 && (
-          <div className="border-t px-6 py-10 text-center text-muted-foreground text-sm">
-            还没有命名空间。账号第一次打开应用管理时会自动得到自己的{" "}
-            {"u-<账号>"}。
-          </div>
-        )}
-      </div>
-      <p className="mt-2.5 text-muted-foreground text-xs">
-        每个命名空间都可以添加多个账号，管理员能用全部命名空间。账号第一次使用这个集群时自动得到{" "}
-        {"u-<账号>"}
-        ，默认只有它自己；其余的由管理员新建，或者管理员第一次部署到那里时自动登记。模式（如
-        my-app-pr-*）的账号第一次部署到匹配的命名空间时，这个命名空间自动登记，账号跟着模式走；删除它会连集群里的命名空间一起删。
+    <div className="space-y-4">
+      <p className="text-muted-foreground">
+        归属账号提供默认仓库凭证；访问名单决定谁能管理其中的应用。管理员可以访问全部命名空间。
       </p>
+      <form
+        className="flex gap-2"
+        onSubmit={(event) => {
+          event.preventDefault();
+          startTransition(async () => {
+            const result = await createNamespaceAction({ environmentId, name });
+            if (!result.success) {
+              toast.error(result.error.message);
+              return;
+            }
+            setName("");
+            router.refresh();
+          });
+        }}
+      >
+        <Input
+          aria-label="新命名空间名称"
+          onChange={(event) => setName(event.target.value)}
+          placeholder="命名空间名称"
+          value={name}
+        />
+        <Button disabled={pending || !name} type="submit">
+          新建命名空间
+        </Button>
+      </form>
+      {namespaces.map((item) => (
+        <NamespaceRow
+          environmentId={environmentId}
+          item={item}
+          key={item.name}
+        />
+      ))}
     </div>
   );
 }

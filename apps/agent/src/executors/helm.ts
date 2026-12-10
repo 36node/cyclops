@@ -14,9 +14,10 @@ import { parseAllDocuments } from "yaml";
 
 import { run, runOrThrow } from "../exec";
 import { AGENT_LABEL, DEFAULT_AGENT_ID } from "./agent-label";
+import { createAppResourceStore } from "./app-resources";
 import { mergeByTime } from "./log-merge";
 import { createNamespaceSecretStore } from "./namespace-secrets";
-import { agentRegistryAuth, listRegistryTags } from "./registry-tags";
+import { listRegistryTags } from "./registry-tags";
 import { createSecretStore } from "./secrets";
 import {
   ChartPolicyError,
@@ -35,8 +36,8 @@ const MANAGED_LABEL = "cyclops.36node.com/managed=true";
 export { DEFAULT_AGENT_ID } from "./agent-label";
 
 /** 部署时打在 release 上的标签 */
-export function releaseLabels(agentId: string): string {
-  return `${MANAGED_LABEL},${AGENT_LABEL}=${agentId}`;
+export function releaseLabels(agentId: string, appId?: string): string {
+  return `${MANAGED_LABEL},${AGENT_LABEL}=${agentId}${appId ? `,cyclops.36node.com/app=${appId}` : ""}`;
 }
 
 /** 选出这个 agent 管理的 release：满足任意一个 selector 即可 */
@@ -235,6 +236,11 @@ export function createHelmExecutor(options: HelmExecutorOptions): Executor {
   const kubectlContext = options.kubeContext
     ? ["--context", options.kubeContext]
     : [];
+  const resources = createAppResourceStore({
+    kubectlContext,
+    helmContext,
+    agentId: options.agentId,
+  });
   const secrets = createSecretStore({
     kubectlContext,
     checksumKey: options.secretChecksumKey,
@@ -349,7 +355,10 @@ export function createHelmExecutor(options: HelmExecutorOptions): Executor {
    * 不接管、也不卸载别的工具装的 release。要接管，由人给它打上标签（见 agent 手册）。
    * 是 cyclops 部署的、但归同一集群里的另一个 agent 管，也拒绝。
    */
-  async function assertNotForeign(target: HelmTarget | HelmDeployTarget) {
+  async function assertNotForeign(
+    target: HelmTarget | HelmDeployTarget,
+    appId?: string
+  ) {
     const find = async (selector: string[]) => {
       const { stdout } = await runOrThrow("helm", [
         ...helmContext,
@@ -369,6 +378,13 @@ export function createHelmExecutor(options: HelmExecutorOptions): Executor {
       return;
     }
     if (!(await find(["--selector", MANAGED_LABEL]))) {
+      throw new ForeignReleaseError(target.release, target.namespace);
+    }
+    if (
+      appId &&
+      (await find(["--selector", "cyclops.36node.com/app"])) &&
+      !(await find(["--selector", `cyclops.36node.com/app=${appId}`]))
+    ) {
       throw new ForeignReleaseError(target.release, target.namespace);
     }
     for (const selector of ownedSelectors(options.agentId)) {
@@ -435,13 +451,13 @@ export function createHelmExecutor(options: HelmExecutorOptions): Executor {
       target.chart.ref,
       (registryArgs) => runOrThrow("helm", [...args, ...registryArgs])
     );
-    const resources = parseAllDocuments(stdout)
+    const renderedResources = parseAllDocuments(stdout)
       .map((doc) => doc.toJS() as RenderedResource | null)
       .filter((resource): resource is RenderedResource =>
         Boolean(resource?.kind)
       );
     const violations = checkRendered(
-      resources,
+      renderedResources,
       target,
       target.policy,
       await loadNamespacedKinds()
@@ -500,14 +516,6 @@ export function createHelmExecutor(options: HelmExecutorOptions): Executor {
       const valuesFile = join(dir, "values.json");
       if (target.policy) {
         await ensureNamespace(target.namespace, log);
-        // 模板要在登记拉镜像凭证、部署前检查（拉 chart 要用凭证）之前写进去
-        if (target.namespaceTemplate) {
-          await namespaceSecrets.applyTemplate(
-            target.namespace,
-            target.namespaceTemplate,
-            log
-          );
-        }
         await namespaceSecrets.syncImagePull(target.namespace, log);
       }
       await writeFile(
@@ -528,7 +536,7 @@ export function createHelmExecutor(options: HelmExecutorOptions): Executor {
         target.namespace,
         ...(target.policy ? [] : ["--create-namespace"]),
         "--labels",
-        releaseLabels(options.agentId),
+        releaseLabels(options.agentId, target.appId),
         "-f",
         valuesFile,
       ];
@@ -538,12 +546,21 @@ export function createHelmExecutor(options: HelmExecutorOptions): Executor {
       log(
         `helm upgrade --install ${target.release} ${target.chart.ref}@${target.chart.version} -n ${target.namespace}`
       );
-      await namespaceSecrets.withRegistryConfig(
-        target.namespace,
-        target.chart.ref,
-        (registryArgs) =>
-          runOrThrow("helm", [...args, ...registryArgs], { onLine: log })
-      );
+      if (target.appId) {
+        await resources.capture(target, target.appId, "deploy");
+      }
+      try {
+        await namespaceSecrets.withRegistryConfig(
+          target.namespace,
+          target.chart.ref,
+          (registryArgs) =>
+            runOrThrow("helm", [...args, ...registryArgs], { onLine: log })
+        );
+      } finally {
+        if (target.appId) {
+          await resources.capture(target, target.appId);
+        }
+      }
     } finally {
       await rm(dir, { recursive: true, force: true });
     }
@@ -553,12 +570,15 @@ export function createHelmExecutor(options: HelmExecutorOptions): Executor {
     type: "helm",
 
     async deploy(target, log) {
-      await assertNotForeign(target);
+      await assertNotForeign(target, target.appId);
       await installChart(target, log);
     },
 
-    async uninstall(target, log) {
-      await assertNotForeign(target);
+    async uninstall(target, log, appId) {
+      await assertNotForeign(target, appId);
+      if (appId) {
+        await resources.capture(target, appId);
+      }
       log(`helm uninstall ${target.release} -n ${target.namespace}`);
       await runOrThrow(
         "helm",
@@ -576,8 +596,47 @@ export function createHelmExecutor(options: HelmExecutorOptions): Executor {
       await secrets.removeIfCopied(target, log);
     },
 
-    setSecrets: (target, appId, values, log) =>
-      secrets.set(target, appId, values, log),
+    async cleanup(target, appId, neverDeployed, log) {
+      await assertNotForeign(target, appId);
+      // A draft can have no namespace yet. Secret writes and deployments create it.
+      const namespace = await runOrThrow("kubectl", [
+        ...kubectlContext,
+        "get",
+        "namespace",
+        target.namespace,
+        "--ignore-not-found",
+        "-o",
+        "name",
+      ]);
+      if (!namespace.stdout.trim()) {
+        return;
+      }
+      await resources.capture(
+        target,
+        appId,
+        neverDeployed ? "draft-cleanup" : "cleanup"
+      );
+      await runOrThrow(
+        "helm",
+        [
+          ...helmContext,
+          "uninstall",
+          target.release,
+          "-n",
+          target.namespace,
+          "--ignore-not-found",
+          "--wait",
+        ],
+        { onLine: log }
+      );
+      await resources.cleanup(target, appId, log);
+      await secrets.cleanup(target, appId, log);
+    },
+
+    async setSecrets(target, appId, values, log) {
+      await resources.assertActive(target, appId);
+      await secrets.set(target, appId, values, log);
+    },
 
     deleteSecrets: (target, appId, names, log) =>
       secrets.delete(target, appId, names, log),
@@ -749,9 +808,7 @@ export function createHelmExecutor(options: HelmExecutorOptions): Executor {
         throw new Error("chart 地址不合规，读不到版本");
       }
       // 和拉 chart 时一样：这个命名空间配了就用它的，没配用 agent 自己的，都没有就匿名
-      const auth =
-        (await namespaceSecrets.authFor(namespace, location.host)) ??
-        (await agentRegistryAuth(location.host, options.registryConfigFile));
+      const auth = await namespaceSecrets.authFor(namespace, location.host);
       const tags = await listRegistryTags({
         ...location,
         auth,
@@ -760,6 +817,7 @@ export function createHelmExecutor(options: HelmExecutorOptions): Executor {
       return pickChartVersions(tags);
     },
 
+    syncRegistry: (input, log) => namespaceSecrets.syncRegistry(input, log),
     namespaceSecrets: (scope) => namespaceSecrets.list(scope),
     setSharedSecrets: (scope, values, log) =>
       namespaceSecrets.setShared(scope, values, log),

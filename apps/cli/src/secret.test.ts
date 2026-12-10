@@ -17,9 +17,11 @@ describe("secret 的定位方式", () => {
     });
   });
 
-  it("不带 --app 是共享 Secrets，不带 --namespace 交给服务端取个人命名空间", () => {
-    expect(resolveScope({ cluster: "k8s" }).locator).toEqual({
+  it("不带 --app 拒绝共享 Secrets", () => {
+    expect(() => resolveScope({ cluster: "k8s" })).toThrow("--app");
+    expect(resolveScope({ cluster: "k8s", app: "web" }).locator).toEqual({
       cluster: "k8s",
+      app: "web",
     });
   });
 

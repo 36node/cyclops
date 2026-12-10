@@ -31,3 +31,7 @@ Stargate 认证接入使用 `@36node/stargate-sdk` / `@36node/next-stargate` **0
 | `CYCLOPS_ORIGIN` | `http://localhost:3000` | 浏览器访问 Cyclops 的公开 origin，含协议和端口；Stargate 模式的登录/退出校验 Origin |
 | `STARGATE_NAMESPACE` | 不设置（null） | Stargate 账户空间，不是 Cyclops 部署命名空间 |
 | `CYCLOPS_ADMIN_ACCOUNT_IDS` | 空字符串 | Cyclops 管理员的 Stargate accountId，逗号分隔；其余账号为普通用户 |
+
+## 仓库凭证加密
+
+`REGISTRY_CREDENTIAL_KEYS` 是密钥 ID 到 32 字节 base64 密钥的 JSON 映射，`REGISTRY_CREDENTIAL_ACTIVE_KEY` 指定写入密钥（默认 v1）。未设置时禁止保存或解密仓库凭证。密钥与数据库分开备份；轮换时先加入新密钥，再切换写入 ID，旧密文重加密完成前保留旧密钥。详见 [ADR-0014](../../docs/adr/0014-app-secrets-registry-credentials-and-deletion.md)。

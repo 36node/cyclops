@@ -8,8 +8,10 @@ import {
   type NamespaceSecrets,
   patternName,
   REGISTRY_SECRET_NAME,
+  type RegistrySnapshot,
   SHARED_SECRET_NAME,
 } from "@repo/agent-protocol";
+import z from "zod";
 
 import { run, runOrThrow } from "../exec";
 import { AGENT_LABEL, ownedByAgent } from "./agent-label";
@@ -36,6 +38,8 @@ import { ForeignSecretError, type LogFn, type SecretScope } from "./types";
  * 写它的 agent（agent-label.ts）：别的 agent 当它不是 cyclops 建的，不读、不写、不删，
  * 也不拿它去拉 chart 或登记到服务账号上。模板存在 agent 自己的命名空间里，本来就分开。
  */
+
+const REGISTRY_VERSION = /^(0|[1-9][0-9]*)$/;
 
 const MANAGED_LABEL = "cyclops.36node.com/managed";
 const KIND_LABEL = "cyclops.36node.com/secret-kind";
@@ -316,9 +320,15 @@ export function createNamespaceSecretStore(options: {
     wanted: boolean,
     log: LogFn
   ) {
-    const current =
-      (JSON.parse(account) as { imagePullSecrets?: { name?: string }[] })
-        .imagePullSecrets ?? [];
+    const parsed = z
+      .object({
+        metadata: z
+          .object({ resourceVersion: z.string().optional() })
+          .optional(),
+        imagePullSecrets: z.array(z.object({ name: z.string() })).default([]),
+      })
+      .parse(JSON.parse(account));
+    const current = parsed.imagePullSecrets;
     const linked = current.some((item) => item.name === REGISTRY_SECRET_NAME);
     if (linked === wanted) {
       return;
@@ -336,7 +346,12 @@ export function createNamespaceSecretStore(options: {
       "--type",
       "merge",
       "-p",
-      JSON.stringify({ imagePullSecrets: next }),
+      JSON.stringify({
+        ...(parsed.metadata?.resourceVersion && {
+          metadata: { resourceVersion: parsed.metadata.resourceVersion },
+        }),
+        imagePullSecrets: next,
+      }),
     ]);
     log(
       wanted
@@ -345,21 +360,30 @@ export function createNamespaceSecretStore(options: {
     );
   }
 
-  async function linkImagePull(namespace: string, wanted: boolean, log: LogFn) {
+  async function ensureImagePull(
+    namespace: string,
+    wanted: boolean,
+    log: LogFn
+  ) {
+    const account = await readServiceAccount(namespace, wanted);
+    if (account === null) {
+      throw new Error("无法读取 default 服务账号，凭证同步未完成");
+    }
+    await patchImagePull(namespace, account, wanted, log);
+  }
+
+  async function linkImagePull(
+    namespace: string,
+    wanted: boolean,
+    log: LogFn,
+    strict = false
+  ) {
     try {
-      // namespace 刚建好时 default 服务账号要过一会儿才出现：要登记时等一等，
-      // 否则这次部署的 Pod 拉不到私有镜像（每个 PR 的第一次部署都是这种情况）
-      const account = await readServiceAccount(namespace, wanted);
-      if (account === null) {
-        log(
-          wanted
-            ? "default 服务账号一直没有出现，拉镜像的凭证留到下次部署时登记"
-            : "default 服务账号还没有，不用撤掉拉镜像的凭证"
-        );
-        return;
-      }
-      await patchImagePull(namespace, account, wanted, log);
+      await ensureImagePull(namespace, wanted, log);
     } catch (error) {
+      if (strict) {
+        throw error;
+      }
       log(
         `登记拉镜像的凭证没有成功：${lastLine(error instanceof Error ? error.message : String(error))}`
       );
@@ -431,6 +455,95 @@ export function createNamespaceSecretStore(options: {
 
   return {
     authFor,
+    async syncRegistry(
+      input: {
+        namespace: string;
+        owner: string;
+        version: number;
+        entries: RegistrySnapshot;
+      },
+      log: LogFn
+    ) {
+      const { namespace, owner, version, entries } = input;
+      const scope = { namespace };
+      await ensureNamespace(scope, log);
+      const name = "cyclops-registry-state";
+      const state = await runOrThrow("kubectl", [
+        ...context,
+        "get",
+        "configmap",
+        name,
+        "-n",
+        namespace,
+        "--ignore-not-found",
+        "-o",
+        "json",
+      ]);
+      const schema = z.object({
+        metadata: z.object({
+          resourceVersion: z.string(),
+          labels: z.record(z.string(), z.string()),
+        }),
+        data: z.object({
+          owner: z.string(),
+          version: z.string().regex(REGISTRY_VERSION),
+        }),
+      });
+      const previous = state.stdout.trim()
+        ? schema.parse(JSON.parse(state.stdout))
+        : null;
+      if (
+        previous &&
+        previous.metadata.labels[AGENT_LABEL] !== options.agentId
+      ) {
+        throw new Error("仓库同步状态属于其他 agent");
+      }
+      if (
+        previous &&
+        (Number(previous.data.version) > version ||
+          (Number(previous.data.version) === version &&
+            previous.data.owner !== owner))
+      ) {
+        throw new Error("拒绝过期的仓库凭证快照");
+      }
+      // Persist the fence before touching credentials. Retrying the same version repairs partial failure.
+      await runOrThrow(
+        "kubectl",
+        [...context, previous ? "replace" : "create", "-f", "-"],
+        {
+          input: JSON.stringify({
+            apiVersion: "v1",
+            kind: "ConfigMap",
+            metadata: {
+              name,
+              namespace,
+              ...(previous && {
+                resourceVersion: previous.metadata.resourceVersion,
+              }),
+              labels: {
+                [AGENT_LABEL]: options.agentId,
+                [MANAGED_LABEL]: "true",
+              },
+            },
+            data: { owner, version: String(version) },
+          }),
+        }
+      );
+      const existing = await readOwn(scope, "registry");
+      const auths = Object.fromEntries(
+        entries.map((entry) => [
+          entry.host,
+          {
+            username: entry.username,
+            password: entry.password,
+            auth: encode(`${entry.username}:${entry.password}`),
+          },
+        ])
+      );
+      await writeRegistry(scope, { auths }, existing !== null);
+      await linkImagePull(namespace, entries.length > 0, log, true);
+      log(`仓库凭证同步完成：版本 ${version}`);
+    },
 
     /**
      * 部署到从模式派生的命名空间前，把模式的模板写进去（ADR-0011）。
@@ -578,15 +691,16 @@ export function createNamespaceSecretStore(options: {
     ): Promise<T> {
       const host = chartRegistryHost(chartRef);
       const auth = host ? await authFor(namespace, host) : undefined;
-      if (!(host && auth)) {
-        return use([]);
-      }
       const dir = await mkdtemp(join(tmpdir(), "cyclops-registry-"));
       try {
         const file = join(dir, "config.json");
-        await writeFile(file, JSON.stringify({ auths: { [host]: { auth } } }), {
-          mode: PRIVATE_FILE_MODE,
-        });
+        await writeFile(
+          file,
+          JSON.stringify({ auths: host && auth ? { [host]: { auth } } : {} }),
+          {
+            mode: PRIVATE_FILE_MODE,
+          }
+        );
         await chmod(file, PRIVATE_FILE_MODE);
         return await use(["--registry-config", file]);
       } finally {

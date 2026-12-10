@@ -30,7 +30,6 @@ import {
   TableRow,
 } from "@repo/ui/components/shadcn/table";
 import { Textarea } from "@repo/ui/components/shadcn/textarea";
-import Link from "next/link";
 import { useCallback, useEffect, useState, useTransition } from "react";
 
 import {
@@ -233,11 +232,7 @@ function Intro({ release }: { release: string }) {
       </span>{" "}
       里；部署时 cyclops 把这个名字填进 values 的{" "}
       <span className="font-mono">cyclops.secretName</span>，chart
-      按它引用。改了以后要重新部署才生效。多个应用共用的放到{" "}
-      <Link className="text-foreground underline" href="/secrets?tab=shared">
-        凭证与 Secrets
-      </Link>
-      。
+      按它引用。改了以后要重新部署才生效。每个应用分别维护自己的 Secrets。
     </p>
   );
 }

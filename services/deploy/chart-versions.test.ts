@@ -18,6 +18,7 @@ vi.mock("@repo/db", () => ({
   },
   DeployType: { HELM: "HELM" },
 }));
+vi.mock("./account-registry", () => ({ syncNamespaceRegistry: vi.fn() }));
 vi.mock("./deployment", () => ({}));
 vi.mock("./audit", () => ({ audit: vi.fn() }));
 vi.mock("./environment", () => ({

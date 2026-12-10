@@ -102,11 +102,7 @@ vi.mock("./namespace-secret", () => {
   };
 });
 
-import {
-  AppNotFoundError,
-  NamespaceForbiddenError,
-  SecretInvalidError,
-} from "./errors";
+import { AppNotFoundError, NamespaceForbiddenError } from "./errors";
 import {
   deleteSecretsWithToken,
   getSecretsWithToken,
@@ -171,7 +167,7 @@ describe("用个人令牌管理 Secret", () => {
     await expect(
       setSecretsWithToken(
         actor(["k8s/u-alice"]),
-        { cluster: "k8s", namespace: "team-uat" },
+        { cluster: "k8s", namespace: "team-uat", app: "web" },
         []
       )
     ).rejects.toThrow(NamespaceForbiddenError);
@@ -199,59 +195,13 @@ describe("用个人令牌管理 Secret", () => {
     ).rejects.toThrow(AppNotFoundError);
   });
 
-  it("不带应用：共享 Secrets，命名空间默认是个人命名空间", async () => {
-    const view = await getSecretsWithToken(actor(), { cluster: "k8s" });
-    expect(state.calls).toEqual([
-      ["shared.get", { environmentId: "k8s", namespace: "u-alice" }],
-    ]);
-    expect(view).toMatchObject({
-      namespace: "u-alice",
-      app: null,
-      seal: {
-        envId: "k8s",
-        appId: "@shared-secrets",
-        namespace: "u-alice",
-        release: "@shared-secrets",
-      },
-      entries: [{ name: "KEY", set: true }],
-    });
-  });
-
-  it("模式的模板：令牌范围里有这个模式才放行，上下文用「前缀*」", async () => {
-    const locator = { cluster: "k8s", namespace: "my-app-pr-*" };
+  it("共享和模板 Secrets 都不再接受", async () => {
     await expect(
-      setSecretsWithToken(actor(["k8s/team-uat"]), locator, [])
-    ).rejects.toThrow(NamespaceForbiddenError);
-    const view = await setSecretsWithToken(
-      actor(["k8s/my-app-pr-*"]),
-      locator,
-      ["items"]
-    );
-    expect(view.seal.namespace).toBe("my-app-pr-*");
-    expect(state.calls).toEqual([
-      [
-        "shared.set",
-        { environmentId: "k8s", namespace: "my-app-pr-*" },
-        ["items"],
-        "alice（ci）",
-      ],
-    ]);
-  });
-
-  it("模板上不能带应用；共享 Secrets 不能一次清空", async () => {
+      getSecretsWithToken(actor(), { cluster: "k8s" })
+    ).rejects.toThrow("--app");
     await expect(
-      getSecretsWithToken(actor(), {
-        cluster: "k8s",
-        namespace: "my-app-pr-*",
-        app: "web",
-      })
-    ).rejects.toThrow(SecretInvalidError);
-    await expect(
-      deleteSecretsWithToken(actor(), { cluster: "k8s" }, [], true)
-    ).rejects.toThrow(SecretInvalidError);
-    await expect(
-      getSecretsWithToken(actor(), { cluster: "k8s", namespace: "Bad_NS" })
-    ).rejects.toThrow(SecretInvalidError);
+      setSecretsWithToken(actor(), { cluster: "k8s", namespace: "pr-*" }, [])
+    ).rejects.toThrow();
     expect(state.calls).toEqual([]);
   });
 });

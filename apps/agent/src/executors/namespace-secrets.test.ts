@@ -130,9 +130,15 @@ describe("namespace secret store", () => {
     );
   });
 
-  it("没有这个仓库的凭证时不加参数", async () => {
+  it("没有凭证时传空配置，防止使用 agent 环境凭证", async () => {
     respond = getSecret(twoHosts);
-    const use = vi.fn((args: string[]) => Promise.resolve(args));
+    const use = vi.fn((args: string[]) => {
+      expect(args[0]).toBe("--registry-config");
+      expect(JSON.parse(readFileSync(args[1] ?? "", "utf8"))).toEqual({
+        auths: {},
+      });
+      return Promise.resolve([]);
+    });
     // 名字只是相近的仓库不算
     for (const ref of [
       "oci://registry.example.com.evil.io/charts/app",
@@ -504,5 +510,111 @@ describe("namespace secret store", () => {
       respond = getSecret(withAgent("cyclops-agent"));
       expect(await store.authFor("shop", "registry.example.com")).toBeDefined();
     });
+  });
+});
+
+describe("account registry snapshots", () => {
+  const store = createNamespaceSecretStore({
+    kubectlContext: [],
+    agentId: "cyclops-agent",
+    templateNamespace: "cyclops-agent",
+    sleep: () => Promise.resolve(),
+  });
+  const snapshot = {
+    namespace: "preview",
+    owner: "alice",
+    version: 3,
+    entries: [
+      { host: "new.example.com", username: "robot", password: PASSWORD },
+    ],
+  };
+  const serviceAccount = { imagePullSecrets: [{ name: "custom" }] };
+  function replies(version = "2", unavailable = false) {
+    respond = (_command, args) => {
+      if (!args.includes("get")) {
+        return {};
+      }
+      if (args.includes("configmap")) {
+        return {
+          stdout: JSON.stringify({
+            metadata: {
+              resourceVersion: "1",
+              labels: { "cyclops.36node.com/agent": "cyclops-agent" },
+            },
+            data: { owner: "alice", version },
+          }),
+        };
+      }
+      if (args.includes("serviceaccount")) {
+        return unavailable
+          ? { code: 1, stderr: "unavailable" }
+          : { stdout: JSON.stringify(serviceAccount) };
+      }
+      if (args.includes("secret")) {
+        return { stdout: JSON.stringify(twoHosts) };
+      }
+      return { stdout: "Active" };
+    };
+  }
+  it("全量替换仓库地址并保留其他 imagePullSecrets", async () => {
+    replies();
+    await store.syncRegistry(snapshot, log);
+    const write = calls.find((call) =>
+      call.options?.input?.includes("kubernetes.io/dockerconfigjson")
+    );
+    const object = JSON.parse(write?.options?.input ?? "{}");
+    const config = JSON.parse(
+      Buffer.from(object.data[".dockerconfigjson"], "base64").toString()
+    );
+    expect(Object.keys(config.auths)).toEqual(["new.example.com"]);
+    const patch = calls.find((call) => call.args.includes("patch"));
+    expect(JSON.parse(patch?.args.at(-1) ?? "{}")).toMatchObject({
+      imagePullSecrets: [
+        { name: "custom" },
+        { name: "cyclops-registry-credentials" },
+      ],
+    });
+    expect(calls.flatMap((call) => call.args).join(" ")).not.toContain(
+      PASSWORD
+    );
+  });
+  it("拒绝迟到版本，不改凭证和服务账号", async () => {
+    replies("4");
+    await expect(store.syncRegistry(snapshot, log)).rejects.toThrow("过期");
+    expect(
+      calls.some(
+        (call) => call.args.includes("replace") || call.args.includes("patch")
+      )
+    ).toBe(false);
+  });
+  it("服务账号登记失败不报告同步成功，同版本可重试", async () => {
+    replies("3", true);
+    await expect(store.syncRegistry(snapshot, log)).rejects.toThrow(
+      "同步未完成"
+    );
+    replies("3");
+    await expect(store.syncRegistry(snapshot, log)).resolves.toBeUndefined();
+  });
+  it("删除最后一条凭证移除默认引用，保留自管引用", async () => {
+    replies();
+    serviceAccount.imagePullSecrets.push({
+      name: "cyclops-registry-credentials",
+    });
+    try {
+      await store.syncRegistry({ ...snapshot, entries: [] }, log);
+      expect(
+        calls.some(
+          (call) =>
+            call.args.includes("delete") &&
+            call.args.includes("cyclops-registry-credentials")
+        )
+      ).toBe(true);
+      const patch = calls.find((call) => call.args.includes("patch"));
+      expect(JSON.parse(patch?.args.at(-1) ?? "{}").imagePullSecrets).toEqual([
+        { name: "custom" },
+      ]);
+    } finally {
+      serviceAccount.imagePullSecrets.pop();
+    }
   });
 });

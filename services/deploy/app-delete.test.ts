@@ -7,7 +7,7 @@ const mocks = vi.hoisted(() => {
     db: {
       app: {
         findUnique: vi.fn(),
-        delete: vi.fn((args: unknown) => ({ table: "app", args })),
+        deleteMany: vi.fn((args: unknown) => ({ table: "app", args })),
       },
       deployment: {
         findMany: vi.fn(),
@@ -20,6 +20,7 @@ const mocks = vi.hoisted(() => {
       $transaction: vi.fn(),
     },
     audit: vi.fn(),
+    cleanup: vi.fn(),
   };
 });
 
@@ -37,12 +38,15 @@ vi.mock("@repo/db", () => ({
 vi.mock("./deployment", () => ({
   listDeploymentTargets: vi.fn(async () => []),
 }));
+vi.mock("./app-cleanup", async (original) => ({
+  ...(await original<typeof import("./app-cleanup")>()),
+  startAppCleanup: mocks.cleanup,
+}));
 vi.mock("./environment", () => ({}));
 vi.mock("./request", () => ({}));
 vi.mock("./audit", () => ({ audit: mocks.audit }));
 
 import { deleteApp } from "./app";
-import { AppInvalidError } from "./errors";
 
 const viewer = { username: "ops", isAdmin: true };
 const app = {
@@ -72,6 +76,7 @@ describe("deleteApp", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mocks.db.app.findUnique.mockResolvedValue(app);
+    mocks.cleanup.mockResolvedValue(true);
   });
 
   it("已卸载的应用：版本、操作记录、Secret 登记、变量覆盖、上报状态和应用记录在一个事务里删", async () => {
@@ -117,15 +122,14 @@ describe("deleteApp", () => {
     expect(mocks.db.$transaction).toHaveBeenCalledTimes(1);
   });
 
-  it("还部署在集群里的应用不能删，什么都不动", async () => {
-    mocks.db.deployment.findMany.mockResolvedValue([
-      operation("DEPLOY", "SUCCEEDED"),
-    ]);
-
-    await expect(deleteApp(viewer, app.id)).rejects.toBeInstanceOf(
-      AppInvalidError
-    );
+  it("清理未完成时保留记录", async () => {
+    mocks.cleanup.mockResolvedValue(false);
+    expect(await deleteApp(viewer, app.id)).toBe(false);
     expect(mocks.db.$transaction).not.toHaveBeenCalled();
-    expect(mocks.audit).not.toHaveBeenCalled();
+  });
+  it("agent 清理失败时不删除数据库记录", async () => {
+    mocks.cleanup.mockRejectedValue(new Error("offline"));
+    await expect(deleteApp(viewer, app.id)).rejects.toThrow("offline");
+    expect(mocks.db.$transaction).not.toHaveBeenCalled();
   });
 });

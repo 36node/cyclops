@@ -9,7 +9,6 @@ import {
 import z from "zod";
 
 import {
-  type AppStatus,
   assertNameAvailable,
   assertNoPendingDeployment,
   type BlockedDeploy,
@@ -24,12 +23,9 @@ import {
   writeDraftRelease,
   writeRevision,
 } from "./app";
+import { startAppCleanup } from "./app-cleanup";
 import { audit } from "./audit";
-import { createDeployment } from "./deployment";
-import {
-  assertNamespacePatternSupport,
-  getEnvironmentOrThrow,
-} from "./environment";
+import { getEnvironmentOrThrow } from "./environment";
 import {
   AppInvalidError,
   AppNotFoundError,
@@ -40,7 +36,6 @@ import {
   assertNamespaceAccess,
   personalNamespace,
   registerNamespace,
-  removeDerivedNamespace,
   resolveDeployNamespace,
 } from "./namespace";
 import { tokenAllows } from "./namespace-rules";
@@ -103,11 +98,10 @@ export const applySchema = locatorSchema.extend({
 });
 
 export const removeSchema = locatorSchema.extend({
-  /**
-   * 删掉应用后连命名空间一起删（ADR-0011）：只对从模式派生、而且里面没有别的应用的命名空间生效，
-   * 其他情况保留命名空间。删除是两段式，两次调用都带上，在应用已卸载的那一次执行
-   */
+  /** 已废弃，仅为旧客户端兼容保留。 */
   deleteNamespace: z.boolean().default(false),
+  /** 轮询不重发清理；失败由调用方明确重试。 */
+  pollOnly: z.boolean().default(false),
 });
 
 export type ApplyResult = {
@@ -128,10 +122,10 @@ export type ApplyResult = {
 };
 
 export type RemoveResult = {
-  /** uninstalling：已下发卸载，等它结束后再调一次删除记录；deleted：已删除；not-found：没有这个应用 */
+  /** uninstalling：已下发完整清理，轮询直到完成；deleted：已删除；not-found：没有这个应用 */
   status: "uninstalling" | "deleted" | "not-found";
   deploymentId: string | null;
-  /** 带了 deleteNamespace 时命名空间的结果：deleted 已删；kept 不是派生的或者还有别的应用。没带为 null */
+  /** 旧客户端兼容字段，始终为 null；不删除命名空间 */
   namespace: "deleted" | "kept" | null;
 };
 
@@ -166,16 +160,12 @@ async function locate(
       `令牌「${actor.tokenName}」不能用 ${input.cluster}/${namespace}`
     );
   }
-  const environment = await getEnvironmentOrThrow(input.cluster);
+  const _environment = await getEnvironmentOrThrow(input.cluster);
   const { registered, prefix } = await resolveDeployNamespace(
     actor.viewer,
     input.cluster,
     namespace
   );
-  if (prefix) {
-    // 旧 agent 会忽略模板，应用少了 Secrets 也照样部署：在这里拦住
-    assertNamespacePatternSupport(environment);
-  }
   await db.userToken.update({
     where: { id: actor.tokenId },
     data: { lastUsedFrom: input.repository },
@@ -246,7 +236,7 @@ async function createFromCi(
       environmentId: where.environmentId,
       namespace: where.namespace,
       prefix: located.prefix,
-      operator: tokenOperator(actor),
+      operator: actor.viewer.username,
     });
   }
   // 以仓库的原文为起点（保留注释和格式），只套 set
@@ -477,41 +467,8 @@ export async function applyApp(
   return outcome("deployed", { id: deployment.id, revision: release.version });
 }
 
-const REMOVABLE: AppStatus[] = ["not-deployed", "uninstalled"];
-
 /**
- * 应用删掉（或本来就不在）之后，派生的命名空间里没有别的应用时连命名空间一起删。
- * 先删集群里的，再删记录：agent 失败时什么都不动，CI 重跑能接着来
- */
-async function cleanupNamespace(
-  located: Location,
-  appId: string | null,
-  operator: string
-): Promise<"deleted" | "kept"> {
-  if (!located.prefix) {
-    return "kept";
-  }
-  const others = await db.app.count({
-    where: {
-      environmentId: located.environmentId,
-      namespace: located.namespace,
-      ...(appId && { id: { not: appId } }),
-    },
-  });
-  if (others > 0) {
-    return "kept";
-  }
-  await removeDerivedNamespace(
-    located.environmentId,
-    located.namespace,
-    operator
-  );
-  return "deleted";
-}
-
-/**
- * CI 删除应用（PR 关闭时清理预览）：还装着就先卸载，返回 uninstalling，
- * 调用方等卸载结束后再调一次，这次删除记录（带 deleteNamespace 时也在这一次删命名空间）。
+ * CI 删除应用：下发完整清理，结果持久化后自动删除记录。pollOnly 只查看进度。
  */
 export async function removeApp(
   actor: TokenActor,
@@ -523,44 +480,28 @@ export async function removeApp(
   const operator = tokenOperator(actor);
   const app = await findByName({ environmentId, namespace, name: input.name });
   if (!app) {
-    // 上一次删了应用、命名空间没删成：这次补上
     return {
       status: "not-found",
       deploymentId: null,
-      namespace: input.deleteNamespace
-        ? await cleanupNamespace(located, null, operator)
-        : null,
+      namespace: null,
     };
   }
   if (app.repository !== input.repository) {
     await block(app, actor, input.repository, undefined);
   }
-  const [summary] = await summarize([app]);
-  if (summary && REMOVABLE.includes(summary.status)) {
-    const namespaceOutcome = input.deleteNamespace
-      ? await cleanupNamespace(located, app.id, operator)
-      : null;
-    await purgeApp(app);
-    await audit("app", app.id, "delete", operator);
-    return {
-      status: "deleted",
-      deploymentId: null,
-      namespace: namespaceOutcome,
-    };
+  if (input.pollOnly && !app.deletionFinishedAt) {
+    if (app.deletionError) {
+      throw new AppInvalidError(`应用清理失败：${app.deletionError}`);
+    }
+    return { status: "uninstalling", deploymentId: null, namespace: null };
   }
-  await assertNoPendingDeployment(app);
-  const deployment = await createDeployment({
-    appId: app.key,
-    environmentId: app.environmentId,
-    profile: "default",
-    action: "uninstall",
-    operator,
-  });
-  return {
-    status: "uninstalling",
-    deploymentId: deployment.id,
-    namespace: null,
-  };
+  const completed = await startAppCleanup(app, operator);
+  if (!completed) {
+    return { status: "uninstalling", deploymentId: null, namespace: null };
+  }
+  await purgeApp(app);
+  await audit("app", app.id, "delete", operator);
+  return { status: "deleted", deploymentId: null, namespace: null };
 }
 
 /** 令牌能不能看这个应用的部署记录（CI 轮询结果用） */

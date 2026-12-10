@@ -13,6 +13,8 @@ export type AuditResource =
   | "namespace-pattern"
   | "namespace-registry"
   | "namespace-secrets"
+  | "app-cleanup"
+  | "registry-credential"
   | "app"
   | "app-values"
   | "app-repository"

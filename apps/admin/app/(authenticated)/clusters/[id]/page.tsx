@@ -4,7 +4,6 @@ import {
   listAppTokens,
   listClusterApps,
   listClusterNamespaces,
-  listClusterPatterns,
   listEnvironments,
   type Viewer,
 } from "@repo/services/deploy";
@@ -80,7 +79,6 @@ async function TabContent({
         <NamespacesPanel
           environmentId={id}
           namespaces={await listClusterNamespaces(viewer, id)}
-          patterns={await listClusterPatterns(viewer, id)}
         />
       );
     case "access":

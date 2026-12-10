@@ -26,6 +26,14 @@ export {
   verifyMqttLogin,
 } from "./access";
 export {
+  deleteAccountRegistry,
+  enableNamespaceRegistry,
+  listAccountRegistry,
+  saveAccountRegistry,
+  syncNamespaceRegistry,
+  transferNamespaceOwner,
+} from "./account-registry";
+export {
   type AppDetail,
   type AppOperation,
   type AppStatus,
@@ -95,7 +103,6 @@ export {
   type UsablePattern,
   type Viewer,
 } from "./namespace";
-export { MAX_DERIVED_NAMESPACES } from "./namespace-rules";
 export {
   deleteRegistryCredential,
   deleteSharedSecret,

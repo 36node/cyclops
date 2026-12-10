@@ -55,10 +55,6 @@ import {
   setTargetSecretsAction,
 } from "@/features/deploy/action";
 import { getNamespaceSecretsAction } from "@/features/secrets/action";
-import {
-  chartRegistryHost,
-  RegistryCredentialDialog,
-} from "@/features/secrets/registry-credential-dialog";
 
 type NewAppFormProps = { id: string; namespaces: UsableNamespace[] };
 
@@ -397,80 +393,20 @@ type ChartFieldProps = {
   onViewChange: (view: NamespaceSecretsView) => void;
 };
 
-function ChartField({
-  chartRef,
-  onChange,
-  environmentId,
-  namespace,
-  view,
-  onViewChange,
-}: ChartFieldProps) {
-  const [adding, setAdding] = useState(false);
-  // 刚在这里保存过的那一条：集群还没回报之前也算已添加
-  const [savedKey, setSavedKey] = useState("");
-  const host = chartRegistryHost(chartRef);
-  const key = `${environmentId}/${namespace}/${host}`;
-  const saved =
-    savedKey === key ||
-    (view?.registry.some((item) => item.host === host && item.set !== false) ??
-      false);
-
-  const openDialog = () => {
-    if (!CHART_PATTERN.test(chartRef)) {
-      toast.error("先填好 Chart 地址，凭证是给地址里的仓库加的");
-      return;
-    }
-    if (!environmentId) {
-      toast.error("请选择集群与命名空间");
-      return;
-    }
-    setAdding(true);
-  };
-
+function ChartField({ chartRef, onChange }: ChartFieldProps) {
   return (
     <Field>
       <Label htmlFor="chart-ref">Chart 地址</Label>
-      <div className="flex gap-2">
-        <div className="min-w-0 flex-1">
-          <Input
-            className={MONO_INPUT}
-            id="chart-ref"
-            onChange={(event) => onChange(event.target.value.trim())}
-            placeholder="oci://仓库地址/路径/chart 名"
-            value={chartRef}
-          />
-        </div>
-        <Button
-          className={BUTTON}
-          onClick={openDialog}
-          type="button"
-          variant="outline"
-        >
-          添加凭证
-        </Button>
-      </div>
+      <Input
+        id="chart-ref"
+        onChange={(event) => onChange(event.target.value)}
+        placeholder="oci://registry.example.com/charts/app"
+        value={chartRef}
+      />
       <Hint>
-        helm chart 在 OCI 仓库里的地址，以 oci://
-        开头。哪家的仓库都可以，只要目标集群能访问到。私有仓库要先添加凭证，公开仓库不用。
+        私有 chart
+        使用命名空间归属账号的仓库凭证。请在「仓库凭证」中维护该账号的凭证，应用无需选择。
       </Hint>
-      {saved && (
-        <span className="text-green-800 text-xs dark:text-green-400">
-          已为 <Mono>{host}</Mono> 添加凭证，拉取这个 chart 时会用上。
-        </span>
-      )}
-      {adding && (
-        <RegistryCredentialDialog
-          host={host}
-          mode="chart"
-          onClose={() => setAdding(false)}
-          onSaved={(next) => {
-            setSavedKey(key);
-            onViewChange(next);
-          }}
-          publicKey={view?.publicKey ?? null}
-          scope={{ environmentId, namespace }}
-        />
-      )}
     </Field>
   );
 }

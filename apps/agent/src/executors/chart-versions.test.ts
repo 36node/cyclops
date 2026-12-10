@@ -88,10 +88,12 @@ describe("chartVersions 用哪条凭证", () => {
     expect(used.at(-1)).toBe(`Basic ${NAMESPACE_AUTH}`);
   });
 
-  it("命名空间里只有别的仓库的凭证：用 agent 的默认凭证", async () => {
+  it("命名空间里只有别的仓库的凭证：不回退到 agent 默认凭证", async () => {
     namespaceSecret = secretFor("other.test", NAMESPACE_AUTH);
-    await executor(registryConfigFile).chartVersions(chart, "u-me");
-    expect(used.at(-1)).toBe(`Basic ${AGENT_AUTH}`);
+    await expect(
+      executor(registryConfigFile).chartVersions(chart, "u-me")
+    ).rejects.toThrow("401");
+    expect(used).not.toContain(`Basic ${AGENT_AUTH}`);
   });
 
   it("都没有：匿名，仓库拒绝时报状态码", async () => {

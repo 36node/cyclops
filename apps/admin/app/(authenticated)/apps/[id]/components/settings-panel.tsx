@@ -57,7 +57,7 @@ function Row({
 
 const SECRETS_LINK = (
   <Link className="text-foreground underline" href="/secrets">
-    凭证与 Secrets
+    仓库凭证
   </Link>
 );
 
@@ -271,10 +271,11 @@ function BasicsCard({ app }: { app: AppDetail }) {
 export function SettingsPanel({ app, busy }: SettingsPanelProps) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
+  const [deleteName, setDeleteName] = useState("");
   const installed = !(
     app.status === "not-deployed" || app.status === "uninstalled"
   );
-  const disabled = busy || pending;
+  const disabled = busy || pending || app.deleting;
 
   const run = (
     action: () => Promise<{ success: boolean; error?: { message: string } }>,
@@ -318,15 +319,24 @@ export function SettingsPanel({ app, busy }: SettingsPanelProps) {
   const remove = async () => {
     const yes = await confirm({
       title: `删除 ${app.name}？`,
-      description: `${app.environmentId} / ${app.namespace} 里的 ${app.name} 连同它的版本、操作记录和日志都会被删除，不能恢复。`,
+      description: `${app.environmentId} / ${app.namespace} 里的 ${app.name} 将被卸载，并删除所属数据卷和 Secrets，数据可能不可恢复。清理失败会保留记录供重试。`,
       confirmText: "删除",
     });
     if (yes) {
-      run(
-        () => deleteAppAction(app.id),
-        "已删除",
-        () => router.push("/apps")
-      );
+      startTransition(async () => {
+        const result = await deleteAppAction(app.id, deleteName);
+        if (!result.success) {
+          toast.error(result.error?.message ?? "删除失败");
+          return;
+        }
+        if (result.data?.deleted) {
+          toast.success("已删除");
+          router.push("/apps");
+        } else {
+          toast.success("已下发清理，成功后自动删除应用记录");
+          router.push("/apps");
+        }
+      });
     }
   };
 
@@ -410,13 +420,28 @@ export function SettingsPanel({ app, busy }: SettingsPanelProps) {
       >
         <div>
           <h2 className={TITLE}>删除应用</h2>
+          {app.deleting && (
+            <p className={INTRO}>
+              {app.deletionError ??
+                (app.cleanupFinished
+                  ? "集群清理完成，正在移除记录"
+                  : "正在清理集群资源，完成后自动删除记录")}
+            </p>
+          )}
+          <Input
+            aria-label="输入应用名确认删除"
+            onChange={(event) => setDeleteName(event.target.value)}
+            placeholder={app.name}
+            value={deleteName}
+          />
           <p className={INTRO}>
-            从应用管理里去掉这个应用。只有没部署或者已经卸载的应用能删。
+            删除应用及所属数据卷和
+            Secrets，数据可能不可恢复。输入应用名确认；清理失败可重试。
           </p>
         </div>
         <Button
           className={SMALL}
-          disabled={disabled || installed}
+          disabled={pending || busy || deleteName !== app.name}
           onClick={remove}
           variant="outline"
         >

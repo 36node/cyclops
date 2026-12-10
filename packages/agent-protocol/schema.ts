@@ -51,7 +51,12 @@ export type Presence = z.infer<typeof presenceSchema>;
 /** 模式的模板（deploy 的 namespaceTemplate、命名空间级指令的 template）和 namespace.delete（ADR-0011） */
 export const FEATURE_NAMESPACE_PATTERNS = "namespace-patterns";
 /** 本版本 agent 支持的能力 */
-export const AGENT_FEATURES: readonly string[] = [FEATURE_NAMESPACE_PATTERNS];
+export const FEATURE_APP_CLEANUP = "app-cleanup";
+export const FEATURE_ACCOUNT_REGISTRY = "account-registry";
+export const AGENT_FEATURES: readonly string[] = [
+  FEATURE_APP_CLEANUP,
+  FEATURE_ACCOUNT_REGISTRY,
+];
 
 // ─── 指令 ───────────────────────────────────────────────────────────────────
 
@@ -65,6 +70,7 @@ const targetSchema = helmTargetSchema;
 export type Target = z.infer<typeof targetSchema>;
 
 const helmDeploySchema = helmTargetSchema.extend({
+  appId: nameSchema.optional(),
   chart: z.object({
     /** OCI 引用，如 oci://harbor.36node.com/charts/sample-app */
     ref: z.string().regex(/^oci:\/\/[\w.\-:/]+$/, "chart 必须是 oci:// 引用"),
@@ -131,6 +137,15 @@ export const uninstallCommandSchema = z.object({
   ...commandBase,
   action: z.literal("uninstall"),
   target: targetSchema,
+  appId: nameSchema.optional(),
+});
+
+export const cleanupCommandSchema = z.object({
+  ...commandBase,
+  action: z.literal("app.cleanup"),
+  target: targetSchema,
+  appId: nameSchema,
+  neverDeployed: z.boolean().default(false),
 });
 
 export const statusCommandSchema = z.object({
@@ -301,9 +316,20 @@ export const namespaceDeleteCommandSchema = z.object({
   target: targetSchema,
 });
 
+export const registrySyncCommandSchema = z.object({
+  ...commandBase,
+  action: z.literal("registry.sync"),
+  target: targetSchema,
+  owner: z.string().min(1).max(255),
+  version: z.number().int().nonnegative(),
+  sealed: sealedSecretSchema,
+});
+
 export const commandSchema = z.discriminatedUnion("action", [
   deployCommandSchema,
   uninstallCommandSchema,
+  cleanupCommandSchema,
+  registrySyncCommandSchema,
   statusCommandSchema,
   logsCommandSchema,
   describeCommandSchema,
@@ -324,6 +350,7 @@ export const commandSchema = z.discriminatedUnion("action", [
 export const ACTIONS = [
   "deploy",
   "uninstall",
+  "app.cleanup",
   "status",
   "logs",
   "describe",
@@ -338,6 +365,7 @@ export const ACTIONS = [
   "shared.set",
   "shared.delete",
   "registry.set",
+  "registry.sync",
   "registry.delete",
   "namespace.delete",
 ] as const;
@@ -346,6 +374,7 @@ export type Action = (typeof ACTIONS)[number];
 export const MUTATING_ACTIONS: readonly Action[] = [
   "deploy",
   "uninstall",
+  "app.cleanup",
   "restart",
   "scale",
   "suspend",
@@ -354,11 +383,13 @@ export const MUTATING_ACTIONS: readonly Action[] = [
   "shared.set",
   "shared.delete",
   "registry.set",
+  "registry.sync",
   "registry.delete",
   "namespace.delete",
 ];
 /** 不针对某个应用的指令：执行后不查目标状态，结果在 output 里 */
 export const TARGETLESS_ACTIONS: readonly Action[] = [
+  "app.cleanup",
   "logs",
   "describe",
   "chart.values",
@@ -367,6 +398,7 @@ export const TARGETLESS_ACTIONS: readonly Action[] = [
   "shared.set",
   "shared.delete",
   "registry.set",
+  "registry.sync",
   "registry.delete",
   "namespace.delete",
 ];

@@ -19,6 +19,7 @@ import {
   deleteNamespacePattern,
   deployApp,
   dismissBlockedDeploy,
+  enableNamespaceRegistry,
   ensureDeployListener,
   getApp,
   getChartDefaults,
@@ -27,6 +28,7 @@ import {
   rollbackApp,
   setNamespaceAccount,
   setPatternAccount,
+  transferNamespaceOwner,
   unbindAppRepository,
   uninstallApp,
   updateAppChart,
@@ -97,10 +99,19 @@ export const uninstallAppAction = createAction(async (id: string) => {
   return operation;
 });
 
-export const deleteAppAction = createAction(async (id: string) => {
-  await deleteApp(await requireViewer(), id);
-  refresh();
-});
+export const deleteAppAction = createAction(
+  async (id: string, confirmation: string) => {
+    const viewer = await requireViewer();
+    const app = await getApp(viewer, id);
+    if (confirmation !== app.name) {
+      throw new Error("请输入完整应用名确认删除");
+    }
+    await ensureDeployListener();
+    const deleted = await deleteApp(viewer, id);
+    refresh(id);
+    return { deleted };
+  }
+);
 
 /** 保存 values；deploy 为 true 时接着用当前版本部署 */
 export const saveAppValuesAction = createAction(
@@ -315,3 +326,27 @@ export const unbindAppRepositoryAction = createAction(async (id: string) => {
   await unbindAppRepository(await requireViewer(), id);
   refresh(id);
 });
+
+export const transferNamespaceOwnerAction = createAction(
+  async (input: { environmentId: string; name: string; owner: string }) => {
+    const viewer = await requireViewer();
+    await ensureDeployListener();
+    await transferNamespaceOwner(
+      viewer,
+      input.environmentId,
+      input.name,
+      input.owner
+    );
+    revalidatePath(`/clusters/${input.environmentId}`);
+    revalidatePath("/secrets");
+  }
+);
+
+export const enableNamespaceRegistryAction = createAction(
+  async (input: { environmentId: string; name: string }) => {
+    const viewer = await requireViewer();
+    await ensureDeployListener();
+    await enableNamespaceRegistry(viewer, input.environmentId, input.name);
+    revalidatePath(`/clusters/${input.environmentId}`);
+  }
+);

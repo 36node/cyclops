@@ -1,6 +1,7 @@
 # ADR-0013：命名空间不分类型，管理员能用全部命名空间
 
 - 状态：已采纳（2026-12-10）
+- 后续：[ADR-0014](./0014-app-secrets-registry-credentials-and-deletion.md) 保留本文的访问规则，移除模式、派生关系和命名空间共享 Secrets。
 - 修改：[ADR-0004](./0004-app-is-a-chart-in-a-namespace.md) 第 5 条（个人命名空间、共享命名空间）、[ADR-0006](./0006-ci-applies-apps-by-name.md)（令牌不带管理员权限）
 - 补充：[ADR-0011](./0011-namespace-patterns.md)（派生的命名空间）
 

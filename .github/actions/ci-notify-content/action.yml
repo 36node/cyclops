@@ -6,7 +6,7 @@ inputs:
     description: 'test-and-build job 的结果 (success/failure/skipped)'
     required: true
   deploy_result:
-    description: 'deploy job 的结果 (success/failure/skipped)'
+    description: '实际部署步骤的结果；job 失败时传 job 结果 (success/failure/skipped)'
     required: true
   deploy_urls:
     description: |
