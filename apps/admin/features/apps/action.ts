@@ -12,8 +12,8 @@ import {
 import {
   allowAppRepository,
   createApp,
+  createNamespace,
   createNamespacePattern,
-  createSharedNamespace,
   deleteApp,
   deleteNamespace,
   deleteNamespacePattern,
@@ -232,7 +232,7 @@ export const appAlertsAction = createAction(async (id: string) => {
 
 export const createNamespaceAction = createAction(
   async (input: { environmentId: string; name: string }) => {
-    await createSharedNamespace(
+    await createNamespace(
       await requireViewer(),
       input.environmentId,
       input.name

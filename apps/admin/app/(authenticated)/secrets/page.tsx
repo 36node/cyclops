@@ -27,7 +27,6 @@ export default async function SecretsPage({ searchParams }: SecretsPageProps) {
   const templates: UsableNamespace[] = patterns.map((item) => ({
     environmentId: item.environmentId,
     name: item.pattern,
-    kind: "shared",
     pattern: null,
     online: item.online,
   }));

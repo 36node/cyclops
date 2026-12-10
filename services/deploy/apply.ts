@@ -39,7 +39,7 @@ import {
 import {
   assertNamespaceAccess,
   personalNamespace,
-  registerDerivedNamespace,
+  registerNamespace,
   removeDerivedNamespace,
   resolveDeployNamespace,
 } from "./namespace";
@@ -241,8 +241,8 @@ async function createFromCi(
     );
   }
   await assertNameAvailable(where);
-  if (!located.registered && located.prefix) {
-    await registerDerivedNamespace({
+  if (!located.registered) {
+    await registerNamespace({
       environmentId: where.environmentId,
       namespace: where.namespace,
       prefix: located.prefix,

@@ -42,10 +42,7 @@ function kindLabel(item: UsableNamespace): string {
   if (item.name.endsWith("*")) {
     return "模板";
   }
-  if (item.pattern) {
-    return "派生";
-  }
-  return item.kind === "personal" ? "个人" : "共享";
+  return item.pattern ? "派生" : "";
 }
 
 const ITEM =

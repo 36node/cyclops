@@ -99,7 +99,7 @@ function CreateNamespace({
           <DialogHeader>
             <DialogTitle>新建命名空间</DialogTitle>
             <DialogDescription>
-              新建的是共享命名空间，建好后再把账号加进去。名称写成「前缀*」（如
+              建好后再把账号加进去（管理员不用加，能用全部命名空间）。名称写成「前缀*」（如
               my-app-pr-*）就是模式：模式的账号第一次部署到匹配的命名空间时自动登记它，用来给每个
               PR 一个命名空间。
             </DialogDescription>
@@ -133,7 +133,7 @@ type AccountsProps = {
   /** 命名空间名或模式，只用在提示里 */
   label: string;
   accounts: string[];
-  /** 共享命名空间和模式可以改；个人的和派生的不能 */
+  /** 命名空间和模式可以改；派生的不能（跟着模式走） */
   editable: boolean;
   pending: boolean;
   /** 成功后调用 onDone */
@@ -205,7 +205,7 @@ function AddAccount({
   );
 }
 
-/** 能用的账号。共享命名空间和模式可以移除、添加账号，个人的和派生的不能改 */
+/** 能用的账号。命名空间和模式可以移除、添加账号，派生的不能改（跟着模式走） */
 function Accounts({
   label,
   accounts,
@@ -242,7 +242,7 @@ function NamespaceAccounts({ environmentId, item, pending, run }: RowProps) {
   return (
     <Accounts
       accounts={item.accounts}
-      editable={item.kind === "shared" && item.pattern === null}
+      editable={item.pattern === null}
       label={item.name}
       pending={pending}
       setAccount={(account, allowed, onDone) =>
@@ -273,16 +273,11 @@ function DeleteNamespace({ environmentId, item, pending, run }: RowProps) {
   }
 
   const remove = async () => {
-    const descriptions = {
-      personal:
-        "只删除 cyclops 里的登记，不会删除集群里的命名空间。这个账号下次使用这个集群时会重新自动创建。",
-      shared: "只删除 cyclops 里的登记，不会删除集群里的命名空间。",
-      derived:
-        "会同时删除集群里的这个命名空间和里面的全部资源（包括数据卷），不能恢复。",
-    };
     const yes = await confirm({
       title: `删除命名空间 ${item.name}？`,
-      description: descriptions[item.pattern ? "derived" : item.kind],
+      description: item.pattern
+        ? "会同时删除集群里的这个命名空间和里面的全部资源（包括数据卷），不能恢复。"
+        : "只删除 cyclops 里的登记，不会删除集群里的命名空间。",
       confirmText: "删除",
     });
     if (yes) {
@@ -306,11 +301,12 @@ function DeleteNamespace({ environmentId, item, pending, run }: RowProps) {
   );
 }
 
-function NamespaceKind({ item }: { item: ClusterNamespaceSummary }) {
-  if (item.pattern) {
-    return <Tag className={MONO_SM}>来自 {item.pattern}</Tag>;
+/** 从模式派生的命名空间标上来源 */
+function DerivedFrom({ item }: { item: ClusterNamespaceSummary }) {
+  if (!item.pattern) {
+    return null;
   }
-  return <Tag>{item.kind === "personal" ? "个人" : "共享"}</Tag>;
+  return <Tag className={cn(MONO_SM, "ml-2")}>来自 {item.pattern}</Tag>;
 }
 
 /** 模式：账号可以改；还有派生的命名空间时不能删 */
@@ -429,7 +425,7 @@ export function NamespacesPanel({
       <div className="flex flex-wrap items-start justify-between gap-3">
         <p className="max-w-[640px] text-[13px] text-muted-foreground">
           这个集群里由 Cyclops
-          管理的命名空间。账号只能把应用装到分配给自己的命名空间里，同一个命名空间里的账号能看到并操作其中的全部应用。
+          管理的命名空间。账号只能把应用装到分配给自己的命名空间里（管理员能用全部），同一个命名空间里的账号能看到并操作其中的全部应用。
         </p>
         <CreateNamespace
           environmentId={environmentId}
@@ -448,7 +444,6 @@ export function NamespacesPanel({
           <TableHeader>
             <TableRow className="hover:bg-transparent">
               <TableHead className={cn(TH, TABLE_FIRST)}>命名空间</TableHead>
-              <TableHead className={TH}>类型</TableHead>
               <TableHead className={TH}>可以使用的账号</TableHead>
               <TableHead className={TH}>应用</TableHead>
               <TableHead className={cn(TH, TABLE_LAST)}>操作</TableHead>
@@ -461,9 +456,7 @@ export function NamespacesPanel({
                   className={cn(TD, TABLE_FIRST, MONO_SM, "font-semibold")}
                 >
                   {item.name}
-                </TableCell>
-                <TableCell className={TD}>
-                  <NamespaceKind item={item} />
+                  <DerivedFrom item={item} />
                 </TableCell>
                 <TableCell className={cn(TD, "whitespace-normal")}>
                   <NamespaceAccounts
@@ -488,12 +481,15 @@ export function NamespacesPanel({
         </Table>
         {namespaces.length === 0 && (
           <div className="border-t px-6 py-10 text-center text-muted-foreground text-sm">
-            还没有命名空间。账号第一次打开应用管理时会自动得到个人命名空间。
+            还没有命名空间。账号第一次打开应用管理时会自动得到自己的{" "}
+            {"u-<账号>"}。
           </div>
         )}
       </div>
       <p className="mt-2.5 text-muted-foreground text-xs">
-        个人命名空间在账号第一次使用这个集群时自动创建，只属于这一个账号。共享命名空间由管理员新建，可以添加多个账号。模式（如
+        每个命名空间都可以添加多个账号，管理员能用全部命名空间。账号第一次使用这个集群时自动得到{" "}
+        {"u-<账号>"}
+        ，默认只有它自己；其余的由管理员新建，或者管理员第一次部署到那里时自动登记。模式（如
         my-app-pr-*）的账号第一次部署到匹配的命名空间时，这个命名空间自动登记，账号跟着模式走；删除它会连集群里的命名空间一起删。
       </p>
     </div>

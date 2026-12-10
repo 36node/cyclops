@@ -226,17 +226,19 @@ model UserToken {
   @@index([username])
 }
 
+/// 已废弃：命名空间不再分个人和共享（ADR-0013）。kind 列先改成可空、代码不再读写，下个版本连同这个枚举一起删
 enum NamespaceKind {
   PERSONAL @map("personal")
   SHARED   @map("shared")
 }
 
-/// 集群里由 cyclops 管理的命名空间，隔离和权限的单位：accounts 里的账号能看到并操作其中全部应用
+/// 集群里由 cyclops 管理的命名空间，隔离和权限的单位：accounts 里的账号能看到并操作其中全部应用，管理员能用全部
 model ClusterNamespace {
-  environmentId String        @map("environment_id")
+  environmentId String         @map("environment_id")
   name          String
-  kind          NamespaceKind
-  accounts      String[]      @default([]) /// 账号的 username
+  /// 已废弃，不再读写（见 NamespaceKind）
+  kind          NamespaceKind?
+  accounts      String[]       @default([]) /// 账号的 username
   /// 从哪个模式派生（模式的前缀，不含 *）。派生的命名空间能不能用看模式的 accounts
   pattern       String?
   createdBy     String?       @map("created_by")

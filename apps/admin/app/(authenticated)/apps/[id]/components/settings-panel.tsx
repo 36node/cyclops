@@ -25,8 +25,6 @@ type RegistryState =
   | { state: "none"; online: boolean }
   | { state: "found"; host: string; set: boolean | null };
 
-/** 个人命名空间都叫 u-<账号>，共享的不能用这个前缀（services/deploy/namespace.ts） */
-const PERSONAL_PREFIX = "u-";
 const CARD = "rounded-[10px] border p-4";
 const TITLE = "font-semibold text-[15px]";
 const INTRO = "mt-0.5 text-[13px] text-muted-foreground";
@@ -253,7 +251,7 @@ function BasicsCard({ app }: { app: AppDetail }) {
         </Row>
         <Row
           label="集群与命名空间"
-          note={`${app.namespace.startsWith(PERSONAL_PREFIX) ? "个人" : "共享"}命名空间，创建后不能更换。能用这个命名空间的账号都能看到并操作这个应用`}
+          note="创建后不能更换。能用这个命名空间的账号都能看到并操作这个应用"
         >
           <Tag mono>
             {app.environmentId} / {app.namespace}

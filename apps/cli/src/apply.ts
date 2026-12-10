@@ -191,7 +191,7 @@ export async function apply(config: ApiConfig, argv: string[]) {
       name: flags.name,
       repository: flags.repository,
     },
-    where: `${flags.cluster}/${flags.namespace ?? "（个人命名空间）"}/${flags.name}`,
+    where: `${flags.cluster}/${flags.namespace ?? "（令牌主人的 u-<账号>）"}/${flags.name}`,
     waitForIdle: !flags["no-wait-for-idle"],
     writeResult: (result) => {
       if (flags["result-file"]) {

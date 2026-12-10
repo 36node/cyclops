@@ -16,7 +16,7 @@ vi.mock("@repo/stargate", () => ({
   },
 }));
 
-import { getAccountRoles, getUserSafe } from "./user";
+import { getAccountRoles, getUserSafe, isAdminAccount } from "./user";
 
 beforeEach(() => {
   state.env.CYCLOPS_AUTH_MODE = "stargate";
@@ -35,6 +35,13 @@ it("grants admin by exact account ID, never by username", () => {
   expect(getAccountRoles("account-1")).toEqual(["admin"]);
   expect(getAccountRoles("admin")).toEqual([]);
   expect(getAccountRoles("account-10")).toEqual([]);
+});
+it("decides token owners' admin status the same way as sessions", () => {
+  expect(isAdminAccount("account-1")).toBe(true);
+  expect(isAdminAccount("admin")).toBe(false);
+  state.env.CYCLOPS_AUTH_MODE = "local";
+  expect(isAdminAccount("admin")).toBe(true);
+  expect(isAdminAccount("account-1")).toBe(false);
 });
 it("maps the new account model to sidebar user information", async () => {
   expect(await getUserSafe("account-1")).toMatchObject({

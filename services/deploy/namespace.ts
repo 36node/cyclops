@@ -5,7 +5,7 @@ import {
   patternName,
   TEMPLATE_TARGET_NAMESPACE,
 } from "@repo/agent-protocol";
-import { db, NamespaceKind } from "@repo/db";
+import { db } from "@repo/db";
 
 import { audit } from "./audit";
 import {
@@ -28,7 +28,9 @@ import type { Viewer } from "./viewer";
 
 /**
  * 命名空间是隔离和权限的单位（ADR-0004）：能用一个命名空间的账号，能看到并操作里面的全部应用。
- * 每个账号在每个集群有一个个人命名空间，第一次用到时登记；共享命名空间由管理员建。
+ * 命名空间不分类型，都可以加多个账号（ADR-0013）。每个账号在每个集群有一个默认的 u-<账号>，
+ * 第一次用到时登记、默认只有这个账号；其余的由管理员建，或者管理员第一次部署到那里时自动登记。
+ * 管理员能用全部已登记的命名空间。
  * 这里只登记「谁能用」，K8s 里的 namespace 由 agent 在第一次部署或写 Secret 时创建。
  *
  * 命名空间模式（ADR-0011）：管理员登记「前缀*」和能用它的账号。账号第一次部署到一个匹配的、
@@ -42,7 +44,6 @@ export type { Viewer } from "./viewer";
 export type UsableNamespace = {
   environmentId: string;
   name: string;
-  kind: "personal" | "shared";
   /** 从哪个模式派生（如「my-app-pr-*」）；不是派生的为 null */
   pattern: string | null;
   /** 集群的 agent 是否在线 */
@@ -61,8 +62,7 @@ export type UsablePattern = {
 
 export type ClusterNamespaceSummary = {
   name: string;
-  kind: "personal" | "shared";
-  /** 只有派生的命名空间有：模式的账号 */
+  /** 能用它的账号；派生的命名空间是模式的账号 */
   accounts: string[];
   apps: number;
   pattern: string | null;
@@ -82,7 +82,7 @@ const NON_NAME_CHARS = /[^a-z0-9-]+/g;
 const EDGE_DASHES = /^-+|-+$/g;
 const MAX_ACCOUNT_SLUG = 40;
 
-/** 个人命名空间的名字：u-<账号>。账号里不能用在 K8s 名字里的字符换成 - */
+/** 账号默认的命名空间：u-<账号>。账号里不能用在 K8s 名字里的字符换成 - */
 export function personalNamespace(username: string): string {
   const slug = username
     .toLowerCase()
@@ -96,10 +96,10 @@ export function personalNamespace(username: string): string {
   return `u-${slug}`;
 }
 
-const kindValue = (kind: NamespaceKind) =>
-  kind === NamespaceKind.PERSONAL ? "personal" : "shared";
+/** u- 开头的名字留给账号默认的命名空间，不能手动建，也不能由别人部署时登记 */
+const RESERVED_PREFIX = "u-";
 
-/** 这个账号能用的命名空间，按集群排列。顺带把还没登记的个人命名空间登记上 */
+/** 这个账号能用的命名空间，按集群排列；管理员是全部。顺带把账号默认的命名空间登记上 */
 export async function listUsableNamespaces(
   viewer: Viewer
 ): Promise<UsableNamespace[]> {
@@ -112,7 +112,6 @@ export async function listUsableNamespaces(
     data: environments.map((environment) => ({
       environmentId: environment.id,
       name: personal,
-      kind: NamespaceKind.PERSONAL,
       accounts: [viewer.username],
       createdBy: viewer.username,
     })),
@@ -128,16 +127,18 @@ export async function listUsableNamespaces(
   const rows = await db.clusterNamespace.findMany({
     where: {
       environmentId: { in: environmentIds },
-      OR: [
-        { accounts: { has: viewer.username } },
-        // 派生的命名空间跟着模式的账号走
-        ...patterns.map((pattern) => ({
-          environmentId: pattern.environmentId,
-          pattern: pattern.prefix,
-        })),
-      ],
+      ...(!viewer.isAdmin && {
+        OR: [
+          { accounts: { has: viewer.username } },
+          // 派生的命名空间跟着模式的账号走
+          ...patterns.map((pattern) => ({
+            environmentId: pattern.environmentId,
+            pattern: pattern.prefix,
+          })),
+        ],
+      }),
     },
-    orderBy: [{ environmentId: "asc" }, { kind: "asc" }, { name: "asc" }],
+    orderBy: [{ environmentId: "asc" }, { name: "asc" }],
   });
   const online = new Map(
     environments.map((environment) => [
@@ -148,7 +149,6 @@ export async function listUsableNamespaces(
   return rows.map((row) => ({
     environmentId: row.environmentId,
     name: row.name,
-    kind: kindValue(row.kind),
     pattern: row.pattern ? patternName(row.pattern) : null,
     online: online.get(row.environmentId) ?? false,
   }));
@@ -195,18 +195,18 @@ export async function assertPatternAccess(
   }
 }
 
-/** 部署时的命名空间：已经登记的，或者落在账号能用的模式里、还没登记的 */
+/** 部署时的命名空间：已经登记的，或者还没登记、但这个账号第一次部署时可以登记的 */
 export type DeployNamespace = {
-  /** false：还没登记，第一次在这里创建应用时自动登记 */
+  /** false：还没登记，第一次在这里创建应用时用 registerNamespace 登记 */
   registered: boolean;
   /** 从哪个模式派生（前缀）；不是派生的为 null */
   prefix: string | null;
 };
 
 /**
- * 部署前判断账号能不能用这个命名空间。已登记的按登记算；没登记、但落在账号能用的模式里的放行，
- * 由调用方在真要创建应用时调用 registerDerivedNamespace 登记。这里不登记：删除也走这里，
- * 不能把刚清掉的命名空间又登记回来
+ * 部署前判断账号能不能用这个命名空间。已登记的按登记算；没登记的，落在账号能用的模式里、
+ * 或者账号是管理员时放行（u- 开头的除外，留给各账号默认的命名空间），由调用方在真要创建应用时
+ * 调用 registerNamespace 登记。这里不登记：删除也走这里，不能把刚清掉的命名空间又登记回来
  */
 export async function resolveDeployNamespace(
   viewer: Viewer,
@@ -221,40 +221,66 @@ export async function resolveDeployNamespace(
     return { registered: true, prefix: row?.pattern ?? null };
   }
   const patterns = await db.namespacePattern.findMany({
-    where: { environmentId, accounts: { has: viewer.username } },
+    where: { environmentId },
   });
   const prefix = findPrefix(
-    patterns.map((pattern) => pattern.prefix),
+    patterns
+      .filter(
+        (pattern) =>
+          viewer.isAdmin || pattern.accounts.includes(viewer.username)
+      )
+      .map((pattern) => pattern.prefix),
     namespace
   );
-  if (!prefix) {
-    throw new NamespaceForbiddenError();
+  if (prefix) {
+    return { registered: false, prefix };
   }
-  return { registered: false, prefix };
+  if (viewer.isAdmin) {
+    assertRegistrableName(namespace);
+    return { registered: false, prefix: null };
+  }
+  throw new NamespaceForbiddenError();
 }
 
-/** 第一次部署到派生的命名空间时登记它。每个模式有上限 */
-export async function registerDerivedNamespace(input: {
+/** 能不能登记成一个命名空间：合法的 K8s 名字，不占用 u- 前缀和模板的保留名 */
+function assertRegistrableName(name: string): void {
+  if (
+    !nameSchema.safeParse(name).success ||
+    name.startsWith(RESERVED_PREFIX) ||
+    name === TEMPLATE_TARGET_NAMESPACE
+  ) {
+    throw new NamespaceInvalidError(
+      `名称只能包含小写字母、数字和 -，并且不能以 ${RESERVED_PREFIX} 开头（留给各账号默认的命名空间），也不能是 ${TEMPLATE_TARGET_NAMESPACE}`
+    );
+  }
+}
+
+/**
+ * 第一次部署到还没登记的命名空间时登记它。prefix 不为空时是派生的命名空间，每个模式有上限；
+ * 为空时是管理员部署到新的命名空间，登记后只有管理员能用，要给别人用再到集群页加账号
+ */
+export async function registerNamespace(input: {
   environmentId: string;
   namespace: string;
-  prefix: string;
+  prefix: string | null;
   operator: string;
 }): Promise<void> {
   const { environmentId, namespace, prefix, operator } = input;
-  const count = await db.clusterNamespace.count({
-    where: { environmentId, pattern: prefix },
-  });
-  if (count >= MAX_DERIVED_NAMESPACES) {
-    throw new NamespaceForbiddenError(
-      `模式 ${patternName(prefix)} 已经有 ${count} 个命名空间（上限 ${MAX_DERIVED_NAMESPACES}），先清理已经关闭的 PR`
-    );
+  if (prefix) {
+    const count = await db.clusterNamespace.count({
+      where: { environmentId, pattern: prefix },
+    });
+    if (count >= MAX_DERIVED_NAMESPACES) {
+      throw new NamespaceForbiddenError(
+        `模式 ${patternName(prefix)} 已经有 ${count} 个命名空间（上限 ${MAX_DERIVED_NAMESPACES}），先清理已经关闭的 PR`
+      );
+    }
   }
   const { count: created } = await db.clusterNamespace.createMany({
     data: [
       {
         environmentId,
         name: namespace,
-        kind: NamespaceKind.SHARED,
         accounts: [],
         pattern: prefix,
         createdBy: operator,
@@ -305,6 +331,15 @@ export async function assertNamespaceAccess(
   environmentId: string,
   namespace: string
 ): Promise<void> {
+  if (viewer.isAdmin) {
+    // 管理员能用全部已登记的命名空间；自己默认的那个还没登记时由 listUsableNamespaces 登记
+    const row = await db.clusterNamespace.findUnique({
+      where: { environmentId_name: { environmentId, name: namespace } },
+    });
+    if (row) {
+      return;
+    }
+  }
   const usable = await listUsableNamespaces(viewer);
   const allowed = usable.some(
     (item) => item.environmentId === environmentId && item.name === namespace
@@ -329,7 +364,7 @@ export async function listClusterNamespaces(
   const [rows, counts, patterns] = await Promise.all([
     db.clusterNamespace.findMany({
       where: { environmentId },
-      orderBy: [{ kind: "asc" }, { name: "asc" }],
+      orderBy: { name: "asc" },
     }),
     db.app.groupBy({
       by: ["namespace"],
@@ -346,7 +381,6 @@ export async function listClusterNamespaces(
   );
   return rows.map((row) => ({
     name: row.name,
-    kind: kindValue(row.kind),
     accounts: row.pattern
       ? (patternAccounts.get(row.pattern) ?? [])
       : row.accounts,
@@ -412,8 +446,10 @@ export async function createNamespacePattern(
   assertOps(viewer);
   await getEnvironmentOrThrow(environmentId);
   const prefix = parsePatternOrThrow(pattern);
-  if (prefix.startsWith("u-")) {
-    throw new NamespaceInvalidError("模式不能以 u- 开头（留给个人命名空间）");
+  if (prefix.startsWith(RESERVED_PREFIX)) {
+    throw new NamespaceInvalidError(
+      `模式不能以 ${RESERVED_PREFIX} 开头（留给各账号默认的命名空间）`
+    );
   }
   const existing = await db.namespacePattern.findMany({
     where: { environmentId },
@@ -506,24 +542,15 @@ export async function deleteNamespacePattern(
   );
 }
 
-/** 新建共享命名空间。名字不能占用个人命名空间的 u- 前缀 */
-export async function createSharedNamespace(
+/** 新建命名空间，建好后再加账号。名字不能占用 u- 前缀（留给各账号默认的命名空间） */
+export async function createNamespace(
   viewer: Viewer,
   environmentId: string,
   name: string
 ): Promise<void> {
   assertOps(viewer);
   await getEnvironmentOrThrow(environmentId);
-  const parsed = nameSchema.safeParse(name);
-  if (
-    !parsed.success ||
-    name.startsWith("u-") ||
-    name === TEMPLATE_TARGET_NAMESPACE
-  ) {
-    throw new NamespaceInvalidError(
-      `名称只能包含小写字母、数字和 -，并且不能以 u- 开头（留给个人命名空间），也不能是 ${TEMPLATE_TARGET_NAMESPACE}`
-    );
-  }
+  assertRegistrableName(name);
   const patterns = await db.namespacePattern.findMany({
     where: { environmentId },
   });
@@ -546,7 +573,6 @@ export async function createSharedNamespace(
     data: {
       environmentId,
       name,
-      kind: NamespaceKind.SHARED,
       accounts: [],
       createdBy: viewer.username,
     },
@@ -559,7 +585,10 @@ export async function createSharedNamespace(
   );
 }
 
-/** 给共享命名空间加 / 减账号。个人命名空间只属于一个账号，不能改 */
+/**
+ * 给命名空间加 / 减账号。账号默认的 u-<账号> 也可以加别人；把账号本人移除后，
+ * 它不会再被自动加回来（登记已经在了），要用时由管理员再加上
+ */
 export async function setNamespaceAccount(
   viewer: Viewer,
   input: {
@@ -579,8 +608,8 @@ export async function setNamespaceAccount(
       },
     },
   });
-  if (!row || row.kind !== NamespaceKind.SHARED || !account) {
-    throw new NamespaceInvalidError("只能调整共享命名空间的账号");
+  if (!(row && account)) {
+    throw new NamespaceInvalidError("命名空间不存在，或者账号为空");
   }
   if (row.pattern) {
     throw new NamespaceInvalidError(
@@ -611,7 +640,7 @@ export async function setNamespaceAccount(
 }
 
 /**
- * 删除登记。里面还有应用时不能删。共享命名空间只删登记，集群里的 namespace 不动；
+ * 删除登记。里面还有应用时不能删。一般只删登记，集群里的 namespace 不动；
  * 派生的命名空间连集群里的一起删（清理 PR 关闭时 CI 没删成的）
  */
 export async function deleteNamespace(
