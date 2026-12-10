@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.5.0](https://github.com/36node/cyclops/compare/v0.4.0...v0.5.0) (2026-12-10)
+
+
+### Features
+
+* **helm:** merge the agent into the cyclops chart behind its own switch ([e1be20b](https://github.com/36node/cyclops/commit/e1be20bf008ed09b618fd78b710fae802387aeea))
+* **helm:** 控制端和 agent 合成一个 chart，各自开关 ([bbe2e8e](https://github.com/36node/cyclops/commit/bbe2e8e29d21e8773c93a07e7cfd319539512eea))
+
 ## [0.4.0](https://github.com/36node/cyclops/compare/v0.3.0...v0.4.0) (2026-12-09)
 
 
