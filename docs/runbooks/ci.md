@@ -107,7 +107,7 @@
 
 1. **解析部署名**：PR → `pr-<number>`，main → `uat`，其他分支 → 分支名（转成小写字母、数字和 `-`）。
 2. **检查是否部署**：UAT 要求 `CYCLOPS_DEPLOY_UAT=true` 且设置 `CYCLOPS_UAT_CLUSTER`；PR 预览要求设置 `CYCLOPS_DEPLOY_ENV`，两者独立。
-3. **发布并部署**：UAT 把 `infra/helm/cyclops` 打包成这次的构建版本（version 和 appVersion 都是它）推到 Harbor，用 `infra/uat/values.yaml` 调用 `apply`，更新控制端应用列表中的 `cyclops-uat-next/cyclops-uat`。PR 把 `.cyclops/` 发布成同一个构建版本，release 和 namespace 都是 `cyclops-pr-<number>`。两条路都不单独传镜像 tag：chart 的镜像默认 tag 是 appVersion，所以换 chart 版本（包括在控制端回滚）镜像跟着换。CLI 用这次的代码现场构建，通过 action 的 `cli-path` 调用。
+3. **发布并部署**：UAT 把 `infra/helm/cyclops` 打包成这次的构建版本（version 和 appVersion 都是它）推到 Harbor，用 `infra/uat/values.yaml` 调用 `apply`，更新控制端应用列表中的 `cyclops-uat/cyclops-uat`。PR 把 `.cyclops/` 发布成同一个构建版本，release 和 namespace 都是 `cyclops-pr-<number>`。两条路都不单独传镜像 tag：chart 的镜像默认 tag 是 appVersion，所以换 chart 版本（包括在控制端回滚）镜像跟着换。CLI 用这次的代码现场构建，通过 action 的 `cli-path` 调用。
 
 共同配置为 `CYCLOPS_BASE_URL` 和 Harbor 账号。UAT 使用限定命名空间的个人令牌 `CYCLOPS_UAT_TOKEN`；PR 使用应用令牌 `CYCLOPS_DEPLOY_TOKEN`。UAT 集群、agent、示例和回退流程见 [UAT 手册](./uat.md)。
 
@@ -294,7 +294,7 @@ runner（Actions Runner Controller）和缓存服务由维护团队的基础设�
 | `DOCKERHUB_USERNAME` | Docker Hub 账号，需要 `36node` 组织的推送权限（`release.yml` 推正式发版的镜像和 chart） |
 | `DOCKERHUB_TOKEN` | Docker Hub access token（Read & Write） |
 | `CYCLOPS_BASE_URL` | 负责 PR / UAT 部署的 Cyclops 控制端地址 |
-| `CYCLOPS_UAT_TOKEN` | UAT 的个人令牌，只允许 `<UAT 集群>/cyclops-uat-next` |
+| `CYCLOPS_UAT_TOKEN` | 部署 UAT 用的个人令牌，要能用 `<UAT 集群>/cyclops-uat`（管理员的令牌能用全部命名空间） |
 | `CYCLOPS_DEPLOY_TOKEN` | PR 预览的应用 `cyclops` 的部署 token，签发时勾选目标集群（见[控制端手册](./control-plane.md)第 3 节） |
 | `FEISHU_APP_ID` | 飞书应用 App ID |
 | `FEISHU_APP_SECRET` | 飞书应用 App Secret |
@@ -335,7 +335,7 @@ CI 的镜像都推到内部的 `harbor.36node.com/cyclops/`，构建的是 `admi
 
 ## 部署地址
 
-main 部署应用 `cyclops-uat` 到 `cyclops-uat-next` namespace；PR 的 release 和 namespace 都是 `cyclops-pr-<number>`。界面地址是 `https://cyclops-<部署名>.36node.com`（如 `https://cyclops-uat.36node.com`、`https://cyclops-pr-12.36node.com`），由 deploy job 经 `ingress.webHost` 传给 chart，通知里也用它。
+main 部署应用 `cyclops-uat` 到 `cyclops-uat` namespace；PR 的 release 和 namespace 都是 `cyclops-pr-<number>`。界面地址是 `https://cyclops-<部署名>.36node.com`（如 `https://cyclops-uat.36node.com`、`https://cyclops-pr-12.36node.com`），由 deploy job 经 `ingress.webHost` 传给 chart，通知里也用它。
 
 ## 运行环境
 

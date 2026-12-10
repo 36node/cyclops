@@ -15,46 +15,6 @@
     "cyclopsUrl": "https://cyclops-uat.36node.com",
     "registry": {
       "existingSecret": "cyclops-agent-registry"
-    },
-    "protectedNamespaces": [
-      "adventurer-next-uat",
-      "arc-runners",
-      "baowu-uat",
-      "casc-popp-uat",
-      "cert-manager",
-      "chongming-next",
-      "clickhouse-shared",
-      "cyclops",
-      "cyclops-agent",
-      "cyclops-deployer-system",
-      "cyclops-uat",
-      "cyclops-uat-next",
-      "data",
-      "default",
-      "fcp-debug-uat",
-      "fcp-uat",
-      "glitchtip",
-      "hello-word-uat",
-      "k8tz",
-      "kube-node-lease",
-      "kube-public",
-      "kube-system",
-      "loki",
-      "mekong-next-uat",
-      "mekong-test",
-      "monitoring",
-      "pudong-api-pr-11",
-      "pudong-uat",
-      "rook-ceph",
-      "sample-app-deployer-system",
-      "stargate-next-mekong-uat",
-      "stargate-next-uat",
-      "u-admin",
-      "vector",
-      "verdaccio",
-      "youyuan-next-pr-208",
-      "youyuan-next-uat",
-      "youyuan-uat"
-    ]
+    }
   }
 }
