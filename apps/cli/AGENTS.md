@@ -4,7 +4,7 @@ cyclops CLI：在应用仓库（或它的 CI）里运行，读取 `.cyclops/`，
 
 - `src/bundle.ts`：读取并校验 `.cyclops/`（schema 在 `@repo/agent-protocol` 的 `manifest.ts`，和 cyclops 共用）。
 - `src/api.ts`：调用 cyclops 的部署 API（`/api/deploy/*`，Bearer token）。
-- `src/secret.ts`：`secret list|set|delete`。值从标准输入读，在本机用集群公钥加密（`@repo/agent-protocol/secret`），不要加从命令行参数或环境变量读值的方式。
+- `src/secret.ts`：`secret list|set|delete`。个人令牌按「集群 + 命名空间 + 应用名称」定位（`/api/deploy/secrets`；不带 `--app` 是命名空间的共享 Secrets），应用 token 按「应用 id + 集群 + profile」（`/api/deploy/targets/secrets`）。值从标准输入读，在终端里是不回显的输入；在本机用集群公钥加密（`@repo/agent-protocol/secret`），加密上下文用接口返回的，不自己拼。不要加从命令行参数或环境变量读值的方式。
 - `src/index.ts`：命令入口：`release`、`deploy`（`--uninstall` 卸载）、`apply`、`clusters`、`secret`。
 - `src/apply.ts`：`apply`，用个人令牌按「集群 + 命名空间 + 名称」创建或更新应用并部署，不读 `.cyclops/`（见 `docs/plans/2026-12-07-ci-deploy-ui-apps.md`）。
 - `src/wait.ts`：等部署结果、打印 agent 输出，`deploy` 和 `apply` 共用。

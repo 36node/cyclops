@@ -77,12 +77,13 @@ values 的优先级：界面上的变量覆盖 > profile > 基础 values。只�
 - **粒度**：应用 × 集群 × profile，对应集群里的一个目标。K8s Secret 叫 `<release>-cyclops-secrets`，在目标的 namespace 里，带 `cyclops.36node.com/app=<应用 id>` 标签；已经存在、但不是 cyclops 为这个应用建的同名 Secret，agent 拒绝改动。
 - **集群密钥对**：agent 首次启动时生成（RSA-OAEP 3072），私钥存在 agent 所在 namespace 的 K8s Secret `cyclops-agent-keypair` 里。公钥随在线状态上报，cyclops 存在集群记录上。集群的「接入」页和 agent 启动日志都显示公钥指纹，接入时人工核对。
 - **加密**：每个变量一个信封。随机 AES-256-GCM 密钥加密值，再用集群公钥加密这把密钥。集群、应用、namespace、release、变量名和录入时间是附加认证数据，密文挪到别的目标或别的变量名下解不开；信封只在录入后 10 分钟内有效，过了这段时间旧密文不能再重放（10 分钟内重放只会把值写成同一个密文里的值）。代码在 `@repo/agent-protocol/secret`（只用 WebCrypto），浏览器、CLI、agent 共用。
-- **录入**：应用详情页的「Secret」一栏，或 `cyclops secret set|list|delete`（值从标准输入读，在本机加密）。可以在第一次部署之前录入，但应用详情页要有过一次部署记录才存在（失败的也算），在那之前用 CLI 或 API。录入后任何地方都看不到值，只能覆盖。界面要在 HTTPS（或 localhost）下才能加密。
+- **录入**：应用详情页的「Secret」一栏，或 `cyclops secret set|list|delete`（值从标准输入读，在终端里是不回显的输入，在本机加密）。可以在第一次部署之前录入，但应用详情页要有过一次部署记录才存在（失败的也算），在那之前用 CLI 或 API。录入后任何地方都看不到值，只能覆盖。界面要在 HTTPS（或 localhost）下才能加密。
 - **cyclops 存什么**：`TargetSecret` 表里的变量名、修改人、修改时间；审计记录里也只有变量名。「已设置」以 agent 上报的为准（状态快照里带目标 Secret 现有的变量名，不含值）。
 - **部署**：指令里带上版本声明的变量名。集群的 agent 还没有上报公钥（旧版本）时，cyclops 拒绝部署声明了 Secret 的版本。目标 Secret 里缺任何一个，agent 拒绝部署并说明缺哪个。都在时，agent 往 values 里注入 `cyclops.secretName`（chart 用 `envFrom` 引用）和 `cyclops.secretChecksum`（放进 Pod 的 annotation，只改 Secret 再部署时 Pod 才会重启）。校验值是用 agent 私钥做密钥的 HMAC，不是内容的直接摘要，不能拿来猜值。写法见 `apps/sample-app`。没有声明 Secret 的应用不受影响。
 - **卸载**：保留录入的 Secret，重新部署不用再录；界面上的「清除全部」或 `cyclops secret delete --all` 才会删。
 - **PR 预览**：`--alias` 生成的 profile 记着来源 profile。部署时 agent 把来源目标 Secret 里缺的变量复制过来（同一个应用、同一个集群内，值不经过 cyclops）；这样复制出来的 Secret 在卸载时一起删掉。
 - **命名空间级的 Secret**（[ADR-0004](../../adr/0004-app-is-a-chart-in-a-namespace.md)）：共享 Secrets 存在命名空间的 `shared-secrets` 里，chart 仓库凭证存在 `cyclops-registry-credentials` 里，都不属于任何 release，卸载应用不会动它们。加密方式和应用的 Secret 相同，cyclops 只在 `NamespaceSecret` 表里记名字、用户名、修改人。agent 拉 chart 时，只把仓库地址和 chart 地址完全相同的那一条凭证写成临时文件交给 helm。代码在 `services/deploy/namespace-secret.ts` 和 `apps/agent/src/executors/namespace-secrets.ts`。
+- **个人令牌**：`cyclops secret` 用个人令牌时走 `/api/deploy/secrets`，按「集群 + 命名空间 + 应用名称」定位应用的 Secret，不带应用名称是命名空间的共享 Secrets（命名空间写成「前缀*」是模式的模板）。权限和 `apply` 一样：令牌的命名空间范围和账号此刻的权限都满足才放行。接口返回公钥和加密上下文，CLI 照着加密。仓库凭证只能在界面上录。代码在 `services/deploy/token-secrets.ts`。
 - **边界**：Secret 的值对目标集群里有权限读 Secret 的人、对 agent 是可见的；能发布这个应用的人可以让 chart 把值打印出来。这套设计保证的是 cyclops 不保存、也看不到值（库里、日志里、MQTT 上都没有明文）。它不能防住控制端被攻破：agent 是 `cluster-admin`、chart 的内容不受限（见下面「安全」的边界一条），攻破 cyclops 的人可以下发一个读 Secret 的 chart，也可以让之后录入的人用错误的公钥加密。所以公钥指纹要在接入时核对，需要更强的隔离时要收紧 agent 的 RBAC。
 
 ## 安全

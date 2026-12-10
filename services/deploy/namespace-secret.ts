@@ -110,6 +110,7 @@ const sharedItemsSchema = z
   .array(z.object({ name: secretNameSchema, sealed: sealedSecretSchema }))
   .min(1)
   .max(100);
+const sharedNamesSchema = z.array(secretNameSchema).min(1).max(200);
 const registryInputSchema = z.object({
   host: registryHostSchema,
   username: registryUsernameSchema,
@@ -359,7 +360,9 @@ export async function deleteRegistryCredential(
 export async function setSharedSecrets(
   viewer: Viewer,
   scope: NamespaceScope,
-  input: unknown
+  input: unknown,
+  /** 审计和登记里的操作人；用个人令牌时是「账号（令牌名）」 */
+  operator = viewer.username
 ): Promise<NamespaceSecretsView> {
   const resolved = await resolveScope(viewer, scope);
   const parsed = sharedItemsSchema.safeParse(input);
@@ -381,45 +384,40 @@ export async function setSharedSecrets(
     { timeoutMs: WRITE_TIMEOUT_MS }
   );
   for (const name of names) {
-    await saveRecord(scope, KIND_SHARED, { name }, viewer.username);
+    await saveRecord(scope, KIND_SHARED, { name }, operator);
   }
-  await audit(
-    "namespace-secrets",
-    auditId(scope, names),
-    "update",
-    viewer.username
-  );
+  await audit("namespace-secrets", auditId(scope, names), "update", operator);
   return buildView(scope, parseListing(result));
 }
 
+/** input 是一个变量名，或者一组变量名 */
 export async function deleteSharedSecret(
   viewer: Viewer,
   scope: NamespaceScope,
-  input: unknown
+  input: unknown,
+  operator = viewer.username
 ): Promise<NamespaceSecretsView> {
   const resolved = await resolveScope(viewer, scope);
-  const name = secretNameSchema.safeParse(input);
-  if (!name.success) {
-    throw invalid(name.error);
+  const parsed = sharedNamesSchema.safeParse(
+    Array.isArray(input) ? input : [input]
+  );
+  if (!parsed.success) {
+    throw invalid(parsed.error);
   }
+  const names = [...new Set(parsed.data)];
   await requireOnline(scope.environmentId, resolved);
   const result = await requestAgent(
     scope.environmentId,
     {
       action: "shared.delete",
       ...resolved.command,
-      names: [name.data],
+      names,
     },
     { timeoutMs: WRITE_TIMEOUT_MS }
   );
   await db.namespaceSecret.deleteMany({
-    where: { ...scope, kind: KIND_SHARED, name: name.data },
+    where: { ...scope, kind: KIND_SHARED, name: { in: names } },
   });
-  await audit(
-    "namespace-secrets",
-    auditId(scope, [name.data]),
-    "delete",
-    viewer.username
-  );
+  await audit("namespace-secrets", auditId(scope, names), "delete", operator);
   return buildView(scope, parseListing(result));
 }

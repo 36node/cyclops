@@ -103,7 +103,8 @@ function forbidden(): Response {
   return NextResponse.json(
     {
       code: "DEPLOY_FORBIDDEN",
-      error: "个人令牌只能用 /api/deploy/apps/apply 创建和部署应用",
+      error:
+        "个人令牌不能调这个接口：它只能按「集群 + 命名空间 + 名称」部署应用（cyclops apply）和管理 Secret（cyclops secret，不带 --profile）",
     },
     { status: 403 }
   );
