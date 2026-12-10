@@ -1,6 +1,6 @@
 # ADR-0011：按模式登记命名空间，每个 PR 部署到自己的命名空间
 
-- 状态：已采纳（2026-12-10）
+- 状态：已被 [ADR-0014](./0014-app-secrets-registry-credentials-and-deletion.md) 取代（2026-12-10）；旧实现按新 ADR 的迁移顺序退出。
 - 补充：[ADR-0004](./0004-app-is-a-chart-in-a-namespace.md)（命名空间是隔离和权限的单位、命名空间级 Secret）、[ADR-0006](./0006-ci-applies-apps-by-name.md)（CI 用个人令牌按名称部署）
 - 实施计划：[按模式登记的命名空间](../plans/2026-12-09-namespace-patterns.md)
 

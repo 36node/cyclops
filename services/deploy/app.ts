@@ -7,7 +7,6 @@ import {
   nameSchema,
   type Snapshot,
   type Target,
-  targetKey,
 } from "@repo/agent-protocol";
 import {
   type App,
@@ -22,6 +21,8 @@ import {
 import { parse as parseYaml } from "yaml";
 import z from "zod";
 
+import { syncNamespaceRegistry } from "./account-registry";
+import { assertAppNotDeleting, purgeApp, startAppCleanup } from "./app-cleanup";
 import { audit } from "./audit";
 import { createDeployment, listDeploymentTargets } from "./deployment";
 import { getEnvironmentOrThrow, isEnvironmentOnline } from "./environment";
@@ -119,6 +120,9 @@ export type DeploySource = {
 };
 
 export type AppSummary = {
+  deletionError: string | null;
+  deleting: boolean;
+  cleanupFinished: boolean;
   id: string;
   key: string;
   name: string;
@@ -279,13 +283,16 @@ export async function summarize(apps: App[]): Promise<AppSummary[]> {
       chartName: chartNameOf(app.chartRef),
       chartVersion: deployed?.release.chartVersion ?? null,
       status,
-      statusNote: note,
+      statusNote: app.deletionError ?? note,
       live,
       liveAt: target?.liveAt ?? null,
       lastOperation: last ? toOperation(last) : null,
       repository: app.repository,
       blocked: (app.blockedDeploy as BlockedDeploy | null) ?? null,
       createdBy: app.createdBy,
+      deletionError: app.deletionError,
+      deleting: Boolean(app.deletionStartedAt),
+      cleanupFinished: Boolean(app.deletionFinishedAt),
       createdAt: app.createdAt.toISOString(),
     };
   });
@@ -493,6 +500,7 @@ export async function writeRevision(
 export async function assertNoPendingDeployment(app: {
   key: string;
 }): Promise<void> {
+  await assertAppNotDeleting(app.key);
   const pending = await db.deployment.findFirst({
     where: {
       appId: app.key,
@@ -592,6 +600,7 @@ export async function updateAppValues(
   expectedUpdatedAt?: string | null
 ): Promise<void> {
   const app = await loadApp(viewer, id);
+  await assertAppNotDeleting(app.key);
   parseValues(values);
   const { count } = await db.app.updateMany({
     where: {
@@ -621,6 +630,7 @@ export async function updateAppChart(
   chartRef: string
 ): Promise<void> {
   const app = await loadApp(viewer, id);
+  await assertAppNotDeleting(app.key);
   if (!CHART_REF_PATTERN.test(chartRef)) {
     throw new AppInvalidError("chart 地址必须以 oci:// 开头");
   }
@@ -698,6 +708,7 @@ export async function uninstallApp(
   id: string
 ): Promise<AppOperation> {
   const app = await loadApp(viewer, id);
+  await assertAppNotDeleting(app.key);
   const deployment = await createDeployment({
     ...appTargetRef(app),
     action: "uninstall",
@@ -709,16 +720,14 @@ export async function uninstallApp(
 /**
  * 删除应用。集群里还装着的时候不能删，要先卸载。
  */
-export async function deleteApp(viewer: Viewer, id: string): Promise<void> {
+export async function deleteApp(viewer: Viewer, id: string): Promise<boolean> {
   const app = await loadApp(viewer, id);
-  const [summary] = await summarize([app]);
-  const removable =
-    summary?.status === "not-deployed" || summary?.status === "uninstalled";
-  if (!removable) {
-    throw new AppInvalidError("应用还部署在集群里，先卸载再删除");
+  if (!(await startAppCleanup(app, viewer.username))) {
+    return false;
   }
   await purgeApp(app);
   await audit("app", app.id, "delete", viewer.username);
+  return true;
 }
 
 /**
@@ -726,29 +735,7 @@ export async function deleteApp(viewer: Viewer, id: string): Promise<void> {
  * 都按应用的 key 挂着，和应用记录一起删，不然会留在库里再也没有入口能看到。集群里的东西这里不动。
  * 调用方负责先确认应用已经不在集群里。
  */
-export async function purgeApp(
-  app: Pick<App, "id" | "key" | "environmentId" | "namespace" | "release">
-): Promise<void> {
-  const owned = { appId: app.key };
-  await db.$transaction([
-    // 先删操作记录（日志随它级联），版本被操作记录引用，要排在后面
-    db.deployment.deleteMany({ where: owned }),
-    db.release.deleteMany({ where: owned }),
-    db.targetSecret.deleteMany({ where: owned }),
-    db.targetConfig.deleteMany({ where: owned }),
-    db.targetState.deleteMany({
-      where: {
-        environmentId: app.environmentId,
-        key: targetKey({
-          type: "helm",
-          namespace: app.namespace,
-          release: app.release,
-        }),
-      },
-    }),
-    db.app.delete({ where: { id: app.id } }),
-  ]);
-}
+export { purgeApp } from "./app-cleanup";
 
 export async function listAppOperations(
   viewer: Viewer,
@@ -843,6 +830,7 @@ export async function listChartVersions(
     return [];
   }
   try {
+    await syncNamespaceRegistry(input.environmentId, input.namespace);
     const result = await requestAgent(
       input.environmentId,
       {
@@ -876,6 +864,7 @@ export async function getChartDefaults(
     throw new AppInvalidError("chart 地址必须以 oci:// 开头");
   }
   await assertNamespaceAccess(viewer, input.environmentId, input.namespace);
+  await syncNamespaceRegistry(input.environmentId, input.namespace);
   const result = await requestAgent(
     input.environmentId,
     {
@@ -901,6 +890,7 @@ export async function allowAppRepository(
   id: string
 ): Promise<void> {
   const app = await loadApp(viewer, id);
+  await assertAppNotDeleting(app.key);
   const blocked = app.blockedDeploy as BlockedDeploy | null;
   if (!blocked) {
     throw new AppInvalidError("没有被拦下的部署");
@@ -929,6 +919,7 @@ export async function dismissBlockedDeploy(
   id: string
 ): Promise<void> {
   const app = await loadApp(viewer, id);
+  await assertAppNotDeleting(app.key);
   await db.app.update({
     where: { id: app.id },
     data: { blockedDeploy: Prisma.DbNull },
@@ -941,6 +932,7 @@ export async function unbindAppRepository(
   id: string
 ): Promise<void> {
   const app = await loadApp(viewer, id);
+  await assertAppNotDeleting(app.key);
   await db.app.update({
     where: { id: app.id },
     data: { repository: null, ciValues: null, ciChartRef: null },

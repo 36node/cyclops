@@ -51,9 +51,14 @@ export const APP_STATUS: Record<
  * 状态的文字。「部署失败」只在最近一次操作是部署时成立，卸载没成功要写成「卸载失败」。
  */
 export function appStatusLabel(app: {
+  deleting?: boolean;
+  deletionError?: string | null;
   status: AppStatus;
   lastOperation: AppOperation | null;
 }): string {
+  if (app.deleting) {
+    return app.deletionError ? "清理失败" : "正在删除";
+  }
   if (app.status === "failed" && app.lastOperation?.action === "uninstall") {
     return "卸载失败";
   }

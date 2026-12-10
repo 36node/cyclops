@@ -1,6 +1,6 @@
 import { createHash, randomBytes } from "node:crypto";
 
-import { nameSchema, parsePattern } from "@repo/agent-protocol";
+import { nameSchema } from "@repo/agent-protocol";
 import { db } from "@repo/db";
 import z from "zod";
 
@@ -12,7 +12,7 @@ import type { Viewer } from "./viewer";
 /**
  * 个人访问令牌（docs/plans/2026-12-07-ci-deploy-ui-apps.md 第 1 节）：给应用仓库的 CI 用。
  * 令牌代表签发它的账号，但不带运维权限；能用哪些命名空间按账号调用时的权限算，
- * namespaces 不为空时再和它取交集。范围里可以写模式（`集群/前缀*`，ADR-0011），
+ * namespaces 不为空时再和它取交集，只接受精确的集群/命名空间范围。
  * 匹配它的命名空间都算。
  */
 
@@ -47,7 +47,7 @@ export type TokenActor = {
 const namespaceRef = z
   .string()
   .regex(
-    /^[a-z0-9-]+\/[a-z0-9-]+\*?$/,
+    /^[a-z0-9-]+\/[a-z0-9-]+$/,
     "命名空间要写成「集群/命名空间」或「集群/前缀*」"
   );
 
@@ -107,9 +107,7 @@ export async function issueUserToken(
   const data = parsed.data;
   for (const ref of data.namespaces) {
     const [cluster, namespace] = ref.split("/");
-    const valid = namespace?.endsWith("*")
-      ? parsePattern(namespace) !== null
-      : nameSchema.safeParse(namespace).success;
+    const valid = nameSchema.safeParse(namespace).success;
     if (!(nameSchema.safeParse(cluster).success && valid)) {
       throw new UserTokenInvalidError(`命名空间 ${ref} 不合法`);
     }

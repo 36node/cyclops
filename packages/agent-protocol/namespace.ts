@@ -365,3 +365,32 @@ export function chooseChartVersion(input: {
   }
   return !chartChanged && versions.includes(current) ? current : latest;
 }
+
+/** Full namespace registry snapshot; version also fences ownership transfers. */
+export const registrySnapshotSchema = z
+  .array(
+    z.object({
+      host: registryHostSchema,
+      username: registryUsernameSchema,
+      password: z.string().min(1).max(16_384),
+    })
+  )
+  .max(200)
+  .superRefine((entries, ctx) => {
+    if (new Set(entries.map((entry) => entry.host)).size !== entries.length) {
+      ctx.addIssue({ code: "custom", message: "仓库地址不能重复" });
+    }
+  });
+export type RegistrySnapshot = z.infer<typeof registrySnapshotSchema>;
+export const registrySyncContext = (
+  envId: string,
+  namespace: string,
+  owner: string,
+  version: number
+): SecretContext => ({
+  envId,
+  namespace,
+  appId: "@account-registry",
+  release: "@account-registry",
+  name: JSON.stringify([owner, version]),
+});

@@ -9,15 +9,17 @@ import {
   MUTATING_ACTIONS,
   PROTOCOL_VERSION,
   patternName,
+  type RegistrySnapshot,
   type Result,
   registryCredentialContext,
+  registrySnapshotSchema,
+  registrySyncContext,
   type SealedSecret,
   type SecretContext,
   sharedSecretContext,
   TARGETLESS_ACTIONS,
   TEMPLATE_TARGET_NAMESPACE,
   type Topics,
-  targetKey,
 } from "@repo/agent-protocol";
 
 import type { Executor, SecretScope } from "./executors/types";
@@ -77,7 +79,9 @@ export function createCommandHandler(deps: CommandHandlerDeps) {
         retain: true,
         // 部署 / 卸载的结果要等 cyclops 确认（它可能正在重启）；其余是即时请求
         expirySeconds:
-          result.action === "deploy" || result.action === "uninstall"
+          result.action === "deploy" ||
+          result.action === "uninstall" ||
+          result.action === "app.cleanup"
             ? RESULT_RETAIN_SECONDS
             : REPLY_RETAIN_SECONDS,
       }
@@ -221,7 +225,18 @@ export function createCommandHandler(deps: CommandHandlerDeps) {
         await executor.deploy(command.target, log);
         return;
       case "uninstall":
-        await executor.uninstall(command.target, log);
+        await executor.uninstall(command.target, log, command.appId);
+        return;
+      case "app.cleanup":
+        if (!executor.cleanup) {
+          throw new Error("agent 不支持应用完整删除");
+        }
+        await executor.cleanup(
+          command.target,
+          command.appId,
+          command.neverDeployed,
+          log
+        );
         return;
       case "logs":
         await executor.logs(
@@ -277,6 +292,36 @@ export function createCommandHandler(deps: CommandHandlerDeps) {
         return JSON.stringify(
           await executor.chartVersions(command.chart, command.target.namespace)
         );
+      case "registry.sync": {
+        if (!(deps.openSecret && executor.syncRegistry)) {
+          throw new Error("agent 不支持账号凭证同步");
+        }
+        const value = await deps.openSecret(
+          registrySyncContext(
+            deps.envId,
+            command.target.namespace,
+            command.owner,
+            command.version
+          ),
+          command.sealed
+        );
+        let entries: RegistrySnapshot;
+        try {
+          entries = registrySnapshotSchema.parse(JSON.parse(value));
+        } catch {
+          throw new Error("仓库凭证快照格式无效");
+        }
+        await executor.syncRegistry(
+          {
+            namespace: command.target.namespace,
+            owner: command.owner,
+            version: command.version,
+            entries,
+          },
+          log
+        );
+        return;
+      }
       case "namespace.secrets":
       case "shared.set":
       case "shared.delete":
@@ -344,6 +389,20 @@ export function createCommandHandler(deps: CommandHandlerDeps) {
 
   /** 不应执行的原因；可以执行时返回 undefined */
   function rejectReason(command: Command): string | undefined {
+    if (
+      [
+        "namespace.delete",
+        "shared.set",
+        "shared.delete",
+        "registry.set",
+        "registry.delete",
+      ].includes(command.action) ||
+      ("template" in command && command.template) ||
+      ("namespaceTemplate" in command.target &&
+        command.target.namespaceTemplate)
+    ) {
+      return "命名空间模式、共享 Secrets 和命名空间凭证写入已取消，请升级控制端并完成迁移";
+    }
     if (now().getTime() > new Date(command.expiresAt).getTime()) {
       return "指令已过期，未执行";
     }
@@ -399,10 +458,25 @@ export function createCommandHandler(deps: CommandHandlerDeps) {
     // 先回一行，cyclops 据此知道指令已送达（没有这一行就是没送到）
     log(`agent 已接收：${command.action}`);
 
-    const key = targetKey(command.target);
-    const run = (queues.get(key) ?? Promise.resolve()).then(() =>
-      execute(command, log)
-    );
+    // Registry snapshots and application mutations share one namespace queue.
+    const key = command.target.namespace;
+    const run = (queues.get(key) ?? Promise.resolve()).then(async () => {
+      const queuedReason = rejectReason(command);
+      if (queuedReason) {
+        await finish(command, {
+          status: "failed",
+          rejected: true,
+          error: queuedReason,
+        });
+        return;
+      }
+      const saved = deps.store.get(command.requestId);
+      if (saved) {
+        await publishResult(saved);
+        return;
+      }
+      await execute(command, log);
+    });
     const settled = run.catch((error: unknown) => {
       console.error("[agent] 执行指令失败", describeError(error));
     });

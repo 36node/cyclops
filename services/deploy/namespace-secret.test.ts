@@ -93,14 +93,14 @@ describe("命名空间级 Secret", () => {
     );
     await expect(
       setSharedSecrets(viewer, other, [{ name: "A", sealed }])
-    ).rejects.toThrow(NamespaceForbiddenError);
+    ).rejects.toThrow(SecretInvalidError);
     await expect(
       setRegistryCredential(viewer, other, {
         host: "ghcr.io",
         username: "u",
         sealed,
       })
-    ).rejects.toThrow(NamespaceForbiddenError);
+    ).rejects.toThrow(SecretInvalidError);
     expect(state.requests).toEqual([]);
   });
 
@@ -117,25 +117,18 @@ describe("命名空间级 Secret", () => {
     expect(state.requests).toEqual([]);
   });
 
-  it("指令里是命名空间的占位目标和密文，登记的是名字和用户名", async () => {
-    state.reply = () => ({
-      shared: [],
-      registry: [{ host: "ghcr.io", username: "robot" }],
-    });
-    const view = await setRegistryCredential(viewer, scope, {
-      host: "ghcr.io",
-      username: "robot",
-      sealed,
-    });
-    expect(state.requests[0]).toMatchObject({
-      action: "registry.set",
-      target: { type: "helm", namespace: "u-admin" },
-      host: "ghcr.io",
-      username: "robot",
-    });
-    expect(view.registry).toMatchObject([
-      { host: "ghcr.io", username: "robot", set: true },
-    ]);
+  it("旧共享和命名空间凭证写入拒绝，不发送 agent 指令", async () => {
+    await expect(
+      setSharedSecrets(viewer, scope, [{ name: "A", sealed }])
+    ).rejects.toThrow("已取消");
+    await expect(
+      setRegistryCredential(viewer, scope, {
+        host: "ghcr.io",
+        username: "robot",
+        sealed,
+      })
+    ).rejects.toThrow("已取消");
+    expect(state.requests).toEqual([]);
   });
 
   it("使用它的应用：仓库按 chart 地址里的仓库整串相等，共享 Secret 按 values 里出现完整的名字", async () => {

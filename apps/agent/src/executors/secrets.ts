@@ -23,7 +23,7 @@ const ORIGIN_LABEL = "cyclops.36node.com/secret-origin";
 type Origin = "entered" | "copied";
 
 type KubeSecret = {
-  metadata: { name: string; labels?: Record<string, string> };
+  metadata: { name: string; uid?: string; labels?: Record<string, string> };
   /** 值是 base64 */
   data?: Record<string, string>;
 };
@@ -116,7 +116,37 @@ export function createSecretStore(options: SecretStoreOptions) {
     );
   }
 
-  async function remove(target: Target) {
+  async function remove(target: Target, uid?: string) {
+    if (uid) {
+      await runOrThrow(
+        "kubectl",
+        [
+          ...context,
+          "delete",
+          "--raw",
+          `/api/v1/namespaces/${target.namespace}/secrets/${secretNameFor(target)}`,
+          "-f",
+          "-",
+        ],
+        {
+          input: JSON.stringify({
+            apiVersion: "v1",
+            kind: "DeleteOptions",
+            preconditions: { uid },
+          }),
+        }
+      );
+      await runOrThrow("kubectl", [
+        ...context,
+        "wait",
+        "--for=delete",
+        `secret/${secretNameFor(target)}`,
+        "-n",
+        target.namespace,
+        "--timeout=120s",
+      ]);
+      return;
+    }
     await runOrThrow("kubectl", [
       ...context,
       "delete",
@@ -216,6 +246,19 @@ export function createSecretStore(options: SecretStoreOptions) {
         exists: existing !== null,
       });
       log(`已设置 Secret：${Object.keys(values).sort().join("、")}`);
+    },
+
+    async cleanup(target: Target, appId: string, log: LogFn) {
+      const existing = await read(target);
+      if (!existing) {
+        return;
+      }
+      assertOwn(existing, target, appId);
+      if (!existing.metadata.uid) {
+        throw new Error("Secret 缺少 UID，拒绝清理");
+      }
+      await remove(target, existing.metadata.uid);
+      log(`已清理应用 Secret ${secretNameFor(target)}`);
     },
 
     async delete(

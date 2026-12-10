@@ -204,6 +204,10 @@ model App {
   ciChartRef    String?  @map("ci_chart_ref")
   /// 最近一次因为代码库不一致被拦下的部署：{ repository, sha, ref, runUrl, operator, at }，处理后清空
   blockedDeploy Json?    @map("blocked_deploy")
+  deletionRequestId String? @map("deletion_request_id")
+  deletionStartedAt DateTime? @map("deletion_started_at") @db.Timestamptz
+  deletionError String? @map("deletion_error")
+  deletionFinishedAt DateTime? @map("deletion_finished_at") @db.Timestamptz
 
   @@unique([environmentId, namespace, name])
   @@unique([environmentId, namespace, release])
@@ -234,6 +238,11 @@ enum NamespaceKind {
 
 /// 集群里由 cyclops 管理的命名空间，隔离和权限的单位：accounts 里的账号能看到并操作其中全部应用，管理员能用全部
 model ClusterNamespace {
+  owner String?
+  registryMigrationPending Boolean @default(false) @map("registry_migration_pending")
+  registryVersion Int @default(0) @map("registry_version")
+  registrySyncedVersion Int @default(-1) @map("registry_synced_version")
+  registryError String? @map("registry_error")
   environmentId String         @map("environment_id")
   name          String
   /// 已废弃，不再读写（见 NamespaceKind）
@@ -272,4 +281,15 @@ model NamespaceSecret {
   updatedAt     DateTime @updatedAt @map("updated_at") @db.Timestamptz
 
   @@id([environmentId, namespace, kind, name])
+}
+
+/// 仓库凭证：账号范围，控制端认证加密保存，不返回密码。
+model RegistryCredential {
+  id String @id @default(cuid())
+  owner String
+  host String
+  username String
+  ciphertext String
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz
+  @@unique([owner, host])
 }

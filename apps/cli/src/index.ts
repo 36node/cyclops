@@ -33,12 +33,11 @@ const USAGE = `cyclops：把应用仓库的 .cyclops/ 发布到 cyclops 并部�
       --if-deployed：卸载一个从没部署过的 profile 时不算失败（清理 PR 预览时用）
       --result-file：把部署 id、版本和结果写成 JSON 文件，给 CI 读
 
-  cyclops secret list   --cluster <集群 id> [--namespace <命名空间>] [--app <名称>]
-  cyclops secret set    <变量名> --cluster <集群 id> [--namespace <命名空间>] [--app <名称>]
-  cyclops secret delete <变量名>... --cluster <集群 id> [--namespace <命名空间>] [--app <名称>]
+  cyclops secret list   --cluster <集群 id> [--namespace <命名空间>] --app <名称>
+  cyclops secret set    <变量名> --cluster <集群 id> [--namespace <命名空间>] --app <名称>
+  cyclops secret delete <变量名>... --cluster <集群 id> [--namespace <命名空间>] --app <名称>
       用个人令牌管理 Secret，定位方式和 apply 一样（不写 --namespace 是个人命名空间）。
-      带 --app 是这个应用的 Secret（delete 可以用 --all 清除全部）；
-      不带是命名空间的共享 Secrets，--namespace 写成「前缀*」是模式的模板。
+      --app 指定应用，delete 可以用 --all 清除全部；共享 Secrets 和模式模板已取消。
       set 的值不写在参数里：在终端里会提示输入（不回显），也可以用管道传：
         printf '%s' "$VALUE" | cyclops secret set DATABASE_URL --cluster my-cluster --app my-app
       值在本机用目标集群的公钥加密后提交：cyclops 只转发密文，值只保存在目标集群里。
@@ -54,9 +53,8 @@ const USAGE = `cyclops：把应用仓库的 .cyclops/ 发布到 cyclops 并部�
       用个人令牌按「集群 + 命名空间 + 名称」创建或更新应用并部署，不存在就创建。
       values 文件每次都传，和界面上的修改按键合并；--set 每次都覆盖（镜像 tag）。
       名称已经被别的代码库占用时会被拦下，到 cyclops 的应用页处理。
-      --action delete：先卸载再删除应用（PR 关闭时清理预览）
-      --delete-namespace：和 --action delete 一起用。命名空间是从模式派生的（如 my-app-pr-*）、
-        里面没有别的应用时，连命名空间一起删（里面的数据卷也会删掉）
+      --action delete：卸载并清理应用的数据卷和 Secret，成功后删除记录（不可恢复）
+      --delete-namespace：已废弃，保留兼容但忽略，命名空间不会删除
 
   cyclops clusters
       列出集群和 agent 在线状态（旧名字 envs 仍然可用）

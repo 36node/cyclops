@@ -1,5 +1,6 @@
 import {
   type Command,
+  FEATURE_APP_CLEANUP,
   type LogEvent,
   type Manifest,
   mergeValues,
@@ -22,15 +23,17 @@ import {
   type Release,
 } from "@repo/db";
 
+import { syncNamespaceRegistry } from "./account-registry";
+import { assertAppNotDeleting } from "./app-cleanup";
 import { audit } from "./audit";
 import { assertBrokerConnected, publishCommand } from "./connection";
 import {
-  assertNamespacePatternSupport,
   fromDeployType,
   getEnvironmentOrThrow,
   isEnvironmentOnline,
 } from "./environment";
 import {
+  AgentOutdatedError,
   DeploymentInProgressError,
   DeploymentNotFoundError,
   EnvironmentOfflineError,
@@ -295,20 +298,9 @@ async function prepareDeployTarget(
 ): Promise<void> {
   if ((await db.app.count({ where: { key: appId } })) > 0) {
     // 界面上创建的应用（ADR-0004）：agent 部署前检查 chart，namespace 由 agent 建
+    deployTarget.appId = appId;
     deployTarget.policy = { namespacedOnly: true, namePrefix: true };
-    // 派生的命名空间（ADR-0011）：agent 部署前把模式的模板写进去
-    const registration = await db.clusterNamespace.findUnique({
-      where: {
-        environmentId_name: {
-          environmentId: environment.id,
-          name: deployTarget.namespace,
-        },
-      },
-    });
-    if (registration?.pattern) {
-      assertNamespacePatternSupport(environment);
-      deployTarget.namespaceTemplate = registration.pattern;
-    }
+    await syncNamespaceRegistry(environment.id, deployTarget.namespace);
   }
   assertAgentHandlesSecrets(environment, deployTarget);
   await assertTargetNotOwnedByAnotherApp(
@@ -318,12 +310,23 @@ async function prepareDeployTarget(
   );
 }
 
+async function assertResourceTracking(appId: string, environment: Environment) {
+  const uiApp = await db.app.findUnique({ where: { key: appId } });
+  if (uiApp && !environment.agentFeatures.includes(FEATURE_APP_CLEANUP)) {
+    throw new AgentOutdatedError(
+      "请升级 agent，以便部署和卸载时记录应用资源归属"
+    );
+  }
+}
+
 /** 发起一次部署或卸载：校验集群 → 记录 → 通过 MQTT 下发给集群的 agent。 */
 export async function createDeployment(
   input: CreateDeploymentInput
 ): Promise<DeploymentSummary> {
+  await assertAppNotDeleting(input.appId);
   const action = input.action ?? "deploy";
   const environment = await getEnvironmentOrThrow(input.environmentId);
+  await assertResourceTracking(input.appId, environment);
   // 卸载针对的是「上一次部署出来的东西」：版本和目标都从那次部署记录里取。
   // 不能用最新版本去算：最新版本可能已经没有这个 profile，或者 release / namespace 改了名。
   const deployed =
@@ -381,21 +384,35 @@ export async function createDeployment(
 
   const now = Date.now();
   const expiresAt = new Date(now + COMMAND_TTL_MS);
-  const deployment = await db.deployment.create({
-    data: {
-      appId: release.appId,
-      releaseId: release.id,
-      environmentId: environment.id,
-      profile: input.profile,
-      action:
-        action === "deploy"
-          ? DeploymentAction.DEPLOY
-          : DeploymentAction.UNINSTALL,
-      target: targetRef as Prisma.InputJsonValue,
-      operator: input.operator,
-      expiresAt,
-    },
-    include: { release: true },
+  const deployment = await db.$transaction(async (tx) => {
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${input.appId}))`;
+    const app = await tx.app.findUnique({ where: { key: input.appId } });
+    if (app?.deletionStartedAt) {
+      throw new DeploymentInProgressError();
+    }
+    if (
+      await tx.deployment.count({
+        where: { appId: input.appId, status: DeploymentStatus.PENDING },
+      })
+    ) {
+      throw new DeploymentInProgressError();
+    }
+    return await tx.deployment.create({
+      data: {
+        appId: release.appId,
+        releaseId: release.id,
+        environmentId: environment.id,
+        profile: input.profile,
+        action:
+          action === "deploy"
+            ? DeploymentAction.DEPLOY
+            : DeploymentAction.UNINSTALL,
+        target: targetRef as Prisma.InputJsonValue,
+        operator: input.operator,
+        expiresAt,
+      },
+      include: { release: true },
+    });
   });
 
   const command = {
@@ -404,6 +421,7 @@ export async function createDeployment(
     issuedAt: new Date(now).toISOString(),
     expiresAt: expiresAt.toISOString(),
     action,
+    appId: (await db.app.findUnique({ where: { key: input.appId } }))?.key,
     target: deployTarget ?? targetRef,
   };
 

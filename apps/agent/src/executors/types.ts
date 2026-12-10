@@ -2,6 +2,7 @@ import type {
   AgentType,
   HelmDeployTarget,
   NamespaceSecrets,
+  RegistrySnapshot,
   Snapshot,
   Target,
 } from "@repo/agent-protocol";
@@ -33,7 +34,13 @@ export type Executor = {
   /** 版本声明了 Secret 时，缺少任何一个都要拒绝（MissingSecretsError） */
   deploy(target: HelmDeployTarget, log: LogFn): Promise<void>;
   /** 卸载默认保留 Secret；从别的 profile 复制来的（PR 预览）一起删掉 */
-  uninstall(target: Target, log: LogFn): Promise<void>;
+  uninstall(target: Target, log: LogFn, appId?: string): Promise<void>;
+  cleanup?(
+    target: Target,
+    appId: string,
+    neverDeployed: boolean,
+    log: LogFn
+  ): Promise<void>;
   /**
    * 把这些值写进目标的 Secret（合并，不动其他变量）。目标不需要已经部署。
    * values 是明文：不能写进日志、错误信息和命令行参数
@@ -91,6 +98,15 @@ export type Executor = {
    * 删除整个命名空间（ADR-0011，从模式派生的命名空间用完清理）。只删带 cyclops 管理标签、
    * 里面没有 helm release 的；不存在算成功；不等它删完
    */
+  syncRegistry?(
+    input: {
+      namespace: string;
+      owner: string;
+      version: number;
+      entries: RegistrySnapshot;
+    },
+    log: LogFn
+  ): Promise<void>;
   deleteNamespace(namespace: string, log: LogFn): Promise<void>;
   restart(target: Target, service: string, log: LogFn): Promise<void>;
   scale(

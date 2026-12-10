@@ -66,7 +66,7 @@ export async function getRoutes(viewer: Viewer): Promise<RouteItem[]> {
         note: app.environmentId.replace(CLUSTER_PREFIX, ""),
       })),
     },
-    { title: "凭证与 Secrets", icon: <KeyRoundIcon />, href: "/secrets" },
+    { title: "仓库凭证", icon: <KeyRoundIcon />, href: "/secrets" },
     { title: "访问令牌", icon: <TicketIcon />, href: "/tokens" }
   );
   return routes;

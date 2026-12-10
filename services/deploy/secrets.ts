@@ -8,6 +8,7 @@ import {
 import { DeploymentAction, db, type Release } from "@repo/db";
 import z from "zod";
 
+import { assertAppNotDeleting } from "./app-cleanup";
 import { audit } from "./audit";
 import {
   assertTargetNotOwnedByAnotherApp,
@@ -189,6 +190,7 @@ export async function setTargetSecrets(
   if (new Set(names).size !== names.length) {
     throw new SecretInvalidError("同一个变量出现了两次");
   }
+  await assertAppNotDeleting(ref.appId);
   await requireOnline(ref.environmentId);
   const resolved = await resolveSecretTarget(ref);
 
@@ -236,6 +238,7 @@ export async function deleteTargetSecrets(
     throw new SecretInvalidError("要删除的变量名不合法");
   }
   const names = parsed?.data ?? [];
+  await assertAppNotDeleting(ref.appId);
   await requireOnline(ref.environmentId);
   const resolved = await resolveSecretTarget(ref);
 

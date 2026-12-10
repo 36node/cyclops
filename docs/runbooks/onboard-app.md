@@ -6,7 +6,7 @@
 
 1. 在 cyclops 的「访问令牌」页签发令牌，勾上 CI 要部署的命名空间（不是你自己的 `u-<账号>` 的，要先请管理员建好并把你加进去）。令牌只显示一次，存进应用仓库的 secret（如 `CYCLOPS_TOKEN`）。
 2. CI 自己构建镜像、把 chart 推到 OCI 仓库（cyclops 只记地址和版本）。chart 版本可以是按输入算的指纹（最长 128 个字符）。
-3. 第一次：用 `action: create-only` 跑一次，只创建应用、不部署。然后录入 Secrets，再正常部署。在 cyclops 的应用页录，或者用同一个令牌在命令行录：`cyclops secret set DATABASE_URL --cluster k8s-uat --namespace my-team-uat --app my-app`（在终端里会提示输入值，不回显；脚本里用管道传）。不带 `--app` 录的是这个命名空间的共享 Secrets。
+3. 第一次：用 `action: create-only` 跑一次，只创建应用、不部署。然后录入 Secrets，再正常部署。在 cyclops 的应用页录，或者用同一个令牌在命令行录：`cyclops secret set DATABASE_URL --cluster k8s-uat --namespace my-team-uat --app my-app`（在终端里会提示输入值，不回显；脚本里用管道传）。`--app` 必填，共享 Secrets 已取消。
 4. 每次 CI：
 
 ```yaml
@@ -39,15 +39,15 @@ jobs:
 - chart、版本和合并后的 values 都和在跑的一样时不部署，`status` 输出 `unchanged`。
 - `action: delete` 卸载并删除应用（PR 预览用完清理）。
 
-输出：`status`（`succeeded`、`failed`、`timeout`、`pending`、`unchanged`、`saved`、`blocked`、`deleted`、`not-found`）、`deployment-id`、`version`（版本号 `rN`）、`app-url`、`namespace-deleted`（带 `delete-namespace` 时）。
+输出：`status`（`succeeded`、`failed`、`timeout`、`pending`、`unchanged`、`saved`、`blocked`、`deleted`、`not-found`）、`deployment-id`、`version`（版本号 `rN`）、`app-url`、`namespace-deleted`（兼容字段，始终为 false）。
 
-### PR 预览：每个 PR 一个命名空间
+### PR 预览：固定命名空间，每个 PR 一个应用
 
-每个 PR 部署进自己的命名空间（如 `my-app-pr-22`），PR 关闭时连命名空间一起删（[ADR-0011](../adr/0011-namespace-patterns.md)）。应用可以自带数据库等子 chart，删的时候数据卷一起清掉。
+使用固定命名空间 `my-app-pr`，应用名包含 PR 编号；关闭时 `action: delete` 清理应用、所属 PVC 和 Secrets，保留命名空间。见 [ADR-0014](../adr/0014-app-secrets-registry-credentials-and-deletion.md)。
 
-1. 管理员在集群页「命名空间」里新建模式：名称写 `my-app-pr-*`，把 CI 令牌的主人加进去。需要目标集群的 agent 支持命名空间模式（旧 agent 会被拒绝，提示升级）。
-2. 在「凭证与 Secrets」里选这个模式（标「模板」），录 PR 应用都要用的共享 Secrets（如数据库密码）和私有仓库的凭证。共享 Secrets 也可以用命令行录：`cyclops secret set DB_PASSWORD --cluster my-cluster --namespace 'my-app-pr-*'`。每次部署到匹配的命名空间前，agent 把它们写进去：仓库凭证按模板覆盖同一个仓库地址，共享 Secrets 只补那边还没有的变量，已有的不改（自带数据库的密码第一次启动就定下了）。
-3. 签令牌时勾上 `<集群>/my-app-pr-*`。
+1. 管理员登记 `my-app-pr`，设置归属账号，并给 CI 令牌主人访问权限。
+2. 归属账号在「仓库凭证」录入默认凭证；应用自己的 Secrets 用 `--app` 分别录入，不使用共享变量。
+3. 签令牌时限定到 `<集群>/my-app-pr`。
 4. workflow：
 
 ```yaml
@@ -65,10 +65,9 @@ jobs:
           url: ${{ secrets.CYCLOPS_URL }}
           token: ${{ secrets.CYCLOPS_TOKEN }}
           cluster: my-cluster
-          namespace: my-app-pr-${{ github.event.pull_request.number }}
-          name: my-app
+          namespace: my-app-pr
+          name: my-app-pr-${{ github.event.pull_request.number }}
           action: ${{ github.event.action == 'closed' && 'delete' || 'deploy' }}
-          delete-namespace: true        # 只在 delete 时生效
           chart: oci://registry.example.com/my-project/my-chart
           chart-version: ${{ needs.build.outputs.chart-version }}
           values-file: deploy/preview.values.yaml
@@ -77,10 +76,9 @@ jobs:
             ingress.host=my-app-pr-${{ github.event.pull_request.number }}.example.com
 ```
 
-- 第一次部署时 cyclops 自动登记这个命名空间（集群页上标「来自 my-app-pr-*」），agent 建好命名空间、写进模板，然后部署。每个模式同时最多 30 个命名空间，超出时部署失败，先清理已经关闭的 PR。
-- `delete-namespace: true` 时，命名空间里没有别的应用就连命名空间一起删（里面的数据卷也会删掉，不能恢复）；不是从模式派生的命名空间只删应用。删命名空间没成功时应用也不删，重跑这一步即可。
-- PR 关了又马上重开时，旧命名空间可能还在删除中，部署会报「命名空间正在删除」，稍后重跑。
-- CI 没跑成功留下的命名空间，管理员可以在集群页删除（会连集群里的命名空间一起删）。
+- chart 的资源名必须以 release 名开头，避免不同 PR 的服务和卷冲突。
+- agent 离线或清理失败时保留应用记录，修复后重跑删除。删除不可恢复，不能靠重新打开 PR 恢复数据。
+- 旧 `delete-namespace` 输入仍接受但忽略。迁移步骤见[升级指引](./deploy-simplification.md)。
 
 ---
 

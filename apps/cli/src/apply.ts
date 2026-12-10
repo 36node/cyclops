@@ -160,7 +160,7 @@ function parseFlags(argv: string[]) {
     );
   }
   if (flags["delete-namespace"] && flags.action !== "delete") {
-    throw new Error("--delete-namespace 只能和 --action delete 一起用");
+    console.warn("delete-namespace 已废弃，将忽略；命名空间保留");
   }
   return {
     ...flags,
@@ -288,38 +288,27 @@ async function deploy(ctx: Context) {
 
 async function remove(ctx: Context) {
   const { config, locator, where } = ctx;
-  // 两段式删除的两次调用都带上；cyclops 在应用已卸载的那一次删命名空间
-  const body = {
-    ...locator,
-    ...(ctx.flags["delete-namespace"] && { deleteNamespace: true }),
-  };
-  const call = () =>
+  if (ctx.flags["delete-namespace"]) {
+    console.warn("delete-namespace 已废弃，将忽略；命名空间保留");
+  }
+  const call = (pollOnly = false) =>
     withIdleRetry(ctx.waitForIdle, () =>
-      api<RemoveResponse>(config, "DELETE", "/api/deploy/apps/apply", body)
+      api<RemoveResponse>(config, "DELETE", "/api/deploy/apps/apply", {
+        ...locator,
+        pollOnly,
+      })
     );
   let response = await call();
-  if (response.status === "uninstalling" && response.deploymentId) {
-    console.log(`卸载 ${where}（${response.deploymentId}）`);
-    const final = await waitForDeployment(config, response.deploymentId);
-    if (final.status !== "succeeded") {
-      ctx.writeResult({
-        ...EMPTY,
-        status: final.status,
-        id: final.id,
-        error: final.error,
-      });
-      throw new DeployFailed(`卸载 ${final.status}: ${final.error ?? ""}`);
+  const deadline = Date.now() + 20 * 60_000;
+  while (response.status === "uninstalling") {
+    if (Date.now() > deadline) {
+      throw new DeployFailed("清理仍未完成，应用记录已保留，请检查后重试");
     }
-    response = await call();
+    console.log(`正在清理 ${where} 的资源和数据卷`);
+    await new Promise((resolve) => setTimeout(resolve, 2000));
+    response = await call(true);
   }
-  const namespace = response.namespace ?? null;
-  if (namespace === "deleted") {
-    console.log(
-      `已删除命名空间 ${ctx.flags.namespace ?? ""}（集群里在后台清理）`
-    );
-  } else if (namespace === "kept") {
-    console.log("命名空间保留：它不是从模式派生的，或者里面还有别的应用");
-  }
+  const namespace: null = null;
   if (response.status === "not-found") {
     console.log(`${where} 不存在，不需要删除`);
     ctx.writeResult({ ...EMPTY, status: "not-found", namespace });

@@ -10,7 +10,7 @@ import { type ApiConfig, api } from "./api";
  * 值只从标准输入或终端的隐藏输入读：放在参数里会留在 shell 历史和进程列表里。
  *
  * 两种定位方式：
- * - 个人令牌：`--cluster [--namespace] [--app <名称>]`，和 `cyclops apply` 一致；不带 --app 是命名空间的共享 Secrets
+ * - 个人令牌：`--cluster [--namespace] --app <名称>`，和 `cyclops apply` 一致
  * - 应用 token（.cyclops/ 发布的应用）：`--app <id> --cluster --profile`
  */
 
@@ -54,6 +54,9 @@ export function resolveScope(flags: Flags): Scope {
   if (!flags.cluster) {
     throw new Error("secret 需要 --cluster");
   }
+  if (!flags.app) {
+    throw new Error("secret 需要 --app；共享 Secrets 已取消");
+  }
   const cluster = flags.cluster;
   if (flags.profile) {
     if (!flags.app) {
@@ -92,9 +95,7 @@ export function resolveScope(flags: Flags): Scope {
       ...(flags.namespace && { namespace: flags.namespace }),
       ...(flags.app && { app: flags.app }),
     },
-    label: flags.app
-      ? `应用 ${flags.app}（${where}）`
-      : `${where} 的共享 Secrets`,
+    label: `应用 ${flags.app}（${where}）`,
     toView: (secrets: View) => secrets,
   };
 }

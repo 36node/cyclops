@@ -54,6 +54,7 @@ describe("能用的命名空间", () => {
           name: "u-alice",
           accounts: ["alice"],
           createdBy: "alice",
+          owner: "alice",
         },
       ],
       skipDuplicates: true,
@@ -63,7 +64,7 @@ describe("能用的命名空间", () => {
   it("普通账号只查自己在账号里的", async () => {
     await listUsableNamespaces(alice);
     const where = mocks.db.clusterNamespace.findMany.mock.calls[0]?.[0].where;
-    expect(where.OR).toContainEqual({ accounts: { has: "alice" } });
+    expect(where.accounts).toEqual({ has: "alice" });
   });
 
   it("管理员是全部已登记的", async () => {

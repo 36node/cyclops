@@ -1,29 +1,9 @@
-import {
-  nameSchema,
-  namespaceTarget,
-  parsePattern,
-  patternName,
-  TEMPLATE_TARGET_NAMESPACE,
-} from "@repo/agent-protocol";
+import { nameSchema, TEMPLATE_TARGET_NAMESPACE } from "@repo/agent-protocol";
 import { db } from "@repo/db";
 
 import { audit } from "./audit";
-import {
-  assertNamespacePatternSupport,
-  getEnvironmentOrThrow,
-  isEnvironmentOnline,
-} from "./environment";
-import {
-  EnvironmentOfflineError,
-  NamespaceForbiddenError,
-  NamespaceInvalidError,
-} from "./errors";
-import {
-  findPrefix,
-  MAX_DERIVED_NAMESPACES,
-  prefixesOverlap,
-} from "./namespace-rules";
-import { requestAgent } from "./request";
+import { getEnvironmentOrThrow, isEnvironmentOnline } from "./environment";
+import { NamespaceForbiddenError, NamespaceInvalidError } from "./errors";
 import type { Viewer } from "./viewer";
 
 /**
@@ -33,11 +13,8 @@ import type { Viewer } from "./viewer";
  * 管理员能用全部已登记的命名空间。
  * 这里只登记「谁能用」，K8s 里的 namespace 由 agent 在第一次部署或写 Secret 时创建。
  *
- * 命名空间模式（ADR-0011）：管理员登记「前缀*」和能用它的账号。账号第一次部署到一个匹配的、
- * 还没登记的命名空间时自动登记（派生的命名空间，pattern 记下前缀），能不能用跟着模式的账号走。
+ * 模式已取消（ADR-0014），旧接口仅保留明确拒绝，历史表供迁移核对。
  */
-
-const NAMESPACE_DELETE_TIMEOUT_MS = 30_000;
 
 export type { Viewer } from "./viewer";
 
@@ -61,6 +38,10 @@ export type UsablePattern = {
 };
 
 export type ClusterNamespaceSummary = {
+  registryMigrationPending: boolean;
+  owner: string | null;
+  registryError: string | null;
+  registryPending: boolean;
   name: string;
   /** 能用它的账号；派生的命名空间是模式的账号 */
   accounts: string[];
@@ -114,28 +95,16 @@ export async function listUsableNamespaces(
       name: personal,
       accounts: [viewer.username],
       createdBy: viewer.username,
+      owner: viewer.username,
     })),
     skipDuplicates: true,
   });
   const environmentIds = environments.map((environment) => environment.id);
-  const patterns = await db.namespacePattern.findMany({
-    where: {
-      environmentId: { in: environmentIds },
-      accounts: { has: viewer.username },
-    },
-  });
   const rows = await db.clusterNamespace.findMany({
     where: {
       environmentId: { in: environmentIds },
       ...(!viewer.isAdmin && {
-        OR: [
-          { accounts: { has: viewer.username } },
-          // 派生的命名空间跟着模式的账号走
-          ...patterns.map((pattern) => ({
-            environmentId: pattern.environmentId,
-            pattern: pattern.prefix,
-          })),
-        ],
+        accounts: { has: viewer.username },
       }),
     },
     orderBy: [{ environmentId: "asc" }, { name: "asc" }],
@@ -149,50 +118,22 @@ export async function listUsableNamespaces(
   return rows.map((row) => ({
     environmentId: row.environmentId,
     name: row.name,
-    pattern: row.pattern ? patternName(row.pattern) : null,
+    pattern: null,
     online: online.get(row.environmentId) ?? false,
   }));
 }
 
 /** 这个账号能用的模式 */
-export async function listUsablePatterns(
-  viewer: Viewer
-): Promise<UsablePattern[]> {
-  const environments = await db.environment.findMany({
-    where: { revokedAt: null },
-  });
-  const online = new Map(
-    environments.map((environment) => [
-      environment.id,
-      isEnvironmentOnline(environment),
-    ])
-  );
-  const rows = await db.namespacePattern.findMany({
-    where: {
-      environmentId: { in: environments.map((environment) => environment.id) },
-      accounts: { has: viewer.username },
-    },
-    orderBy: [{ environmentId: "asc" }, { prefix: "asc" }],
-  });
-  return rows.map((row) => ({
-    environmentId: row.environmentId,
-    prefix: row.prefix,
-    pattern: patternName(row.prefix),
-    online: online.get(row.environmentId) ?? false,
-  }));
+export function listUsablePatterns(_viewer: Viewer): Promise<UsablePattern[]> {
+  return Promise.resolve([]);
 }
 
-export async function assertPatternAccess(
-  viewer: Viewer,
-  environmentId: string,
-  prefix: string
+export function assertPatternAccess(
+  _viewer: Viewer,
+  _environmentId: string,
+  _prefix: string
 ): Promise<void> {
-  const row = await db.namespacePattern.findUnique({
-    where: { environmentId_prefix: { environmentId, prefix } },
-  });
-  if (!row?.accounts.includes(viewer.username)) {
-    throw new NamespaceForbiddenError(`你不能使用模式 ${patternName(prefix)}`);
-  }
+  return Promise.reject(new NamespaceForbiddenError("命名空间模式已取消"));
 }
 
 /** 部署时的命名空间：已经登记的，或者还没登记、但这个账号第一次部署时可以登记的 */
@@ -218,22 +159,7 @@ export async function resolveDeployNamespace(
   });
   if (row || namespace === personalNamespace(viewer.username)) {
     await assertNamespaceAccess(viewer, environmentId, namespace);
-    return { registered: true, prefix: row?.pattern ?? null };
-  }
-  const patterns = await db.namespacePattern.findMany({
-    where: { environmentId },
-  });
-  const prefix = findPrefix(
-    patterns
-      .filter(
-        (pattern) =>
-          viewer.isAdmin || pattern.accounts.includes(viewer.username)
-      )
-      .map((pattern) => pattern.prefix),
-    namespace
-  );
-  if (prefix) {
-    return { registered: false, prefix };
+    return { registered: true, prefix: null };
   }
   if (viewer.isAdmin) {
     assertRegistrableName(namespace);
@@ -265,24 +191,14 @@ export async function registerNamespace(input: {
   prefix: string | null;
   operator: string;
 }): Promise<void> {
-  const { environmentId, namespace, prefix, operator } = input;
-  if (prefix) {
-    const count = await db.clusterNamespace.count({
-      where: { environmentId, pattern: prefix },
-    });
-    if (count >= MAX_DERIVED_NAMESPACES) {
-      throw new NamespaceForbiddenError(
-        `模式 ${patternName(prefix)} 已经有 ${count} 个命名空间（上限 ${MAX_DERIVED_NAMESPACES}），先清理已经关闭的 PR`
-      );
-    }
-  }
+  const { environmentId, namespace, operator } = input;
   const { count: created } = await db.clusterNamespace.createMany({
     data: [
       {
         environmentId,
         name: namespace,
         accounts: [],
-        pattern: prefix,
+        owner: operator,
         createdBy: operator,
       },
     ],
@@ -302,28 +218,14 @@ export async function registerNamespace(input: {
  * 让 agent 删掉集群里的命名空间，成功后再删登记和这个命名空间的 Secret 登记。
  * 只用于派生的命名空间；agent 还会再核一遍（管理标签、没有 release、不受保护）
  */
-export async function removeDerivedNamespace(
-  environmentId: string,
-  namespace: string,
-  operator: string
+export function removeDerivedNamespace(
+  _environmentId: string,
+  _namespace: string,
+  _operator: string
 ): Promise<void> {
-  const environment = await getEnvironmentOrThrow(environmentId);
-  assertNamespacePatternSupport(environment);
-  if (!isEnvironmentOnline(environment)) {
-    throw new EnvironmentOfflineError(`集群 ${environment.id} 的 agent 不在线`);
-  }
-  await requestAgent(
-    environmentId,
-    { action: "namespace.delete", target: namespaceTarget(namespace) },
-    { timeoutMs: NAMESPACE_DELETE_TIMEOUT_MS }
+  return Promise.reject(
+    new NamespaceInvalidError("命名空间模式已取消，不再删除集群命名空间")
   );
-  await db.$transaction([
-    db.namespaceSecret.deleteMany({ where: { environmentId, namespace } }),
-    db.clusterNamespace.deleteMany({
-      where: { environmentId, name: namespace },
-    }),
-  ]);
-  await audit("namespace", `${environmentId}/${namespace}`, "delete", operator);
 }
 
 export async function assertNamespaceAccess(
@@ -361,7 +263,7 @@ export async function listClusterNamespaces(
   environmentId: string
 ): Promise<ClusterNamespaceSummary[]> {
   assertOps(viewer);
-  const [rows, counts, patterns] = await Promise.all([
+  const [rows, counts] = await Promise.all([
     db.clusterNamespace.findMany({
       where: { environmentId },
       orderBy: { name: "asc" },
@@ -371,174 +273,60 @@ export async function listClusterNamespaces(
       where: { environmentId },
       _count: { _all: true },
     }),
-    db.namespacePattern.findMany({ where: { environmentId } }),
   ]);
   const appCount = new Map(
     counts.map((item) => [item.namespace, item._count._all])
   );
-  const patternAccounts = new Map(
-    patterns.map((pattern) => [pattern.prefix, pattern.accounts])
-  );
   return rows.map((row) => ({
     name: row.name,
-    accounts: row.pattern
-      ? (patternAccounts.get(row.pattern) ?? [])
-      : row.accounts,
+    accounts: row.accounts,
+    owner: row.owner,
+    registryMigrationPending: row.registryMigrationPending,
+    registryError: row.registryError,
+    registryPending: row.registryVersion !== row.registrySyncedVersion,
     apps: appCount.get(row.name) ?? 0,
-    pattern: row.pattern ? patternName(row.pattern) : null,
+    pattern: null,
   }));
 }
 
 /** 集群页「命名空间」里的模式 */
-export async function listClusterPatterns(
-  viewer: Viewer,
-  environmentId: string
+export function listClusterPatterns(
+  _viewer: Viewer,
+  _environmentId: string
 ): Promise<ClusterPatternSummary[]> {
-  assertOps(viewer);
-  const [rows, counts, templateCounts] = await Promise.all([
-    db.namespacePattern.findMany({
-      where: { environmentId },
-      orderBy: { prefix: "asc" },
-    }),
-    db.clusterNamespace.groupBy({
-      by: ["pattern"],
-      where: { environmentId, pattern: { not: null } },
-      _count: { _all: true },
-    }),
-    // 模板记在「前缀*」这个名字下（见 namespace-secret.ts）
-    db.namespaceSecret.groupBy({
-      by: ["namespace"],
-      where: { environmentId, namespace: { endsWith: "*" } },
-      _count: { _all: true },
-    }),
-  ]);
-  const derived = new Map(
-    counts.map((item) => [item.pattern, item._count._all])
-  );
-  const templates = new Map(
-    templateCounts.map((item) => [item.namespace, item._count._all])
-  );
-  return rows.map((row) => ({
-    prefix: row.prefix,
-    pattern: patternName(row.prefix),
-    accounts: row.accounts,
-    namespaces: derived.get(row.prefix) ?? 0,
-    templates: templates.get(patternName(row.prefix)) ?? 0,
-  }));
-}
-
-function parsePatternOrThrow(pattern: string): string {
-  const prefix = parsePattern(pattern.trim());
-  if (!prefix) {
-    throw new NamespaceInvalidError(
-      "模式写成「前缀*」，前缀只能包含小写字母、数字和 -，以 - 结尾，至少 3 个字符"
-    );
-  }
-  return prefix;
+  return Promise.resolve([]);
 }
 
 /** 登记一个模式（如 my-app-pr-*）。前缀不能占用 u-，不能和已有的模式互为前缀 */
-export async function createNamespacePattern(
-  viewer: Viewer,
-  environmentId: string,
-  pattern: string
+export function createNamespacePattern(
+  _viewer: Viewer,
+  _environmentId: string,
+  _pattern: string
 ): Promise<void> {
-  assertOps(viewer);
-  await getEnvironmentOrThrow(environmentId);
-  const prefix = parsePatternOrThrow(pattern);
-  if (prefix.startsWith(RESERVED_PREFIX)) {
-    throw new NamespaceInvalidError(
-      `模式不能以 ${RESERVED_PREFIX} 开头（留给各账号默认的命名空间）`
-    );
-  }
-  const existing = await db.namespacePattern.findMany({
-    where: { environmentId },
-  });
-  const overlap = existing.find((row) => prefixesOverlap(row.prefix, prefix));
-  if (overlap) {
-    throw new NamespaceInvalidError(
-      `和已有的模式 ${patternName(overlap.prefix)} 重叠：同一个命名空间不能落在两个模式里`
-    );
-  }
-  await db.namespacePattern.create({
-    data: { environmentId, prefix, accounts: [], createdBy: viewer.username },
-  });
-  await audit(
-    "namespace-pattern",
-    `${environmentId}/${patternName(prefix)}`,
-    "create",
-    viewer.username
-  );
+  return Promise.reject(new NamespaceInvalidError("命名空间模式已取消"));
 }
 
 /** 给模式加 / 减账号：派生的命名空间同时生效 */
-export async function setPatternAccount(
-  viewer: Viewer,
-  input: {
+export function setPatternAccount(
+  _viewer: Viewer,
+  _input: {
     environmentId: string;
     pattern: string;
     account: string;
     allowed: boolean;
   }
 ): Promise<void> {
-  assertOps(viewer);
-  const prefix = parsePatternOrThrow(input.pattern);
-  const account = input.account.trim();
-  const where = {
-    environmentId_prefix: { environmentId: input.environmentId, prefix },
-  };
-  const row = await db.namespacePattern.findUnique({ where });
-  if (!(row && account)) {
-    throw new NamespaceInvalidError("模式不存在，或者账号为空");
-  }
-  const accounts = new Set(row.accounts);
-  if (input.allowed) {
-    accounts.add(account);
-  } else {
-    accounts.delete(account);
-  }
-  await db.namespacePattern.update({
-    where,
-    data: { accounts: [...accounts].sort() },
-  });
-  await audit(
-    "namespace-pattern",
-    `${input.environmentId}/${patternName(prefix)}:${account}`,
-    input.allowed ? "update" : "delete",
-    viewer.username
-  );
+  return Promise.reject(new NamespaceInvalidError("命名空间模式已取消"));
 }
 
 /** 删除模式：要先没有派生的命名空间、模板里也没有 Secret */
-export async function deleteNamespacePattern(
-  viewer: Viewer,
-  environmentId: string,
-  pattern: string
+export function deleteNamespacePattern(
+  _viewer: Viewer,
+  _environmentId: string,
+  _pattern: string
 ): Promise<void> {
-  assertOps(viewer);
-  const prefix = parsePatternOrThrow(pattern);
-  const [derived, templates] = await Promise.all([
-    db.clusterNamespace.count({ where: { environmentId, pattern: prefix } }),
-    db.namespaceSecret.count({
-      where: { environmentId, namespace: patternName(prefix) },
-    }),
-  ]);
-  if (derived > 0) {
-    throw new NamespaceInvalidError(
-      `还有 ${derived} 个从这个模式派生的命名空间，先删掉它们`
-    );
-  }
-  if (templates > 0) {
-    throw new NamespaceInvalidError(
-      "模板里还有共享 Secrets 或仓库凭证，先在「凭证与 Secrets」里删掉"
-    );
-  }
-  await db.namespacePattern.deleteMany({ where: { environmentId, prefix } });
-  await audit(
-    "namespace-pattern",
-    `${environmentId}/${patternName(prefix)}`,
-    "delete",
-    viewer.username
+  throw new NamespaceInvalidError(
+    "命名空间模式已取消，请按迁移文档处理遗留模板"
   );
 }
 
@@ -551,18 +339,6 @@ export async function createNamespace(
   assertOps(viewer);
   await getEnvironmentOrThrow(environmentId);
   assertRegistrableName(name);
-  const patterns = await db.namespacePattern.findMany({
-    where: { environmentId },
-  });
-  const prefix = findPrefix(
-    patterns.map((pattern) => pattern.prefix),
-    name
-  );
-  if (prefix) {
-    throw new NamespaceInvalidError(
-      `${name} 落在模式 ${patternName(prefix)} 里，会在第一次部署时自动登记，不用单独建`
-    );
-  }
   const exists = await db.clusterNamespace.findUnique({
     where: { environmentId_name: { environmentId, name } },
   });
@@ -575,6 +351,7 @@ export async function createNamespace(
       name,
       accounts: [],
       createdBy: viewer.username,
+      owner: viewer.username,
     },
   });
   await audit(
@@ -610,11 +387,6 @@ export async function setNamespaceAccount(
   });
   if (!(row && account)) {
     throw new NamespaceInvalidError("命名空间不存在，或者账号为空");
-  }
-  if (row.pattern) {
-    throw new NamespaceInvalidError(
-      `${input.name} 从模式 ${patternName(row.pattern)} 派生，账号跟着模式走，到模式上改`
-    );
   }
   const accounts = new Set(row.accounts);
   if (input.allowed) {
@@ -655,18 +427,10 @@ export async function deleteNamespace(
   if (apps > 0) {
     throw new NamespaceInvalidError("命名空间里还有应用，不能删除");
   }
-  const row = await db.clusterNamespace.findUnique({
+  const _row = await db.clusterNamespace.findUnique({
     where: { environmentId_name: { environmentId, name } },
   });
-  if (row?.pattern) {
-    await removeDerivedNamespace(environmentId, name, viewer.username);
-    return;
-  }
-  await db.clusterNamespace.deleteMany({ where: { environmentId, name } });
-  await audit(
-    "namespace",
-    `${environmentId}/${name}`,
-    "delete",
-    viewer.username
+  throw new NamespaceInvalidError(
+    "为保留仓库凭证同步与归属管理，不再删除命名空间登记"
   );
 }
