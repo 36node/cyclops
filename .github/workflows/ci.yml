@@ -146,7 +146,7 @@ jobs:
   # Job 2: 构建 + Docker 镜像推送（与 Job 1 并行）
   # ===========================================
   # 每次运行算一个版本号 {Chart.yaml version}-sha-{提交短 SHA}，admin、agent、gateway 三个镜像和
-  # deploy 作业打的 chart 共用（docs/plans/2026-12-10-image-version-naming.md）。
+  # deploy 作业打的 chart 共用（docs/plans/archive/2026-12-10-image-version-naming.md）。
   # 镜像已经在 Harbor 上（同一提交重跑）就跳过，不重新构建、不覆盖。
   docker:
     if: github.actor != 'dependabot[bot]'
