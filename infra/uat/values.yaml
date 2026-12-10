@@ -5,6 +5,9 @@ web:
   replicas: 1
   image:
     repository: harbor.36node.com/cyclops/admin
+    # 留空：跟着 chart 的版本号（CI 每次打的 x.y.z-sha-<SHA>）。显式写出来是为了让控制端合并 values 时
+    # 覆盖掉以前 CI 用 set 写进应用 values 的 input-<指纹>
+    tag: ""
 postgres:
   storage: 2Gi
   storageClass: ceph-block

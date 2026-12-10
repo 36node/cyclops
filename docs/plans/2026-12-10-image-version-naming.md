@@ -1,8 +1,8 @@
 # 镜像和 chart 统一版本号，清理内部镜像仓库
 
-> 状态：方案（2026-12-10），未实施。
+> 状态：实施中（2026-12-10）。改动一、二（CI 版本号、发版清理）在 ci/build-version 分支；改动三、四待做。
 > 参考：youyuan-next 12-09 做过同样的统一（版本号格式、CI 命名、保留规则都沿用它的做法）；控制端按版本分组比较新旧已在 [#37](https://github.com/36node/cyclops/pull/37) 合并。
-> 前提：[#43](https://github.com/36node/cyclops/pull/43)（控制端和 agent 合成一个 chart，ADR-0012）先合并。合并后三个镜像只跟一个 chart，一个版本号就能管全部。
+> 前提：[#43](https://github.com/36node/cyclops/pull/43)（控制端和 agent 合成一个 chart，[ADR-0012](../adr/0012-one-chart-with-switches.md)）已合并，0.5.0 已发布。合并后三个镜像只跟一个 chart，一个版本号就能管全部。
 
 ## 要解决的问题
 

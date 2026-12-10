@@ -60,7 +60,7 @@ gateway:
   enabled: false
   image:
     repository: 36node/cyclops-gateway
-    tag: ""            # 发布的 chart 里写着打包时 gateway 的版本；仓库里留空表示用 Chart.appVersion
+    tag: ""            # 默认用 Chart.appVersion
     pullPolicy: IfNotPresent
   replicas: 1
   # Prometheus 的 remote write 地址（Prometheus 要开 --web.enable-remote-write-receiver），

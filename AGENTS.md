@@ -20,7 +20,7 @@ packages/     内部共享包（private，不发布）
   db/ redis/    数据层：Prisma、ioredis
   prometheus/ loki/ kubernetes/ ceph/ mqtt/  外部系统 client
   lib/ ui/ next-*/ typescript-config/
-tools/        仓库脚本：dev/、ci/（镜像指纹）、deploy-action/（根目录 action.yml 的脚本）、codegen/、docs/（链接检查）、ai/（agent 配置同步、hooks）、guild/
+tools/        仓库脚本：dev/、ci/（迁移检查、PR 受影响范围、GitHub 配置）、deploy-action/（根目录 action.yml 的脚本）、codegen/、docs/（链接检查）、ai/（agent 配置同步、hooks）、guild/
 infra/        helm（cyclops 自己的 chart）；本地依赖在根目录 docker-compose.yaml
 docs/         architecture/ 架构与模块设计，specs/ 产品规格，adr/ 决策记录，plans/ 实施计划，runbooks/ 运维
 ```

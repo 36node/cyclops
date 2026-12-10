@@ -16,8 +16,8 @@
 
 ### 设计目标
 
-- **快速**：充分利用 Turbo 远程缓存，并通过镜像输入指纹跳过无变化且未过期的 Docker 构建
-- **智能**：根据镜像输入内容和分支 TTL 策略判断哪些镜像需要构建，未变化的镜像直接远程 retag
+- **快速**：充分利用 Turbo 远程缓存；同一提交重跑时镜像已在 Harbor 上，直接跳过构建
+- **可追溯**：chart 和三个镜像用同一个版本号 `x.y.z-sha-<提交短 SHA>`，从版本号就能看出是哪个提交
 - **全面**：在 CI 中完成数据库迁移、代码检查、类型检查和单元测试，提前发现问题
 - **自动部署**：构建成功后自动部署到对应环境
 - **话题通知**：在飞书群创建话题，集中讨论 PR 相关信息
@@ -44,16 +44,11 @@
 ┌─────────────────────────────────────────────────────────────┐
 │  docker job                                                 │
 │  ┌─────────────────────────────────────────────────────────┐│
-│  │ Checkout + pnpm install                                 ││
+│  │ Checkout → 版本号 x.y.z-sha-<提交短 SHA>                ││
 │  │          ↓                                              ││
-│  │ turbo build:ci --summarize                              ││
-│  │          ↓                                              ││
-│  │ Docker metadata: admin agent gateway                    ││
-│  │          ↓                                              ││
-│  │ Compute image fingerprints                              ││
-│  │          ↓                                              ││
-│  │ Harbor 有 input-<sha> 且未过期 → imagetools retag       ││
-│  │ Harbor 无 input-<sha> 或已过期 → bake 并推送指纹标签     ││
+│  │ Harbor 已有这个版本的镜像 → 跳过                        ││
+│  │          ↓ 没有的                                       ││
+│  │ pnpm install → turbo build:ci → bake 并推送             ││
 │  └─────────────────────────────────────────────────────────┘│
 └─────────────────────────────────────────────────────────────┘
                               ↓
@@ -100,15 +95,11 @@
 
 构建并推送 Docker 镜像，与 `test` job 并行运行。
 
-**Turbo 构建产物**：先执行 `pnpm turbo build:ci --summarize`，利用远程缓存恢复或生成各镜像所需的产物。构建并推送的镜像是 `admin`、`agent`、`gateway`，推到内部 Harbor，只给 PR 预览和 UAT 用；正式发版的镜像由 Release workflow 推到 Docker Hub（见[发版](./release.md)）。
+构建的镜像是 `admin`、`agent`、`gateway`，推到内部 Harbor，只给 PR 预览和 UAT 用；正式发版的镜像由 Release workflow 推到 Docker Hub（见[发版](./release.md)）。
 
-**镜像输入指纹**：执行 `tools/ci/docker-image-fingerprint.sh`，分别计算各镜像的输入 SHA。指纹包含 Dockerfile、Docker `COPY` 的运行时输入，以及 Dockerfile `FROM` 基础镜像的 registry manifest。
+**版本号**：每次运行算一个 `{infra/helm/cyclops/Chart.yaml 的 version}-sha-{提交短 SHA}`（PR 取 head 提交），三个镜像和 deploy 作业打的 chart 共用（见[关键设计决策 3](#3-统一的构建版本号)）。
 
-**远程 retag**：如果 Harbor 中已存在 `input-<sha>` 标签且 TTL 策略未要求重建，使用 `docker buildx imagetools create` 将该 manifest retag 到当前 commit/PR/branch/semver 标签，不重新构建。
-
-**选择性构建**：如果某个 `input-<sha>` 标签不存在，只对缺失目标执行 Docker Buildx Bake，并额外推送 `input-<sha>` 标签供后续复用。配置文件为 `docker-bake.hcl`。
-
-**TTL 强制重建**：对 `IMAGE_REBUILD_BRANCHES` 匹配的 `push` 分支，已存在的 `input-<sha>` 会读取 Harbor artifact 的 `push_time`；如果超过 `IMAGE_REBUILD_TTL_DAYS`，则重新 bake 并覆盖同名指纹标签。PR 不执行 TTL 检查，仍按原逻辑复用匹配的 `input-<sha>`。
+**已存在就跳过**：先用 `docker buildx imagetools inspect` 查 Harbor 上有没有这个版本的镜像。有的（同一提交重跑）不构建、不覆盖；没有的才 `pnpm turbo build:ci` 并用 Docker Buildx Bake（`docker-bake.hcl`）构建推送。查询报的不是 `not found`（鉴权、网络）时作业失败，不当作没有。三个都有时连依赖安装和 turbo 构建也跳过。
 
 #### deploy
 
@@ -116,7 +107,7 @@
 
 1. **解析部署名**：PR → `pr-<number>`，main → `uat`，其他分支 → 分支名（转成小写字母、数字和 `-`）。
 2. **检查是否部署**：UAT 要求 `CYCLOPS_DEPLOY_UAT=true` 且设置 `CYCLOPS_UAT_CLUSTER`；PR 预览要求设置 `CYCLOPS_DEPLOY_ENV`，两者独立。
-3. **发布并部署**：UAT 打包 `infra/helm/cyclops`，用 `infra/uat/values.yaml` 和镜像指纹标签调用 `apply`，更新控制端应用列表中的 `cyclops-uat-next/cyclops-uat`。PR 仍把 `.cyclops/` 发布成 `0.0.0-pr-<number>.<run number>`，release 和 namespace 都是 `cyclops-pr-<number>`。CLI 用这次的代码现场构建，通过 action 的 `cli-path` 调用。
+3. **发布并部署**：UAT 把 `infra/helm/cyclops` 打包成这次的构建版本（version 和 appVersion 都是它）推到 Harbor，用 `infra/uat/values.yaml` 调用 `apply`，更新控制端应用列表中的 `cyclops-uat-next/cyclops-uat`。PR 把 `.cyclops/` 发布成同一个构建版本，release 和 namespace 都是 `cyclops-pr-<number>`。两条路都不单独传镜像 tag：chart 的镜像默认 tag 是 appVersion，所以换 chart 版本（包括在控制端回滚）镜像跟着换。CLI 用这次的代码现场构建，通过 action 的 `cli-path` 调用。
 
 共同配置为 `CYCLOPS_BASE_URL` 和 Harbor 账号。UAT 使用限定命名空间的个人令牌 `CYCLOPS_UAT_TOKEN`；PR 使用应用令牌 `CYCLOPS_DEPLOY_TOKEN`。UAT 集群、agent、示例和回退流程见 [UAT 手册](./uat.md)。
 
@@ -210,39 +201,36 @@ schema 同步和测试用 Postgres service container，Redis service container �
 - 缓存命中时秒级完成
 - 逻辑简单，维护成本低
 
-### 3. 使用镜像输入指纹跳过 Docker 构建
+### 3. 统一的构建版本号
 
-Docker 镜像是否可复用由每个镜像的输入指纹决定，而不是直接依赖 Turbo cache 命中状态：
+chart 和三个镜像用同一个版本号，部署只选 chart 版本：
 
-- `admin` 指纹包含 `apps/admin/Dockerfile`、`.next/standalone`、`.next/static`、`apps/admin/data`，以及镜像里同步 schema 用到的 `packages/db/prisma`、`packages/db/migrate-deploy.mjs`、`packages/db/schema-push.mjs`、`packages/db/package.json`（只改 schema 也会重建），和基础镜像 manifest
-- `agent`、`gateway` 的指纹各自包含 `apps/<名字>/Dockerfile`、`package.json`、`dist` 和基础镜像 manifest
-- 命中 `input-<sha>` 且 TTL 未过期时只 retag；未命中时只 bake 缺失目标，并推送新的 `input-<sha>` 标签
-- `push` 分支匹配 `IMAGE_REBUILD_BRANCHES` 时会检查指纹标签年龄，超过 `IMAGE_REBUILD_TTL_DAYS` 的镜像强制重建；PR 不检查 TTL
+| 类型 | 写法 | 来源 |
+| --- | --- | --- |
+| 正式 | `0.5.0` | 发版，推 Docker Hub |
+| 构建 | `0.5.0-sha-0123456` | main 和 PR 的每次 CI，推内部 Harbor |
 
-### 4. 指纹镜像 TTL 配置
+- 前缀是该提交 `Chart.yaml` 的 `version`（Release Please 维护的已发布版本），所以带 `sha` 的版本内容比同号的正式版本新。按 semver 它排在正式版本之前，不能拿它比先后；控制端把它归为“构建”，不显示“最新”“落后”。
+- 写成 `-sha-`，不写 `-sha.<SHA>` 或 `-<SHA>`：短 SHA 全是数字且以 0 开头时 Helm 会拒绝后两种。
+- 镜像另有一个会被覆盖的 `main` 标签，指向 main 的最新构建，部署不依赖它。
 
-TTL 策略通过 workflow 顶层环境变量配置，默认值如下：
+### 4. 同一版本已存在就跳过
 
-```yaml
-IMAGE_REBUILD_TTL_DAYS: "7"
-IMAGE_REBUILD_BRANCHES: "main,milestone/*,release/*"
-```
+版本号由提交决定，同一提交重跑得到同一个版本。镜像已在 Harbor 上就跳过，不重新构建、不覆盖；chart 和控制端里的版本记录按同一版本覆盖写入，内容相同。
 
-`IMAGE_REBUILD_BRANCHES` 支持逗号、空格或换行分隔的列表，并支持 shell wildcard，例如 `main,release/*`。该策略只作用于 `push` 事件；`pull_request` 事件始终复用匹配的 `input-<sha>`，不会因为 TTL 过期而重建。
+以前按镜像输入的指纹（`input-<sha256>`）判断要不要重建。去掉的原因：指纹和提交对不上，Harbor 里堆满没法按规则清理的标签；而 cache miss 时一次 bake 只要半分钟左右，跨提交重建的代价不大。
 
 构建摘要中的状态含义：
 
-- `retagged`：命中可复用的 `input-<sha>`，只远程 retag。
-- `built`：未找到 `input-<sha>`，执行 Docker Buildx Bake。
-- `expired-rebuilt`：命中 `input-<sha>`，但匹配分支上的标签超过 TTL，执行 Docker Buildx Bake 并刷新指纹标签。
+- `reused`：Harbor 上已有这个版本，跳过。
+- `built`：执行 Docker Buildx Bake 构建并推送。
 
 ### 5. Docker Buildx Bake 统一构建配置
 
 使用 `docker-bake.hcl` 配置文件构建镜像（default 组：admin、agent、gateway；CI 和发版共用）：
 
-- 多个 cache miss 目标可由 Bake 统一调度
+- 需要构建的目标由 Bake 统一调度
 - 统一配置管理
-- 新构建的镜像同时推送常规标签和 `input-<sha>` 指纹标签
 
 ### 6. 飞书话题与 CI 通知分离
 
@@ -338,9 +326,8 @@ tools/ci/setup-github.sh --prune   # 设置后逐个确认删除清单外的 sec
 
 CI 的镜像都推到内部的 `harbor.36node.com/cyclops/`，构建的是 `admin`、`agent`、`gateway`，只给 PR 预览和 UAT 用。每个镜像有这些标签：
 
-- `input-<sha>`：输入指纹，部署和缓存复用都用它
-- PR：`pr-<number>`
-- 分支：分支名，如 `main`
+- `x.y.z-sha-<提交短 SHA>`：构建版本，部署用它（UAT 的 chart 在同一个项目的 `charts/cyclops-chart`，版本号相同）
+- `main`：main 的最新构建，会被覆盖
 
 正式发版的镜像不在这里，在 Docker Hub（见[发版](./release.md)）。
 

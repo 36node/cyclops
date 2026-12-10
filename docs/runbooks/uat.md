@@ -15,7 +15,7 @@ UAT 使用自带的 Postgres、Redis、EMQX。
 
 ## 日常部署
 
-main 的 CI 把 chart 推到 Harbor，再用个人令牌调用 `apply` 更新 `cyclops-uat-next/cyclops-uat`。基础配置在 [values.yaml](../../infra/uat/values.yaml)，镜像 tag 用 CI 指纹标签覆盖；不是发布 `.cyclops/` 版本（旧记录不会出现在默认应用列表）。
+main 的 CI 把 chart 推到 Harbor，再用个人令牌调用 `apply` 更新 `cyclops-uat-next/cyclops-uat`。chart 和三个镜像用同一个构建版本号 `x.y.z-sha-<提交短 SHA>`（见 [CI](./ci.md)），镜像 tag 跟着 chart 版本走，不单独传；所以在控制端回滚 chart 版本时镜像一起回滚。基础配置在 [values.yaml](../../infra/uat/values.yaml)。不是发布 `.cyclops/` 版本（旧记录不会出现在默认应用列表）。
 
 GitHub 配置：
 
@@ -37,10 +37,14 @@ kubectl -n cyclops-uat-next get secret cyclops-uat-secrets \
 
 首次重建时按 [agent 手册](./agent.md)在 UAT 登记集群，把返回的凭证存进 `cyclops-uat-agent` namespace 的 `cyclops-uat-agent-mqtt` Secret（key 为 `MQTT_PASSWORD`），并准备 `cyclops-agent-registry` 仓库凭证。然后安装：
 
+agent 用 CI 推到 Harbor 的 chart，版本取 UAT 控制端当前的版本（控制端应用页或 CI 的构建摘要里的 `x.y.z-sha-…`）。镜像 tag 跟着 chart 版本，不在 values 里写：
+
 ```bash
-helm upgrade --install cyclops-uat-agent infra/helm/cyclops \
-  -n cyclops-uat-agent --create-namespace -f infra/uat/agent-values.json
+helm upgrade --install cyclops-uat-agent oci://harbor.36node.com/cyclops/charts/cyclops-chart \
+  --version <x.y.z-sha-…> -n cyclops-uat-agent --create-namespace -f infra/uat/agent-values.json
 ```
+
+不要直接装仓库里的 `infra/helm/cyclops`：它的 appVersion 是正式版本号，Harbor 上没有这个 tag 的镜像。
 
 不重复签发已有集群的凭证。日常 UAT 升级保留数据库、集群登记和示例应用。agent 目前没有启用 Alloy，UAT 也没有启用观测网关；验收覆盖在线状态、部署、实例和 agent 实时日志，不包含集中指标和历史日志。
 

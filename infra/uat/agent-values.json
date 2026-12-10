@@ -6,8 +6,7 @@
     "enabled": true,
     "envId": "k8s-stage",
     "image": {
-      "repository": "harbor.36node.com/cyclops/agent",
-      "tag": "input-fa2c357de77bcfcfd7ba8eb953f349b51ef1f210ed24c5738d00f5370ab2c6b3"
+      "repository": "harbor.36node.com/cyclops/agent"
     },
     "mqtt": {
       "url": "wss://cyclops-uat.36node.com/mqtt",

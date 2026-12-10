@@ -7,7 +7,6 @@
 # 基础镜像用多架构的官方 alpine，Node 用它自带的 nodejs 包，不用 node 官方镜像
 # （125MB 的静态二进制，还带着 npm、yarn）。Node 的大版本跟着 Alpine 分支走：
 # 3.23 是 Node 24，和 mise.toml 一致。工具二进制的架构必须和基础镜像一致。
-# FROM 里直接写镜像名，不用 ARG：tools/ci/docker-image-fingerprint.sh 要解析它们来算指纹。
 # =============================================
 
 FROM alpine/helm:3.19.0 AS helm
