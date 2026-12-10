@@ -429,6 +429,7 @@ jobs:
 
       - name: Build deploy URLs
         id: deploy-urls
+        if: ${{ steps.deploy-uat.outcome == 'success' || steps.deploy.outcome == 'success' }}
         run: |
           DEPLOY_NAME="${{ steps.deploy-name.outputs.deploy_name }}"
           echo "admin_url=https://cyclops-${DEPLOY_NAME}.36node.com" >> $GITHUB_OUTPUT
@@ -454,7 +455,7 @@ jobs:
         uses: ./.github/actions/ci-notify-content
         with:
           build_result: ${{ (needs.test.result == 'success' && needs.docker.result == 'success') && 'success' || 'failure' }}
-          deploy_result: ${{ needs.deploy.result }}
+          deploy_result: ${{ needs.deploy.result == 'success' && needs.deploy.outputs.deploy_outcome || needs.deploy.result }}
           deploy_urls: >-
             [
               {"name": "Admin", "url": "${{ needs.deploy.outputs.admin_url }}"}
