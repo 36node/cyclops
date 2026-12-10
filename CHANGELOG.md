@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.6.1](https://github.com/36node/cyclops/compare/v0.6.0...v0.6.1) (2026-12-10)
+
+
+### Bug Fixes
+
+* **agent:** 命名空间级 Secret 按 agent 区分归属 ([#51](https://github.com/36node/cyclops/issues/51)) ([1b37760](https://github.com/36node/cyclops/commit/1b377607e22bfe2e8d959f6fa6bb0485d2192f82))
+* **deploy:** 失败的部署不再永远占着部署目标 ([#50](https://github.com/36node/cyclops/issues/50)) ([398ee75](https://github.com/36node/cyclops/commit/398ee752ce35370dc6cac2bf17e47c611af191eb))
+
 ## [0.6.0](https://github.com/36node/cyclops/compare/v0.5.0...v0.6.0) (2026-12-10)
 
 

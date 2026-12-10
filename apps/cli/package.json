@@ -1,6 +1,6 @@
 {
   "name": "@36node/cyclops-cli",
-  "version": "0.6.0",
+  "version": "0.6.1",
   "description": "cyclops 命令行：把应用发布到 cyclops 并部署到各个集群",
   "license": "MIT",
   "repository": {
