@@ -12,6 +12,7 @@ import {
 } from "@repo/agent-protocol";
 
 import { run, runOrThrow } from "../exec";
+import { AGENT_LABEL, ownedByAgent } from "./agent-label";
 import { ForeignSecretError, type LogFn, type SecretScope } from "./types";
 
 /**
@@ -30,6 +31,10 @@ import { ForeignSecretError, type LogFn, type SecretScope } from "./types";
  *
  * 模式的模板（ADR-0011）也是这两种 Secret，但存在 agent 自己所在的命名空间里，
  * 名字带模式前缀的哈希。部署到派生命名空间前，applyTemplate 把它们写进去。
+ *
+ * 一个集群里可以有多个 agent（如生产控制端和 UAT 各一个），命名空间里的这两个 Secret 打上
+ * 写它的 agent（agent-label.ts）：别的 agent 当它不是 cyclops 建的，不读、不写、不删，
+ * 也不拿它去拉 chart 或登记到服务账号上。模板存在 agent 自己的命名空间里，本来就分开。
  */
 
 const MANAGED_LABEL = "cyclops.36node.com/managed";
@@ -103,6 +108,8 @@ const defaultSleep = (ms: number) =>
 
 export function createNamespaceSecretStore(options: {
   kubectlContext: string[];
+  /** 这个 agent 的身份（它所在的 namespace），见 agent-label.ts */
+  agentId: string;
   /** 模板存在这个命名空间（agent 自己所在的）；不配就不能用模板 */
   templateNamespace?: string;
   sleep?: (ms: number) => Promise<void>;
@@ -115,7 +122,11 @@ export function createNamespaceSecretStore(options: {
       return {
         namespace: scope.namespace,
         name: SECRET_NAMES[kind],
-        labels: { [MANAGED_LABEL]: "true", [KIND_LABEL]: kind },
+        labels: {
+          [MANAGED_LABEL]: "true",
+          [KIND_LABEL]: kind,
+          [AGENT_LABEL]: options.agentId,
+        },
         template: false,
       };
     }
@@ -162,9 +173,15 @@ export function createNamespaceSecretStore(options: {
     return JSON.parse(result.stdout) as KubeSecret;
   }
 
-  const isOwn = (secret: KubeSecret, kind: Kind) =>
-    secret.metadata.labels?.[MANAGED_LABEL] === "true" &&
-    secret.metadata.labels?.[KIND_LABEL] === kind;
+  /** cyclops 建的、种类对得上；命名空间里的还要是这个 agent 写的（模板本来就在自己的命名空间里） */
+  const isOwn = (secret: KubeSecret, scope: SecretScope, kind: Kind) => {
+    const labels = secret.metadata.labels;
+    return (
+      labels?.[MANAGED_LABEL] === "true" &&
+      labels?.[KIND_LABEL] === kind &&
+      (!("namespace" in scope) || ownedByAgent(labels, options.agentId))
+    );
+  };
 
   /** 同名 Secret 已经存在、但不是 cyclops 建的：不读、不写、不删 */
   async function readOwn(
@@ -172,9 +189,10 @@ export function createNamespaceSecretStore(options: {
     kind: Kind
   ): Promise<KubeSecret | null> {
     const secret = await read(scope, kind);
-    if (secret && !isOwn(secret, kind)) {
+    if (secret && !isOwn(secret, scope, kind)) {
       const where = locate(scope, kind);
-      throw new ForeignSecretError(where.name, where.namespace);
+      const owner = secret.metadata.labels?.[AGENT_LABEL];
+      throw new ForeignSecretError(where.name, where.namespace, owner);
     }
     return secret;
   }
@@ -354,7 +372,7 @@ export function createNamespaceSecretStore(options: {
     host: string
   ): Promise<string | undefined> {
     const secret = await read({ namespace }, "registry");
-    return secret && isOwn(secret, "registry")
+    return secret && isOwn(secret, { namespace }, "registry")
       ? parseDockerConfig(secret).auths[host]?.auth
       : undefined;
   }
@@ -434,7 +452,7 @@ export function createNamespaceSecretStore(options: {
     async syncImagePull(namespace: string, log: LogFn) {
       const secret = await read({ namespace }, "registry");
       // 同名但不是 cyclops 建的 Secret：登记与否都不是我们的事
-      if (secret && !isOwn(secret, "registry")) {
+      if (secret && !isOwn(secret, { namespace }, "registry")) {
         return;
       }
       await linkImagePull(namespace, secret !== null, log);
@@ -447,12 +465,12 @@ export function createNamespaceSecretStore(options: {
         read(scope, "registry"),
       ]);
       const auths =
-        registry && isOwn(registry, "registry")
+        registry && isOwn(registry, scope, "registry")
           ? parseDockerConfig(registry).auths
           : {};
       return {
         shared:
-          shared && isOwn(shared, "shared")
+          shared && isOwn(shared, scope, "shared")
             ? Object.keys(shared.data ?? {}).sort()
             : [],
         registry: Object.keys(auths)

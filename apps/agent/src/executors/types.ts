@@ -126,9 +126,12 @@ export class OtherAgentReleaseError extends Error {
 }
 
 export class ForeignSecretError extends Error {
-  constructor(name: string, namespace: string) {
+  /** owner：这个 Secret 是集群里另一个 agent 写的，它的身份 */
+  constructor(name: string, namespace: string, owner?: string) {
     super(
-      `Secret ${name}（namespace ${namespace}）已经存在，但不是 cyclops 为这个应用创建的，拒绝使用`
+      owner
+        ? `Secret ${name}（namespace ${namespace}）是集群里另一个 cyclops agent（${owner}）管理的，拒绝使用`
+        : `Secret ${name}（namespace ${namespace}）已经存在，但不是 cyclops 为这个应用创建的，拒绝使用`
     );
     this.name = "ForeignSecretError";
   }

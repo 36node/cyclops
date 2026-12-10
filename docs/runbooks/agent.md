@@ -113,6 +113,7 @@ kubectl -n cyclops-agent logs deploy/cyclops-agent | grep 公钥指纹
 - 不能部署到 `kube-system`、`kube-public`、`kube-node-lease` 和 agent 自己所在的 namespace（安装时用 `--set 'agent.protectedNamespaces={ns1,ns2}'` 加更多）。
 - 不接管别的工具装的 release：同名 release 已经存在、但没有 `cyclops.36node.com/managed=true` 标签时，部署和卸载都会被拒绝。确实要接管时，由人给这个 release 最新一版的 Secret 打上两个标签：`kubectl -n <namespace> label secret -l owner=helm,name=<release>,status=deployed cyclops.36node.com/managed=true cyclops.36node.com/agent=<agent 所在 namespace>`。
 - 只管自己部署的 release：一个集群里装了多个 agent 时，每个 agent 只发现、只操作带自己 `cyclops.36node.com/agent` 标签的 release，别的 agent 的同名 release 会被拒绝。早先部署、没有这个标签的 release 归 `cyclops-agent` namespace 里的 agent，下次部署时补上标签。
+- 命名空间级的共享 Secrets（`shared-secrets`）和仓库凭证（`cyclops-registry-credentials`）也一样：写入时打上写它的 agent 的标签，别的 agent 不读、不改、不删，也不拿它拉 chart 或登记到服务账号。没有这个标签的旧 Secret 同样归 `cyclops-agent` namespace 里的 agent。
 - broker 按 token 里的授权限制 topic：一个集群的 agent 收不到、也发不出别的集群的消息。
 - agent 目前绑定 `cluster-admin`（要能在任意 namespace 装任意 chart）。
 
@@ -121,7 +122,7 @@ kubectl -n cyclops-agent logs deploy/cyclops-agent | grep 公钥指纹
 - 吊销后网关最多晚 1 分钟才拒绝这个集群的指标和日志。
 - **吊销**：这个集群的「接入」页里点「吊销」。之后这个凭证换不到新的 MQTT token，cyclops 也立刻停止向该集群下发指令、丢弃它的上报。agent 手里的 token 最晚 25 小时后到期，broker 随之断开；需要立刻断开时在 EMQX 上踢掉对应的连接或直接停掉 agent。
 - **升级**：先升 cyclops，再升 agent。协议带版本号，版本不一致时 agent 会拒绝指令并说明原因，不会执行。
-- **换 namespace**：agent 用所在的 namespace 作身份，它部署的 release 带 `cyclops.36node.com/agent=<namespace>` 标签，按模式登记的命名空间模板也存在这个 namespace 里。直接换 namespace 重装，新 agent 认不出原来的应用。要换的话先停旧 agent，把各 release 最新一版 Secret 的这个标签改成新 namespace、把模板 Secret 和 `cyclops-agent-keypair` 复制过去，再装新的。
+- **换 namespace**：agent 用所在的 namespace 作身份，它部署的 release 带 `cyclops.36node.com/agent=<namespace>` 标签，按模式登记的命名空间模板也存在这个 namespace 里。直接换 namespace 重装，新 agent 认不出原来的应用。要换的话先停旧 agent，把各 release 最新一版 Secret 和命名空间级 Secret（`kubectl get secret -A -l cyclops.36node.com/managed=true,cyclops.36node.com/secret-kind`）的这个标签改成新 namespace（没有这个标签的也要打上）、把模板 Secret 和 `cyclops-agent-keypair` 复制过去，再装新的。
 
 ## 6. 集群密钥
 

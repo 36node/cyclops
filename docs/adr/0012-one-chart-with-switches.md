@@ -38,4 +38,4 @@
 
 - `36node/cyclops-agent-chart` 停在 0.4.0，不再更新。已经装的 agent 升级时把 chart 换成 `cyclops-chart`，values 包一层 `agent:`，再加 `controlPlane.enabled=false`、`agent.enabled=true`。
 - 一个 namespace 只能放一个 agent：agent 的加密密钥存在固定名字的 Secret `cyclops-agent-keypair` 里。
-- agent 用所在的 namespace 作身份：它部署的 release 都带 `cyclops.36node.com/agent=<namespace>` 标签，按模式登记的命名空间模板也存在这个 namespace 里。agent 换 namespace 时，要把这些标签和模板一起迁过去，否则新 agent 认不出原来的应用。
+- agent 用所在的 namespace 作身份：它部署的 release 和写的命名空间级 Secret 都带 `cyclops.36node.com/agent=<namespace>` 标签，按模式登记的命名空间模板也存在这个 namespace 里。agent 换 namespace 时，要把这些标签和模板一起迁过去，否则新 agent 认不出原来的应用。

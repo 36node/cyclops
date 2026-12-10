@@ -13,6 +13,7 @@ import { chartLocation, pickChartVersions } from "@repo/agent-protocol";
 import { parseAllDocuments } from "yaml";
 
 import { run, runOrThrow } from "../exec";
+import { AGENT_LABEL, DEFAULT_AGENT_ID } from "./agent-label";
 import { mergeByTime } from "./log-merge";
 import { createNamespaceSecretStore } from "./namespace-secrets";
 import { agentRegistryAuth, listRegistryTags } from "./registry-tags";
@@ -30,13 +31,8 @@ import {
 /** cyclops 部署的 release 都带这个标签，agent 据此发现自己管理的目标（不需要本地状态） */
 const WHITESPACE = /\s+/;
 const MANAGED_LABEL = "cyclops.36node.com/managed=true";
-/**
- * 部署这个 release 的 agent（取 agent 所在的 namespace）。一个集群里可以装多个 agent
- * （如本机每个 worktree 一个），每个只认自己部署的 release。
- */
-const AGENT_LABEL = "cyclops.36node.com/agent";
-/** 加这个标签之前部署的 release 没有它，算作默认 namespace 里那个 agent 的 */
-export const DEFAULT_AGENT_ID = "cyclops-agent";
+
+export { DEFAULT_AGENT_ID } from "./agent-label";
 
 /** 部署时打在 release 上的标签 */
 export function releaseLabels(agentId: string): string {
@@ -245,6 +241,7 @@ export function createHelmExecutor(options: HelmExecutorOptions): Executor {
   });
   const namespaceSecrets = createNamespaceSecretStore({
     kubectlContext,
+    agentId: options.agentId,
     templateNamespace: options.agentId,
   });
   const kubectl = (namespace: string, args: string[]) => [
