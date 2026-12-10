@@ -11,6 +11,7 @@ import type {
 } from "@repo/agent-protocol";
 import { chartLocation, pickChartVersions } from "@repo/agent-protocol";
 import { parseAllDocuments } from "yaml";
+import z from "zod";
 
 import { run, runOrThrow } from "../exec";
 import { AGENT_LABEL, DEFAULT_AGENT_ID } from "./agent-label";
@@ -667,7 +668,8 @@ export function createHelmExecutor(options: HelmExecutorOptions): Executor {
     async status(target): Promise<Snapshot> {
       const status = await run("helm", [
         ...helmContext,
-        "status",
+        "get",
+        "metadata",
         target.release,
         "-n",
         target.namespace,
@@ -682,12 +684,11 @@ export function createHelmExecutor(options: HelmExecutorOptions): Executor {
             secretNames: await secrets.names(target),
           };
         }
-        throw new Error(`helm status 失败: ${status.stderr.trim()}`);
+        throw new Error(`helm get metadata 失败: ${status.stderr.trim()}`);
       }
-      const release = JSON.parse(status.stdout) as {
-        version?: number;
-        chart?: { metadata?: { version?: string } };
-      };
+      const release = z
+        .object({ revision: z.number().int(), version: z.string() })
+        .parse(JSON.parse(status.stdout));
 
       const [{ items, pods }, secretNames] = await Promise.all([
         loadWorkloads(target),
@@ -695,8 +696,8 @@ export function createHelmExecutor(options: HelmExecutorOptions): Executor {
       ]);
       return {
         installed: true,
-        revision: release.version,
-        chartVersion: release.chart?.metadata?.version,
+        revision: release.revision,
+        chartVersion: release.version,
         workloads: items.map((item) => toWorkload(item, pods)),
         secretNames,
       };
