@@ -1,6 +1,6 @@
 ---
 name: release
-description: Cyclops 的发版与镜像：release-please 组件、Conventional Commits 怎么写才会（或不会）触发发版、镜像 tag 和指纹，以及如何在合并前验证。
+description: Cyclops 的发版与镜像：release-please 组件、Conventional Commits 怎么写才会（或不会）触发发版、镜像 tag 和 CI 构建版本号，以及如何在合并前验证。
 ---
 
 # 发版
@@ -12,6 +12,8 @@ description: Cyclops 的发版与镜像：release-please 组件、Conventional C
 从 0.3.0 起采用根版本，见 `docs/adr/0009-unified-release-version.md`。release-please 只跟踪根路径 `.`，manifest 也只有 `.`；统一 Git tag 为 `vX.Y.Z`。根 package.json、admin、agent、gateway、CLI 和 chart 的版本由 extra-files 同步。
 
 每次发布三个 Docker Hub 镜像、一个 chart（控制端和 agent 合一，ADR-0012）和 npm CLI。内部 private 包不单独发布。任何路径（含 services、packages/db）的 feat/fix/perf 都参与统一版本计算，不再要求改到 apps 才发版。
+
+CI（ci.yml）不发版，只给 PR 预览和 UAT 往内部 Harbor 推构建版本 `x.y.z-sha-<提交短 SHA>`：chart 和三个镜像同号，chart 的镜像默认 tag 是 appVersion，部署只传 chart 版本，不单独传 image.tag。同一版本已存在就跳过，不覆盖。见 `docs/runbooks/ci.md`。
 
 ## 提交信息
 

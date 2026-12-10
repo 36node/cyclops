@@ -1,5 +1,5 @@
 # 基础 values。cyclops 自己的 PR 预览和 UAT 用 CI 推到内部 Harbor 的镜像（不是 Docker Hub 上的发布版本），
-# 镜像 tag 在发布时注入：cyclops release --version 1.2.0 --set web.image.tag=1.2.0
+# 镜像 tag 不用传：CLI 发布时把 --version 同时写成 chart 的 appVersion，镜像默认 tag 就是它（CI 用 x.y.z-sha-<提交短 SHA>）
 web:
   image:
     repository: harbor.36node.com/cyclops/admin

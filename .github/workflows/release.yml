@@ -202,9 +202,8 @@ jobs:
           echo "$DOCKERHUB_TOKEN" | helm registry login registry-1.docker.io --username "$DOCKERHUB_USERNAME" --password-stdin
 
           mkdir -p /tmp/charts
-          # 显式绑定 gateway，避免 values 中残留旧版本。
-          yq -i '.gateway.image.tag = strenv(RELEASE_VERSION)' infra/helm/cyclops/values.yaml
-          # 控制端和 agent 是同一个 chart（各自有开关），只发 cyclops-chart
+          # 控制端和 agent 是同一个 chart（各自有开关），只发 cyclops-chart。
+          # 三个镜像的 tag 在 values 里都留空，跟着 appVersion，也就是这次的版本号
           helm package infra/helm/cyclops --version "$RELEASE_VERSION" --app-version "$RELEASE_VERSION" -d /tmp/charts
           helm push "/tmp/charts/cyclops-chart-${RELEASE_VERSION}.tgz" "oci://registry-1.docker.io/${DOCKERHUB_NAMESPACE}"
 

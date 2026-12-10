@@ -19,8 +19,6 @@ env:
   CYCLOPS_BASE_URL: ${{ secrets.CYCLOPS_BASE_URL }}
   HARBOR_DOMAIN: harbor.36node.com
   HARBOR_PROJECT: cyclops
-  IMAGE_REBUILD_TTL_DAYS: '7'
-  IMAGE_REBUILD_BRANCHES: 'main,milestone/*,release/*'
 
   # =====================================================
   # Turbo 远程缓存配置
@@ -147,15 +145,16 @@ jobs:
   # ===========================================
   # Job 2: 构建 + Docker 镜像推送（与 Job 1 并行）
   # ===========================================
+  # 每次运行算一个版本号 {Chart.yaml version}-sha-{提交短 SHA}，admin、agent、gateway 三个镜像和
+  # deploy 作业打的 chart 共用（docs/plans/2026-12-10-image-version-naming.md）。
+  # 镜像已经在 Harbor 上（同一提交重跑）就跳过，不重新构建、不覆盖。
   docker:
     if: github.actor != 'dependabot[bot]'
     runs-on: arc-runners-36node
     timeout-minutes: 30
 
     outputs:
-      admin_image_tag: input-${{ steps.image-fingerprints.outputs.admin_sha }}
-      agent_image_tag: input-${{ steps.image-fingerprints.outputs.agent_sha }}
-      gateway_image_tag: input-${{ steps.image-fingerprints.outputs.gateway_sha }}
+      version: ${{ steps.version.outputs.version }}
 
     steps:
       - name: Checkout
@@ -164,27 +163,19 @@ jobs:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
           fetch-depth: 0
 
-      # runner 镜像自带的 Node 版本不由本仓库决定，固定成和 mise.toml 一致的版本
-      - name: Set up Node
-        uses: actions/setup-node@v4
-        with:
-          node-version: 24
+      # 写成 -sha-，不写 -sha. 或 -<SHA>：短 SHA 全是数字且以 0 开头时 Helm 会拒绝后两种
+      - name: Resolve build version
+        id: version
+        run: |
+          set -euo pipefail
+          chart_version="$(awk '$1 == "version:" { gsub(/"/, "", $2); print $2; exit }' infra/helm/cyclops/Chart.yaml)"
+          short_sha="$(git rev-parse HEAD | cut -c1-7)"
+          if [ -z "$chart_version" ]; then
+            echo "读不到 infra/helm/cyclops/Chart.yaml 的 version" >&2
+            exit 1
+          fi
+          echo "version=${chart_version}-sha-${short_sha}" >> "$GITHUB_OUTPUT"
 
-      - name: Install dependencies
-        run: pnpm install --frozen-lockfile
-
-      # ===========================================
-      # 构建 - 利用 Turbo 远程缓存
-      # ===========================================
-      - name: Build
-        run: pnpm turbo build:ci --summarize
-        env:
-          NODE_ENV: production
-          BUILD_STANDALONE: 'true'
-
-      # ===========================================
-      # Docker 构建并推送
-      # ===========================================
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v3
         with:
@@ -197,187 +188,68 @@ jobs:
           username: ${{ secrets.HARBOR_USERNAME }}
           password: ${{ secrets.HARBOR_PASSWORD }}
 
-      - name: Docker meta for admin
-        id: meta-admin
-        uses: docker/metadata-action@v5
-        with:
-          images: ${{ env.HARBOR_DOMAIN }}/${{ env.HARBOR_PROJECT }}/admin
-          tags: |
-            type=ref,event=branch
-            type=ref,event=pr
-            type=semver,pattern={{version}}
-
-      - name: Docker meta for agent
-        id: meta-agent
-        uses: docker/metadata-action@v5
-        with:
-          images: ${{ env.HARBOR_DOMAIN }}/${{ env.HARBOR_PROJECT }}/agent
-          tags: |
-            type=ref,event=branch
-            type=ref,event=pr
-            type=semver,pattern={{version}}
-
-      - name: Docker meta for gateway
-        id: meta-gateway
-        uses: docker/metadata-action@v5
-        with:
-          images: ${{ env.HARBOR_DOMAIN }}/${{ env.HARBOR_PROJECT }}/gateway
-          tags: |
-            type=ref,event=branch
-            type=ref,event=pr
-            type=semver,pattern={{version}}
-
-      - name: Compute image fingerprints
-        id: image-fingerprints
-        run: bash tools/ci/docker-image-fingerprint.sh >> "$GITHUB_OUTPUT"
-
-      - name: Retag image cache hits
+      # 查 Harbor 上有没有这个版本的镜像：有就跳过，没有就构建。读不到 Harbor（鉴权、网络）时失败，不当作没有
+      - name: Plan images
         id: image-plan
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+          IS_MAIN_PUSH: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
         run: |
           set -euo pipefail
 
-          write_output() {
-            local name="$1"
-            local value="$2"
+          targets=()
+          for target in admin agent gateway; do
+            image="${HARBOR_DOMAIN}/${HARBOR_PROJECT}/${target}"
+            if out="$(docker buildx imagetools inspect "${image}:${VERSION}" 2>&1)"; then
+              echo "${target}_status=reused" >> "$GITHUB_OUTPUT"
+              echo "已有 ${image}:${VERSION}，跳过"
+              continue
+            fi
+            if ! grep -qi 'not found' <<< "$out"; then
+              echo "查询 ${image}:${VERSION} 失败：${out}" >&2
+              exit 1
+            fi
 
-            echo "${name}=${value}" >> "$GITHUB_OUTPUT"
-          }
-
-          write_multiline_output() {
-            local name="$1"
-            local value="$2"
-
+            targets+=("$target")
+            echo "${target}_status=built" >> "$GITHUB_OUTPUT"
             {
-              echo "${name}<<EOF"
-              printf '%s\n' "$value"
+              echo "${target}_tags<<EOF"
+              echo "${image}:${VERSION}"
+              # main 是便捷标签，指向 main 的最新构建；部署不依赖它
+              if [ "$IS_MAIN_PUSH" = "true" ]; then
+                echo "${image}:main"
+              fi
               echo "EOF"
             } >> "$GITHUB_OUTPUT"
-          }
+          done
 
-          retag_image() {
-            local source_tag="$1"
-            local target_tags="$2"
-            local args=()
-            local tag
+          echo "bake_targets=$(IFS=,; echo "${targets[*]}")" >> "$GITHUB_OUTPUT"
 
-            while IFS= read -r tag; do
-              [ -n "$tag" ] || continue
-              args+=("-t" "$tag")
-            done <<< "$target_tags"
+      # runner 镜像自带的 Node 版本不由本仓库决定，固定成和 mise.toml 一致的版本
+      - name: Set up Node
+        if: steps.image-plan.outputs.bake_targets != ''
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
 
-            if [ "${#args[@]}" -gt 0 ]; then
-              docker buildx imagetools create "${args[@]}" "$source_tag"
-            fi
-          }
+      - name: Install dependencies
+        if: steps.image-plan.outputs.bake_targets != ''
+        run: pnpm install --frozen-lockfile
 
-          branch_matches_pattern() {
-            local branch="$1"
-            local pattern="$2"
-
-            [[ "$branch" == $pattern ]]
-          }
-
-          ttl_policy_applies() {
-            if [ "$GITHUB_EVENT_NAME" != "push" ]; then
-              return 1
-            fi
-
-            local pattern
-            while IFS= read -r pattern; do
-              [ -n "$pattern" ] || continue
-
-              if branch_matches_pattern "$GITHUB_REF_NAME" "$pattern"; then
-                return 0
-              fi
-            done < <(printf '%s\n' "$IMAGE_REBUILD_BRANCHES" | tr ',' '\n' | tr -s '[:space:]' '\n')
-
-            return 1
-          }
-
-          artifact_push_time() {
-            local target="$1"
-            local tag="$2"
-
-            curl --fail --silent --show-error \
-              --user "${HARBOR_USERNAME}:${HARBOR_PASSWORD}" \
-              "https://${HARBOR_DOMAIN}/api/v2.0/projects/${HARBOR_PROJECT}/repositories/${target}/artifacts/${tag}?with_tag=true" \
-              | node -e 'let data = ""; process.stdin.on("data", chunk => data += chunk); process.stdin.on("end", () => { const artifact = JSON.parse(data); process.stdout.write(artifact.push_time || ""); });'
-          }
-
-          fingerprint_image_is_expired() {
-            local target="$1"
-            local fingerprint_tag_name="$2"
-            local push_time
-            local age_ms
-            local ttl_ms
-
-            push_time="$(artifact_push_time "$target" "$fingerprint_tag_name")"
-
-            if [ -z "$push_time" ]; then
-              echo "No push_time found for ${target}:${fingerprint_tag_name}; treating it as expired"
-              return 0
-            fi
-
-            age_ms="$(node -e 'const pushed = Date.parse(process.argv[1]); if (Number.isNaN(pushed)) process.exit(2); console.log(Date.now() - pushed);' "$push_time")"
-            ttl_ms="$(node -e 'const days = Number(process.argv[1]); if (!Number.isFinite(days) || days < 0) process.exit(2); console.log(days * 24 * 60 * 60 * 1000);' "$IMAGE_REBUILD_TTL_DAYS")"
-
-            [ "$age_ms" -gt "$ttl_ms" ]
-          }
-
-          bake_targets=()
-
-          plan_image() {
-            local target="$1"
-            local sha="$2"
-            local meta_tags="$3"
-            local image="${HARBOR_DOMAIN}/${HARBOR_PROJECT}/${target}"
-            local fingerprint_tag_name="input-${sha}"
-            local fingerprint_tag="${image}:${fingerprint_tag_name}"
-            local all_tags="${meta_tags}"$'\n'"${fingerprint_tag}"
-
-            write_output "${target}_fingerprint_tag" "$fingerprint_tag"
-            write_multiline_output "${target}_tags" "$all_tags"
-
-            if docker buildx imagetools inspect "$fingerprint_tag" >/dev/null 2>&1; then
-              if ttl_policy_applies && fingerprint_image_is_expired "$target" "$fingerprint_tag_name"; then
-                echo "Building ${target}; ${fingerprint_tag} is older than ${IMAGE_REBUILD_TTL_DAYS} day(s)"
-                bake_targets+=("$target")
-                write_output "${target}_status" "expired-rebuilt"
-                return
-              fi
-
-              echo "Reusing ${fingerprint_tag}"
-              retag_image "$fingerprint_tag" "$meta_tags"
-              write_output "${target}_status" "retagged"
-            else
-              echo "Building ${target}; missing ${fingerprint_tag}"
-              bake_targets+=("$target")
-              write_output "${target}_status" "built"
-            fi
-          }
-
-          plan_image "admin" "$ADMIN_SHA" "$ADMIN_META_TAGS"
-          plan_image "agent" "$AGENT_SHA" "$AGENT_META_TAGS"
-          plan_image "gateway" "$GATEWAY_SHA" "$GATEWAY_META_TAGS"
-
-          if [ "${#bake_targets[@]}" -gt 0 ]; then
-            joined_targets="$(IFS=,; echo "${bake_targets[*]}")"
-          else
-            joined_targets=""
-          fi
-
-          write_output "bake_targets" "$joined_targets"
+      # ===========================================
+      # 构建 - 利用 Turbo 远程缓存
+      # ===========================================
+      - name: Build
+        if: steps.image-plan.outputs.bake_targets != ''
+        run: pnpm turbo build:ci --summarize
         env:
-          ADMIN_SHA: ${{ steps.image-fingerprints.outputs.admin_sha }}
-          AGENT_SHA: ${{ steps.image-fingerprints.outputs.agent_sha }}
-          GATEWAY_SHA: ${{ steps.image-fingerprints.outputs.gateway_sha }}
-          ADMIN_META_TAGS: ${{ steps.meta-admin.outputs.tags }}
-          AGENT_META_TAGS: ${{ steps.meta-agent.outputs.tags }}
-          GATEWAY_META_TAGS: ${{ steps.meta-gateway.outputs.tags }}
-          HARBOR_USERNAME: ${{ secrets.HARBOR_USERNAME }}
-          HARBOR_PASSWORD: ${{ secrets.HARBOR_PASSWORD }}
+          NODE_ENV: production
+          BUILD_STANDALONE: 'true'
 
-      - name: Build and push image cache misses
+      # ===========================================
+      # Docker 构建并推送
+      # ===========================================
+      - name: Build and push images
         if: steps.image-plan.outputs.bake_targets != ''
         uses: docker/bake-action@v6
         with:
@@ -395,14 +267,23 @@ jobs:
       # ===========================================
       - name: Build summary
         if: always()
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+          ADMIN_STATUS: ${{ steps.image-plan.outputs.admin_status || 'not-planned' }}
+          AGENT_STATUS: ${{ steps.image-plan.outputs.agent_status || 'not-planned' }}
+          GATEWAY_STATUS: ${{ steps.image-plan.outputs.gateway_status || 'not-planned' }}
         run: |
-          echo "## 📦 构建结果" >> $GITHUB_STEP_SUMMARY
-          echo "" >> $GITHUB_STEP_SUMMARY
-          echo "| 应用 | 状态 | 镜像地址 | 指纹标签 |" >> $GITHUB_STEP_SUMMARY
-          echo "|------|------|----------|----------|" >> $GITHUB_STEP_SUMMARY
-          echo "| Admin | \`${{ steps.image-plan.outputs.admin_status || 'not-planned' }}\` | \`${{ env.HARBOR_DOMAIN }}/${{ env.HARBOR_PROJECT }}/admin:${{ steps.meta-admin.outputs.version }}\` | \`${{ steps.image-plan.outputs.admin_fingerprint_tag || 'unavailable' }}\` |" >> $GITHUB_STEP_SUMMARY
-          echo "| Agent | \`${{ steps.image-plan.outputs.agent_status || 'not-planned' }}\` | \`${{ env.HARBOR_DOMAIN }}/${{ env.HARBOR_PROJECT }}/agent:${{ steps.meta-agent.outputs.version }}\` | \`${{ steps.image-plan.outputs.agent_fingerprint_tag || 'unavailable' }}\` |" >> $GITHUB_STEP_SUMMARY
-          echo "| Gateway | \`${{ steps.image-plan.outputs.gateway_status || 'not-planned' }}\` | \`${{ env.HARBOR_DOMAIN }}/${{ env.HARBOR_PROJECT }}/gateway:${{ steps.meta-gateway.outputs.version }}\` | \`${{ steps.image-plan.outputs.gateway_fingerprint_tag || 'unavailable' }}\` |" >> $GITHUB_STEP_SUMMARY
+          {
+            echo "## 📦 构建结果"
+            echo ""
+            echo "版本：\`${VERSION:-unavailable}\`"
+            echo ""
+            echo "| 镜像 | 状态 |"
+            echo "|------|------|"
+            echo "| \`${HARBOR_DOMAIN}/${HARBOR_PROJECT}/admin:${VERSION}\` | \`${ADMIN_STATUS}\` |"
+            echo "| \`${HARBOR_DOMAIN}/${HARBOR_PROJECT}/agent:${VERSION}\` | \`${AGENT_STATUS}\` |"
+            echo "| \`${HARBOR_DOMAIN}/${HARBOR_PROJECT}/gateway:${VERSION}\` | \`${GATEWAY_STATUS}\` |"
+          } >> "$GITHUB_STEP_SUMMARY"
 
   # ===========================================
   # 部署到 stage（需要两个 Job 都成功）
@@ -496,17 +377,19 @@ jobs:
         with:
           version: v3.17.3
 
+      # chart 的版本和 appVersion 都是这次的构建版本号，镜像默认 tag 就跟着它（不再单独传 image.tag）
       - name: Publish UAT chart
         if: ${{ steps.deploy-gate.outputs.enabled == 'true' && steps.deploy-name.outputs.deploy_name == 'uat' }}
         env:
+          VERSION: ${{ needs.docker.outputs.version }}
           HARBOR_USERNAME: ${{ secrets.HARBOR_USERNAME }}
           HARBOR_PASSWORD: ${{ secrets.HARBOR_PASSWORD }}
         run: |
           set -euo pipefail
           printf '%s' "$HARBOR_PASSWORD" | helm registry login "$HARBOR_DOMAIN" --username "$HARBOR_USERNAME" --password-stdin
           mkdir -p "$RUNNER_TEMP/uat-chart"
-          helm package infra/helm/cyclops --version "0.0.0-uat.$GITHUB_RUN_NUMBER" -d "$RUNNER_TEMP/uat-chart"
-          helm push "$RUNNER_TEMP/uat-chart/cyclops-chart-0.0.0-uat.$GITHUB_RUN_NUMBER.tgz" "oci://$HARBOR_DOMAIN/$HARBOR_PROJECT/charts"
+          helm package infra/helm/cyclops --version "$VERSION" --app-version "$VERSION" -d "$RUNNER_TEMP/uat-chart"
+          helm push "$RUNNER_TEMP/uat-chart/cyclops-chart-$VERSION.tgz" "oci://$HARBOR_DOMAIN/$HARBOR_PROJECT/charts"
 
       - name: Deploy UAT
         id: deploy-uat
@@ -519,9 +402,8 @@ jobs:
           namespace: cyclops-uat-next
           cluster: ${{ vars.CYCLOPS_UAT_CLUSTER }}
           chart: oci://${{ env.HARBOR_DOMAIN }}/${{ env.HARBOR_PROJECT }}/charts/cyclops-chart
-          chart-version: 0.0.0-uat.${{ github.run_number }}
+          chart-version: ${{ needs.docker.outputs.version }}
           values-file: infra/uat/values.yaml
-          set: web.image.tag=${{ needs.docker.outputs.admin_image_tag }}
           cli-path: apps/cli/dist/index.js
 
       - name: Deploy preview
@@ -535,9 +417,9 @@ jobs:
           cluster: ${{ vars.CYCLOPS_DEPLOY_ENV }}
           profile: ${{ steps.deploy-name.outputs.deploy_name }}
           alias: preview
-          version: 0.0.0-${{ steps.deploy-name.outputs.deploy_name }}.${{ github.run_number }}
+          # CLI 发布时把这个版本号同时用作 chart 的 appVersion，镜像默认 tag 跟着它
+          version: ${{ needs.docker.outputs.version }}
           set: |
-            web.image.tag=${{ needs.docker.outputs.admin_image_tag }}
             ingress.enabled=true
             ingress.webHost=cyclops-${{ steps.deploy-name.outputs.deploy_name }}.36node.com
           registry: ${{ env.HARBOR_DOMAIN }}/${{ env.HARBOR_PROJECT }}
