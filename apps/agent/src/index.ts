@@ -21,7 +21,6 @@ import { resolveMqttAuth } from "./mqtt-auth";
 import { createReporter } from "./reporter";
 import { createFileStore } from "./store";
 
-const AGENT_VERSION = "0.1.0";
 const HEARTBEAT_MS = 30_000;
 /** 状态上报的轮询间隔：发现变化的最大延迟 */
 const REPORT_MS = 5000;
@@ -77,7 +76,7 @@ async function main() {
       envId,
       status,
       type,
-      agentVersion: AGENT_VERSION,
+      agentVersion: config.CYCLOPS_AGENT_VERSION,
       features: [...AGENT_FEATURES],
       publicKey: keyPair?.publicKey,
       at: new Date().toISOString(),

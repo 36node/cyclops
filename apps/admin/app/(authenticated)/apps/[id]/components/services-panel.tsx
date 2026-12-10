@@ -450,7 +450,7 @@ export function ServicesPanel({ app, deployed, onLogs }: ServicesPanelProps) {
   }
   if (!app.live) {
     return (
-      <Notice>还没有收到 agent 上报的状态（集群离线，或刚部署完）。</Notice>
+      <Notice>{app.statusNote ?? "应用状态尚未上报，正在重新查询。"}</Notice>
     );
   }
   if (workloads.length === 0) {

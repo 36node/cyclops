@@ -221,9 +221,10 @@ export function parseValues(text: string): Record<string, unknown> {
   return parsed as Record<string, unknown>;
 }
 
-function deriveStatus(
-  last: DeploymentWithRelease | undefined,
-  live: Snapshot | null
+export function deriveStatus(
+  last: Pick<Deployment, "status" | "action" | "error"> | undefined,
+  live: Snapshot | null,
+  online: boolean
 ): { status: AppStatus; note: string | null } {
   if (!last) {
     return { status: "not-deployed", note: null };
@@ -242,7 +243,15 @@ function deriveStatus(
     return { status: "uninstalled", note: null };
   }
   if (!live) {
-    return { status: "unknown", note: "集群离线或还没有上报状态" };
+    return {
+      status: "unknown",
+      note: online
+        ? "agent 在线，应用状态尚未上报或已过期，正在重新查询"
+        : "集群 agent 离线，暂时无法获取应用状态",
+    };
+  }
+  if (!live.installed) {
+    return { status: "uninstalled", note: "agent 已确认集群中未安装此应用" };
   }
   return { status: isReady(live) ? "running" : "not-ready", note: null };
 }
@@ -271,7 +280,7 @@ export async function summarize(apps: App[]): Promise<AppSummary[]> {
     );
     const target = liveByKey.get(app.key);
     const live = target?.live ?? null;
-    const { status, note } = deriveStatus(last, live);
+    const { status, note } = deriveStatus(last, live, target?.online ?? false);
     return {
       id: app.id,
       key: app.key,
@@ -718,7 +727,7 @@ export async function uninstallApp(
 }
 
 /**
- * 删除应用。集群里还装着的时候不能删，要先卸载。
+ * 删除应用：agent 确认所属资源清理完成后再删除记录，失败保留记录供重试。
  */
 export async function deleteApp(viewer: Viewer, id: string): Promise<boolean> {
   const app = await loadApp(viewer, id);
