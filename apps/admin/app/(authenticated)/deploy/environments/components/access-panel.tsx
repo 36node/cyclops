@@ -50,7 +50,7 @@ function formatTime(value: string | null) {
 }
 
 function credentialSecret(credential: IssuedCredential): Secret {
-  const install = `helm upgrade --install cyclops-agent <agent chart> -n cyclops-agent --create-namespace \\\n  --set envId=${credential.environmentId} --set mqtt.url=wss://<mqtt 域名>/mqtt \\\n  --set mqtt.password=<上面的凭证>`;
+  const install = `helm upgrade --install cyclops-agent oci://registry-1.docker.io/36node/cyclops-chart -n cyclops-agent --create-namespace \\\n  --set controlPlane.enabled=false --set agent.enabled=true \\\n  --set agent.envId=${credential.environmentId} --set agent.mqtt.url=wss://<mqtt 域名>/mqtt \\\n  --set agent.mqtt.password=<上面的凭证>`;
   return {
     title: `集群 ${credential.environmentId} 的 agent 凭证`,
     value: credential.password,

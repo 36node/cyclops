@@ -36,7 +36,7 @@
 | 容器指标 | kubelet 的 cAdvisor，`job="kubelet"` |
 | 日志 | 本节点的 Pod 日志，标签 `namespace`、`pod`、`container`、`node` |
 
-配置文件是 `apps/agent/chart/files/config.alloy`。K8s 对象的状态（kube-state-metrics）不在采集范围内。
+配置文件是 `infra/helm/cyclops/files/config.alloy`。K8s 对象的状态（kube-state-metrics）不在采集范围内。
 
 ## 谁在读
 

@@ -9,7 +9,7 @@ UAT 是 cyclops 自己的一个部署目标：由另一个 Cyclops 控制端（`
 | UAT 专属 agent | 同一集群的 `cyclops-uat-agent` namespace / release，连接 UAT 自己的 `wss://cyclops-uat.36node.com/mqtt` |
 | 示例应用 | `uat-demo-web`（1 副本）、`uat-demo-replicas`（2 副本），各自同名 namespace |
 
-部署 UAT 的控制端和 UAT 自己的 agent 使用不同的凭证、broker 和 namespace。UAT agent 的配置在 [agent-values.json](../../infra/uat/agent-values.json)，保护名单列出集群上已有的 namespace；这是 agent 的操作限制，它的 Kubernetes RBAC 仍是 cluster-admin，不是硬隔离。新增非示例 namespace 时也要更新保护名单。
+部署 UAT 的控制端和 UAT 自己的 agent 使用不同的凭证、broker 和 namespace。UAT agent 用和控制端同一个 chart、只打开 agent（[ADR-0012](../adr/0012-one-chart-with-switches.md)），配置在 [agent-values.json](../../infra/uat/agent-values.json)，保护名单列出集群上已有的 namespace；这是 agent 的操作限制，它的 Kubernetes RBAC 仍是 cluster-admin，不是硬隔离。新增非示例 namespace 时也要更新保护名单。
 
 UAT 使用自带的 Postgres、Redis、EMQX。
 
@@ -38,7 +38,7 @@ kubectl -n cyclops-uat-next get secret cyclops-uat-secrets \
 首次重建时按 [agent 手册](./agent.md)在 UAT 登记集群，把返回的凭证存进 `cyclops-uat-agent` namespace 的 `cyclops-uat-agent-mqtt` Secret（key 为 `MQTT_PASSWORD`），并准备 `cyclops-agent-registry` 仓库凭证。然后安装：
 
 ```bash
-helm upgrade --install cyclops-uat-agent apps/agent/chart \
+helm upgrade --install cyclops-uat-agent infra/helm/cyclops \
   -n cyclops-uat-agent --create-namespace -f infra/uat/agent-values.json
 ```
 

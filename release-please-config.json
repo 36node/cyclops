@@ -19,17 +19,7 @@
         },
         {
           "type": "yaml",
-          "path": "apps/agent/chart/Chart.yaml",
-          "jsonpath": "$.version"
-        },
-        {
-          "type": "yaml",
           "path": "infra/helm/cyclops/Chart.yaml",
-          "jsonpath": "$.appVersion"
-        },
-        {
-          "type": "yaml",
-          "path": "apps/agent/chart/Chart.yaml",
           "jsonpath": "$.appVersion"
         }
       ]

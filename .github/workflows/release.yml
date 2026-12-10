@@ -204,12 +204,9 @@ jobs:
           mkdir -p /tmp/charts
           # 显式绑定 gateway，避免 values 中残留旧版本。
           yq -i '.gateway.image.tag = strenv(RELEASE_VERSION)' infra/helm/cyclops/values.yaml
-          for dir in apps/agent/chart infra/helm/cyclops; do
-            helm package "$dir" --version "$RELEASE_VERSION" --app-version "$RELEASE_VERSION" -d /tmp/charts
-          done
-          for chart in /tmp/charts/*.tgz; do
-            helm push "$chart" "oci://registry-1.docker.io/${DOCKERHUB_NAMESPACE}"
-          done
+          # 控制端和 agent 是同一个 chart（各自有开关），只发 cyclops-chart
+          helm package infra/helm/cyclops --version "$RELEASE_VERSION" --app-version "$RELEASE_VERSION" -d /tmp/charts
+          helm push "/tmp/charts/cyclops-chart-${RELEASE_VERSION}.tgz" "oci://registry-1.docker.io/${DOCKERHUB_NAMESPACE}"
 
       - name: Release summary
         if: always()

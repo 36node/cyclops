@@ -1,5 +1,13 @@
-{{- $name := .Release.Name }}
-{{- $secret := .Values.mqtt.existingSecret | default (printf "%s-mqtt" $name) }}
+{{- if (include "cyclops.on" .Values.agent.enabled) }}
+{{- $name := include "cyclops.agentName" . }}
+{{- $secret := .Values.agent.mqtt.existingSecret | default (printf "%s-mqtt" $name) }}
+{{- /* 和控制端装在同一个 release 时，broker 和换 token 的接口默认用集群内地址 */ -}}
+{{- $mqttUrl := .Values.agent.mqtt.url }}
+{{- $cyclopsUrl := .Values.agent.cyclopsUrl }}
+{{- if (include "cyclops.on" .Values.controlPlane.enabled) }}
+{{- $mqttUrl = $mqttUrl | default (include "cyclops.mqttUrl" .) }}
+{{- $cyclopsUrl = $cyclopsUrl | default (printf "http://%s-web:%v" (include "cyclops.name" .) .Values.web.service.port) }}
+{{- end }}
 apiVersion: v1
 kind: ServiceAccount
 metadata:
@@ -20,14 +28,14 @@ subjects:
     name: {{ $name }}
     namespace: {{ .Release.Namespace }}
 ---
-{{- if not .Values.mqtt.existingSecret }}
+{{- if not .Values.agent.mqtt.existingSecret }}
 apiVersion: v1
 kind: Secret
 metadata:
   name: {{ $secret }}
 type: Opaque
 stringData:
-  MQTT_PASSWORD: {{ required "mqtt.password is required" .Values.mqtt.password | quote }}
+  MQTT_PASSWORD: {{ required "agent.mqtt.password is required" .Values.agent.mqtt.password | quote }}
 ---
 {{- end }}
 apiVersion: apps/v1
@@ -52,18 +60,18 @@ spec:
       serviceAccountName: {{ $name }}
       containers:
         - name: agent
-          image: "{{ .Values.image.repository }}:{{ .Values.image.tag | default .Chart.AppVersion }}"
-          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          image: "{{ .Values.agent.image.repository }}:{{ .Values.agent.image.tag | default .Chart.AppVersion }}"
+          imagePullPolicy: {{ .Values.agent.image.pullPolicy }}
           env:
             - name: CYCLOPS_ENV_ID
-              value: {{ required "envId is required" .Values.envId | quote }}
+              value: {{ required "agent.envId is required" .Values.agent.envId | quote }}
             - name: MQTT_BROKER_URL
-              value: {{ required "mqtt.url is required" .Values.mqtt.url | quote }}
-            {{- with .Values.cyclopsUrl }}
+              value: {{ required "agent.mqtt.url is required" $mqttUrl | quote }}
+            {{- with $cyclopsUrl }}
             - name: CYCLOPS_URL
               value: {{ . | quote }}
             {{- end }}
-            {{- with .Values.mqtt.username }}
+            {{- with .Values.agent.mqtt.username }}
             - name: MQTT_USERNAME
               value: {{ . | quote }}
             {{- end }}
@@ -73,49 +81,49 @@ spec:
             - name: MQTT_PASSWORD
               valueFrom:
                 secretKeyRef: { name: {{ $secret }}, key: MQTT_PASSWORD }
-            {{- with .Values.protectedNamespaces }}
+            {{- with .Values.agent.protectedNamespaces }}
             - name: CYCLOPS_PROTECTED_NAMESPACES
               value: {{ concat (list "kube-system" "kube-public" "kube-node-lease") . | join "," | quote }}
             {{- end }}
             - name: CYCLOPS_REGISTRY_PLAIN_HTTP
-              value: {{ .Values.registry.plainHttp | quote }}
+              value: {{ .Values.agent.registry.plainHttp | quote }}
             - name: HOME
               value: /tmp
-            {{- if .Values.registry.existingSecret }}
+            {{- if .Values.agent.registry.existingSecret }}
             # helm 拉 OCI chart 时读这个文件里的登录信息
             - name: HELM_REGISTRY_CONFIG
               value: /etc/cyclops/registry/.dockerconfigjson
             {{- end }}
-            {{- with .Values.gateway.url }}
+            {{- with .Values.agent.gateway.url }}
             - name: CYCLOPS_GATEWAY_URL
               value: {{ . | quote }}
             - name: CYCLOPS_FORWARD_PORT
-              value: {{ $.Values.gateway.forwardPort | quote }}
+              value: {{ $.Values.agent.gateway.forwardPort | quote }}
           ports:
             - name: forward
-              containerPort: {{ $.Values.gateway.forwardPort }}
+              containerPort: {{ $.Values.agent.gateway.forwardPort }}
             {{- end }}
           volumeMounts:
             - name: state
               mountPath: /var/lib/cyclops-agent
-            {{- if .Values.registry.existingSecret }}
+            {{- if .Values.agent.registry.existingSecret }}
             - name: registry
               mountPath: /etc/cyclops/registry
               readOnly: true
             {{- end }}
-          {{- with .Values.resources }}
+          {{- with .Values.agent.resources }}
           resources: {{- toYaml . | nindent 12 }}
           {{- end }}
       volumes:
         # 只存去重用的已处理结果；丢失后靠指令过期时间兜底
         - name: state
           emptyDir: {}
-        {{- with .Values.registry.existingSecret }}
+        {{- with .Values.agent.registry.existingSecret }}
         - name: registry
           secret:
             secretName: {{ . }}
         {{- end }}
-{{- if .Values.gateway.url }}
+{{- if .Values.agent.gateway.url }}
 ---
 # 同集群的 Alloy 把指标和日志写到这里，agent 带上凭证转给 cyclops 的网关
 apiVersion: v1
@@ -128,6 +136,7 @@ spec:
     app.kubernetes.io/instance: {{ $name }}
   ports:
     - name: forward
-      port: {{ .Values.gateway.forwardPort }}
+      port: {{ .Values.agent.gateway.forwardPort }}
       targetPort: forward
+{{- end }}
 {{- end }}

@@ -254,7 +254,7 @@ CI 构建使用 `build:ci`，其中 Admin 使用 Next.js `compile` 模式，agen
 发布的产物（见 [发版手册](docs/runbooks/release.md)）：
 
 - 镜像：Docker Hub 上的 `36node/cyclops-admin`、`36node/cyclops-gateway`、`36node/cyclops-agent`
-- helm chart：`oci://registry-1.docker.io/36node/cyclops-chart`、`oci://registry-1.docker.io/36node/cyclops-agent-chart`
+- helm chart：`oci://registry-1.docker.io/36node/cyclops-chart`（控制端和 agent 各自有开关，见 [ADR-0012](docs/adr/0012-one-chart-with-switches.md)）
 - CLI：npm 包 `@36node/cyclops-cli`（`npm i -g @36node/cyclops-cli`，命令是 `cyclops`）
 
 ## License

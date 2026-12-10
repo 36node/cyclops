@@ -1,7 +1,8 @@
-{{- if .Values.alloy.enabled }}
-{{- $name := printf "%s-alloy" .Release.Name }}
-{{- if not .Values.gateway.url }}
-{{- fail "alloy.enabled 需要同时设置 gateway.url" }}
+{{- if and (include "cyclops.on" .Values.agent.enabled) .Values.agent.alloy.enabled }}
+{{- $agent := include "cyclops.agentName" . }}
+{{- $name := printf "%s-alloy" $agent }}
+{{- if not .Values.agent.gateway.url }}
+{{- fail "agent.alloy.enabled 需要同时设置 agent.gateway.url" }}
 {{- end }}
 # 采集器用自己的只读账号，不共用 agent 的 cluster-admin
 apiVersion: v1
@@ -47,12 +48,12 @@ spec:
   selector:
     matchLabels:
       app.kubernetes.io/name: cyclops-agent-alloy
-      app.kubernetes.io/instance: {{ .Release.Name }}
+      app.kubernetes.io/instance: {{ $agent }}
   template:
     metadata:
       labels:
         app.kubernetes.io/name: cyclops-agent-alloy
-        app.kubernetes.io/instance: {{ .Release.Name }}
+        app.kubernetes.io/instance: {{ $agent }}
       annotations:
         checksum/config: {{ .Files.Get "files/config.alloy" | sha256sum }}
     spec:
@@ -63,8 +64,8 @@ spec:
         - operator: Exists
       containers:
         - name: alloy
-          image: "{{ .Values.alloy.image.repository }}:{{ .Values.alloy.image.tag }}"
-          imagePullPolicy: {{ .Values.alloy.image.pullPolicy }}
+          image: "{{ .Values.agent.alloy.image.repository }}:{{ .Values.agent.alloy.image.tag }}"
+          imagePullPolicy: {{ .Values.agent.alloy.image.pullPolicy }}
           args:
             - run
             - /etc/alloy/config.alloy
@@ -75,9 +76,9 @@ spec:
               valueFrom:
                 fieldRef: { fieldPath: spec.nodeName }
             - name: CYCLOPS_FORWARD_URL
-              value: "http://{{ .Release.Name }}.{{ .Release.Namespace }}.svc:{{ .Values.gateway.forwardPort }}"
+              value: "http://{{ $agent }}.{{ .Release.Namespace }}.svc:{{ .Values.agent.gateway.forwardPort }}"
             - name: CYCLOPS_NAMESPACE_REGEX
-              value: {{ .Values.alloy.namespaces | default ".*" | quote }}
+              value: {{ .Values.agent.alloy.namespaces | default ".*" | quote }}
           ports:
             - name: http
               containerPort: 12345
@@ -90,7 +91,7 @@ spec:
             - { name: proc, mountPath: /host/proc, readOnly: true }
             - { name: sys, mountPath: /host/sys, readOnly: true }
             - { name: root, mountPath: /host/root, readOnly: true, mountPropagation: HostToContainer }
-          {{- with .Values.alloy.resources }}
+          {{- with .Values.agent.alloy.resources }}
           resources: {{- toYaml . | nindent 12 }}
           {{- end }}
       volumes:

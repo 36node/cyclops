@@ -23,8 +23,11 @@
 | emqx | MQTT broker，控制端和各集群的 agent 经它通信。用 web 签的 JWT 认证和授权（过渡期还会回调 web 认旧版 agent 的凭证）。 | 填 `emqx.externalUrl` 就用外部的，不再部署自带的；同时把 `emqx.jwtSecret` 填成外部 EMQX 配置的 JWT 密钥 |
 | gateway | 观测数据网关：接收各集群 agent 转来的指标和日志，写上集群标签后写入 Prometheus 和 Loki。 | `gateway.enabled`，默认不装 |
 | ingress | 界面和部署 API、给 agent 用的 MQTT over WebSocket（`/mqtt`），以及启用网关后的写入接口。 | `ingress.enabled`，默认不装 |
+| agent | 在本集群执行部署指令，见 [agent 手册](./agent.md)。 | `agent.enabled`，默认不装 |
 
-每个要部署应用的集群里再装一个 agent（chart 在 `apps/agent/chart`，发版后在 `oci://registry-1.docker.io/36node/cyclops-agent-chart`）。agent 主动连控制端的 MQTT 入口，目标集群不需要开放入站端口。
+以上控制端组件都受 `controlPlane.enabled`（默认 `true`）控制，只装 agent 时关掉它。
+
+每个要部署应用的集群里再装一个 agent，用的是同一个 chart：`controlPlane.enabled=false`、`agent.enabled=true`，见 [agent 手册](./agent.md)。控制端所在的集群也要部署应用时，可以在控制端的 release 上直接打开 `agent.enabled`。agent 主动连控制端的 MQTT 入口，目标集群不需要开放入站端口。
 
 Prometheus、Loki 不在 chart 里，用集群里已有的。
 

@@ -25,24 +25,24 @@ push conventional commits 到 main
    ├─ 创建 GitHub Release
    ├─ 更新 CHANGELOG
    ├─ 构建并推送三个组件的镜像（Docker Hub）
-   ├─ 推送 helm chart（两个 chart，Docker Hub）
+   ├─ 推送 helm chart（cyclops-chart，Docker Hub）
    ├─ 发布 CLI 的 npm 包（每次统一发版）
    └─ 把 Action 的主版本标签（v0）移到这个版本
 ```
 
 ## 版本管理
 
-从 **0.3.0** 起采用统一版本号，见 [ADR-0009](../adr/0009-unified-release-version.md)。根 package.json、四个正式应用、两个 chart 同时升版；每次发布全部正式产物。内部 private 包和样例应用不参与版本对齐。
+从 **0.3.0** 起采用统一版本号，见 [ADR-0009](../adr/0009-unified-release-version.md)。根 package.json、四个正式应用、chart 同时升版；每次发布全部正式产物。内部 private 包和样例应用不参与版本对齐。
 
 | 产物 | 统一版本示例 |
 | --- | --- |
 | Git tag / GitHub Release | `v0.3.0` |
 | admin / agent / gateway 镜像 | `36node/cyclops-<组件>:0.3.0`，另更新 `latest` |
-| 控制端 / agent chart | `oci://registry-1.docker.io/36node/cyclops-chart:0.3.0` / `cyclops-agent-chart:0.3.0` |
+| chart（控制端和 agent，[ADR-0012](../adr/0012-one-chart-with-switches.md)） | `oci://registry-1.docker.io/36node/cyclops-chart:0.3.0`；`cyclops-agent-chart` 停在 0.4.0 |
 | CLI | `@36node/cyclops-cli@0.3.0` |
 | GitHub Action（根目录 `action.yml`） | `36node/cyclops@v0.3.0`；主版本标签 `v0` 跟随最新发布 |
 
-Release Please 只跟踪根路径 `.`，标题如 `chore(main): release 0.3.0`，分支为 `release-please--branches--main--components--cyclops`，更新根 `CHANGELOG.md`。`extra-files` 同步四个应用 package.json 和两个 chart 的 version/appVersion；发布 workflow 用统一 tag 检出代码，以统一版本打包所有产物，并写入 gateway image tag。
+Release Please 只跟踪根路径 `.`，标题如 `chore(main): release 0.3.0`，分支为 `release-please--branches--main--components--cyclops`，更新根 `CHANGELOG.md`。`extra-files` 同步四个应用 package.json 和 chart 的 version/appVersion；发布 workflow 用统一 tag 检出代码，以统一版本打包所有产物，并写入 gateway image tag。
 
 应用内历史 CHANGELOG 保留；新版本不再生成组件独立 tag。admin-v2.x Git 标签和 Docker Hub 对应旧镜像标签，须在 UAT、prod 均更新成功后清理，门槛见 ADR-0009。
 

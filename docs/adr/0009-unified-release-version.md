@@ -5,9 +5,9 @@
 
 ## 决策
 
-从 0.3.0 起，Cyclops 使用一个版本号：根 package.json、admin、agent、gateway、CLI、两个 Helm chart 一起升版。每次正式发布均发布三个镜像、两个 chart 和 CLI；组件仍可独立部署、扩缩容。
+从 0.3.0 起，Cyclops 使用一个版本号：根 package.json、admin、agent、gateway、CLI、Helm chart 一起升版。每次正式发布均发布三个镜像、chart 和 CLI（0.4.0 及以前是两个 chart，见 [ADR-0012](./0012-one-chart-with-switches.md)）；组件仍可独立部署、扩缩容。
 
-Release Please 只跟踪根路径 `.`，统一 tag 为 `vX.Y.Z`、统一根 CHANGELOG，PR 标题包含版本。`extra-files` 自动同步四个应用 package.json 和两个 chart 的 version/appVersion。内部 private 包和样例应用不属于正式产物，不要求同步版本。
+Release Please 只跟踪根路径 `.`，统一 tag 为 `vX.Y.Z`、统一根 CHANGELOG，PR 标题包含版本。`extra-files` 自动同步四个应用 package.json 和 chart 的 version/appVersion。内部 private 包和样例应用不属于正式产物，不要求同步版本。
 
 根路径覆盖 apps、services、packages 和部署工具；任何路径的 feat/fix/perf 都参与版本计算，不再要求公共包变更顺带修改 admin。chore/docs/refactor 不触发常规升版。
 

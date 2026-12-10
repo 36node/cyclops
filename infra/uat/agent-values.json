@@ -1,55 +1,61 @@
 {
-  "envId": "k8s-stage",
-  "image": {
-    "repository": "harbor.36node.com/cyclops/agent",
-    "tag": "input-fa2c357de77bcfcfd7ba8eb953f349b51ef1f210ed24c5738d00f5370ab2c6b3"
+  "controlPlane": {
+    "enabled": false
   },
-  "mqtt": {
-    "url": "wss://cyclops-uat.36node.com/mqtt",
-    "existingSecret": "cyclops-uat-agent-mqtt"
-  },
-  "cyclopsUrl": "https://cyclops-uat.36node.com",
-  "registry": {
-    "existingSecret": "cyclops-agent-registry"
-  },
-  "protectedNamespaces": [
-    "adventurer-next-uat",
-    "arc-runners",
-    "baowu-uat",
-    "casc-popp-uat",
-    "cert-manager",
-    "chongming-next",
-    "clickhouse-shared",
-    "cyclops",
-    "cyclops-agent",
-    "cyclops-deployer-system",
-    "cyclops-uat",
-    "cyclops-uat-next",
-    "data",
-    "default",
-    "fcp-debug-uat",
-    "fcp-uat",
-    "glitchtip",
-    "hello-word-uat",
-    "k8tz",
-    "kube-node-lease",
-    "kube-public",
-    "kube-system",
-    "loki",
-    "mekong-next-uat",
-    "mekong-test",
-    "monitoring",
-    "pudong-api-pr-11",
-    "pudong-uat",
-    "rook-ceph",
-    "sample-app-deployer-system",
-    "stargate-next-mekong-uat",
-    "stargate-next-uat",
-    "u-admin",
-    "vector",
-    "verdaccio",
-    "youyuan-next-pr-208",
-    "youyuan-next-uat",
-    "youyuan-uat"
-  ]
+  "agent": {
+    "enabled": true,
+    "envId": "k8s-stage",
+    "image": {
+      "repository": "harbor.36node.com/cyclops/agent",
+      "tag": "input-fa2c357de77bcfcfd7ba8eb953f349b51ef1f210ed24c5738d00f5370ab2c6b3"
+    },
+    "mqtt": {
+      "url": "wss://cyclops-uat.36node.com/mqtt",
+      "existingSecret": "cyclops-uat-agent-mqtt"
+    },
+    "cyclopsUrl": "https://cyclops-uat.36node.com",
+    "registry": {
+      "existingSecret": "cyclops-agent-registry"
+    },
+    "protectedNamespaces": [
+      "adventurer-next-uat",
+      "arc-runners",
+      "baowu-uat",
+      "casc-popp-uat",
+      "cert-manager",
+      "chongming-next",
+      "clickhouse-shared",
+      "cyclops",
+      "cyclops-agent",
+      "cyclops-deployer-system",
+      "cyclops-uat",
+      "cyclops-uat-next",
+      "data",
+      "default",
+      "fcp-debug-uat",
+      "fcp-uat",
+      "glitchtip",
+      "hello-word-uat",
+      "k8tz",
+      "kube-node-lease",
+      "kube-public",
+      "kube-system",
+      "loki",
+      "mekong-next-uat",
+      "mekong-test",
+      "monitoring",
+      "pudong-api-pr-11",
+      "pudong-uat",
+      "rook-ceph",
+      "sample-app-deployer-system",
+      "stargate-next-mekong-uat",
+      "stargate-next-uat",
+      "u-admin",
+      "vector",
+      "verdaccio",
+      "youyuan-next-pr-208",
+      "youyuan-next-uat",
+      "youyuan-uat"
+    ]
+  }
 }
