@@ -115,6 +115,12 @@ export {
   setTargetSecrets,
 } from "./secrets";
 export { describeInstance, readLogs, runServiceAction } from "./target";
+export {
+  deleteSecretsWithToken,
+  getSecretsWithToken,
+  setSecretsWithToken,
+  type TokenSecrets,
+} from "./token-secrets";
 export type * from "./types";
 export {
   issueUserToken,

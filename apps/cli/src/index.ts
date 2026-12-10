@@ -33,11 +33,16 @@ const USAGE = `cyclops：把应用仓库的 .cyclops/ 发布到 cyclops 并部�
       --if-deployed：卸载一个从没部署过的 profile 时不算失败（清理 PR 预览时用）
       --result-file：把部署 id、版本和结果写成 JSON 文件，给 CI 读
 
-  cyclops secret list   --app <id> --cluster <集群 id> --profile <profile>
-  cyclops secret set    --app <id> --cluster <集群 id> --profile <profile> --name <变量名>
-  cyclops secret delete --app <id> --cluster <集群 id> --profile <profile> (--name <变量名> ... | --all)
-      应用的 Secret。set 从标准输入读值，在本机用目标集群的公钥加密后提交：
-      cyclops 只转发密文，值只保存在目标集群里。用法：printf '%s' "$VALUE" | cyclops secret set ...
+  cyclops secret list   --cluster <集群 id> [--namespace <命名空间>] [--app <名称>]
+  cyclops secret set    <变量名> --cluster <集群 id> [--namespace <命名空间>] [--app <名称>]
+  cyclops secret delete <变量名>... --cluster <集群 id> [--namespace <命名空间>] [--app <名称>]
+      用个人令牌管理 Secret，定位方式和 apply 一样（不写 --namespace 是个人命名空间）。
+      带 --app 是这个应用的 Secret（delete 可以用 --all 清除全部）；
+      不带是命名空间的共享 Secrets，--namespace 写成「前缀*」是模式的模板。
+      set 的值不写在参数里：在终端里会提示输入（不回显），也可以用管道传：
+        printf '%s' "$VALUE" | cyclops secret set DATABASE_URL --cluster my-cluster --app my-app
+      值在本机用目标集群的公钥加密后提交：cyclops 只转发密文，值只保存在目标集群里。
+      .cyclops/ 发布的应用（应用 token）：--app <应用 id> --cluster <集群 id> --profile <profile>
 
   cyclops apply --cluster <集群 id> [--namespace <命名空间>] --name <名称>
                 --repository <owner/name> [--chart oci://…] [--chart-version <v>]

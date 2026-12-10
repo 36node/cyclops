@@ -323,7 +323,7 @@ export function assertScope(
   }
   if (scope.kind === "user") {
     throw new DeployForbiddenError(
-      "个人令牌只能用 /api/deploy/apps/apply 创建和部署应用"
+      "个人令牌不能调这个接口：它只能按「集群 + 命名空间 + 名称」部署应用（cyclops apply）和管理 Secret（cyclops secret，不带 --profile）"
     );
   }
   if (!appId || scope.appId !== appId) {

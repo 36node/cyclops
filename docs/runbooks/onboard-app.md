@@ -6,7 +6,7 @@
 
 1. 在 cyclops 的「访问令牌」页签发令牌，勾上 CI 要部署的命名空间（不是你自己的 `u-<账号>` 的，要先请管理员建好并把你加进去）。令牌只显示一次，存进应用仓库的 secret（如 `CYCLOPS_TOKEN`）。
 2. CI 自己构建镜像、把 chart 推到 OCI 仓库（cyclops 只记地址和版本）。chart 版本可以是按输入算的指纹（最长 128 个字符）。
-3. 第一次：用 `action: create-only` 跑一次，只创建应用、不部署。然后在 cyclops 的应用页录入 Secrets，再正常部署。
+3. 第一次：用 `action: create-only` 跑一次，只创建应用、不部署。然后录入 Secrets，再正常部署。在 cyclops 的应用页录，或者用同一个令牌在命令行录：`cyclops secret set DATABASE_URL --cluster k8s-uat --namespace my-team-uat --app my-app`（在终端里会提示输入值，不回显；脚本里用管道传）。不带 `--app` 录的是这个命名空间的共享 Secrets。
 4. 每次 CI：
 
 ```yaml
@@ -46,7 +46,7 @@ jobs:
 每个 PR 部署进自己的命名空间（如 `my-app-pr-22`），PR 关闭时连命名空间一起删（[ADR-0011](../adr/0011-namespace-patterns.md)）。应用可以自带数据库等子 chart，删的时候数据卷一起清掉。
 
 1. 管理员在集群页「命名空间」里新建模式：名称写 `my-app-pr-*`，把 CI 令牌的主人加进去。需要目标集群的 agent 支持命名空间模式（旧 agent 会被拒绝，提示升级）。
-2. 在「凭证与 Secrets」里选这个模式（标「模板」），录 PR 应用都要用的共享 Secrets（如数据库密码）和私有仓库的凭证。每次部署到匹配的命名空间前，agent 把它们写进去：仓库凭证按模板覆盖同一个仓库地址，共享 Secrets 只补那边还没有的变量，已有的不改（自带数据库的密码第一次启动就定下了）。
+2. 在「凭证与 Secrets」里选这个模式（标「模板」），录 PR 应用都要用的共享 Secrets（如数据库密码）和私有仓库的凭证。共享 Secrets 也可以用命令行录：`cyclops secret set DB_PASSWORD --cluster my-cluster --namespace 'my-app-pr-*'`。每次部署到匹配的命名空间前，agent 把它们写进去：仓库凭证按模板覆盖同一个仓库地址，共享 Secrets 只补那边还没有的变量，已有的不改（自带数据库的密码第一次启动就定下了）。
 3. 签令牌时勾上 `<集群>/my-app-pr-*`。
 4. workflow：
 
@@ -140,7 +140,7 @@ values 的优先级：界面上的变量覆盖 > profile > 基础 values（包�
 `cyclops.yaml` 里声明了 `secrets` 的应用，部署前要先把值录进目标集群，缺任何一个都会被拒绝部署。值只保存在目标集群里，cyclops 看不到（见[应用部署的 Secret 一节](../architecture/deploy/overview.md#secret)）。
 
 - 界面：应用详情页（集群 × profile）的「Secret」一栏。详情页在第一次部署之后才有（失败的也算），所以第一次可以先跑一遍 workflow，看到「缺少 Secret」后再录。只当模板用、自己从不部署的 profile（如下面的 `preview`）没有详情页，用命令行录。
-- 命令行：`printf '%s' "$VALUE" | cyclops secret set --app my-app --cluster k8s-prod --profile prod --name DATABASE_URL`
+- 命令行：`printf '%s' "$VALUE" | cyclops secret set DATABASE_URL --app my-app --cluster k8s-prod --profile prod`
 
 chart 里这样用：
 
