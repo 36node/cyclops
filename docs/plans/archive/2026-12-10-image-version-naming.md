@@ -1,8 +1,8 @@
 # 镜像和 chart 统一版本号，清理内部镜像仓库
 
-> 状态：实施中（2026-12-10）。改动一、二（CI 版本号、发版清理）在 ci/build-version 分支；改动三、四待做。
+> 状态：已完成（2026-12-10），实施记录见文末。
 > 参考：youyuan-next 12-09 做过同样的统一（版本号格式、CI 命名、保留规则都沿用它的做法）；控制端按版本分组比较新旧已在 [#37](https://github.com/36node/cyclops/pull/37) 合并。
-> 前提：[#43](https://github.com/36node/cyclops/pull/43)（控制端和 agent 合成一个 chart，[ADR-0012](../adr/0012-one-chart-with-switches.md)）已合并，0.5.0 已发布。合并后三个镜像只跟一个 chart，一个版本号就能管全部。
+> 前提：[#43](https://github.com/36node/cyclops/pull/43)（控制端和 agent 合成一个 chart，[ADR-0012](../../adr/0012-one-chart-with-switches.md)）已合并，0.5.0 已发布。合并后三个镜像只跟一个 chart，一个版本号就能管全部。
 
 ## 要解决的问题
 
@@ -102,7 +102,7 @@ UAT agent 手动重装成新 chart（`controlPlane.enabled=false`、`agent.enabl
 | 1 | 全部 | 名字里不带 `-` 的 | 永远 | `main`、`latest`、旧的正式版本标签 |
 | 2 | 全部 | `*-sha-*` | 每个仓库最近推送的 30 个 | main 和 PR 的构建 |
 | 3 | 全部 | `*-sha-*` | 最近 14 天内被拉取过 | 还在用的构建 |
-| 4 | `charts/sample-app` | 全部 | 永远 | 示例 chart（标签带 `-`，否则会被删） |
+| 4 | `charts/sample-app` | 全部 | 最近推送的 1 个 | 示例 chart（标签带 `-`，否则会被全部删掉）。`tools/dev/uat-samples.sh` 要用最新推的版本 |
 
 - `input-*`、`pr-*`、`pilot-*`、`0.0.0-uat.*`、`0.0.0-pr-*` 不匹配任何规则，第一次执行就清掉。Harbor 按制品删：一个制品只要还有一个标签被保留，它身上的其他旧标签也留下。
 - 先模拟运行，核对 UAT 正在用的镜像和 chart 都在保留名单里，再正式执行、开定时。
@@ -126,4 +126,17 @@ UAT agent 手动重装成新 chart（`controlPlane.enabled=false`、`agent.enabl
 | --- | --- |
 | 发版改成提升 | 本方案不做，见改动二 |
 | 保留数量（30 个 / 14 天） | 先按此执行，视情况调整 |
-| UAT 搬命名空间 | 和改动三的 agent 重装能一起做，但不是本方案的一部分 |
+| UAT 搬命名空间 | 不是本方案的一部分；agent 重装时没有一起搬 |
+| PR 预览部署 | 预览目前关着（没设 `CYCLOPS_DEPLOY_ENV`），新版本号在预览这条路上还没真跑过 |
+
+## 实施记录（2026-12-10）
+
+| 步 | 结果 |
+| --- | --- |
+| 0 | #43 合并，0.5.0 发布（Docker Hub 三个镜像和 chart、npm CLI、Action `v0`） |
+| 1 | [#45](https://github.com/36node/cyclops/pull/45) 合并。PR 的 CI 构建出 `0.5.0-sha-a36e072`；main 的 CI 构建 `0.5.0-sha-c3d4027` 并部署 UAT |
+| 2 | UAT 控制端的 chart、appVersion、Pod 镜像都是 `0.5.0-sha-c3d4027`；控制端里存的 `web.image.tag` 已被 `tag: ""` 清掉。UAT agent 原地升级到同一版本的 chart（新旧渲染只差镜像），重新连上 |
+| 3 | 删掉“第一步”表里列的 10 个仓库和 `cyclops-test` 项目 |
+| 4 | 保留策略模拟运行两次（第二次改了 `sample-app` 的规则），核对 UAT 在用的镜像和 chart 都在保留名单里后正式执行，开了每周日 00:00 定时。执行后 admin 剩 6 个制品，agent、gateway 各 3 个，两个 chart 仓库各 1 个 |
+
+执行后 UAT 不能再回滚到 `0.0.0-uat.*` 版本；生产控制端不能回滚到 0.4.0 之前的 chart（`db` 仓库已删）。
