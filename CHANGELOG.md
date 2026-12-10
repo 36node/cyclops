@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.7.0](https://github.com/36node/cyclops/compare/v0.6.1...v0.7.0) (2026-12-10)
+
+
+### Features
+
+* **cli:** 个人令牌也能用 cyclops secret 管理 Secret ([#53](https://github.com/36node/cyclops/issues/53)) ([efdd9d0](https://github.com/36node/cyclops/commit/efdd9d0c43f016d4691a5f760925814ba98bf0bf))
+
 ## [0.6.1](https://github.com/36node/cyclops/compare/v0.6.0...v0.6.1) (2026-12-10)
 
 
