@@ -113,8 +113,8 @@ function foundRegistryText(
       value: "已配置",
       note: (
         <>
-          这个命名空间里有 {host} 的凭证，拉取 chart 时会用。在 {SECRETS_LINK}{" "}
-          里管理
+          这个命名空间已同步 {host} 的默认凭证，拉取 chart 时会用。由归属账号在{" "}
+          {SECRETS_LINK} 里管理
         </>
       ),
     };
@@ -123,7 +123,8 @@ function foundRegistryText(
     value: "集群里没有",
     note: (
       <>
-        登记过 {host} 的凭证，但集群里现在没有。到 {SECRETS_LINK} 里重新添加
+        集群里没有 {host} 的默认凭证。请由命名空间归属账号在 {SECRETS_LINK}{" "}
+        里检查凭证和同步状态
       </>
     ),
   };
@@ -156,8 +157,8 @@ function registryText(registry: RegistryState): {
         value: "未配置",
         note: (
           <>
-            这个命名空间里没有这个仓库的凭证，公开的仓库不需要。私有仓库的凭证按命名空间管理，在{" "}
-            {SECRETS_LINK} 里添加
+            这个命名空间尚未同步此仓库的默认凭证，公开仓库无需配置。私有仓库凭证由命名空间归属账号在{" "}
+            {SECRETS_LINK} 里添加，再自动同步到其名下的命名空间
           </>
         ),
       };

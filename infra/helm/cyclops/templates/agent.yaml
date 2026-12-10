@@ -63,6 +63,8 @@ spec:
           image: "{{ .Values.agent.image.repository }}:{{ .Values.agent.image.tag | default .Chart.AppVersion }}"
           imagePullPolicy: {{ .Values.agent.image.pullPolicy }}
           env:
+            - name: CYCLOPS_AGENT_VERSION
+              value: {{ .Values.agent.image.tag | default .Chart.AppVersion | quote }}
             - name: CYCLOPS_ENV_ID
               value: {{ required "agent.envId is required" .Values.agent.envId | quote }}
             - name: MQTT_BROKER_URL

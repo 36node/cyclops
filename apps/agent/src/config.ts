@@ -1,7 +1,11 @@
 import { nameSchema } from "@repo/agent-protocol";
 import z from "zod";
 
+import packageJson from "../package.json" with { type: "json" };
+
 const configSchema = z.object({
+  /** Chart 注入实际镜像版本；本地运行使用包版本。 */
+  CYCLOPS_AGENT_VERSION: z.string().min(1).default(packageJson.version),
   /** 本 agent 所属集群的 id，在 cyclops 里登记 */
   CYCLOPS_ENV_ID: nameSchema,
   MQTT_BROKER_URL: z.string().min(1),

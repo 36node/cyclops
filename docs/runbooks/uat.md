@@ -49,6 +49,8 @@ helm upgrade --install cyclops-uat-agent oci://harbor.36node.com/cyclops/charts/
 
 不重复签发已有集群的凭证。日常 UAT 升级保留数据库、集群登记和示例应用。agent 目前没有启用 Alloy，UAT 也没有启用观测网关；验收覆盖在线状态、部署、实例和 agent 实时日志，不包含集中指标和历史日志。
 
+控制端升级不会自动升级独立安装的 agent；涉及协议或能力变更时同步升级 `cyclops-uat-agent`。集群在线但应用状态过期时，控制端会补查该目标；agent 确认 release 不存在后显示「已卸载」，不能把缺失快照直接当作集群离线。ADR-0014 的真实集群验收见[验收记录](./uat-adr14-acceptance.md)。
+
 ## 示例初始化与更新
 
 在 UAT 的集群页登记共享 namespace `uat-demo-web`、`uat-demo-replicas`，授权 `admin`；签发只允许这两个 namespace 的临时个人令牌。已有 namespace 和应用直接复用。

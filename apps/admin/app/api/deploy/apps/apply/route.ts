@@ -25,8 +25,8 @@ export function POST(request: Request) {
 }
 
 /**
- * 删除应用：还装着就先卸载（返回 uninstalling），卸载完再调一次删除记录。
- * 带 deleteNamespace 时，派生的命名空间里没有别的应用就连命名空间一起删（ADR-0011）
+ * 删除应用：先清理 release、所属 PVC 和应用 Secret（返回 uninstalling），成功后删除记录。
+ * deleteNamespace 仅兼容旧客户端，不删除命名空间（ADR-0014）。
  */
 export function DELETE(request: Request) {
   return deployApi(

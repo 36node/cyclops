@@ -46,6 +46,8 @@ agent 的资源名：release 名以 `-agent` 结尾时就用 release 名（上�
 
 一个 namespace 只能放一个 agent（见第 6 节的集群密钥）。
 
+集群页的 agent 版本来自心跳。chart 将实际镜像 tag 注入 `CYCLOPS_AGENT_VERSION`，本地直接运行时使用 agent 的包版本。控制端和独立 agent release 需要分别升级，升级后核对心跳版本及能力。
+
 ### 从 cyclops-agent-chart 换过来
 
 0.4.0 及以前 agent 是单独的 chart `cyclops-agent-chart`，之后不再发布。升级时把原来的 values 整体放到 `agent:` 下面，再加 `controlPlane.enabled=false`、`agent.enabled=true`，release 名和 namespace 不变，渲染出的资源和原来一样：

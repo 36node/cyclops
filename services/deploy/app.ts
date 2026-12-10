@@ -727,7 +727,7 @@ export async function uninstallApp(
 }
 
 /**
- * 删除应用。集群里还装着的时候不能删，要先卸载。
+ * 删除应用：agent 确认所属资源清理完成后再删除记录，失败保留记录供重试。
  */
 export async function deleteApp(viewer: Viewer, id: string): Promise<boolean> {
   const app = await loadApp(viewer, id);
