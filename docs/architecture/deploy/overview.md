@@ -92,7 +92,7 @@ values 的优先级：界面上的变量覆盖 > profile > 基础 values。只�
 - **集群**：先在 cyclops 登记拿到凭证，agent 才能换到 token；凭证可重新签发、吊销。吊销后立刻换不到新 token，cyclops 也立刻停止下发指令、丢弃这个集群的上报；已经发出的 token 最晚 25 小时后到期断开。
 - **过渡期**：EMQX 的认证链里 JWT 之后还有 HTTP 回调（`/api/mqtt/auth`、`/api/mqtt/acl`，带 `GATEWAY_AUTH_TOKEN`），给还没升级、直接拿 `cya_` 凭证当密码的 agent 用。所有 agent 都升级后去掉。
 - **部署 API**：个人令牌（`cyp_`，[ADR-0006](../../adr/0006-ci-applies-apps-by-name.md)）只能调 `/api/deploy/apps/apply` 和查自己能看到的部署，别的部署接口一律 403。全局 token（`CI_RUNNER_API_TOKEN`）可以做所有事；按应用签发的 token 只能发布这一个应用，并且只能在签发时指定的集群上部署和操作它（返回 403）。集群写在应用仓库的 workflow 里，这个列表是唯一的限制，所以签发时必须选，没有「不限」；没有列表的旧 token 哪个集群都不能部署，要重新签发。
-- **目标归属**：一个集群里的一个目标只能属于一个应用，profile 里指定别的应用的 release / namespace 会被拒绝。
+- **目标归属**：一个集群里的一个目标只能属于一个应用，profile 里指定别的应用的 release / namespace 会被拒绝。看别的应用在这个目标上最近一次有结果的操作：部署（含进行中、超时）算占用，卸载了不算；只有失败的部署时，agent 还上报着这个目标（失败的安装留下了 release）才算占用，否则一次失败的尝试不会永远占着这个位置。
 - **agent**：不能部署到系统 namespace 和它自己所在的 namespace。同名的 helm release 已经存在、但不是 cyclops 部署的（没有管理标签），部署和卸载都拒绝，不接管别的工具装的东西。一个集群里可以装多个 agent（各在自己的 namespace）：每个 agent 部署的 release 带 `cyclops.36node.com/agent=<agent 所在 namespace>`，只发现、只操作自己的。
 - **边界**：应用 token 限制的是它能动 cyclops 里的哪些记录。chart 的内容不受限，而 helm agent 是 `cluster-admin`，所以能发布应用的人事实上能在那个集群里做任何事；需要更强的隔离时要收紧 agent 的 RBAC。
 

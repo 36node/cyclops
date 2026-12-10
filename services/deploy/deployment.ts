@@ -241,25 +241,49 @@ async function findLastDeploy(key: {
  * 一个集群里的一个目标（release + namespace）只能属于一个应用。
  * profile 里可以自己指定 release / namespace，没有这个检查的话，
  * 一个应用的 token 就能把别的应用的 release 覆盖掉。
+ *
+ * 看别的应用在这个目标上最近一次有结果的操作（失败的不算）：是部署就算占用，卸载了就不算。
+ * 之后（或者从来）只有失败的部署时，只在 agent 还上报着这个目标时算占用：失败的安装
+ * 可能在集群里留下了 release；集群里什么都没有的话，不能让一次失败的尝试永远占着这个位置。
  */
 export async function assertTargetNotOwnedByAnotherApp(
   appId: string,
   environmentId: string,
   target: Target
 ): Promise<void> {
-  const owner = await db.deployment.findFirst({
+  const others = {
+    environmentId,
+    appId: { not: appId },
+    target: { equals: target as Prisma.InputJsonValue },
+  };
+  const settled = await db.deployment.findFirst({
+    where: { ...others, status: { not: DeploymentStatus.FAILED } },
+    orderBy: { createdAt: "desc" },
+  });
+  const owned = (owner: string) =>
+    new TargetOwnedError(
+      `这个集群里的 ${targetKey(target)} 已经属于应用 ${owner}`
+    );
+  if (settled?.action === DeploymentAction.DEPLOY) {
+    throw owned(settled.appId);
+  }
+  const failed = await db.deployment.findFirst({
     where: {
-      environmentId,
-      appId: { not: appId },
-      target: { equals: target as Prisma.InputJsonValue },
+      ...others,
+      action: DeploymentAction.DEPLOY,
+      status: DeploymentStatus.FAILED,
+      ...(settled && { createdAt: { gt: settled.createdAt } }),
     },
     orderBy: { createdAt: "desc" },
   });
-  // 对方已经卸载了就不算占用
-  if (owner && owner.action === DeploymentAction.DEPLOY) {
-    throw new TargetOwnedError(
-      `这个集群里的 ${targetKey(target)} 已经属于应用 ${owner.appId}`
-    );
+  if (!failed) {
+    return;
+  }
+  const reported = await db.targetState.findUnique({
+    where: { environmentId_key: { environmentId, key: targetKey(target) } },
+  });
+  if (reported) {
+    throw owned(failed.appId);
   }
 }
 
