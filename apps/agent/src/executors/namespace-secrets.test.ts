@@ -79,6 +79,7 @@ beforeEach(() => {
 describe("namespace secret store", () => {
   const store = createNamespaceSecretStore({
     kubectlContext: [],
+    agentId: "cyclops-agent",
     templateNamespace: "cyclops-agent",
     sleep: () => Promise.resolve(),
   });
@@ -431,6 +432,77 @@ describe("namespace secret store", () => {
         calls.filter((call) => call.args.includes("serviceaccount")).length
       ).toBe(5);
       expect(calls.some((call) => call.args.includes("patch"))).toBe(true);
+    });
+  });
+
+  describe("一个集群里有多个 agent", () => {
+    const AGENT = "cyclops.36node.com/agent";
+    const uat = createNamespaceSecretStore({
+      kubectlContext: [],
+      agentId: "cyclops-uat",
+      templateNamespace: "cyclops-uat",
+      sleep: () => Promise.resolve(),
+    });
+    const owned = (agent?: string) => ({
+      metadata: {
+        name: "shared-secrets",
+        labels: {
+          [MANAGED]: "true",
+          [KIND]: "shared",
+          ...(agent && { [AGENT]: agent }),
+        },
+      },
+      data: { FOO: encode("bar") },
+    });
+    const withAgent = (agent?: string) => ({
+      ...twoHosts,
+      metadata: {
+        ...twoHosts.metadata,
+        labels: {
+          ...twoHosts.metadata.labels,
+          ...(agent && { [AGENT]: agent }),
+        },
+      },
+    });
+
+    it("写入时打上自己的 agent 标签", async () => {
+      respond = getSecret(owned("cyclops-uat"));
+      await uat.setShared({ namespace: "shop" }, { NEW: PASSWORD }, log);
+      const write = calls.find((call) => call.args.includes("replace"));
+      const manifest = JSON.parse(write?.options?.input ?? "{}") as {
+        metadata: { labels: Record<string, string> };
+      };
+      expect(manifest.metadata.labels[AGENT]).toBe("cyclops-uat");
+    });
+
+    it("另一个 agent 写的：拒绝改，列出来当作没有", async () => {
+      respond = getSecret(owned("cyclops"));
+      await expect(
+        uat.setShared({ namespace: "shop" }, { FOO: "new" }, log)
+      ).rejects.toThrow("另一个 cyclops agent（cyclops）");
+      expect(calls.some((call) => call.args.includes("replace"))).toBe(false);
+      expect((await uat.list({ namespace: "shop" })).shared).toEqual([]);
+    });
+
+    it("没有 agent 标签的旧 Secret 只算默认 agent 的", async () => {
+      respond = getSecret(owned());
+      await expect(
+        uat.deleteShared({ namespace: "shop" }, ["FOO"], log)
+      ).rejects.toThrow("拒绝使用");
+      expect((await store.list({ namespace: "shop" })).shared).toEqual(["FOO"]);
+    });
+
+    it("另一个 agent 的仓库凭证：不拿来拉 chart，也不登记到服务账号", async () => {
+      respond = getSecret(withAgent("cyclops"));
+      expect(await uat.authFor("shop", "registry.example.com")).toBeUndefined();
+      calls.length = 0;
+      await uat.syncImagePull("shop", log);
+      expect(calls.some((call) => call.args.includes("patch"))).toBe(false);
+      expect(
+        await store.authFor("shop", "registry.example.com")
+      ).toBeUndefined();
+      respond = getSecret(withAgent("cyclops-agent"));
+      expect(await store.authFor("shop", "registry.example.com")).toBeDefined();
     });
   });
 });
