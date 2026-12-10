@@ -24,7 +24,6 @@ vi.mock("@repo/db", () => ({
     },
     app: { findMany: () => Promise.resolve(state.apps) },
   },
-  NamespaceKind: { PERSONAL: "PERSONAL", SHARED: "SHARED" },
 }));
 vi.mock("./audit", () => ({ audit: vi.fn() }));
 vi.mock("./environment", () => ({

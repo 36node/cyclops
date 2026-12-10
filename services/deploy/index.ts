@@ -80,8 +80,8 @@ export {
 export {
   type ClusterNamespaceSummary,
   type ClusterPatternSummary,
+  createNamespace,
   createNamespacePattern,
-  createSharedNamespace,
   deleteNamespace,
   deleteNamespacePattern,
   listClusterNamespaces,

@@ -7,6 +7,17 @@ export function getAccountRoles(accountId: string): string[] {
   return env.CYCLOPS_ADMIN_ACCOUNT_IDS.includes(accountId) ? ["admin"] : [];
 }
 
+/**
+ * 账号此刻是不是管理员。令牌只记账号名，用的时候按这里现查：账号不再是管理员，令牌也随之失去管理员的范围。
+ * 账号名和会话里的一致：local 模式是 LOCAL_USERNAME，Stargate 是 accountId
+ */
+export function isAdminAccount(username: string): boolean {
+  if (env.CYCLOPS_AUTH_MODE === "local") {
+    return username === env.LOCAL_USERNAME;
+  }
+  return getAccountRoles(username).includes("admin");
+}
+
 export async function getUserSafe(id: string): Promise<User | undefined> {
   if (env.CYCLOPS_AUTH_MODE === "local") {
     if (id !== `local:${env.LOCAL_USERNAME}`) {

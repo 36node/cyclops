@@ -4,6 +4,7 @@ import { nameSchema, parsePattern } from "@repo/agent-protocol";
 import { db } from "@repo/db";
 import z from "zod";
 
+import { isAdminAccount } from "../auth";
 import { audit } from "./audit";
 import { UserTokenInvalidError } from "./errors";
 import type { Viewer } from "./viewer";
@@ -173,7 +174,8 @@ export async function resolveUserToken(
     },
   });
   return {
-    viewer: { username: row.username, isAdmin: false },
+    // 令牌只能调用部署接口；管理员的令牌在那里能用全部命名空间（ADR-0013）
+    viewer: { username: row.username, isAdmin: isAdminAccount(row.username) },
     tokenId: row.id,
     tokenName: row.name,
     namespaces: row.namespaces,

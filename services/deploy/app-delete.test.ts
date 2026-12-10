@@ -33,7 +33,6 @@ vi.mock("@repo/db", () => ({
     TIMEOUT: "TIMEOUT",
   },
   DeployType: { HELM: "HELM" },
-  NamespaceKind: { PERSONAL: "PERSONAL", SHARED: "SHARED" },
 }));
 vi.mock("./deployment", () => ({
   listDeploymentTargets: vi.fn(async () => []),

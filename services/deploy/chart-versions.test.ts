@@ -17,7 +17,6 @@ vi.mock("@repo/db", () => ({
     TIMEOUT: "TIMEOUT",
   },
   DeployType: { HELM: "HELM" },
-  NamespaceKind: { PERSONAL: "PERSONAL", SHARED: "SHARED" },
 }));
 vi.mock("./deployment", () => ({}));
 vi.mock("./audit", () => ({ audit: vi.fn() }));

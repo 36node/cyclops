@@ -108,7 +108,7 @@ function IssueForm({
       <h2 className="font-semibold text-[15px]">签发令牌</h2>
       <p className="mt-0.5 text-[13px] text-muted-foreground">
         令牌代表你本人，给应用仓库的 CI
-        用：按名称在命名空间里创建、更新并部署应用。不带管理员的权限。
+        用：按名称在命名空间里创建、更新并部署应用，只能调用部署接口。管理员的令牌能用全部命名空间。
       </p>
       <div className="mt-4 grid gap-4 md:grid-cols-[minmax(0,1fr)_180px]">
         <div className="flex flex-col gap-1.5">

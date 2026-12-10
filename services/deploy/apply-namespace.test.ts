@@ -21,7 +21,7 @@ const mocks = vi.hoisted(() => {
       order.push("remove-namespace");
       return Promise.resolve();
     }),
-    registerDerivedNamespace: vi.fn(() => {
+    registerNamespace: vi.fn(() => {
       order.push("register");
       return Promise.resolve();
     }),
@@ -72,7 +72,7 @@ vi.mock("./namespace", () => ({
   assertNamespaceAccess: vi.fn(),
   personalNamespace: (username: string) => `u-${username}`,
   resolveDeployNamespace: () => Promise.resolve(mocks.located),
-  registerDerivedNamespace: mocks.registerDerivedNamespace,
+  registerNamespace: mocks.registerNamespace,
   removeDerivedNamespace: mocks.removeDerivedNamespace,
 }));
 
@@ -194,7 +194,7 @@ describe("删除应用时删命名空间", () => {
   });
 });
 
-describe("第一次部署到派生的命名空间", () => {
+describe("第一次部署到还没登记的命名空间", () => {
   it("创建应用时登记命名空间", async () => {
     mocks.app = null;
     mocks.located = { registered: false, prefix: "my-app-pr-" };
@@ -207,11 +207,39 @@ describe("第一次部署到派生的命名空间", () => {
       mode: "create-only",
     });
     expect(mocks.order).toEqual(["register"]);
-    expect(mocks.registerDerivedNamespace).toHaveBeenCalledWith({
+    expect(mocks.registerNamespace).toHaveBeenCalledWith({
       environmentId: "k8s",
       namespace: "my-app-pr-22",
       prefix: "my-app-pr-",
       operator: "ci（pr）",
+    });
+  });
+
+  it("管理员的令牌部署到新的命名空间：也在创建应用时登记，不带模式", async () => {
+    mocks.app = null;
+    mocks.located = { registered: false, prefix: null };
+    mocks.db.app.create.mockImplementation(({ data }) =>
+      Promise.resolve({ ...data })
+    );
+    await applyApp(
+      {
+        ...actor,
+        viewer: { username: "ops", isAdmin: true },
+        tokenName: "github-ci",
+        namespaces: [],
+      },
+      {
+        ...locator,
+        namespace: "cyclops-uat",
+        chartRef: "oci://registry.example.com/charts/my-app",
+        mode: "create-only",
+      }
+    );
+    expect(mocks.registerNamespace).toHaveBeenCalledWith({
+      environmentId: "k8s",
+      namespace: "cyclops-uat",
+      prefix: null,
+      operator: "ops（github-ci）",
     });
   });
 
@@ -221,7 +249,7 @@ describe("第一次部署到派生的命名空间", () => {
     await expect(applyApp(actor, locator)).rejects.toBeInstanceOf(
       AppInvalidError
     );
-    expect(mocks.registerDerivedNamespace).not.toHaveBeenCalled();
+    expect(mocks.registerNamespace).not.toHaveBeenCalled();
   });
 
   it("agent 太旧：拒绝，不登记", async () => {
@@ -234,7 +262,7 @@ describe("第一次部署到派生的命名空间", () => {
         chartRef: "oci://registry.example.com/charts/my-app",
       })
     ).rejects.toBeInstanceOf(AgentOutdatedError);
-    expect(mocks.registerDerivedNamespace).not.toHaveBeenCalled();
+    expect(mocks.registerNamespace).not.toHaveBeenCalled();
   });
 
   it("令牌范围不含这个命名空间：拒绝", async () => {

@@ -12,6 +12,7 @@ const mocks = vi.hoisted(() => {
         count: vi.fn(),
         groupBy: vi.fn(),
         createMany: vi.fn(),
+        update: vi.fn(),
         deleteMany: vi.fn((args: unknown) => {
           order.push("delete-registration");
           return args;
@@ -47,7 +48,6 @@ const mocks = vi.hoisted(() => {
 
 vi.mock("@repo/db", () => ({
   db: mocks.db,
-  NamespaceKind: { PERSONAL: "PERSONAL", SHARED: "SHARED" },
 }));
 vi.mock("./environment", async () => {
   const errors = await import("./errors");
@@ -69,10 +69,10 @@ vi.mock("./audit", () => ({ audit: mocks.audit }));
 
 const {
   createNamespacePattern,
-  createSharedNamespace,
+  createNamespace,
   deleteNamespace,
   listClusterPatterns,
-  registerDerivedNamespace,
+  registerNamespace,
   resolveDeployNamespace,
   setNamespaceAccount,
 } = await import("./namespace");
@@ -115,7 +115,12 @@ describe("部署时的命名空间", () => {
   });
 
   it("模式里没有这个账号、或者不匹配：拒绝", async () => {
-    // 查询按账号过滤，不在账号里的模式查不出来
+    await expect(
+      resolveDeployNamespace(ci, "k8s", "my-app-pr-22")
+    ).rejects.toBeInstanceOf(NamespaceForbiddenError);
+    mocks.db.namespacePattern.findMany.mockResolvedValue([
+      pattern("my-app-pr-", ["someone-else"]),
+    ]);
     await expect(
       resolveDeployNamespace(ci, "k8s", "my-app-pr-22")
     ).rejects.toBeInstanceOf(NamespaceForbiddenError);
@@ -131,7 +136,6 @@ describe("部署时的命名空间", () => {
     const row = {
       environmentId: "k8s",
       name: "my-app-pr-22",
-      kind: "SHARED",
       accounts: [],
       pattern: "my-app-pr-",
     };
@@ -146,9 +150,55 @@ describe("部署时的命名空间", () => {
     });
   });
 
+  it("管理员部署到没登记的命名空间：放行，但不登记", async () => {
+    expect(await resolveDeployNamespace(ops, "k8s", "cyclops-uat")).toEqual({
+      registered: false,
+      prefix: null,
+    });
+    expect(mocks.db.clusterNamespace.createMany).not.toHaveBeenCalled();
+  });
+
+  it("管理员部署到落在模式里的命名空间：按派生的算，不管模式里有没有管理员", async () => {
+    mocks.db.namespacePattern.findMany.mockResolvedValue([
+      pattern("my-app-pr-", ["ci"]),
+    ]);
+    expect(await resolveDeployNamespace(ops, "k8s", "my-app-pr-9")).toEqual({
+      registered: false,
+      prefix: "my-app-pr-",
+    });
+  });
+
+  it("管理员也不能顺手登记 u- 开头的和模板的占位名", async () => {
+    for (const name of ["u-alice", "cyclops-template"]) {
+      await expect(
+        resolveDeployNamespace(ops, "k8s", name)
+      ).rejects.toBeInstanceOf(NamespaceInvalidError);
+    }
+  });
+
+  it("登记管理员部署到的新命名空间：不查上限，不带模式", async () => {
+    await registerNamespace({
+      environmentId: "k8s",
+      namespace: "cyclops-uat",
+      prefix: null,
+      operator: "ops（github-ci）",
+    });
+    expect(mocks.db.clusterNamespace.count).not.toHaveBeenCalled();
+    expect(mocks.db.clusterNamespace.createMany).toHaveBeenCalledWith({
+      data: [
+        expect.objectContaining({
+          name: "cyclops-uat",
+          pattern: null,
+          accounts: [],
+        }),
+      ],
+      skipDuplicates: true,
+    });
+  });
+
   it("登记派生的命名空间：记下前缀；到上限拒绝", async () => {
     mocks.db.clusterNamespace.count.mockResolvedValue(3);
-    await registerDerivedNamespace({
+    await registerNamespace({
       environmentId: "k8s",
       namespace: "my-app-pr-22",
       prefix: "my-app-pr-",
@@ -168,7 +218,7 @@ describe("部署时的命名空间", () => {
     mocks.db.clusterNamespace.createMany.mockClear();
     mocks.db.clusterNamespace.count.mockResolvedValue(30);
     await expect(
-      registerDerivedNamespace({
+      registerNamespace({
         environmentId: "k8s",
         namespace: "my-app-pr-23",
         prefix: "my-app-pr-",
@@ -240,21 +290,41 @@ describe("管理员登记模式", () => {
     ]);
   });
 
-  it("共享命名空间不能落在模式里，也不能用模板的占位名", async () => {
+  it("新建的命名空间不能落在模式里，也不能用模板的占位名和 u- 前缀", async () => {
     mocks.db.namespacePattern.findMany.mockResolvedValue([
       pattern("my-app-pr-"),
     ]);
+    await expect(createNamespace(ops, "k8s", "my-app-pr-1")).rejects.toThrow(
+      "自动登记"
+    );
     await expect(
-      createSharedNamespace(ops, "k8s", "my-app-pr-1")
-    ).rejects.toThrow("自动登记");
-    await expect(
-      createSharedNamespace(ops, "k8s", "cyclops-template")
+      createNamespace(ops, "k8s", "cyclops-template")
     ).rejects.toBeInstanceOf(NamespaceInvalidError);
+    await expect(createNamespace(ops, "k8s", "u-bob")).rejects.toBeInstanceOf(
+      NamespaceInvalidError
+    );
+  });
+
+  it("账号默认的 u-<账号> 也能加别的账号", async () => {
+    mocks.db.clusterNamespace.findUnique.mockResolvedValue({
+      environmentId: "k8s",
+      name: "u-alice",
+      accounts: ["alice"],
+      pattern: null,
+    });
+    await setNamespaceAccount(ops, {
+      environmentId: "k8s",
+      name: "u-alice",
+      account: "bob",
+      allowed: true,
+    });
+    expect(mocks.db.clusterNamespace.update).toHaveBeenCalledWith(
+      expect.objectContaining({ data: { accounts: ["alice", "bob"] } })
+    );
   });
 
   it("派生命名空间的账号不能单独改", async () => {
     mocks.db.clusterNamespace.findUnique.mockResolvedValue({
-      kind: "SHARED",
       accounts: [],
       pattern: "my-app-pr-",
     });
@@ -312,7 +382,7 @@ describe("删除派生的命名空间", () => {
     expect(mocks.requestAgent).not.toHaveBeenCalled();
   });
 
-  it("共享命名空间只删登记，不碰集群", async () => {
+  it("不是派生的命名空间只删登记，不碰集群", async () => {
     mocks.db.app.count.mockResolvedValue(0);
     mocks.db.clusterNamespace.findUnique.mockResolvedValue({ pattern: null });
     await deleteNamespace(ops, "k8s", "my-app-uat");

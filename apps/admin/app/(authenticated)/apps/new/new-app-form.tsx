@@ -724,7 +724,8 @@ export function NewAppForm({ id: initialId, namespaces }: NewAppFormProps) {
               value={scope}
             />
             <Hint>
-              应用装到哪个集群的哪个命名空间。默认是你的个人命名空间。创建后不能更换，要换就新建另一个应用。
+              应用装到哪个集群的哪个命名空间。默认是你自己的 {"u-<账号>"}
+              。创建后不能更换，要换就新建另一个应用。
             </Hint>
           </Field>
           <VersionField
