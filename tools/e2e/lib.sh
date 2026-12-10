@@ -153,17 +153,19 @@ install_agents() {
   build_agent_image
   ensure_environment "$LOCAL_ENV"
   ensure_environment "$OTHER_ENV"
-  h upgrade --install cyclops-agent "$ROOT_DIR/apps/agent/chart" \
+  h upgrade --install cyclops-agent "$ROOT_DIR/infra/helm/cyclops" \
     -n "$AGENT_NS" --create-namespace \
-    --set envId="$LOCAL_ENV" \
-    --set image.repository="${AGENT_IMAGE%:*}" --set image.tag="${AGENT_IMAGE##*:}" \
-    --set image.pullPolicy=Never \
-    --set mqtt.url="$AGENT_MQTT_URL" \
-    --set mqtt.password="$(agent_password "$LOCAL_ENV")" \
-    --set cyclopsUrl="http://host.docker.internal:$PORT" \
-    --set registry.plainHttp=true \
-    --set gateway.url="$AGENT_GATEWAY_URL" \
-    --set alloy.enabled="$([ -n "$AGENT_GATEWAY_URL" ] && echo true || echo false)" >/dev/null
+    --set controlPlane.enabled=false \
+    --set agent.enabled=true \
+    --set agent.envId="$LOCAL_ENV" \
+    --set agent.image.repository="${AGENT_IMAGE%:*}" --set agent.image.tag="${AGENT_IMAGE##*:}" \
+    --set agent.image.pullPolicy=Never \
+    --set agent.mqtt.url="$AGENT_MQTT_URL" \
+    --set agent.mqtt.password="$(agent_password "$LOCAL_ENV")" \
+    --set agent.cyclopsUrl="http://host.docker.internal:$PORT" \
+    --set agent.registry.plainHttp=true \
+    --set agent.gateway.url="$AGENT_GATEWAY_URL" \
+    --set agent.alloy.enabled="$([ -n "$AGENT_GATEWAY_URL" ] && echo true || echo false)" >/dev/null
   # 镜像 tag 不变时也要用上新构建的镜像
   k -n "$AGENT_NS" rollout restart deploy/cyclops-agent >/dev/null
   k -n "$AGENT_NS" rollout status deploy/cyclops-agent --timeout=120s >/dev/null

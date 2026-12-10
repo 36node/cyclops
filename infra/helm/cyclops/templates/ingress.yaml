@@ -1,4 +1,4 @@
-{{- if .Values.ingress.enabled }}
+{{- if and (include "cyclops.on" .Values.controlPlane.enabled) .Values.ingress.enabled }}
 {{- $name := include "cyclops.name" . }}
 {{- $webHost := required "ingress.webHost is required" .Values.ingress.webHost }}
 {{- /* mqttHost 不填就和界面共用一个域名：/mqtt 和网关的写入接口挂在 webHost 下 */}}

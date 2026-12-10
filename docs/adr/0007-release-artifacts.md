@@ -18,7 +18,7 @@
    - `36node/cyclops-gateway`：观测数据网关，仍然单独一个镜像、单独一个 Deployment。它承接所有集群的写入流量，要能单独扩容，不能拖慢管理后台。
    - `36node/cyclops-agent`：跑在目标集群里，要能兼容多个控制端版本，镜像要小，单独发版。
 2. **正式发版发 Docker Hub 的 `36node` 组织**，以后开源项目都放在这个组织下。PR 和预发的镜像、chart 仍然只推内部 Harbor，不推 Docker Hub。发版在 GitHub 托管的 runner 上跑。
-3. **chart 也发 Docker Hub（OCI），名字加 `-chart` 后缀**：`36node/cyclops-chart`、`36node/cyclops-agent-chart`。Docker Hub 只有一层路径，helm 推 OCI 时仓库名就是 chart 名，`cyclops-agent` 会和 agent 镜像撞名、tag 互相覆盖。后缀规则统一，不用逐个判断会不会撞。改 chart 名不影响已有部署：模板里没有用 `.Chart.Name`，release 名也和 chart 名无关。
+3. **chart 也发 Docker Hub（OCI），名字加 `-chart` 后缀**（2026-12-10 起只发 `cyclops-chart`，agent 并进来了，见 [ADR-0012](./0012-one-chart-with-switches.md)）：`36node/cyclops-chart`、`36node/cyclops-agent-chart`。Docker Hub 只有一层路径，helm 推 OCI 时仓库名就是 chart 名，`cyclops-agent` 会和 agent 镜像撞名、tag 互相覆盖。后缀规则统一，不用逐个判断会不会撞。改 chart 名不影响已有部署：模板里没有用 `.Chart.Name`，release 名也和 chart 名无关。
 4. **控制端 chart 打包时写上 gateway 的版本**：gateway 独立发版，`cyclops.tag` 回落到 `Chart.appVersion`（admin 的版本）会拉不到镜像，所以发版时把 `.release-please-manifest.json` 里 gateway 的版本写进 `gateway.image.tag`。
 5. **CLI 不出镜像，发 npm 包 `@36node/cyclops-cli`**，命令是 `cyclops`，要求本机有 Node 22。tsup 已经把依赖都打进了 `dist/index.js`，发出去的包没有运行时依赖。deploy action 改成直接执行 CLI：先准备 Node，再从 npm 装 `cli-version`；cyclops 自己的 CI 用 `cli-path` 指向这次构建的 CLI。
 6. **删掉 aio，不用 K8s 的部署方法写成文档**（[用 Docker 部署控制端](../runbooks/docker.md)）：用 docker compose 把官方的 Postgres、Redis、EMQX 镜像和 admin（一次性的 db-push 和 web）接起来，gateway 可选。接线和 helm 安装一致，经 agent 的功能都能用。compose 文件和生成密钥的脚本都写在文档里，仓库里不再有 aio 的目录和名字；密钥随机生成，不放默认值。

@@ -1,4 +1,4 @@
-{{- if (include "cyclops.bundled" .Values.postgres) }}
+{{- if and (include "cyclops.on" .Values.controlPlane.enabled) (include "cyclops.bundled" .Values.postgres) }}
 {{- $name := printf "%s-postgres" (include "cyclops.name" .) }}
 apiVersion: v1
 kind: Service

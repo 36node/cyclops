@@ -19,6 +19,17 @@ postgres / redis / emqx 是否随 chart 部署：enabled 并且没填 externalUr
 */}}
 {{- define "cyclops.bundled" -}}{{- if and .enabled (not .externalUrl) -}}true{{- end -}}{{- end -}}
 
+{{/* 开关是否打开。cyclops 按键传进来的 "false" 是字符串，也当成关 */}}
+{{- define "cyclops.on" -}}{{- if and . (ne (toString .) "false") -}}true{{- end -}}{{- end -}}
+
+{{/*
+agent 的资源名：release 名已经以 -agent 结尾（只装 agent 时常用的 cyclops-agent）就直接用，
+否则加 -agent，和控制端在同一个 release 或同一个 namespace 时不撞名
+*/}}
+{{- define "cyclops.agentName" -}}
+{{- if hasSuffix "-agent" .Release.Name -}}{{ .Release.Name }}{{- else -}}{{ .Release.Name }}-agent{{- end -}}
+{{- end -}}
+
 {{- define "cyclops.redisUrl" -}}
 {{- if (include "cyclops.bundled" .Values.redis) -}}redis://{{ include "cyclops.name" . }}-redis:6379{{- else -}}{{ required "redis.externalUrl is required" .Values.redis.externalUrl }}{{- end -}}
 {{- end -}}

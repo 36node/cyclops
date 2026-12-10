@@ -1,4 +1,4 @@
-{{- if (include "cyclops.bundled" .Values.redis) }}
+{{- if and (include "cyclops.on" .Values.controlPlane.enabled) (include "cyclops.bundled" .Values.redis) }}
 {{- $name := printf "%s-redis" (include "cyclops.name" .) }}
 apiVersion: v1
 kind: Service

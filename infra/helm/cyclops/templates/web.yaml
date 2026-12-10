@@ -1,3 +1,4 @@
+{{- if (include "cyclops.on" .Values.controlPlane.enabled) }}
 {{- $migrationMode := dig "migration" "mode" "migrate-deploy" .Values.web -}}
 {{- if not (has $migrationMode (list "migrate-deploy" "db-push")) -}}
 {{- fail "web.migration.mode must be migrate-deploy or db-push" -}}
@@ -86,3 +87,4 @@ spec:
           {{- with .Values.web.resources }}
           resources: {{- toYaml . | nindent 12 }}
           {{- end }}
+{{- end }}

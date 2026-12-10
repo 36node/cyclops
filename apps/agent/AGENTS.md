@@ -10,7 +10,7 @@ Cyclops agent：跑在目标 K8s 集群里，通过 MQTT 接收 cyclops 下发�
 - `src/executors/`：`helm.ts`（`helm upgrade --install`）。目前只有这一种（[ADR-0003](../../docs/adr/0003-k8s-only-action-trigger-secrets.md)）。
 - `src/forwarder.ts`：观测数据的本地转发。同集群的 Alloy 把指标和日志写到这里，agent 带上凭证转给网关；只有两个固定的写入接口，不解析也不缓存数据。
 - `src/index.ts`：装配：读配置、连 MQTT、遗嘱消息和心跳。
-- `chart/`：agent 的安装包，带一个可选的 Alloy（`chart/files/config.alloy`），改完用 `alloy validate` 校验。
+- 安装包和控制端是同一个 chart（`infra/helm/cyclops`，`agent.enabled` 打开，[ADR-0012](../../docs/adr/0012-one-chart-with-switches.md)）：模板是 `templates/agent.yaml`、`templates/agent-alloy.yaml`，可选的 Alloy 配置在 `files/config.alloy`，改完用 `alloy validate` 校验。
 - `scripts/e2e-client.ts`：验收脚本用的最小 cyclops 侧客户端。
 
 ## 规则

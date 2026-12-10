@@ -1,5 +1,11 @@
-# Cyclops 控制面。postgres / redis / emqx 默认随 chart 部署（单实例，适合 UAT）；
-# 生产环境填对应的 externalUrl，填了就用外部的、不再部署自带的（enabled 设成 false 也一样）。
+# Cyclops 的 chart：控制端和 agent 各有一个开关，可以只装控制端、只装 agent，或者装在一起。
+# - 控制端（controlPlane）：web、postgres、redis、emqx、gateway、ingress。postgres / redis / emqx 默认随 chart 部署
+#   （单实例，适合 UAT）；生产环境填对应的 externalUrl，填了就用外部的、不再部署自带的（enabled 设成 false 也一样）。
+# - agent：在集群里执行控制端下发的部署指令（ADR-0002），每个要部署应用的集群装一个。
+
+controlPlane:
+  enabled: true
+
 
 # web 的 initContainer 使用同一个镜像，按 migration.mode 选择执行 SQL migrations 或直接同步 schema
 web:
@@ -79,3 +85,66 @@ ingress:
   tlsSecretName: ""
 
 imagePullSecrets: []
+
+# agent。只装 agent 时把 controlPlane.enabled 设成 false。
+# 资源名：release 名以 -agent 结尾时就用 release 名，否则是 <release>-agent。
+# 一个 namespace 里只能有一个 agent：它的加密密钥存在固定名字的 Secret cyclops-agent-keypair 里。
+agent:
+  enabled: false
+  # 本集群在 cyclops 里登记的 id
+  envId: ""
+
+  image:
+    repository: 36node/cyclops-agent
+    tag: ""            # 默认用 Chart.appVersion
+    pullPolicy: IfNotPresent
+
+  mqtt:
+    # 如 wss://cyclops.example.com/mqtt 或 mqtt://emqx:1883。
+    # 和控制端在同一个 release 时可以留空，默认连本 release 的 broker
+    url: ""
+    # 默认 agent:<envId>，一般不用改
+    username: ""
+    # 在 cyclops 里登记集群时签发的凭证
+    password: ""
+    # 使用已有 Secret（key: MQTT_PASSWORD）时填这里，password 留空
+    existingSecret: ""
+
+  # cyclops 的地址，agent 用凭证在这里换 MQTT token（ADR-0008）。一般留空：
+  # 按约定从 mqtt.url 推出（wss://<域名>/mqtt → https://<域名>/api/agent/mqtt-token）；
+  # 和控制端在同一个 release 时默认用本 release 的 web。
+  # 只在 broker 和 cyclops 不在同一个地址时填（如本地开发、同 namespace 里另一个 release 的控制端）
+  cyclopsUrl: ""
+
+  # 观测数据（指标、日志）。gateway.url 填了以后 agent 开本地转发，把同集群 Alloy 写来的数据
+  # 带上凭证转给 cyclops 的网关
+  gateway:
+    # 如 https://cyclops.example.com
+    url: ""
+    forwardPort: 9095
+
+  # 随 agent 一起装的采集器（每个节点一个）：机器指标、容器指标、Pod 日志。
+  # 默认不装：cyclops 现有的监控页面还没有按集群过滤，多个集群的数据进到同一个 Prometheus 后会混在一起显示
+  alloy:
+    enabled: false
+    # 只上报这些 namespace 的容器指标和 Pod 日志（正则，整串匹配），如 "u-.*"。
+    # 留空表示全部。机器指标不受影响
+    namespaces: ""
+    image:
+      repository: grafana/alloy
+      tag: v1.21.3
+      pullPolicy: IfNotPresent
+    resources: {}
+
+  # 除 kube-system、kube-public、kube-node-lease 和 agent 自己的 namespace 之外，
+  # 还不允许部署到的 namespace
+  protectedNamespaces: []
+
+  registry:
+    # 整个集群的默认仓库凭证（可选）：一个 kubernetes.io/dockerconfigjson 类型的 Secret 名
+    # （和 agent 在同一个 namespace）。命名空间里没有匹配的仓库凭证时才用它；都没有就匿名
+    existingSecret: ""
+    # chart 仓库是否是明文 HTTP（仅本地开发）
+    plainHttp: false
+
+  resources: {}
