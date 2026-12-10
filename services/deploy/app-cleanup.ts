@@ -24,6 +24,9 @@ export async function startAppCleanup(
   app: App,
   operator: string
 ): Promise<boolean> {
+  if (app.externallyManaged) {
+    throw new AppInvalidError("应用由外部控制端管理，仅可查看状态");
+  }
   const environment = await getEnvironmentOrThrow(app.environmentId);
   if (!isEnvironmentOnline(environment)) {
     throw new EnvironmentOfflineError();
@@ -141,8 +144,11 @@ export async function recordAppCleanupResult(
 export async function assertAppNotDeleting(key: string): Promise<void> {
   const app = await db.app.findUnique({
     where: { key },
-    select: { deletionStartedAt: true },
+    select: { deletionStartedAt: true, externallyManaged: true },
   });
+  if (app?.externallyManaged) {
+    throw new AppInvalidError("应用由外部控制端管理，仅可查看状态");
+  }
   if (app?.deletionStartedAt) {
     throw new AppInvalidError("应用正在删除或等待清理重试，不能修改或部署");
   }

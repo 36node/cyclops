@@ -1,5 +1,6 @@
 import type { Target } from "@repo/agent-protocol";
 
+import { assertAppNotDeleting } from "./app-cleanup";
 import { audit } from "./audit";
 import { listDeploymentTargets } from "./deployment";
 import { TargetNotDeployedError } from "./errors";
@@ -29,6 +30,7 @@ export async function runServiceAction(
   input: ServiceActionInput,
   operator?: string
 ): Promise<void> {
+  await assertAppNotDeleting(input.appId);
   const target = await resolveTarget(input);
   const { appId: _appId, environmentId, profile: _profile, ...command } = input;
   await requestAgent(

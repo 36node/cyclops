@@ -684,8 +684,10 @@ export function createHelmExecutor(options: HelmExecutorOptions): Executor {
         }
         throw new Error(`helm status 失败: ${status.stderr.trim()}`);
       }
-      const revision = (JSON.parse(status.stdout) as { version?: number })
-        .version;
+      const release = JSON.parse(status.stdout) as {
+        version?: number;
+        chart?: { metadata?: { version?: string } };
+      };
 
       const [{ items, pods }, secretNames] = await Promise.all([
         loadWorkloads(target),
@@ -693,7 +695,8 @@ export function createHelmExecutor(options: HelmExecutorOptions): Executor {
       ]);
       return {
         installed: true,
-        revision,
+        revision: release.version,
+        chartVersion: release.chart?.metadata?.version,
         workloads: items.map((item) => toWorkload(item, pods)),
         secretNames,
       };

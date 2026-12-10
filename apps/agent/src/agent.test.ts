@@ -288,7 +288,7 @@ describe("createCommandHandler", () => {
     expect(results()[0]).toMatchObject({ rejected: true });
   });
 
-  it("refuses to touch protected namespaces", async () => {
+  it("allows status observations but refuses mutations in protected namespaces", async () => {
     const executor = setup().executor;
     const published: string[] = [];
     const handle = createCommandHandler({
@@ -315,5 +315,18 @@ describe("createCommandHandler", () => {
 
     expect(executor.deploy).not.toHaveBeenCalled();
     expect(published.join(" ")).toContain("受保护");
+    await handle(
+      deployCommand({
+        requestId: "observe-protected",
+        action: "status",
+        target: { type: "helm", namespace: "kube-system", release: "external" },
+      })
+    );
+    expect(executor.status).toHaveBeenCalledWith({
+      type: "helm",
+      namespace: "kube-system",
+      release: "external",
+    });
+    expect(executor.deploy).not.toHaveBeenCalled();
   });
 });

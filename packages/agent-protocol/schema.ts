@@ -447,6 +447,8 @@ export const snapshotSchema = z.object({
   installed: z.boolean(),
   /** helm revision */
   revision: z.number().int().optional(),
+  /** 集群实际安装的 chart 版本（外部管理应用没有本地部署历史） */
+  chartVersion: z.string().optional(),
   workloads: z.array(workloadSchema),
   /**
    * 目标的 Secret 里现有的变量名（不含值）。目标没部署时也会有：Secret 可以先于部署设置，

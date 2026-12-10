@@ -2,12 +2,14 @@ import { beforeEach, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
   deployments: vi.fn(),
+  apps: vi.fn(),
   states: vi.fn(),
   request: vi.fn(),
   record: vi.fn(),
 }));
 vi.mock("@repo/db", () => ({
   db: {
+    app: { findMany: mocks.apps },
     deployment: { findMany: mocks.deployments },
     targetState: { findMany: mocks.states },
   },
@@ -21,6 +23,7 @@ import { reconcileMissingStates } from "./state-reconcile";
 const target = { type: "helm", namespace: "example", release: "web" };
 beforeEach(() => {
   vi.clearAllMocks();
+  mocks.apps.mockResolvedValue([]);
   mocks.deployments.mockResolvedValue([{ target, status: "SUCCEEDED" }]);
   mocks.states.mockResolvedValue([]);
   mocks.request.mockResolvedValue({
@@ -41,6 +44,17 @@ it("agent 重启后补查缺失目标，并记录未安装快照", async () => {
       snapshot: { installed: false, workloads: [] },
     })
   );
+});
+it("外部管理应用没有部署记录也查询真实状态", async () => {
+  mocks.deployments.mockResolvedValue([]);
+  mocks.apps.mockResolvedValue([
+    { namespace: "cyclops-uat", release: "cyclops-uat" },
+  ]);
+  await reconcileMissingStates("cluster");
+  expect(mocks.request).toHaveBeenCalledWith("cluster", {
+    action: "status",
+    target: { type: "helm", namespace: "cyclops-uat", release: "cyclops-uat" },
+  });
 });
 it("已有新鲜推送状态时不发查询", async () => {
   mocks.states.mockResolvedValue([

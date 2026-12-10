@@ -71,6 +71,20 @@ beforeEach(() => {
 const app = () => mocks.app as unknown as App;
 
 describe("persistent app cleanup lifecycle", () => {
+  it("外部管理应用拒绝清理和修改，不发布指令", async () => {
+    await expect(
+      startAppCleanup({ ...app(), externallyManaged: true }, "admin")
+    ).rejects.toThrow("外部控制端");
+    mocks.db.app.findUnique.mockResolvedValue({
+      externallyManaged: true,
+      deletionStartedAt: null,
+    });
+    await expect(assertAppNotDeleting("external-app")).rejects.toThrow(
+      "外部控制端"
+    );
+    expect(mocks.publish).not.toHaveBeenCalled();
+    expect(mocks.tx.app.update).not.toHaveBeenCalled();
+  });
   it("离线或旧 agent 时不写删除标记也不发布", async () => {
     mocks.environment.online = false;
     await expect(startAppCleanup(app(), "alice")).rejects.toThrow();

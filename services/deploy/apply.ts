@@ -378,6 +378,9 @@ async function findOrCreate(
 ): Promise<Located> {
   const existing = await findByName(where);
   if (existing) {
+    if (existing.externallyManaged) {
+      throw new AppInvalidError("应用由外部控制端管理，仅可查看状态");
+    }
     if (existing.repository !== input.repository) {
       await block(existing, actor, input.repository, input.source);
     }
@@ -391,6 +394,9 @@ async function findOrCreate(
     const raced = isDuplicate(error) ? await findByName(where) : null;
     if (!raced) {
       throw error;
+    }
+    if (raced.externallyManaged) {
+      throw new AppInvalidError("应用由外部控制端管理，仅可查看状态");
     }
     if (raced.repository !== input.repository) {
       await block(raced, actor, input.repository, input.source);
@@ -485,6 +491,9 @@ export async function removeApp(
       deploymentId: null,
       namespace: null,
     };
+  }
+  if (app.externallyManaged) {
+    throw new AppInvalidError("应用由外部控制端管理，仅可查看状态");
   }
   if (app.repository !== input.repository) {
     await block(app, actor, input.repository, undefined);

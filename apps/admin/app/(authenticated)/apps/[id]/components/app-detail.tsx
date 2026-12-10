@@ -180,6 +180,7 @@ function summarizeLast(last: AppOperation | null): CardText {
 
 function HeaderActions({
   current,
+  needsInstall,
   latest,
   previous,
   busy,
@@ -188,6 +189,7 @@ function HeaderActions({
   onRedeploy,
 }: {
   current: string | null;
+  needsInstall: boolean;
   /** 同组里比当前新的最新版本；没有就不显示升级 */
   latest: string | undefined;
   /** 现在这次之前最近一次成功的部署，回滚的去处 */
@@ -197,7 +199,7 @@ function HeaderActions({
   onRequest: (request: DeployRequest) => void;
   onRedeploy: () => void;
 }) {
-  if (!current) {
+  if (!current || needsInstall) {
     return (
       <Button asChild className={BUTTON}>
         <Link href={versionsHref}>选择版本部署</Link>
@@ -356,6 +358,9 @@ export function AppDetailView({ app, operations, target }: AppDetailViewProps) {
           latest={
             compareChartVersion(app.chartVersion, versions ?? []).upgrade ??
             undefined
+          }
+          needsInstall={
+            app.status === "not-deployed" || app.status === "uninstalled"
           }
           onRedeploy={redeploy}
           onRequest={setRequest}

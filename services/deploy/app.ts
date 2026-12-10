@@ -38,6 +38,11 @@ import {
   listUsableNamespaces,
   type Viewer,
 } from "./namespace";
+import {
+  loadObservedStates,
+  type ObservedState,
+  observedStatus,
+} from "./observed-app";
 import { requestAgent } from "./request";
 import type { DeploymentStatusValue, TargetRef } from "./types";
 import type { ValuesChange } from "./values-merge";
@@ -120,6 +125,7 @@ export type DeploySource = {
 };
 
 export type AppSummary = {
+  externallyManaged: boolean;
   deletionError: string | null;
   deleting: boolean;
   cleanupFinished: boolean;
@@ -261,15 +267,21 @@ export async function summarize(apps: App[]): Promise<AppSummary[]> {
     return [];
   }
   const keys = apps.map((app) => app.key);
-  const [targets, operations] = await Promise.all([
+  const [targets, operations, observed] = await Promise.all([
     listDeploymentTargets({ profile: APP_PROFILE }),
     db.deployment.findMany({
       where: { appId: { in: keys } },
       include: { release: true },
       orderBy: { createdAt: "desc" },
     }),
+    loadObservedStates(apps),
   ]);
-  const liveByKey = new Map(targets.map((target) => [target.appId, target]));
+  const liveByKey = new Map<string, ObservedState>(
+    targets.map((target) => [target.appId, target])
+  );
+  for (const [key, state] of observed) {
+    liveByKey.set(key, state);
+  }
   return apps.map((app) => {
     const own = operations.filter((item) => item.appId === app.key);
     const last = own[0];
@@ -280,8 +292,11 @@ export async function summarize(apps: App[]): Promise<AppSummary[]> {
     );
     const target = liveByKey.get(app.key);
     const live = target?.live ?? null;
-    const { status, note } = deriveStatus(last, live, target?.online ?? false);
+    const { status, note } = app.externallyManaged
+      ? observedStatus(live, target?.online ?? false)
+      : deriveStatus(last, live, target?.online ?? false);
     return {
+      externallyManaged: app.externallyManaged,
       id: app.id,
       key: app.key,
       name: app.name,
@@ -290,7 +305,9 @@ export async function summarize(apps: App[]): Promise<AppSummary[]> {
       release: app.release,
       chartRef: app.chartRef,
       chartName: chartNameOf(app.chartRef),
-      chartVersion: deployed?.release.chartVersion ?? null,
+      chartVersion: app.externallyManaged
+        ? (live?.chartVersion ?? null)
+        : (deployed?.release.chartVersion ?? null),
       status,
       statusNote: app.deletionError ?? note,
       live,
@@ -596,6 +613,34 @@ export async function createApp(
     },
   });
   await writeDraftRelease(app);
+  await audit("app", app.id, "create", viewer.username);
+  return getApp(viewer, app.id);
+}
+
+/** Register an existing release for observation without adopting it or inventing deployment history. */
+export async function registerExternalApp(
+  viewer: Viewer,
+  input: unknown
+): Promise<AppDetail> {
+  if (!viewer.isAdmin) {
+    throw new AppInvalidError("只有管理员能登记外部管理应用");
+  }
+  const data = parseInput(createSchema, input);
+  await getEnvironmentOrThrow(data.environmentId);
+  await assertNameAvailable(data);
+  const app = await db.app.create({
+    data: {
+      id: data.id,
+      key: appKey(data.id),
+      name: data.name,
+      namespace: data.namespace,
+      environmentId: data.environmentId,
+      release: data.name,
+      chartRef: data.chartRef,
+      externallyManaged: true,
+      createdBy: viewer.username,
+    },
+  });
   await audit("app", app.id, "create", viewer.username);
   return getApp(viewer, app.id);
 }

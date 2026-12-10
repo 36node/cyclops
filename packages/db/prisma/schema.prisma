@@ -183,6 +183,7 @@ model AppToken {
 /// 每次部署把当时的 chart 版本和 values 存成一条 Release（appId = key，profile 固定为 default），
 /// 之后的下发、状态、日志、回滚都走 ADR-0002 原有的 Deployment 链路
 model App {
+  externallyManaged Boolean @default(false) @map("externally_managed") /// 外部控制端管理，仅观察实际状态
   id            String   @id /// 展示用的 id：app_ 加 6 位小写字母数字，创建前生成，不可修改
   key           String   @unique /// 内部标识 app-<同样 6 位>：Release.appId、Deployment.appId、集群里 Secret 的标签都用它（这些地方不允许下划线）
   name          String /// 用户填的名称，可以重名

@@ -14,7 +14,7 @@ const running = new Map<string, Promise<void>>();
 
 /** Repair missing reports after an agent restart, including releases removed outside Cyclops. */
 async function reconcile(environmentId: string): Promise<void> {
-  const [deployments, states] = await Promise.all([
+  const [deployments, states, observed] = await Promise.all([
     db.deployment.findMany({
       where: { environmentId },
       orderBy: { createdAt: "desc" },
@@ -22,6 +22,10 @@ async function reconcile(environmentId: string): Promise<void> {
       select: { target: true, status: true },
     }),
     db.targetState.findMany({ where: { environmentId } }),
+    db.app.findMany({
+      where: { environmentId, externallyManaged: true },
+      select: { namespace: true, release: true },
+    }),
   ]);
   const freshAfter = Date.now() - REFRESH_AFTER_MS;
   const fresh = new Set(
@@ -38,6 +42,16 @@ async function reconcile(environmentId: string): Promise<void> {
       })
       .filter(([key]) => !fresh.has(key))
   );
+  for (const app of observed) {
+    const target = {
+      type: "helm" as const,
+      namespace: app.namespace,
+      release: app.release,
+    };
+    if (!fresh.has(targetKey(target))) {
+      targets.set(targetKey(target), target);
+    }
+  }
   const missing = [...targets.values()];
   for (let offset = 0; offset < missing.length; offset += BATCH_SIZE) {
     await Promise.allSettled(

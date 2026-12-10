@@ -54,6 +54,7 @@ export {
   listChartVersions,
   listClusterApps,
   newAppId,
+  registerExternalApp,
   resolveAppRef,
   rollbackApp,
   unbindAppRepository,

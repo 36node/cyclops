@@ -8,7 +8,8 @@ UAT 是 cyclops 自己的一个部署目标：由另一个 Cyclops 控制端（`
 | namespace | `cyclops-uat`，在 GitHub 变量 `CYCLOPS_UAT_CLUSTER` 指定的集群 |
 | 控制端 | release `cyclops-uat`，CI 经部署 UAT 的控制端部署 |
 | UAT 专属 agent | 同一 namespace 的 release `cyclops-uat-agent`，手工安装，连接 UAT 自己的 `wss://cyclops-uat.36node.com/mqtt` |
-| 示例应用 | `uat-demo-web`（1 副本）、`uat-demo-replicas`（2 副本），各自同名 namespace |
+| 示例应用 | 只保留 `uat-demo-web`，初始为未部署状态，无部署历史 |
+| 自身展示 | UAT 的应用列表登记 `cyclops-uat` 为外部管理应用，只读展示真实状态，部署仍由原控制端负责 |
 
 部署 UAT 的控制端和 UAT 自己的 agent 使用不同的凭证、broker 和 namespace。UAT agent 用和控制端同一个 chart、只打开 agent（[ADR-0012](../adr/0012-one-chart-with-switches.md)），配置在 [agent-values.json](../../infra/uat/agent-values.json)。它的 agent 标识是所在的 namespace `cyclops-uat`，只认自己部署的 release，碰不到生产 agent 部署的应用；保护名单只用默认的系统 namespace，`cyclops-uat` 自己自动受保护。
 
@@ -53,7 +54,9 @@ helm upgrade --install cyclops-uat-agent oci://harbor.36node.com/cyclops/charts/
 
 ## 示例初始化与更新
 
-在 UAT 的集群页登记共享 namespace `uat-demo-web`、`uat-demo-replicas`，授权 `admin`；签发只允许这两个 namespace 的临时个人令牌。已有 namespace 和应用直接复用。
+日常 UAT 只保留一个未部署的 `uat-demo-web` 示例。以下脚本用于需要实际部署和回滚的专项验收，会部署两个测试应用；不要为了日常展示运行它。专项测试后恢复单个未部署示例。
+
+需要部署验收时，在 UAT 的集群页登记 namespace `uat-demo-web`、`uat-demo-replicas`，授权 `admin`；签发只允许这两个 namespace 的临时个人令牌。已有 namespace 和应用直接复用。
 
 ```bash
 pnpm --filter @36node/cyclops-cli build

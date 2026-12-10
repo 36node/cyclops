@@ -411,6 +411,7 @@ export function createCommandHandler(deps: CommandHandlerDeps) {
     }
     if (
       command.target.type === "helm" &&
+      command.action !== "status" &&
       deps.protectedNamespaces?.includes(command.target.namespace)
     ) {
       return `namespace ${command.target.namespace} 受保护，不允许通过 cyclops 操作`;
