@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.6.0](https://github.com/36node/cyclops/compare/v0.5.0...v0.6.0) (2026-12-10)
+
+
+### Features
+
+* **deploy:** 命名空间不分类型，管理员能用全部命名空间 ([#47](https://github.com/36node/cyclops/issues/47)) ([3c25a59](https://github.com/36node/cyclops/commit/3c25a5994a3a5fd5f74fbac6af89cc37d41727b6))
+
 ## [0.5.0](https://github.com/36node/cyclops/compare/v0.4.0...v0.5.0) (2026-12-10)
 
 
