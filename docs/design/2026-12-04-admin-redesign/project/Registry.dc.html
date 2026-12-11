@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>镜像仓库</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:inherit;text-decoration:none}a:hover{color:#000}
+.tag{display:inline-flex;align-items:center;gap:6px;font-size:12px;line-height:20px;padding:0 8px;border-radius:6px;background:#f5f5f5;color:#404040;white-space:nowrap}
+.btn{display:inline-flex;align-items:center;gap:6px;height:36px;padding:0 14px;border-radius:8px;border:1px solid #e5e5e5;background:#fff;color:#0a0a0a;font:500 14px Inter,'PingFang SC',system-ui,sans-serif;cursor:pointer;white-space:nowrap;box-sizing:border-box}
+.btn:hover{background:#f5f5f5}
+.pri{background:#171717;color:#fff;border-color:#171717}.pri:hover{background:#333;color:#fff}
+.sm{height:30px;padding:0 10px;font-size:13px}.ghost{border-color:transparent}
+.mono{font-family:ui-monospace,SFMono-Regular,Menlo,monospace}.mut{color:#737373}
+.card{border:1px solid #e5e5e5;border-radius:10px;background:#fff}
+.inp{height:36px;box-sizing:border-box;padding:0 10px;border:1px solid #e5e5e5;border-radius:8px;background:#fff;font:14px Inter,'PingFang SC',system-ui,sans-serif;color:#0a0a0a}
+.hd{display:grid;align-items:center;padding:0 16px;height:40px;font-size:13px;color:#737373;font-weight:500}
+.rw{display:grid;align-items:center;padding:0 16px;min-height:52px;border-top:1px solid #e5e5e5;font-size:14px}
+.pick{border:0;background:none;padding:0;font:600 14px Inter,'PingFang SC',system-ui,sans-serif;color:#0a0a0a;cursor:pointer;text-align:left}
+.pick:hover{text-decoration:underline}
+select,select.inp{appearance:none;-webkit-appearance:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23737373' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 10px center;padding-right:32px!important}
+</style>
+</helmet>
+<div style="display: flex; flex-wrap: wrap; min-height: 1180px; font-family: Inter, 'PingFang SC', system-ui, sans-serif; color: #0a0a0a; background: #fff">
+<div style="position: relative; flex: 1 1 256px; max-width: 256px; background: #fafafa; border-right: 1px solid #e5e5e5">
+<dc-import name="Sidebar" active="registry" hint-size="256px,1180px"></dc-import>
+</div>
+<div style="flex: 999 1 560px; min-width: 0">
+
+<sc-if value="{{ isList }}" hint-placeholder-val="{{ true }}">
+<div style="height: 56px; box-sizing: border-box; border-bottom: 1px solid #e5e5e5; display: flex; align-items: center; padding: 0 24px; font-size: 14px"><span style="font-weight: 500">镜像仓库</span></div>
+<main style="padding: 28px 32px; max-width: 1200px">
+<h1 style="margin: 0; font-size: 22px; font-weight: 600; line-height: 30px">镜像仓库</h1>
+<p class="mut" style="margin: 4px 0 0; font-size: 14px">Harbor 里的项目，镜像和 helm chart 都放在这里。点项目名看里面的内容。</p>
+<div style="display: flex; flex-wrap: wrap; gap: 8px; margin-top: 20px">
+<label style="flex: 1 1 220px; max-width: 320px"><span style="position: absolute; left: -9999px">搜索项目</span><input class="inp" placeholder="按项目名搜索" style="width: 100%"></label>
+<label><span style="position: absolute; left: -9999px">按类型筛选</span><select class="inp"><option>全部类型</option><option>Project</option><option>Proxy Cache</option></select></label>
+</div>
+<section class="card" style="margin-top: 16px; overflow-x: auto">
+<div style="min-width: 640px">
+<div class="hd" style="grid-template-columns: minmax(200px, 2fr) 140px 120px 160px"><span>项目</span><span>类型</span><span>数量</span><span>创建时间</span></div>
+<sc-for list="{{ projects }}" as="p" hint-placeholder-count="5">
+<div class="rw" style="grid-template-columns: minmax(200px, 2fr) 140px 120px 160px">
+<span><button class="pick" onClick="{{ p.open }}">{{ p.name }}</button></span>
+<span><span class="tag">{{ p.type }}</span></span><span>{{ p.count }}</span><span class="mut" style="font-size: 13px">{{ p.created }}</span>
+</div>
+</sc-for>
+</div>
+</section>
+</main>
+</sc-if>
+
+<sc-if value="{{ isDetail }}" hint-placeholder-val="{{ false }}">
+<div style="height: 56px; box-sizing: border-box; border-bottom: 1px solid #e5e5e5; display: flex; align-items: center; gap: 8px; padding: 0 24px; font-size: 14px">
+<button onClick="{{ back }}" class="mut" style="border: 0; background: none; padding: 0; font: 14px Inter, 'PingFang SC', system-ui, sans-serif; cursor: pointer">镜像仓库</button><span class="mut" aria-hidden="true">›</span><span style="font-weight: 500">{{ current }}</span>
+</div>
+<main style="padding: 28px 32px; max-width: 1200px">
+<div style="display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 12px">
+<div><h1 style="margin: 0; font-size: 22px; font-weight: 600; line-height: 30px">{{ current }}</h1><p class="mut" style="margin: 4px 0 0; font-size: 14px">{{ detailSub }}</p></div>
+<sc-if value="{{ isImages }}" hint-placeholder-val="{{ true }}"><button class="btn pri">推送镜像</button></sc-if>
+</div>
+<div style="margin-top: 20px"><label><span style="position: absolute; left: -9999px">按名称搜索</span><input class="inp" placeholder="按名称搜索" style="width: 100%; max-width: 320px"></label></div>
+<section class="card" style="margin-top: 16px; overflow-x: auto">
+<div style="min-width: 940px">
+<div class="hd" style="grid-template-columns: minmax(160px, 1fr) minmax(280px, 1.5fr) minmax(260px, 1.5fr) 120px 100px"><span>{{ itemLabel }}</span><span>最近的版本</span><span>正在使用的应用</span><span>更新时间</span><span style="text-align: right">操作</span></div>
+<sc-for list="{{ images }}" as="i" hint-placeholder-count="3">
+<div class="rw" style="grid-template-columns: minmax(160px, 1fr) minmax(280px, 1.5fr) minmax(260px, 1.5fr) 120px 100px">
+<span class="mono" style="font-size: 13px; font-weight: 600">{{ i.name }}</span>
+<span style="display: flex; gap: 6px; flex-wrap: wrap; padding: 8px 0"><sc-for list="{{ i.tags }}" as="t" hint-placeholder-count="3"><span class="tag mono">{{ t }}</span></sc-for><span class="mut" style="font-size: 12px; line-height: 20px">{{ i.more }}</span></span>
+<span style="font-size: 13px">{{ i.usedBy }}</span>
+<span class="mut" style="font-size: 13px">{{ i.updated }}</span>
+<span style="text-align: right"><button class="btn sm ghost">全部版本</button></span>
+</div>
+</sc-for>
+</div>
+</section>
+</main>
+</sc-if>
+
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1180}}'>
+class Component extends DCLogic {
+constructor(props) {
+super(props);
+this.state = { current: null };
+}
+renderVals() {
+const current = this.state.current;
+const projects = [
+  { name: 'charts', type: 'Project', count: 2, created: '2026/11/18' },
+  { name: 'mekong-next', type: 'Project', count: 2, created: '2026/11/18' },
+  { name: 'data-board', type: 'Project', count: 1, created: '2026/10/09' },
+  { name: 'cyclops', type: 'Project', count: 6, created: '2026/08/21' },
+  { name: 'dockerhub', type: 'Proxy Cache', count: 42, created: '2026/08/21' }
+].map((p) => ({ ...p, open: () => this.setState({ current: p.name }) }));
+const isCharts = current === 'charts';
+const images = isCharts ? [
+  { name: 'mekong-next', tags: ['1.4.2', '1.4.1', '1.4.0'], more: '另有 9 个', usedBy: 'chongming、chongming-uat、jiading', updated: '今天 09:05' },
+  { name: 'data-board', tags: ['0.9.0', '0.8.3'], more: '', usedBy: 'report-center', updated: '11/28 16:12' }
+] : [
+  { name: 'web', tags: ['1.4.2', '1.4.1', '1.4.0'], more: '另有 9 个', usedBy: 'chongming、chongming-uat、jiading', updated: '今天 09:05' },
+  { name: 'worker', tags: ['1.4.2', '1.4.1', '1.4.0'], more: '另有 9 个', usedBy: 'chongming、chongming-uat、jiading', updated: '今天 09:05' }
+];
+return { projects, images, isImages: !isCharts, itemLabel: isCharts ? 'Chart' : '镜像', detailSub: isCharts ? 'Project · 2 个 helm chart' : 'Project · 2 个镜像', current: current ?? '', isList: current === null, isDetail: current !== null, back: () => this.setState({ current: null }) };
+}
+}
+</script>
+</body>
+</html>

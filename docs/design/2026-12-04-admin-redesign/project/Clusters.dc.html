@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>集群监控</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:inherit;text-decoration:none}a:hover{color:#000}
+.tag{display:inline-flex;align-items:center;gap:6px;font-size:12px;line-height:20px;padding:0 8px;border-radius:6px;background:#f5f5f5;color:#404040;white-space:nowrap}
+.ok{background:#f0fdf4;color:#166534}.bad{background:#fef2f2;color:#991b1b}.warn{background:#fffbeb;color:#92400e}
+.btn{display:inline-flex;align-items:center;gap:6px;height:36px;padding:0 14px;border-radius:8px;border:1px solid #e5e5e5;background:#fff;color:#0a0a0a;font:500 14px Inter,'PingFang SC',system-ui,sans-serif;cursor:pointer;white-space:nowrap;box-sizing:border-box}
+.btn:hover{background:#f5f5f5}
+.pri{background:#171717;color:#fff;border-color:#171717}.pri:hover{background:#333;color:#fff}
+.th{font-size:13px;color:#737373;font-weight:500;padding:9px 12px;text-align:left;white-space:nowrap}
+.td{font-size:14px;padding:11px 12px;border-top:1px solid #e5e5e5;vertical-align:middle}
+.mono{font-family:ui-monospace,SFMono-Regular,Menlo,monospace}.mut{color:#737373}
+.card{display:block;border:1px solid #e5e5e5;border-radius:10px;background:#fff}
+a.card:hover{border-color:#a3a3a3}
+.h2{margin:0;font-size:15px;font-weight:600}
+.bar{height:6px;border-radius:3px;background:#ededed;overflow:hidden;margin-top:6px}
+</style>
+</helmet>
+<div style="display: flex; flex-wrap: wrap; min-height: 1180px; font-family: Inter, 'PingFang SC', system-ui, sans-serif; color: #0a0a0a; background: #fff">
+<div style="position: relative; flex: 1 1 256px; max-width: 256px; background: #fafafa; border-right: 1px solid #e5e5e5">
+<dc-import name="Sidebar" active="clusters" hint-size="256px,1180px"></dc-import>
+</div>
+<div style="flex: 999 1 560px; min-width: 0">
+<div style="height: 56px; box-sizing: border-box; border-bottom: 1px solid #e5e5e5; display: flex; align-items: center; padding: 0 24px; font-size: 14px"><span style="font-weight: 500">集群监控</span></div>
+<main style="padding: 28px 32px; max-width: 1200px">
+<div style="display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 12px">
+<div><h1 style="margin: 0; font-size: 22px; font-weight: 600; line-height: 30px">集群监控</h1><p class="mut" style="margin: 4px 0 0; font-size: 14px">2 个集群，agent 全部在线，1 条告警中</p></div>
+<button class="btn pri">登记集群</button>
+</div>
+
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 16px; margin-top: 20px">
+<sc-for list="{{ clusters }}" as="c" hint-placeholder-count="2">
+<a class="card" href="{{ c.href }}" style="padding: 18px 20px">
+<div style="display: flex; justify-content: space-between; align-items: center; gap: 8px">
+<span class="mono" style="font-size: 16px; font-weight: 600">{{ c.id }}</span>
+<span class="tag ok">agent 在线</span>
+</div>
+<div class="mut" style="font-size: 12px; margin-top: 4px">agent {{ c.agent }} · 心跳 {{ c.beat }}</div>
+<div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin-top: 16px">
+<div><div style="font-size: 22px; font-weight: 600">{{ c.nodes }}</div><div class="mut" style="font-size: 12px">节点</div></div>
+<div><div style="font-size: 22px; font-weight: 600">{{ c.apps }}</div><div class="mut" style="font-size: 12px">应用</div></div>
+<div><div style="font-size: 22px; font-weight: 600; color: {{ c.alertColor }}">{{ c.alerting }}</div><div class="mut" style="font-size: 12px">告警中</div></div>
+<div><div style="font-size: 22px; font-weight: 600">{{ c.pending }}</div><div class="mut" style="font-size: 12px">判定中</div></div>
+</div>
+<div style="margin-top: 16px"><div style="display: flex; justify-content: space-between; font-size: 13px"><span class="mut">CPU</span><span>{{ c.cpuText }}</span></div><div class="bar"><div style="height: 100%; background: #2563eb; width: {{ c.cpu }}"></div></div></div>
+<div style="margin-top: 12px"><div style="display: flex; justify-content: space-between; font-size: 13px"><span class="mut">内存</span><span>{{ c.memText }}</span></div><div class="bar"><div style="height: 100%; background: #2563eb; width: {{ c.mem }}"></div></div></div>
+<div style="margin-top: 12px"><div style="display: flex; justify-content: space-between; font-size: 13px"><span class="mut">存储</span><span>{{ c.diskText }}</span></div><div class="bar"><div style="height: 100%; background: #2563eb; width: {{ c.disk }}"></div></div></div>
+</a>
+</sc-for>
+</div>
+
+<section class="card" style="margin-top: 24px">
+<div style="display: flex; justify-content: space-between; align-items: center; padding: 16px"><h2 class="h2">当前警报</h2><a href="#" style="font-size: 13px; text-decoration: underline">全部警报规则（24 条）</a></div>
+<div style="overflow-x: auto">
+<table style="width: 100%; min-width: 720px; border-collapse: collapse">
+<thead><tr><th class="th" style="padding-left: 16px">规则</th><th class="th">状态</th><th class="th">集群</th><th class="th">对象</th><th class="th">开始时间</th></tr></thead>
+<tbody>
+<tr><td class="td" style="padding-left: 16px">节点磁盘使用率超过 85%</td><td class="td"><span class="tag bad">告警中</span></td><td class="td"><span class="tag mono">k8s-prod</span></td><td class="td mono" style="font-size: 13px">node-07</td><td class="td">今天 07:52</td></tr>
+<tr><td class="td" style="padding-left: 16px">容器内存使用率超过 85%</td><td class="td"><span class="tag warn">判定中</span></td><td class="td"><span class="tag mono">k8s-prod</span></td><td class="td" style="font-size: 13px"><a href="App.dc.html" style="text-decoration: underline">chongming</a> <span class="mono mut">web-6c9f7d-8mzlt</span></td><td class="td">今天 09:24</td></tr>
+<tr><td class="td" style="padding-left: 16px">节点内存使用率超过 90%</td><td class="td"><span class="tag warn">判定中</span></td><td class="td"><span class="tag mono">k8s-stage</span></td><td class="td mono" style="font-size: 13px">stage-03</td><td class="td">今天 09:18</td></tr>
+</tbody>
+</table>
+</div>
+</section>
+</main>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1180}}'>
+class Component extends DCLogic {
+renderVals() {
+const clusters = [
+  { id: 'k8s-prod', href: '#', agent: '0.1.0', beat: '3 秒前', nodes: 12, apps: 2, alerting: 1, alertColor: '#b91c1c', pending: 1, cpu: '46%', cpuText: '44.2 / 96 核（46%）', mem: '58%', memText: '223 / 384 GiB（58%）', disk: '71%', diskText: '8.5 / 12 TiB（71%）' },
+  { id: 'k8s-stage', href: 'Cluster.dc.html', agent: '0.1.0', beat: '5 秒前', nodes: 6, apps: 2, alerting: 0, alertColor: '#0a0a0a', pending: 1, cpu: '38%', cpuText: '9.1 / 24 核（38%）', mem: '61%', memText: '58.6 / 96 GiB（61%）', disk: '34%', diskText: '0.7 / 2 TiB（34%）' }
+];
+return { clusters };
+}
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>菜单</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<nav aria-label="主菜单" style="width: 256px; min-height: 1180px; box-sizing: border-box; padding: 12px 12px 76px; display: flex; flex-direction: column; gap: 2px; font-family: Inter, 'PingFang SC', system-ui, sans-serif; font-size: 14px; color: #0a0a0a">
+<div style="display: flex; align-items: center; gap: 10px; padding: 6px 8px 14px">
+<div style="width: 32px; height: 32px; border-radius: 8px; background: #171717; display: flex; align-items: center; justify-content: center">
+<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="10" width="18" height="11" rx="2"></rect><path d="M6 6h12M8 2h8"></path></svg>
+</div>
+<div><div style="font-weight: 600; line-height: 18px">运维管理系统</div><div style="font-size: 12px; color: #737373; line-height: 16px">36node</div></div>
+</div>
+
+<sc-if value="{{ isOps }}" hint-placeholder-val="{{ true }}">
+<a href="Clusters.dc.html" style="display: flex; align-items: center; gap: 8px; height: 34px; padding: 0 8px; border-radius: 6px; color: #0a0a0a; text-decoration: none; font-weight: 500; background: {{ clustersBg }}">
+<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="7" rx="2"></rect><rect x="3" y="13" width="18" height="7" rx="2"></rect><path d="M7 7.5h.01M7 16.5h.01"></path></svg>
+集群监控</a>
+<div style="margin-left: 15px; padding-left: 10px; border-left: 1px solid #e5e5e5; display: flex; flex-direction: column; gap: 2px">
+<sc-for list="{{ clusters }}" as="c" hint-placeholder-count="2">
+<a href="{{ c.href }}" style="display: flex; align-items: center; justify-content: space-between; height: 32px; padding: 0 8px; border-radius: 6px; color: #0a0a0a; text-decoration: none; background: {{ c.bg }}; font-weight: {{ c.fw }}">
+<span>{{ c.id }}</span>
+<span role="img" aria-label="{{ c.statusText }}" style="width: 8px; height: 8px; border-radius: 50%; background: {{ c.dot }}"></span>
+</a>
+</sc-for>
+</div>
+</sc-if>
+
+<a href="Main.dc.html" style="display: flex; align-items: center; gap: 8px; height: 34px; padding: 0 8px; margin-top: {{ appsTop }}; border-radius: 6px; color: #0a0a0a; text-decoration: none; font-weight: 500; background: {{ appsBg }}">
+<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.5"></rect><rect x="14" y="3" width="7" height="7" rx="1.5"></rect><rect x="3" y="14" width="7" height="7" rx="1.5"></rect><rect x="14" y="14" width="7" height="7" rx="1.5"></rect></svg>
+应用管理</a>
+<div style="margin-left: 15px; padding-left: 10px; border-left: 1px solid #e5e5e5; display: flex; flex-direction: column; gap: 2px">
+<sc-for list="{{ apps }}" as="a" hint-placeholder-count="4">
+<a href="{{ a.href }}" style="display: flex; align-items: center; gap: 8px; height: 32px; padding: 0 8px; border-radius: 6px; color: #0a0a0a; text-decoration: none; background: {{ a.bg }}; font-weight: {{ a.fw }}">
+<span role="img" aria-label="{{ a.statusText }}" style="width: 8px; height: 8px; border-radius: 50%; flex: none; background: {{ a.dot }}"></span>
+<span style="flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">{{ a.label }}</span>
+<span style="font-size: 11px; line-height: 18px; padding: 0 6px; border-radius: 4px; background: #ededed; color: #525252; font-weight: 400; font-family: ui-monospace, Menlo, monospace">{{ a.cluster }}</span>
+</a>
+</sc-for>
+</div>
+
+<a href="Secrets.dc.html" style="display: flex; align-items: center; gap: 8px; height: 34px; padding: 0 8px; margin-top: 10px; border-radius: 6px; color: #0a0a0a; text-decoration: none; font-weight: 500; background: {{ secretsBg }}">
+<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="15" r="4"></circle><path d="M11 12l9-9M16 7l3 3M14 9l2 2"></path></svg>
+凭证与 Secrets</a>
+
+<a href="Registry.dc.html" style="display: flex; align-items: center; gap: 8px; height: 34px; padding: 0 8px; margin-top: 2px; border-radius: 6px; color: #0a0a0a; text-decoration: none; font-weight: 500; background: {{ registryBg }}">
+<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 8l-9-5-9 5v8l9 5 9-5V8z"></path><path d="M3 8l9 5 9-5M12 13v8"></path></svg>
+镜像仓库</a>
+
+<div style="position: absolute; left: 12px; right: 12px; bottom: 12px; display: flex; align-items: center; gap: 10px; padding: 8px">
+<div style="width: 32px; height: 32px; border-radius: 8px; background: #171717; color: #fff; display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 600">{{ userInitial }}</div>
+<div><div style="font-weight: 600; line-height: 18px">{{ userName }}</div><div style="font-size: 12px; color: #737373; line-height: 16px">{{ userRole }}</div></div>
+</div>
+</nav>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"active":{"editor":"enum","options":["apps","app:chongming","clusters","cluster:k8s-stage","secrets","registry"],"default":"apps"},"role":{"editor":"enum","options":["ops","user"],"default":"ops"},"$preview":{"width":256,"height":1180}}'>
+class Component extends DCLogic {
+renderVals() {
+const active = this.props.active ?? 'apps';
+const isOps = (this.props.role ?? 'ops') === 'ops';
+const on = (key) => ({ bg: active === key ? '#ededed' : 'transparent', fw: active === key ? 600 : 400 });
+const clusters = [
+  { id: 'k8s-prod', href: '#', dot: '#16a34a', statusText: 'agent 在线' },
+  { id: 'k8s-stage', href: 'Cluster.dc.html', dot: '#16a34a', statusText: 'agent 在线' }
+].map((c) => ({ ...c, ...on('cluster:' + c.id) }));
+const apps = [
+  { label: 'chongming', cluster: 'prod', href: 'App.dc.html', dot: '#16a34a', statusText: '运行中' },
+  { label: 'chongming-uat', cluster: 'stage', href: '#', dot: '#16a34a', statusText: '运行中' },
+  { label: 'jiading', cluster: 'prod', href: '#', dot: '#dc2626', statusText: '部署失败' },
+  { label: 'report-center', cluster: 'stage', href: '#', dot: '#16a34a', statusText: '运行中' }
+].map((a) => ({ ...a, ...on('app:' + a.label) }));
+return { isOps, appsTop: isOps ? '10px' : '0', userInitial: isOps ? '运' : '用', userName: isOps ? '运维人员' : '[用户姓名]', userRole: isOps ? '平台运维' : '普通用户', clusters, apps, clustersBg: on('clusters').bg, appsBg: on('apps').bg, secretsBg: on('secrets').bg, registryBg: on('registry').bg };
+}
+}
+</script>
+</body>
+</html>

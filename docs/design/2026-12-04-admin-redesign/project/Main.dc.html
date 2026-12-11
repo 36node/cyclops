@@ -1,0 +1,163 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>应用管理</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:inherit;text-decoration:none}a:hover{color:#000}
+.tag{display:inline-flex;align-items:center;gap:6px;font-size:12px;line-height:20px;padding:0 8px;border-radius:6px;background:#f5f5f5;color:#404040;white-space:nowrap}
+.ok{background:#f0fdf4;color:#166534}.bad{background:#fef2f2;color:#991b1b}.warn{background:#fffbeb;color:#92400e}
+.btn{display:inline-flex;align-items:center;gap:6px;height:36px;padding:0 14px;border-radius:8px;border:1px solid #e5e5e5;background:#fff;color:#0a0a0a;font:500 14px Inter,'PingFang SC',system-ui,sans-serif;cursor:pointer;white-space:nowrap;box-sizing:border-box}
+.btn:hover{background:#f5f5f5}
+.pri{background:#171717;color:#fff;border-color:#171717}.pri:hover{background:#333;color:#fff}
+.th{font-size:13px;color:#737373;font-weight:500;padding:10px 12px;text-align:left;white-space:nowrap}
+.td{font-size:14px;padding:14px 12px;border-top:1px solid #e5e5e5;vertical-align:middle}
+.mono{font-family:ui-monospace,SFMono-Regular,Menlo,monospace}
+.mut{color:#737373}
+.row:hover{background:#fafafa}
+.vi{display:flex;align-items:center;gap:10px;width:100%;height:36px;padding:0 8px;border:0;border-radius:6px;background:none;font:14px Inter,'PingFang SC',system-ui,sans-serif;color:#0a0a0a;cursor:pointer;text-align:left}
+.vi:hover{background:#f5f5f5}
+select,select.inp{appearance:none;-webkit-appearance:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23737373' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 10px center;padding-right:32px!important}
+</style>
+</helmet>
+<div style="display: flex; flex-wrap: wrap; min-height: 1180px; font-family: Inter, 'PingFang SC', system-ui, sans-serif; color: #0a0a0a; background: #fff">
+<div style="position: relative; flex: 1 1 256px; max-width: 256px; background: #fafafa; border-right: 1px solid #e5e5e5">
+<dc-import name="Sidebar" active="apps" hint-size="256px,1180px"></dc-import>
+</div>
+<div style="flex: 999 1 560px; min-width: 0">
+<div style="height: 56px; box-sizing: border-box; border-bottom: 1px solid #e5e5e5; display: flex; align-items: center; padding: 0 24px; font-size: 14px">
+<span style="font-weight: 500">应用管理</span>
+</div>
+<main style="padding: 28px 32px; max-width: 1200px">
+<div style="display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 12px">
+<div>
+<h1 style="margin: 0; font-size: 22px; font-weight: 600; line-height: 30px">应用管理</h1>
+<p class="mut" style="margin: 4px 0 0; font-size: 14px">{{ summary }}</p>
+</div>
+<a class="btn pri" href="NewApp.dc.html">
+<svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"></path></svg>
+新建应用</a>
+</div>
+
+<div style="display: flex; flex-wrap: wrap; gap: 8px; margin-top: 20px; align-items: center">
+<label style="position: relative; flex: 1 1 220px; max-width: 320px">
+<span style="position: absolute; left: -9999px">搜索应用</span>
+<input value="{{ q }}" onChange="{{ setQ }}" placeholder="按名称或 id 搜索" style="width: 100%; box-sizing: border-box; height: 36px; padding: 0 12px; border: 1px solid #e5e5e5; border-radius: 8px; font: 14px Inter, 'PingFang SC', system-ui, sans-serif; color: #0a0a0a">
+</label>
+<label><span style="position: absolute; left: -9999px">按集群筛选</span>
+<select value="{{ cluster }}" onChange="{{ setCluster }}" style="height: 36px; padding: 0 10px; border: 1px solid #e5e5e5; border-radius: 8px; background-color: #fff; font: 14px Inter, 'PingFang SC', system-ui, sans-serif; color: #0a0a0a">
+<option value="all">全部集群</option><option value="k8s-prod">k8s-prod</option><option value="k8s-stage">k8s-stage</option>
+</select></label>
+<div style="position: relative; margin-left: auto">
+<button class="btn" aria-label="视图" title="视图" aria-haspopup="true" aria-expanded="{{ viewOpen }}" onClick="{{ toggleView }}" style="width: 36px; padding: 0; justify-content: center; position: relative; background: {{ viewBg }}; border-color: {{ viewBorder }}">
+<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1"></path><circle cx="15" cy="6" r="2"></circle><circle cx="9" cy="12" r="2"></circle><circle cx="17" cy="18" r="2"></circle></svg>
+<sc-if value="{{ viewActive }}" hint-placeholder-val="{{ false }}"><span aria-hidden="true" style="position: absolute; top: -3px; right: -3px; width: 8px; height: 8px; border-radius: 50%; background: #171717; border: 2px solid #fff"></span></sc-if>
+</button>
+<sc-if value="{{ viewOpen }}" hint-placeholder-val="{{ false }}">
+<div role="menu" aria-label="视图" style="position: absolute; right: 0; top: 42px; z-index: 10; width: 220px; padding: 6px; background: #fff; border: 1px solid #e5e5e5; border-radius: 10px; box-shadow: 0 8px 24px rgba(0,0,0,.08)">
+<div class="mut" style="font-size: 12px; padding: 6px 8px 4px">视图</div>
+<sc-for list="{{ views }}" as="v" hint-placeholder-count="3">
+<button class="vi" role="menuitemradio" aria-checked="{{ v.on }}" onClick="{{ v.pick }}" style="font-weight: {{ v.fw }}">
+<span style="flex: 1">{{ v.label }}</span><span class="mut" style="font-size: 12px; font-weight: 400">{{ v.count }}</span>
+<svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#171717" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" style="flex: none; visibility: {{ v.tick }}"><path d="M5 12l5 5 9-10"></path></svg>
+</button>
+</sc-for>
+</div>
+</sc-if>
+</div>
+</div>
+
+<div style="overflow-x: auto; margin-top: 16px; border: 1px solid #e5e5e5; border-radius: 10px">
+<table style="width: 100%; min-width: 820px; border-collapse: collapse">
+<thead><tr>
+<th class="th" style="padding-left: 16px">应用</th><th class="th">状态</th><th class="th">集群与命名空间</th><th class="th">Chart 与版本</th><th class="th">服务</th><th class="th">最近操作</th><th class="th"><span style="position: absolute; left: -9999px">进入</span></th>
+</tr></thead>
+<tbody>
+<sc-for list="{{ rows }}" as="r" hint-placeholder-count="4">
+<tr class="row">
+<td class="td" style="padding-left: 16px">
+<a href="{{ r.href }}" style="font-weight: 600">{{ r.name }}</a>
+<div class="mono mut" style="font-size: 12px; margin-top: 2px">{{ r.id }}</div>
+</td>
+<td class="td"><span class="tag {{ r.statusClass }}">{{ r.status }}</span>
+<sc-if value="{{ r.hasError }}" hint-placeholder-val="{{ false }}"><div style="font-size: 12px; color: #991b1b; margin-top: 4px; max-width: 220px">{{ r.error }}</div></sc-if>
+</td>
+<td class="td"><span class="tag mono">{{ r.cluster }}</span><div class="mono mut" style="font-size: 12px; margin-top: 4px">{{ r.ns }}</div></td>
+<td class="td">{{ r.code }} <span style="font-weight: 500">{{ r.version }}</span>
+<sc-if value="{{ r.hasUpgrade }}" hint-placeholder-val="{{ false }}"><div style="font-size: 12px; color: #92400e; margin-top: 2px">可升级到 {{ r.latest }}</div></sc-if>
+</td>
+<td class="td">{{ r.services }}</td>
+<td class="td"><div style="font-size: 13px">{{ r.lastOp }}</div><div class="mut" style="font-size: 12px; margin-top: 2px">{{ r.operator }}</div></td>
+<td class="td" style="text-align: right; padding-right: 16px">
+<a href="{{ r.href }}" aria-label="进入应用" style="display: inline-flex; width: 32px; height: 32px; align-items: center; justify-content: center; border-radius: 6px; color: #737373">
+<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"></path></svg></a>
+</td>
+</tr>
+</sc-for>
+</tbody>
+</table>
+<sc-if value="{{ empty }}" hint-placeholder-val="{{ false }}">
+<div style="padding: 40px 16px; text-align: center; border-top: 1px solid #e5e5e5">
+<div style="font-weight: 500">没有符合条件的应用</div>
+<div class="mut" style="font-size: 13px; margin-top: 4px">换一个筛选条件，或者新建一个应用。</div>
+</div>
+</sc-if>
+</div>
+<p class="mut" style="font-size: 13px; margin: 12px 0 0">这里列出你能用的命名空间里的全部应用。应用可以重名，以 id 区分。</p>
+</main>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1180}}'>
+class Component extends DCLogic {
+constructor(props) {
+super(props);
+this.state = { q: '', cluster: 'all', view: 'all', viewOpen: false };
+}
+renderVals() {
+const s = this.state;
+const all = [
+  { name: 'chongming', id: 'app_x7k2m9', href: 'App.dc.html', cluster: 'k8s-prod', code: 'mekong-next', version: '1.4.0', latest: '1.4.2', status: '运行中', statusClass: 'ok', services: '3 个，全部就绪', lastOp: '部署 1.4.0 · 12/3 21:55', operator: 'api', error: '' },
+  { name: 'chongming-uat', id: 'app_q3d8tw', href: '#', cluster: 'k8s-stage', code: 'mekong-next', version: '1.4.2', latest: '1.4.2', status: '运行中', statusClass: 'ok', services: '3 个，全部就绪', lastOp: '部署 1.4.2 · 今天 09:12', operator: 'api', error: '' },
+  { name: 'jiading', id: 'app_m5n1rc', href: '#', cluster: 'k8s-prod', code: 'mekong-next', version: '1.3.9', latest: '1.4.2', status: '部署失败', statusClass: 'bad', services: '3 个，1 个未就绪', lastOp: '部署 1.4.2 · 今天 08:40', operator: 'admin', error: '拉取镜像超时，已保留 1.3.9' },
+  { name: 'report-center', id: 'app_h9v4bz', href: '#', cluster: 'k8s-stage', code: 'data-board', version: '0.9.0', latest: '0.9.0', status: '运行中', statusClass: 'ok', services: '1 个，全部就绪', lastOp: '重启 web · 昨天 17:03', operator: 'admin', error: '' }
+].map((r) => ({ ...r, ns: 'u-admin', hasUpgrade: r.latest !== r.version, hasError: r.error !== '' }));
+const q = s.q.trim().toLowerCase();
+const rows = all.filter((r) =>
+  (s.cluster === 'all' || r.cluster === s.cluster) &&
+  (s.view !== 'problems' || r.statusClass !== 'ok') &&
+  (s.view !== 'upgradable' || r.hasUpgrade) &&
+  (q === '' || r.name.includes(q) || r.id.includes(q)));
+const view = (key, label, count) => ({
+  label, count: count + ' 个', on: s.view === key,
+  fw: s.view === key ? 500 : 400, tick: s.view === key ? 'visible' : 'hidden',
+  pick: () => this.setState({ view: key, viewOpen: false })
+});
+const viewActive = s.view !== 'all';
+return {
+  rows, empty: rows.length === 0,
+  summary: all.length + ' 个应用，分布在 2 个集群，1 个有问题',
+  q: s.q, cluster: s.cluster,
+  viewOpen: s.viewOpen, viewActive,
+  viewBg: s.viewOpen || viewActive ? '#ededed' : '#fff', viewBorder: viewActive ? '#a3a3a3' : '#e5e5e5',
+  views: [
+    view('all', '全部应用', all.length),
+    view('problems', '有问题的', all.filter((r) => r.statusClass !== 'ok').length),
+    view('upgradable', '可升级的', all.filter((r) => r.hasUpgrade).length)
+  ],
+  toggleView: () => this.setState({ viewOpen: !s.viewOpen }),
+  setQ: (e) => this.setState({ q: e.target.value }),
+  setCluster: (e) => this.setState({ cluster: e.target.value })
+};
+}
+}
+</script>
+</body>
+</html>

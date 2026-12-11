@@ -1,0 +1,114 @@
+{
+  "v": 3,
+  "createdOnFiles": {
+    "v": 1,
+    "at": "2026-12-04T01:30:23Z"
+  },
+  "title": "Cyclops 管理后台改版设计稿",
+  "launch": {
+    "view": "canvas"
+  },
+  "pages": [],
+  "boards": {
+    "Main.dc.html": {
+      "x": 0,
+      "y": 0,
+      "w": 1440,
+      "h": 1180,
+      "title": "应用管理",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    "NewApp.dc.html": {
+      "x": 1520,
+      "y": 0,
+      "w": 1440,
+      "h": 1180,
+      "title": "新建应用",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    "App.dc.html": {
+      "x": 3040,
+      "y": 0,
+      "w": 1440,
+      "h": 1180,
+      "title": "应用页 chongming",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    "Clusters.dc.html": {
+      "x": 0,
+      "y": 1400,
+      "w": 1440,
+      "h": 1180,
+      "title": "集群监控",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    "Cluster.dc.html": {
+      "x": 1520,
+      "y": 1400,
+      "w": 1440,
+      "h": 1180,
+      "title": "集群页 k8s-stage",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    "Sidebar.dc.html": {
+      "x": 3040,
+      "y": 1400,
+      "w": 256,
+      "h": 1180,
+      "title": "菜单（平台运维）",
+      "is_interactive": true
+    },
+    "Registry.dc.html": {
+      "x": 3376,
+      "y": 1400,
+      "w": 1440,
+      "h": 1180,
+      "title": "镜像仓库",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    "SidebarUser.dc.html": {
+      "x": 4896,
+      "y": 1400,
+      "w": 256,
+      "h": 1180,
+      "title": "菜单（普通用户）",
+      "is_interactive": true
+    },
+    "Secrets.dc.html": {
+      "x": 5232,
+      "y": 1400,
+      "w": 1440,
+      "h": 1180,
+      "title": "凭证与 Secrets",
+      "expand": "fill",
+      "is_interactive": true
+    }
+  },
+  "order": [
+    "Main.dc.html",
+    "NewApp.dc.html",
+    "App.dc.html",
+    "Clusters.dc.html",
+    "Cluster.dc.html",
+    "Secrets.dc.html",
+    "Registry.dc.html",
+    "Sidebar.dc.html",
+    "SidebarUser.dc.html"
+  ],
+  "notes": {
+    "title": {
+      "x": 0,
+      "y": -300,
+      "text": "Cyclops 管理后台改版",
+      "kind": "title1",
+      "maxW": 4480
+    }
+  },
+  "designSystems": []
+}

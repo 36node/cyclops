@@ -26,6 +26,8 @@
   "files": {
     "includes": [
       "**/*",
+      // Claude 画布存档使用专用模板语法，保留恢复后的源文件。
+      "!docs/design/2026-12-04-admin-redesign/project/*.dc.html",
       "!packages/ui/components/shadcn",
       "!packages/ui/lib",
       "!packages/ui/hooks",

@@ -1,0 +1,235 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>新建应用</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:inherit;text-decoration:none}a:hover{color:#000}
+.tag{display:inline-flex;align-items:center;font-size:12px;line-height:20px;padding:0 8px;border-radius:6px;background:#f5f5f5;color:#404040;white-space:nowrap}
+.btn{display:inline-flex;align-items:center;gap:6px;height:36px;padding:0 14px;border-radius:8px;border:1px solid #e5e5e5;background:#fff;color:#0a0a0a;font:500 14px Inter,'PingFang SC',system-ui,sans-serif;cursor:pointer;white-space:nowrap;box-sizing:border-box}
+.btn:hover{background:#f5f5f5}
+.pri{background:#171717;color:#fff;border-color:#171717}.pri:hover{background:#333;color:#fff}
+.mono{font-family:ui-monospace,SFMono-Regular,Menlo,monospace}.mut{color:#737373}
+.inp{height:36px;width:100%;box-sizing:border-box;padding:0 10px;border:1px solid #e5e5e5;border-radius:8px;background:#fff;font:14px Inter,'PingFang SC',system-ui,sans-serif;color:#0a0a0a}
+.f{display:flex;flex-direction:column;gap:6px;font-size:14px;font-weight:500}
+.hint{font-size:12px;font-weight:400;color:#737373}
+.sm{height:30px;padding:0 10px;font-size:13px}
+.tab{display:inline-flex;align-items:center;gap:8px;height:40px;padding:0 2px;margin-bottom:-1px;border:0;border-bottom:2px solid transparent;background:none;font:14px Inter,'PingFang SC',system-ui,sans-serif;color:#737373;cursor:pointer}
+.tab:hover{color:#0a0a0a}
+.tabnote{font-size:12px;font-weight:400;color:#737373}
+select,select.inp{appearance:none;-webkit-appearance:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23737373' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 10px center;padding-right:32px!important}
+</style>
+</helmet>
+<div style="position: relative; display: flex; flex-wrap: wrap; min-height: 1180px; font-family: Inter, 'PingFang SC', system-ui, sans-serif; color: #0a0a0a; background: #fff">
+<div style="position: relative; flex: 1 1 256px; max-width: 256px; background: #fafafa; border-right: 1px solid #e5e5e5">
+<dc-import name="Sidebar" active="apps" hint-size="256px,1180px"></dc-import>
+</div>
+<div style="flex: 999 1 560px; min-width: 0">
+<div style="height: 56px; box-sizing: border-box; border-bottom: 1px solid #e5e5e5; display: flex; align-items: center; gap: 8px; padding: 0 24px; font-size: 14px">
+<a class="mut" href="Main.dc.html">应用管理</a><span class="mut" aria-hidden="true">›</span><span style="font-weight: 500">新建应用</span>
+</div>
+<main style="padding: 28px 32px; max-width: 720px">
+<h1 style="margin: 0; font-size: 22px; font-weight: 600; line-height: 30px">新建应用</h1>
+<p class="mut" style="margin: 4px 0 0; font-size: 14px">一个应用是一个 helm chart 在一个集群里的一次部署。只有「基本信息」必填，其余两项不填也能创建。</p>
+
+<div style="display: flex; flex-direction: column; gap: 18px; margin-top: 20px">
+<div role="tablist" aria-label="新建应用的各部分" style="display: flex; gap: 22px; flex-wrap: wrap; border-bottom: 1px solid #e5e5e5">
+<sc-for list="{{ tabs }}" as="t" hint-placeholder-count="3">
+<button class="tab" role="tab" aria-selected="{{ t.on }}" onClick="{{ t.pick }}" style="color: {{ t.color }}; border-bottom-color: {{ t.line }}; font-weight: {{ t.fw }}">{{ t.label }}<span class="tabnote">{{ t.note }}</span></button>
+</sc-for>
+</div>
+
+<sc-if value="{{ isBasic }}" hint-placeholder-val="{{ true }}">
+<div style="display: flex; flex-direction: column; gap: 18px">
+<label class="f">应用名称
+<input class="inp" value="{{ name }}" onChange="{{ setName }}">
+<span class="hint">小写字母、数字和连字符。可以和已有应用重名，系统用自动生成的 id 区分。</span></label>
+
+<div class="f"><label for="chart-ref">Chart 地址</label>
+<div style="display: flex; gap: 8px">
+<input id="chart-ref" class="inp mono" value="{{ chart }}" onChange="{{ setChart }}" placeholder="oci://仓库地址/路径/chart 名" style="flex: 1; min-width: 0; font-size: 13px">
+<button class="btn" onClick="{{ openCred }}">添加凭证</button>
+</div>
+<span class="hint">helm chart 在镜像仓库里的地址，以 oci:// 开头。可以是平台镜像仓库，也可以是你自己的仓库，只要目标集群能访问到。私有仓库要先添加凭证，平台镜像仓库和公开仓库不用。</span>
+<sc-if value="{{ credSaved }}" hint-placeholder-val="{{ false }}"><span class="hint" style="color: #166534">已为 <span class="mono">{{ host }}</span> 添加凭证，拉取这个 chart 时会用上。</span></sc-if>
+</div>
+
+<div class="f">集群与命名空间
+<div style="position: relative">
+<button aria-haspopup="listbox" aria-expanded="{{ scopeOpen }}" onClick="{{ toggleScope }}" style="display: flex; align-items: center; gap: 8px; height: 36px; width: 100%; box-sizing: border-box; padding: 0 12px; border: 1px solid #e5e5e5; border-radius: 8px; background: #fff; font: 14px ui-monospace, SFMono-Regular, Menlo, monospace; color: #0a0a0a; cursor: pointer; text-align: left">
+<span class="mut">{{ scopeCluster }}</span><span class="mut" aria-hidden="true">/</span><span style="font-weight: 600; flex: 1">{{ scopeNs }}</span>
+<svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#737373" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"></path></svg>
+</button>
+<sc-if value="{{ scopeOpen }}" hint-placeholder-val="{{ false }}">
+<div role="listbox" aria-label="集群与命名空间" style="position: absolute; left: 0; right: 0; top: 42px; z-index: 10; padding: 6px; background: #fff; border: 1px solid #e5e5e5; border-radius: 10px; box-shadow: 0 8px 24px rgba(0,0,0,.08); font-weight: 400">
+<sc-for list="{{ scopeGroups }}" as="g" hint-placeholder-count="2">
+<div style="display: flex; justify-content: space-between; align-items: center; padding: 8px 8px 4px; font-size: 12px; color: #737373"><span class="mono">{{ g.cluster }}</span><span style="color: #b91c1c">{{ g.status }}</span></div>
+<sc-for list="{{ g.items }}" as="o" hint-placeholder-count="1">
+<button role="option" aria-selected="{{ o.on }}" onClick="{{ o.pick }}" style="display: flex; align-items: center; gap: 8px; width: 100%; height: 34px; padding: 0 8px 0 22px; border: 0; border-radius: 6px; background: {{ o.bg }}; font: 13px ui-monospace, SFMono-Regular, Menlo, monospace; font-weight: {{ o.fw }}; color: #0a0a0a; cursor: pointer; text-align: left">
+<span style="flex: 1">{{ o.ns }}</span><span style="font: 12px Inter, 'PingFang SC', system-ui, sans-serif; color: #737373">{{ o.note }}</span>
+<svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#171717" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" style="visibility: {{ o.tick }}"><path d="M5 12l5 5 9-10"></path></svg>
+</button>
+</sc-for>
+</sc-for>
+</div>
+</sc-if>
+</div>
+<span class="hint">应用装到哪个集群的哪个命名空间。默认是你的个人命名空间。创建后不能更换，要换就新建另一个应用。</span></div>
+
+<label class="f">首次部署的版本
+<select class="inp"><option>1.4.2（最新）</option><option>1.4.1</option><option>1.4.0</option><option>先不部署，只创建</option></select>
+<span class="hint">版本列表从上面的 chart 地址读取。</span></label>
+</div>
+</sc-if>
+
+<sc-if value="{{ isValues }}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; flex-direction: column; gap: 18px">
+<div class="f">
+<span class="hint">覆盖 chart 默认值的 YAML，可以留空，留空就全部用 chart 的默认值。创建后在「配置」里还能改。</span>
+<div style="border: 1px solid #e5e5e5; border-radius: 8px; overflow: hidden; font-weight: 400">
+<div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 8px 8px 8px 12px; background: #fafafa; border-bottom: 1px solid #e5e5e5"><span class="hint">{{ valuesSummary }}</span><button class="btn sm" onClick="{{ openValues }}">
+<svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"></path></svg>打开编辑器</button></div>
+<pre class="mono" style="margin: 0; padding: 10px 12px; max-height: 264px; overflow: hidden; font-size: 13px; line-height: 20px; color: #404040; white-space: pre-wrap">{{ valuesPreview }}</pre>
+</div>
+</div>
+</div>
+</sc-if>
+
+<sc-if value="{{ isSecret }}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; flex-direction: column; gap: 18px">
+<div class="f">
+<span class="hint">可以不填。值在创建时用集群公钥加密后直接写进集群，这里不保存，之后也看不到。</span>
+<div style="display: flex; flex-direction: column; gap: 8px; font-weight: 400">
+<sc-for list="{{ secrets }}" as="x" hint-placeholder-count="2">
+<div style="display: flex; gap: 8px; align-items: center">
+<input class="inp mono" aria-label="Secrets 名称" value="{{ x.name }}" onChange="{{ x.setName }}" placeholder="名称，如 DATABASE_URL" style="flex: 1 1 0; min-width: 0; font-size: 13px">
+<input class="inp" aria-label="Secret 的值" type="password" autocomplete="new-password" placeholder="值" style="flex: 1.4 1 0; min-width: 0">
+<button class="btn sm" aria-label="删除这一行" onClick="{{ x.remove }}" style="width: 30px; padding: 0; justify-content: center; border-color: transparent; color: #737373">
+<svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"></path></svg></button>
+</div>
+</sc-for>
+<div><button class="btn sm" onClick="{{ addSecret }}">添加一行</button></div>
+</div>
+<span class="hint">只给这个应用用，全部存进 Secret <span class="mono">{{ name }}-q3d8tw-secrets</span>，在 Helm values 里按这个名字引用。名字里的 <span class="mono">q3d8tw</span> 是已经为这个应用生成的 id，用来和重名的应用区分。多个应用共用的放到「凭证与 Secrets」里的共享 Secrets。</span></div>
+</div>
+</sc-if>
+
+<div style="display: flex; justify-content: flex-end; gap: 8px">
+<a class="btn" href="Main.dc.html">取消</a>
+<a class="btn pri" href="App.dc.html">创建并部署</a>
+</div>
+</div>
+</main>
+</div>
+
+<sc-if value="{{ credOpen }}" hint-placeholder-val="{{ false }}">
+<div style="position: absolute; inset: 0; z-index: 20; background: rgba(0,0,0,0.45); display: flex; align-items: flex-start; justify-content: center; padding: 160px 16px 0">
+<div role="dialog" aria-modal="true" aria-label="添加仓库凭证" style="width: 100%; max-width: 480px; padding: 24px; box-sizing: border-box; background: #fff; border: 1px solid #e5e5e5; border-radius: 10px">
+<h2 style="margin: 0; font-size: 18px; font-weight: 600">添加仓库凭证</h2>
+<p class="mut" style="margin: 6px 0 0; font-size: 13px">保存到 <span class="mono">{{ scopeCluster }}</span> 的命名空间 <span class="mono">{{ scopeNs }}</span>，这个命名空间里的应用都能用。之后在「凭证与 Secrets」里管理。</p>
+<div style="display: flex; flex-direction: column; gap: 14px; margin-top: 18px">
+<label class="f">仓库地址<input class="inp mono" value="{{ host }}" readonly style="font-size: 13px; background: #fafafa; color: #525252"><span class="hint">取自上面填的 Chart 地址</span></label>
+<label class="f">用户名<input class="inp" autocomplete="off"></label>
+<label class="f">密码或令牌<input class="inp" type="password" autocomplete="new-password"><span class="hint">用集群公钥加密后直接写进集群，这里不保存，之后也看不到。</span></label>
+</div>
+<div style="display: flex; justify-content: flex-end; gap: 8px; margin-top: 22px">
+<button class="btn" onClick="{{ closeCred }}">取消</button>
+<button class="btn pri" onClick="{{ saveCred }}">保存</button>
+</div>
+</div>
+</div>
+</sc-if>
+
+<sc-if value="{{ valuesOpen }}" hint-placeholder-val="{{ false }}">
+<div role="dialog" aria-modal="true" aria-label="编辑 Helm values" style="position: absolute; inset: 0; z-index: 20; background: #fff; display: flex; flex-direction: column">
+<div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; padding: 14px 24px; border-bottom: 1px solid #e5e5e5">
+<div><div style="font-size: 16px; font-weight: 600">Helm values</div><div class="mut" style="font-size: 13px; margin-top: 2px">{{ name }} · <span class="mono">mekong-next</span> 1.4.2 · 左边只写要覆盖的项，右边是 chart 的默认值，可以对照着抄</div></div>
+<div style="display: flex; align-items: center; gap: 8px"><span class="tag" style="background: #f0fdf4; color: #166534">YAML 格式正确</span><button class="btn" onClick="{{ closeValues }}">取消</button><button class="btn pri" onClick="{{ closeValues }}">完成</button></div>
+</div>
+<div style="flex: 1; min-height: 0; display: flex; flex-wrap: wrap">
+<label style="flex: 1 1 420px; min-width: 0; display: flex; flex-direction: column; border-right: 1px solid #e5e5e5">
+<span style="display: flex; align-items: center; height: 48px; box-sizing: border-box; padding: 0 24px; font-size: 13px; font-weight: 500; border-bottom: 1px solid #e5e5e5">你的覆盖值</span>
+<textarea class="mono" spellcheck="false" value="{{ values }}" onChange="{{ setValues }}" style="flex: 1; min-height: 420px; box-sizing: border-box; padding: 16px 24px; border: 0; outline: 0; resize: none; font-size: 13px; line-height: 22px; color: #0a0a0a; background: #fff"></textarea>
+</label>
+<div style="flex: 1 1 420px; min-width: 0; display: flex; flex-direction: column; background: #fafafa">
+<div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; height: 48px; box-sizing: border-box; padding: 0 24px; font-size: 13px; font-weight: 500; border-bottom: 1px solid #e5e5e5"><span>chart 默认值 <span class="mut" style="font-weight: 400">只读</span></span><label><span style="position: absolute; left: -9999px">在默认值里搜索</span><input class="inp" placeholder="搜索" style="height: 28px; width: 160px; font-size: 13px"></label></div>
+<pre class="mono" style="flex: 1; margin: 0; padding: 16px 24px; overflow: auto; font-size: 13px; line-height: 22px; color: #525252">{{ defaults }}</pre>
+</div>
+</div>
+</div>
+</sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1180}}'>
+class Component extends DCLogic {
+constructor(props) {
+super(props);
+this.state = { name: 'chongming-uat', chart: 'oci://harbor.36node.com/charts/mekong-next', tab: 'basic', credOpen: false, credSaved: false, scope: 'k8s-stage/u-admin', scopeOpen: false, valuesOpen: false,
+  values: 'replicaCount: 1\n\ningress:\n  enabled: true\n  host: [应用域名]\n\nexistingSecret: chongming-uat-q3d8tw-secrets\n',
+  secrets: [{ id: 1, name: '' }], nextId: 2 };
+}
+renderVals() {
+const s = this.state;
+const cluster = s.scope.split('/')[0];
+const [scopeCluster, scopeNs] = s.scope.split('/');
+const scopeGroups = [['k8s-prod', ''], ['k8s-stage', '']].map(([cluster, status]) => ({
+  cluster, status,
+  items: [{ ns: 'u-admin', note: '个人' }].map((o) => {
+    const on = s.scope === cluster + '/' + o.ns;
+    return { ...o, on, bg: on ? '#f5f5f5' : 'transparent', fw: on ? 600 : 400, tick: on ? 'visible' : 'hidden', pick: () => this.setState({ scope: cluster + '/' + o.ns, scopeOpen: false }) };
+  })
+}));
+const lines = s.values.trim() === '' ? 0 : s.values.trim().split('\n').length;
+const secrets = s.secrets.map((x) => ({
+  ...x,
+  setName: (e) => this.setState({ secrets: s.secrets.map((y) => (y.id === x.id ? { ...y, name: e.target.value } : y)) }),
+  remove: () => this.setState({ secrets: s.secrets.filter((y) => y.id !== x.id) })
+}));
+const defaults = [
+  '# mekong-next 1.4.2 的 values.yaml', 'replicaCount: 1', '', 'image:', '  repository: harbor.36node.com/mekong-next/web', '  tag: ""', '  pullPolicy: IfNotPresent', '',
+  'ingress:', '  enabled: false', '  host: ""', '  tls: false', '', 'logLevel: info', '',
+  'resources:', '  requests:', '    cpu: 100m', '    memory: 256Mi', '  limits:', '    memory: 1Gi', '',
+  'worker:', '  enabled: true', '  replicaCount: 1', '', 'sync:', '  schedule: "*/10 * * * *"', '',
+  '# 引用一个已有的 Secret，里面的每一项会变成环境变量', 'existingSecret: ""'
+].join('\n');
+const named = s.secrets.filter((x) => x.name.trim() !== '').length;
+const tabs = [
+  ['basic', '基本信息', ''],
+  ['values', 'Helm values', lines === 0 ? '未填' : lines + ' 行'],
+  ['secret', 'Secrets', named === 0 ? '未填' : named + ' 项']
+].map(([id, label, note]) => ({
+  label, note, on: s.tab === id, pick: () => this.setState({ tab: id }),
+  color: s.tab === id ? '#0a0a0a' : '#737373', line: s.tab === id ? '#171717' : 'transparent', fw: s.tab === id ? 600 : 400
+}));
+return {
+  tabs, isBasic: s.tab === 'basic', isValues: s.tab === 'values', isSecret: s.tab === 'secret',
+  name: s.name, chart: s.chart, cluster,
+  scopeCluster, scopeNs, scopeGroups, scopeOpen: s.scopeOpen,
+  toggleScope: () => this.setState({ scopeOpen: !s.scopeOpen }),
+  host: s.chart.replace(/^oci:\/\//, '').split('/')[0] || '[仓库地址]',
+  credOpen: s.credOpen, credSaved: s.credSaved,
+  openCred: () => this.setState({ credOpen: true }),
+  closeCred: () => this.setState({ credOpen: false }),
+  saveCred: () => this.setState({ credOpen: false, credSaved: true }),
+  values: s.values, valuesOpen: s.valuesOpen, defaults, secrets,
+  valuesPreview: lines === 0 ? '（空，全部使用 chart 默认值）' : s.values.trim(),
+  valuesSummary: lines === 0 ? '还没有填' : '已填 ' + lines + ' 行',
+  openValues: () => this.setState({ valuesOpen: true }),
+  closeValues: () => this.setState({ valuesOpen: false }),
+  setValues: (e) => this.setState({ values: e.target.value }),
+  addSecret: () => this.setState({ secrets: [...s.secrets, { id: s.nextId, name: '' }], nextId: s.nextId + 1 }),
+  setName: (e) => this.setState({ name: e.target.value }),
+  setChart: (e) => this.setState({ chart: e.target.value, credSaved: false })
+};
+}
+}
+</script>
+</body>
+</html>

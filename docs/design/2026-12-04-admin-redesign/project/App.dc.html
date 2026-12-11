@@ -1,0 +1,402 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>应用页 chongming</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:inherit;text-decoration:none}a:hover{color:#000}
+.tag{display:inline-flex;align-items:center;gap:6px;font-size:12px;line-height:20px;padding:0 8px;border-radius:6px;background:#f5f5f5;color:#404040;white-space:nowrap}
+.ok{background:#f0fdf4;color:#166534}.bad{background:#fef2f2;color:#991b1b}.warn{background:#fffbeb;color:#92400e}
+.btn{display:inline-flex;align-items:center;gap:6px;height:36px;padding:0 14px;border-radius:8px;border:1px solid #e5e5e5;background:#fff;color:#0a0a0a;font:500 14px Inter,'PingFang SC',system-ui,sans-serif;cursor:pointer;white-space:nowrap;box-sizing:border-box}
+.btn:hover{background:#f5f5f5}
+.pri{background:#171717;color:#fff;border-color:#171717}.pri:hover{background:#333;color:#fff}
+.sm{height:30px;padding:0 10px;font-size:13px}.ghost{border-color:transparent}.danger{color:#b91c1c}
+.th{font-size:13px;color:#737373;font-weight:500;padding:9px 12px;text-align:left;white-space:nowrap}
+.td{font-size:14px;padding:11px 12px;border-top:1px solid #e5e5e5;vertical-align:middle}
+.mono{font-family:ui-monospace,SFMono-Regular,Menlo,monospace}.mut{color:#737373}
+.card{border:1px solid #e5e5e5;border-radius:10px;background:#fff}
+.h2{margin:0;font-size:15px;font-weight:600}
+.inp{height:34px;box-sizing:border-box;padding:0 10px;border:1px solid #e5e5e5;border-radius:8px;background:#fff;font:14px Inter,'PingFang SC',system-ui,sans-serif;color:#0a0a0a}
+.tab{height:40px;padding:0 2px;border:0;border-bottom:2px solid transparent;background:none;font:14px Inter,'PingFang SC',system-ui,sans-serif;color:#737373;cursor:pointer}
+.tab:hover{color:#0a0a0a}
+.kv{display:grid;grid-template-columns:120px minmax(0,1fr);gap:10px 16px;font-size:14px;margin:0}
+.kv dt{color:#737373}.kv dd{margin:0}
+select,select.inp{appearance:none;-webkit-appearance:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23737373' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 10px center;padding-right:32px!important}
+</style>
+</helmet>
+<div style="position: relative; display: flex; flex-wrap: wrap; min-height: 1180px; font-family: Inter, 'PingFang SC', system-ui, sans-serif; color: #0a0a0a; background: #fff">
+<div style="position: relative; flex: 1 1 256px; max-width: 256px; background: #fafafa; border-right: 1px solid #e5e5e5">
+<dc-import name="Sidebar" active="app:chongming" hint-size="256px,1180px"></dc-import>
+</div>
+<div style="flex: 999 1 560px; min-width: 0">
+<div style="height: 56px; box-sizing: border-box; border-bottom: 1px solid #e5e5e5; display: flex; align-items: center; gap: 8px; padding: 0 24px; font-size: 14px">
+<a class="mut" href="Main.dc.html">应用管理</a><span class="mut" aria-hidden="true">›</span><span style="font-weight: 500">chongming</span>
+</div>
+<main style="padding: 28px 32px; max-width: 1200px">
+
+<div style="display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 12px">
+<div>
+<div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap">
+<h1 style="margin: 0; font-size: 22px; font-weight: 600; line-height: 30px">chongming</h1>
+<span class="tag ok">运行中</span>
+<a class="tag mono" href="Cluster.dc.html" title="集群与命名空间">k8s-prod / u-admin</a>
+</div>
+<div class="mut" style="font-size: 13px; margin-top: 6px"><span class="mono">app_x7k2m9</span> · <span class="mono">oci://harbor.36node.com/charts/mekong-next</span></div>
+</div>
+<div style="display: flex; gap: 8px; flex-wrap: wrap">
+<button class="btn pri" onClick="{{ openUpgrade }}">升级到 1.4.2</button>
+<button class="btn">重新部署</button>
+<button class="btn">回滚</button>
+</div>
+</div>
+
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; margin-top: 20px">
+<div class="card" style="padding: 14px 16px"><div class="mut" style="font-size: 13px">当前版本</div><div style="font-size: 18px; line-height: 26px; font-weight: 600; margin-top: 4px">1.4.0</div><div style="font-size: 12px; color: #92400e; margin-top: 2px">最新 1.4.2，落后 2 个版本</div></div>
+<div class="card" style="padding: 14px 16px"><div class="mut" style="font-size: 13px">服务</div><div style="font-size: 18px; line-height: 26px; font-weight: 600; margin-top: 4px">3 / 3 就绪</div><div class="mut" style="font-size: 12px; margin-top: 2px">4 个实例，近 24 小时重启 0 次</div></div>
+<div class="card" style="padding: 14px 16px"><div class="mut" style="font-size: 13px">警报</div><div style="font-size: 18px; line-height: 26px; font-weight: 600; margin-top: 4px">0 条告警中</div><div class="mut" style="font-size: 12px; margin-top: 2px">1 条判定中</div></div>
+<div class="card" style="padding: 14px 16px"><div class="mut" style="font-size: 13px">最近操作</div><div style="font-size: 18px; line-height: 26px; font-weight: 600; margin-top: 4px">部署 1.4.0</div><div class="mut" style="font-size: 12px; margin-top: 2px">12/3 21:55 · api · 成功</div></div>
+</div>
+
+<div role="tablist" style="display: flex; gap: 22px; border-bottom: 1px solid #e5e5e5; margin-top: 24px; overflow-x: auto">
+<sc-for list="{{ tabs }}" as="t" hint-placeholder-count="7">
+<button class="tab" role="tab" aria-selected="{{ t.on }}" onClick="{{ t.pick }}" style="color: {{ t.color }}; border-bottom-color: {{ t.line }}; font-weight: {{ t.fw }}">{{ t.label }}</button>
+</sc-for>
+</div>
+
+<sc-if value="{{ isServices }}" hint-placeholder-val="{{ true }}">
+<section class="card" style="margin-top: 18px">
+<div style="display: grid; grid-template-columns: minmax(240px, 2fr) 130px 90px 70px 150px 200px; align-items: center; padding: 0 16px; height: 40px; font-size: 13px; color: #737373; font-weight: 500">
+<span>服务</span><span>状态</span><span>版本</span><span>重启</span><span>启动时间</span><span style="text-align: right">操作</span>
+</div>
+<sc-for list="{{ rows }}" as="r" hint-placeholder-count="5">
+<sc-if value="{{ r.svc }}" hint-placeholder-val="{{ true }}">
+<div style="position: relative; display: grid; grid-template-columns: minmax(240px, 2fr) 130px 90px 70px 150px 200px; align-items: center; padding: 0 16px; min-height: 56px; border-top: 1px solid #e5e5e5; font-size: 14px">
+<div style="display: flex; align-items: center; gap: 8px; min-width: 0">
+<button onClick="{{ r.toggle }}" aria-expanded="{{ r.open }}" aria-label="展开或收起实例" style="width: 24px; height: 24px; border: 0; background: none; padding: 0; cursor: pointer; color: #737373; display: flex; align-items: center; justify-content: center">
+<svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="transform: rotate({{ r.rot }})"><path d="M9 6l6 6-6 6"></path></svg>
+</button>
+<span style="font-weight: 600">{{ r.name }}</span>
+<span class="mut" style="font-size: 13px">{{ r.sub }}</span>
+</div>
+<span><span class="tag {{ r.cls }}">{{ r.badge }}</span></span>
+<span>{{ r.version }}</span>
+<span>{{ r.restarts }}</span>
+<span style="font-size: 13px">{{ r.time }}</span>
+<div style="display: flex; justify-content: flex-end; align-items: center; gap: 2px">
+<button class="btn sm ghost" onClick="{{ goLogs }}">日志</button>
+<button class="btn sm ghost">{{ r.mainAction }}</button>
+<button class="btn sm ghost" onClick="{{ r.toggleMenu }}" aria-expanded="{{ r.menu }}" aria-label="更多操作" style="padding: 0 8px">
+<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="1.8"></circle><circle cx="12" cy="12" r="1.8"></circle><circle cx="19" cy="12" r="1.8"></circle></svg>
+</button>
+</div>
+<sc-if value="{{ r.menu }}" hint-placeholder-val="{{ false }}">
+<div class="card" style="position: absolute; right: 16px; top: 46px; z-index: 2; width: 168px; padding: 4px; display: flex; flex-direction: column; box-shadow: 0 6px 20px rgba(0,0,0,0.10)">
+<sc-if value="{{ r.isSvc }}" hint-placeholder-val="{{ true }}">
+<button class="btn sm ghost" style="justify-content: flex-start">调整副本数</button>
+<button class="btn sm ghost danger" style="justify-content: flex-start">停止</button>
+</sc-if>
+<sc-if value="{{ r.isCron }}" hint-placeholder-val="{{ false }}">
+<button class="btn sm ghost" style="justify-content: flex-start">立即执行一次</button>
+</sc-if>
+</div>
+</sc-if>
+</div>
+</sc-if>
+<sc-if value="{{ r.inst }}" hint-placeholder-val="{{ false }}">
+<div style="display: grid; grid-template-columns: minmax(240px, 2fr) 130px 90px 70px 150px 200px; align-items: center; padding: 0 16px; min-height: 40px; background: #fafafa; border-top: 1px solid #f0f0f0; font-size: 13px">
+<span class="mono" style="padding-left: 32px; color: #404040; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">{{ r.name }}</span>
+<span style="display: flex; align-items: center; gap: 6px; color: #404040"><span aria-hidden="true" style="width: 7px; height: 7px; border-radius: 50%; background: {{ r.dot }}"></span>{{ r.status }}</span>
+<span class="mut">{{ r.version }}</span>
+<span class="mut">{{ r.restarts }}</span>
+<span class="mut">{{ r.time }}</span>
+<div style="display: flex; justify-content: flex-end; gap: 2px">
+<button class="btn sm ghost" onClick="{{ goLogs }}" style="font-weight: 400; color: #404040">日志</button>
+<button class="btn sm ghost" style="font-weight: 400; color: #404040">详情</button>
+<span style="width: 34px"></span>
+</div>
+</div>
+</sc-if>
+</sc-for>
+</section>
+<div class="mut" style="font-size: 12px; margin-top: 8px">点服务名前的箭头看它的实例。实例的镜像地址、事件在「详情」里。</div>
+</sc-if>
+
+<sc-if value="{{ isMonitor }}" hint-placeholder-val="{{ false }}">
+<div style="margin-top: 18px">
+<div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px">
+<span class="mut" style="font-size: 13px">只统计这个应用的容器，数据来自所在集群</span>
+<div style="display: flex; gap: 6px"><button class="btn sm" style="background: #ededed">1 小时</button><button class="btn sm">24 小时</button><button class="btn sm">7 天</button></div>
+</div>
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(420px, 1fr)); gap: 12px; margin-top: 12px">
+<sc-for list="{{ charts }}" as="c" hint-placeholder-count="4">
+<div class="card" style="padding: 14px 16px">
+<div style="display: flex; justify-content: space-between; align-items: baseline"><span style="font-size: 13px; font-weight: 500">{{ c.title }}</span><span class="mut" style="font-size: 12px">{{ c.sub }}</span></div>
+<div style="font-size: 20px; font-weight: 600; margin-top: 4px">{{ c.value }}</div>
+<svg role="img" aria-label="{{ c.title }}趋势" viewBox="0 0 300 70" preserveAspectRatio="none" style="width: 100%; height: 70px; margin-top: 8px; display: block"><path d="M0 69.5h300" stroke="#e5e5e5"></path><polyline points="{{ c.points }}" fill="none" stroke="#2563eb" stroke-width="2" stroke-linejoin="round"></polyline></svg>
+</div>
+</sc-for>
+</div>
+</div>
+</sc-if>
+
+<sc-if value="{{ isLogs }}" hint-placeholder-val="{{ false }}">
+<div style="margin-top: 18px">
+<div style="display: flex; flex-wrap: wrap; gap: 8px; align-items: center">
+<label><span style="position: absolute; left: -9999px">服务</span><select class="inp"><option>全部服务</option><option>web</option><option>worker</option><option>sync</option></select></label>
+<label><span style="position: absolute; left: -9999px">实例</span><select class="inp"><option>全部实例</option><option>web-6c9f7d-2xkqp</option><option>web-6c9f7d-8mzlt</option></select></label>
+<label><span style="position: absolute; left: -9999px">时间范围</span><select class="inp"><option>最近 15 分钟</option><option>最近 1 小时</option><option>最近 24 小时</option><option>自定义</option></select></label>
+<label style="flex: 1 1 200px"><span style="position: absolute; left: -9999px">搜索日志</span><input class="inp" placeholder="关键字，如 error 或 timeout" style="width: 100%"></label>
+<button class="btn sm" style="height: 34px">暂停刷新</button><button class="btn sm" style="height: 34px">下载</button>
+</div>
+<pre class="mono" style="margin: 12px 0 0; padding: 14px 16px; background: #0a0a0a; color: #e5e5e5; border-radius: 10px; font-size: 12.5px; line-height: 20px; overflow-x: auto; min-height: 420px">2026-12-04 09:31:02 <span style="color: #93c5fd">web-6c9f7d-2xkqp</span>  GET /api/lines 200 18ms
+2026-12-04 09:31:02 <span style="color: #93c5fd">web-6c9f7d-8mzlt</span>  GET /api/vehicles 200 42ms
+2026-12-04 09:31:05 <span style="color: #c4b5fd">worker-5b8d44-qv7rn</span>  job dispatch.sync started
+2026-12-04 09:31:06 <span style="color: #c4b5fd">worker-5b8d44-qv7rn</span>  job dispatch.sync done in 912ms
+2026-12-04 09:31:09 <span style="color: #93c5fd">web-6c9f7d-2xkqp</span>  GET /api/stations 200 11ms
+2026-12-04 09:31:14 <span style="color: #93c5fd">web-6c9f7d-8mzlt</span>  <span style="color: #fcd34d">WARN slow query 1.2s: vehicle_positions</span>
+2026-12-04 09:31:20 <span style="color: #93c5fd">web-6c9f7d-2xkqp</span>  GET /healthz 200 1ms</pre>
+<div class="mut" style="font-size: 12px; margin-top: 8px">每 3 秒刷新 · 历史日志来自 Loki，可按时间范围往前翻</div>
+</div>
+</sc-if>
+
+<sc-if value="{{ isAlerts }}" hint-placeholder-val="{{ false }}">
+<div style="margin-top: 18px">
+<div class="mut" style="font-size: 13px">只显示和这个应用有关的警报。节点、存储这类集群级的警报由平台运维处理，不在这里显示。</div>
+<div class="card" style="margin-top: 12px; overflow-x: auto">
+<table style="width: 100%; min-width: 720px; border-collapse: collapse">
+<thead><tr><th class="th" style="padding-left: 16px">规则</th><th class="th">状态</th><th class="th">对象</th><th class="th">开始时间</th><th class="th">持续</th></tr></thead>
+<tbody>
+<tr><td class="td" style="padding-left: 16px">容器内存使用率超过 85%</td><td class="td"><span class="tag warn">判定中</span></td><td class="td mono" style="font-size: 13px">web-6c9f7d-8mzlt</td><td class="td">今天 09:24</td><td class="td">7 分钟</td></tr>
+<tr><td class="td" style="padding-left: 16px">容器频繁重启</td><td class="td"><span class="tag">已恢复</span></td><td class="td mono" style="font-size: 13px">worker-5b8d44-qv7rn</td><td class="td">12/2 14:10</td><td class="td">23 分钟</td></tr>
+</tbody>
+</table>
+</div>
+</div>
+</sc-if>
+
+<sc-if value="{{ isConfig }}" hint-placeholder-val="{{ false }}">
+<div style="margin-top: 18px; display: flex; flex-direction: column; gap: 20px">
+<section class="card" style="padding: 16px">
+<div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px"><div><h2 class="h2">Helm values</h2><div class="mut" style="font-size: 13px; margin-top: 2px">覆盖 chart 默认值的 YAML，没写的项用 chart 的默认值。保存后重新部署才生效。</div></div><div style="display: flex; gap: 8px"><button class="btn sm" onClick="{{ openValues }}">全屏编辑，对照默认值</button><button class="btn sm">保存</button><button class="btn sm pri">保存并部署</button></div></div>
+<label style="display: block; margin-top: 14px"><span style="position: absolute; left: -9999px">Helm values</span>
+<textarea class="mono" spellcheck="false" rows="14" style="display: block; width: 100%; box-sizing: border-box; padding: 12px 14px; border: 1px solid #e5e5e5; border-radius: 8px; background: #fafafa; font-size: 13px; line-height: 20px; color: #0a0a0a; resize: vertical">replicaCount: 2
+
+ingress:
+  enabled: true
+  host: [应用域名]
+
+logLevel: info
+
+resources:
+  requests:
+    cpu: 200m
+    memory: 512Mi
+
+existingSecret: chongming-x7k2m9-secrets</textarea></label>
+<div class="mut" style="font-size: 12px; margin-top: 8px">最后修改：admin，12/3 21:52。保存时会检查 YAML 格式；密码一类的值不要写在这里，放到下面的 Secrets。</div>
+</section>
+<section class="card">
+<div style="padding: 16px"><div style="display: flex; justify-content: space-between; align-items: center; gap: 8px"><h2 class="h2">Secrets</h2><button class="btn sm">添加</button></div><div class="mut" style="font-size: 13px; line-height: 20px; margin-top: 6px; max-width: 820px">值用集群公钥加密后直接写进集群，这里不保存也看不到值。只给这个应用用，全部存在 Secret <span class="mono">chongming-x7k2m9-secrets</span> 里，chart 在 values 里按这个名字引用。多个应用共用的放到 <a href="Secrets.dc.html" style="color: #0a0a0a; text-decoration: underline">共享 Secrets</a>。</div></div>
+<div style="overflow-x: auto">
+<table style="width: 100%; min-width: 640px; border-collapse: collapse">
+<thead><tr><th class="th" style="padding-left: 16px">名称</th><th class="th">状态</th><th class="th">最后修改</th><th class="th">修改人</th><th class="th" style="text-align: right; padding-right: 16px">操作</th></tr></thead>
+<tbody>
+<tr><td class="td mono" style="padding-left: 16px; font-size: 13px">DATABASE_URL</td><td class="td"><span class="tag ok">已设置</span></td><td class="td">12/3 21:50</td><td class="td">admin</td><td class="td" style="text-align: right; padding-right: 16px"><button class="btn sm ghost">重新设置</button><button class="btn sm ghost danger">删除</button></td></tr>
+<tr><td class="td mono" style="padding-left: 16px; font-size: 13px">REDIS_URL</td><td class="td"><span class="tag ok">已设置</span></td><td class="td">12/3 21:50</td><td class="td">admin</td><td class="td" style="text-align: right; padding-right: 16px"><button class="btn sm ghost">重新设置</button><button class="btn sm ghost danger">删除</button></td></tr>
+</tbody>
+</table>
+</div>
+</section>
+</div>
+</sc-if>
+
+<sc-if value="{{ isVersions }}" hint-placeholder-val="{{ false }}">
+<div style="margin-top: 18px; display: flex; flex-direction: column; gap: 20px">
+<section class="card">
+<div style="padding: 16px"><h2 class="h2">可用版本</h2><div class="mut" style="font-size: 13px; margin-top: 2px">从 chart 仓库读到的全部版本，这个应用可以部署其中任何一个。</div></div>
+<div style="overflow-x: auto">
+<table style="width: 100%; min-width: 640px; border-collapse: collapse">
+<thead><tr><th class="th" style="padding-left: 16px">版本</th><th class="th">发布时间</th><th class="th">说明</th><th class="th" style="text-align: right; padding-right: 16px">操作</th></tr></thead>
+<tbody>
+<tr><td class="td" style="padding-left: 16px"><span style="font-weight: 600">1.4.2</span> <span class="tag">最新</span></td><td class="td">今天 09:05</td><td class="td mut">chongming-uat 已在运行</td><td class="td" style="text-align: right; padding-right: 16px"><button class="btn sm pri" onClick="{{ openUpgrade }}">升级</button></td></tr>
+<tr><td class="td" style="padding-left: 16px"><span style="font-weight: 600">1.4.1</span></td><td class="td">12/3 23:40</td><td class="td mut"></td><td class="td" style="text-align: right; padding-right: 16px"><button class="btn sm">部署这个版本</button></td></tr>
+<tr style="background: #fafafa"><td class="td" style="padding-left: 16px"><span style="font-weight: 600">1.4.0</span> <span class="tag ok">当前</span></td><td class="td">12/3 21:30</td><td class="td mut"></td><td class="td" style="text-align: right; padding-right: 16px"><button class="btn sm">重新部署</button></td></tr>
+<tr><td class="td" style="padding-left: 16px"><span style="font-weight: 600">1.3.9</span></td><td class="td">11/28 16:12</td><td class="td mut">上一个成功部署的版本</td><td class="td" style="text-align: right; padding-right: 16px"><button class="btn sm">回滚到这个版本</button></td></tr>
+</tbody>
+</table>
+</div>
+</section>
+<section class="card">
+<div style="padding: 16px"><h2 class="h2">操作记录</h2></div>
+<div style="overflow-x: auto">
+<table style="width: 100%; min-width: 720px; border-collapse: collapse">
+<thead><tr><th class="th" style="padding-left: 16px">时间</th><th class="th">操作</th><th class="th">版本</th><th class="th">结果</th><th class="th">操作人</th><th class="th" style="text-align: right; padding-right: 16px">执行日志</th></tr></thead>
+<tbody>
+<tr><td class="td" style="padding-left: 16px">12/3 21:55</td><td class="td">部署</td><td class="td">1.4.0</td><td class="td"><span class="tag ok">成功</span></td><td class="td">api</td><td class="td" style="text-align: right; padding-right: 16px"><button class="btn sm ghost">查看</button></td></tr>
+<tr><td class="td" style="padding-left: 16px">12/3 21:48</td><td class="td">部署</td><td class="td">1.4.0</td><td class="td"><span class="tag bad">失败</span> <span style="font-size: 12px; color: #991b1b">缺少 Secret DATABASE_URL</span></td><td class="td">admin</td><td class="td" style="text-align: right; padding-right: 16px"><button class="btn sm ghost">查看</button></td></tr>
+<tr><td class="td" style="padding-left: 16px">12/3 21:46</td><td class="td">创建应用</td><td class="td mut">—</td><td class="td"><span class="tag ok">成功</span></td><td class="td">admin</td><td class="td"></td></tr>
+</tbody>
+</table>
+</div>
+</section>
+</div>
+</sc-if>
+
+<sc-if value="{{ isSettings }}" hint-placeholder-val="{{ false }}">
+<div style="margin-top: 18px; display: flex; flex-direction: column; gap: 20px">
+<section class="card" style="padding: 16px">
+<h2 class="h2">基本信息</h2>
+<dl class="kv" style="margin-top: 14px">
+<dt>名称</dt><dd>chongming <span class="mut" style="font-size: 13px">创建时填写，可以和别的应用重名</span></dd>
+<dt>应用 id</dt><dd class="mono">app_x7k2m9 <span class="mut" style="font-family: Inter, 'PingFang SC', system-ui, sans-serif; font-size: 13px">自动生成，不可修改</span></dd>
+<dt>集群与命名空间</dt><dd><span class="tag mono">k8s-prod / u-admin</span> <span class="mut" style="font-size: 13px">你的个人命名空间，创建后不能更换。能用这个命名空间的账号都能看到并操作这个应用</span></dd>
+<dt>Release 名</dt><dd class="mono">chongming-x7k2m9 <span class="mut" style="font-family: Inter, 'PingFang SC', system-ui, sans-serif; font-size: 13px">应用名加 id 后 6 位，集群里的资源都以它开头</span></dd>
+<dt>创建</dt><dd>admin，2026/12/3 21:46</dd>
+</dl>
+</section>
+<section class="card" style="padding: 16px">
+<div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px"><div><h2 class="h2">Chart</h2><div class="mut" style="font-size: 13px; margin-top: 2px">这个应用部署的 helm chart，部署时在目标集群里拉取。</div></div><button class="btn sm">修改</button></div>
+<dl class="kv" style="margin-top: 14px">
+<dt>Chart 地址</dt><dd class="mono" style="word-break: break-all">oci://harbor.36node.com/charts/mekong-next</dd>
+<dt>当前版本</dt><dd>1.4.0</dd>
+<dt>仓库凭证</dt><dd>不需要 <span class="mut" style="font-size: 13px">这个仓库可以直接拉取。私有仓库的凭证按命名空间管理，在 <a href="Secrets.dc.html" style="color: #0a0a0a; text-decoration: underline">凭证与 Secrets</a> 里添加</span></dd>
+</dl>
+</section>
+<section class="card">
+<div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; padding: 16px"><div><h2 class="h2">CI token</h2><div class="mut" style="font-size: 13px; margin-top: 2px">给 CI 用，只能把这个应用升级到指定的 chart 版本。</div></div><button class="btn sm">签发 token</button></div>
+<table style="width: 100%; border-collapse: collapse">
+<tbody>
+<tr><td class="td" style="padding-left: 16px">发布流水线</td><td class="td mut">admin 签发于 12/3 21:55</td><td class="td mut">最近使用 今天 09:05</td><td class="td" style="text-align: right; padding-right: 16px"><button class="btn sm ghost danger">吊销</button></td></tr>
+</tbody>
+</table>
+</section>
+<section class="card" style="padding: 16px; border-color: #fecaca">
+<div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px"><div><h2 class="h2">卸载应用</h2><div class="mut" style="font-size: 13px; margin-top: 2px">删除集群里这个应用的全部资源。应用记录和操作记录保留，可以重新部署。</div></div><button class="btn sm danger" style="border-color: #fecaca">卸载</button></div>
+</section>
+</div>
+</sc-if>
+
+</main>
+</div>
+
+<sc-if value="{{ editingValues }}" hint-placeholder-val="{{ false }}">
+<div role="dialog" aria-modal="true" aria-label="编辑 Helm values" style="position: absolute; inset: 0; z-index: 20; background: #fff; display: flex; flex-direction: column">
+<div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; padding: 14px 24px; border-bottom: 1px solid #e5e5e5">
+<div><div style="font-size: 16px; font-weight: 600">Helm values</div><div class="mut" style="font-size: 13px; margin-top: 2px">chongming · <span class="mono">mekong-next</span> 1.4.0 · 左边只写要覆盖的项，右边是 chart 的默认值，可以对照着抄</div></div>
+<div style="display: flex; align-items: center; gap: 8px"><span class="tag ok">YAML 格式正确</span><button class="btn" onClick="{{ closeValues }}">取消</button><button class="btn" onClick="{{ closeValues }}">保存</button><button class="btn pri" onClick="{{ closeValues }}">保存并部署</button></div>
+</div>
+<div style="flex: 1; min-height: 0; display: flex; flex-wrap: wrap">
+<label style="flex: 1 1 420px; min-width: 0; display: flex; flex-direction: column; border-right: 1px solid #e5e5e5">
+<span style="display: flex; align-items: center; height: 48px; box-sizing: border-box; padding: 0 24px; font-size: 13px; font-weight: 500; border-bottom: 1px solid #e5e5e5">你的覆盖值</span>
+<textarea class="mono" spellcheck="false" style="flex: 1; min-height: 420px; box-sizing: border-box; padding: 16px 24px; border: 0; outline: 0; resize: none; font-size: 13px; line-height: 22px; color: #0a0a0a; background: #fff">replicaCount: 2
+
+ingress:
+  enabled: true
+  host: [应用域名]
+
+logLevel: info
+
+resources:
+  requests:
+    cpu: 200m
+    memory: 512Mi
+
+existingSecret: chongming-x7k2m9-secrets</textarea>
+</label>
+<div style="flex: 1 1 420px; min-width: 0; display: flex; flex-direction: column; background: #fafafa">
+<div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; height: 48px; box-sizing: border-box; padding: 0 24px; font-size: 13px; font-weight: 500; border-bottom: 1px solid #e5e5e5"><span>chart 默认值 <span class="mut" style="font-weight: 400">只读</span></span><label><span style="position: absolute; left: -9999px">在默认值里搜索</span><input class="inp" placeholder="搜索" style="height: 28px; width: 160px; font-size: 13px"></label></div>
+<pre class="mono" style="flex: 1; margin: 0; padding: 16px 24px; overflow: auto; font-size: 13px; line-height: 22px; color: #525252">{{ defaults }}</pre>
+</div>
+</div>
+</div>
+</sc-if>
+
+<sc-if value="{{ confirming }}" hint-placeholder-val="{{ false }}">
+<div style="position: absolute; inset: 0; background: rgba(0,0,0,0.45); display: flex; align-items: flex-start; justify-content: center; padding: 160px 16px 0">
+<div role="dialog" aria-modal="true" aria-label="确认升级" class="card" style="width: 100%; max-width: 480px; padding: 24px; box-sizing: border-box">
+<h2 style="margin: 0; font-size: 18px; font-weight: 600">升级 chongming？</h2>
+<dl class="kv" style="margin-top: 16px; grid-template-columns: 80px minmax(0, 1fr)">
+<dt>集群</dt><dd><span class="tag mono">k8s-prod</span></dd>
+<dt>版本</dt><dd>1.4.0 → <span style="font-weight: 600">1.4.2</span></dd>
+<dt>影响</dt><dd>web、worker 会滚动重启，sync 下次执行时用新版本</dd>
+</dl>
+<div style="display: flex; justify-content: flex-end; gap: 8px; margin-top: 20px">
+<button class="btn" onClick="{{ closeUpgrade }}">取消</button>
+<button class="btn pri" onClick="{{ doUpgrade }}">升级到 1.4.2</button>
+</div>
+</div>
+</div>
+</sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1180}}'>
+class Component extends DCLogic {
+constructor(props) {
+super(props);
+this.state = { tab: 'services', confirming: false, editingValues: false, open: { web: true }, menu: null };
+}
+renderVals() {
+const tab = this.state.tab;
+const tabs = [['services', '服务'], ['monitor', '监控'], ['logs', '日志'], ['alerts', '警报'], ['config', '配置'], ['versions', '版本'], ['settings', '设置']].map(([id, label]) => ({
+  label, on: tab === id,
+  color: tab === id ? '#0a0a0a' : '#737373', line: tab === id ? '#0a0a0a' : 'transparent', fw: tab === id ? 600 : 400,
+  pick: () => this.setState({ tab: id })
+}));
+const open = this.state.open;
+const menu = this.state.menu;
+const svcs = [
+  { name: 'web', sub: 'Deployment · 2 个实例', badge: '2/2 就绪', cls: 'ok', version: '1.4.0', restarts: 0, time: '12/3 21:56', isCron: false, mainAction: '重启',
+    instances: [['web-6c9f7d-2xkqp', '运行中', '#16a34a', '12/3 21:56'], ['web-6c9f7d-8mzlt', '运行中', '#16a34a', '12/3 21:56']] },
+  { name: 'worker', sub: 'Deployment · 1 个实例', badge: '1/1 就绪', cls: 'ok', version: '1.4.0', restarts: 0, time: '12/3 21:56', isCron: false, mainAction: '重启',
+    instances: [['worker-5b8d44-qv7rn', '运行中', '#16a34a', '12/3 21:56']] },
+  { name: 'sync', sub: '定时任务 · 每 10 分钟', badge: '上次成功', cls: 'ok', version: '1.4.0', restarts: 0, time: '今天 09:30', isCron: true, mainAction: '暂停',
+    instances: [['sync-28891230-h4x9c', '已完成', '#a3a3a3', '今天 09:30']] }
+];
+const rows = [];
+svcs.forEach((w) => {
+  const isOpen = !!open[w.name];
+  rows.push({ ...w, svc: true, inst: false, isSvc: !w.isCron, open: isOpen, rot: isOpen ? '90deg' : '0deg', menu: menu === w.name,
+    toggle: () => this.setState({ open: { ...open, [w.name]: !isOpen }, menu: null }),
+    toggleMenu: () => this.setState({ menu: menu === w.name ? null : w.name }) });
+  if (isOpen) {
+    w.instances.forEach(([name, status, dot, time]) => rows.push({ svc: false, inst: true, name, status, dot, version: w.version, restarts: 0, time }));
+  }
+});
+const charts = [
+  { title: 'CPU', sub: '上限 2 核', value: '0.42 核', points: '0,50 30,46 60,48 90,40 120,44 150,30 180,36 210,28 240,34 270,30 300,32' },
+  { title: '内存', sub: '上限 2 GiB', value: '1.3 GiB', points: '0,40 30,38 60,36 90,34 120,30 150,28 180,24 210,22 240,18 270,16 300,14' },
+  { title: '容器重启', sub: '近 1 小时', value: '0 次', points: '0,66 300,66' },
+  { title: '网络流量', sub: '入 / 出', value: '1.8 / 4.1 MB/s', points: '0,44 30,40 60,52 90,36 120,42 150,38 180,46 210,30 240,36 270,42 300,34' }
+];
+return {
+  tabs, rows, charts,
+  isServices: tab === 'services', isMonitor: tab === 'monitor', isLogs: tab === 'logs', isAlerts: tab === 'alerts',
+  isConfig: tab === 'config', isVersions: tab === 'versions', isSettings: tab === 'settings',
+  confirming: this.state.confirming,
+  goLogs: () => this.setState({ tab: 'logs' }),
+  editingValues: this.state.editingValues,
+  openValues: () => this.setState({ editingValues: true }),
+  closeValues: () => this.setState({ editingValues: false }),
+  defaults: [
+    '# mekong-next 1.4.0 的 values.yaml', 'replicaCount: 1', '', 'image:', '  repository: harbor.36node.com/mekong-next/web', '  tag: ""', '  pullPolicy: IfNotPresent', '',
+    'ingress:', '  enabled: false', '  host: ""', '  tls: false', '', 'logLevel: info', '',
+    'resources:', '  requests:', '    cpu: 100m', '    memory: 256Mi', '  limits:', '    memory: 1Gi', '',
+    'worker:', '  enabled: true', '  replicaCount: 1', '', 'sync:', '  schedule: "*/10 * * * *"', '',
+    '# 引用一个已有的 Secret，里面的每一项会变成环境变量', 'existingSecret: ""'
+  ].join('\n'),
+  openUpgrade: () => this.setState({ confirming: true }),
+  closeUpgrade: () => this.setState({ confirming: false }),
+  doUpgrade: () => this.setState({ confirming: false, tab: 'versions' })
+};
+}
+}
+</script>
+</body>
+</html>
