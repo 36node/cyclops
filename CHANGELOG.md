@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.8.0](https://github.com/36node/cyclops/compare/v0.7.0...v0.8.0) (2026-12-11)
+
+
+### Features
+
+* **deploy:** 实现 ADR-0014 应用清理与账号仓库凭证 ([#55](https://github.com/36node/cyclops/issues/55)) ([96bca39](https://github.com/36node/cyclops/commit/96bca39b3bf388dae65e5d850f5fe0093fcc821c))
+
+
+### Bug Fixes
+
+* **admin:** restore compact management tables and collapse services ([#59](https://github.com/36node/cyclops/issues/59)) ([410b505](https://github.com/36node/cyclops/commit/410b5057ac1c4bb20daecc771e63f11c90133fa8))
+* **deploy:** 修复 UAT 状态恢复、凭证说明和 agent 版本上报 ([#57](https://github.com/36node/cyclops/issues/57)) ([6a759cb](https://github.com/36node/cyclops/commit/6a759cb08c1670283d1175ae4b08513b7bbe5769))
+
 ## [0.7.0](https://github.com/36node/cyclops/compare/v0.6.1...v0.7.0) (2026-12-10)
 
 
