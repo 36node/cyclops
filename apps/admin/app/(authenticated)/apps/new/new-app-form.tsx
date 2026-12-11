@@ -158,14 +158,7 @@ function SecretsFields({ rows, secretName, onChange }: SecretsFieldsProps) {
       </div>
       <Hint>
         只给这个应用用，全部存进 Secret <Mono>{secretName}</Mono>，在 Helm
-        values 里按这个名字引用。多个应用共用的放到
-        <Link
-          className="text-foreground hover:underline"
-          href="/secrets?tab=shared"
-        >
-          「凭证与 Secrets」
-        </Link>
-        里的共享 Secrets。
+        values 里按这个名字引用。每个应用分别维护自己的 Secrets。
       </Hint>
     </Field>
   );
@@ -302,9 +295,7 @@ function VersionField({
 function useChartVersions(
   chartRef: string,
   environmentId: string,
-  namespace: string,
-  /** 变了就重读一次：刚加了仓库凭证之后 */
-  reload: number
+  namespace: string
 ) {
   const [versions, setVersions] = useState<string[] | null>(null);
   const [version, setVersion] = useState("");
@@ -312,7 +303,6 @@ function useChartVersions(
   const listed = useRef(false);
   const loadedChart = useRef("");
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: reload 只用来触发重读
   useEffect(() => {
     if (!(CHART_PATTERN.test(chartRef) && environmentId && namespace)) {
       setVersions(null);
@@ -352,12 +342,12 @@ function useChartVersions(
       stale = true;
       clearTimeout(timer);
     };
-  }, [chartRef, environmentId, namespace, reload]);
+  }, [chartRef, environmentId, namespace]);
 
   return { versions, version, setVersion, loading };
 }
 
-/** 选中的命名空间里已有的仓库凭证和集群公钥；读不到就当没有 */
+/** 读取应用 Secrets 加密所需的集群公钥 */
 function useNamespaceView(environmentId: string, namespace: string) {
   const [view, setView] = useState<NamespaceSecretsView | null>(null);
 
@@ -374,23 +364,19 @@ function useNamespaceView(environmentId: string, namespace: string) {
         }
       })
       .catch(() => {
-        // 读不到只是不提示「已添加凭证」，不影响创建
+        // 创建时再报告无法获取加密公钥的错误
       });
     return () => {
       stale = true;
     };
   }, [environmentId, namespace]);
 
-  return [view, setView] as const;
+  return view;
 }
 
 type ChartFieldProps = {
   chartRef: string;
   onChange: (value: string) => void;
-  environmentId: string;
-  namespace: string;
-  view: NamespaceSecretsView | null;
-  onViewChange: (view: NamespaceSecretsView) => void;
 };
 
 function ChartField({ chartRef, onChange }: ChartFieldProps) {
@@ -398,8 +384,9 @@ function ChartField({ chartRef, onChange }: ChartFieldProps) {
     <Field>
       <Label htmlFor="chart-ref">Chart 地址</Label>
       <Input
+        className={MONO_INPUT}
         id="chart-ref"
-        onChange={(event) => onChange(event.target.value)}
+        onChange={(event) => onChange(event.target.value.trim())}
         placeholder="oci://registry.example.com/charts/app"
         value={chartRef}
       />
@@ -530,14 +517,12 @@ export function NewAppForm({ id: initialId, namespaces }: NewAppFormProps) {
 
   const release = name || "<名称>";
   const [environmentId = "", namespace = ""] = scope.split("/");
-  const [reload, setReload] = useState(0);
   const { versions, version, setVersion, loading } = useChartVersions(
     chartRef,
     environmentId,
-    namespace,
-    reload
+    namespace
   );
-  const [view, setView] = useNamespaceView(environmentId, namespace);
+  const _view = useNamespaceView(environmentId, namespace);
   const online =
     namespaces.find((item) => scopeValue(item) === scope)?.online ?? false;
   // 版本还没读回来、也没手填时，按钮不能悄悄变成只创建不部署；集群离线时读不到，不拦
@@ -640,17 +625,7 @@ export function NewAppForm({ id: initialId, namespaces }: NewAppFormProps) {
               名长度有要求时以 chart 为准。
             </Hint>
           </Field>
-          <ChartField
-            chartRef={chartRef}
-            environmentId={environmentId}
-            namespace={namespace}
-            onChange={setChartRef}
-            onViewChange={(next) => {
-              setView(next);
-              setReload((count) => count + 1);
-            }}
-            view={view}
-          />
+          <ChartField chartRef={chartRef} onChange={setChartRef} />
           <Field>
             <Label htmlFor="app-scope">集群与命名空间</Label>
             <ScopePicker
