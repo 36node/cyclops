@@ -19,6 +19,7 @@ import {
   TableHeader,
   TableRow,
 } from "@repo/ui/components/shadcn/table";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, useTransition } from "react";
 
@@ -71,13 +72,22 @@ function previousVersion(
   return earlier?.chartVersion ?? null;
 }
 
-function versionsIntro(loaded: string[] | null): string {
+function versionsIntro(loaded: string[] | null) {
   if (loaded === null) {
     return "正在经集群读取版本列表…也可以直接填版本号。";
   }
-  return loaded.length > 0
-    ? "从 chart 仓库读到的版本，这个应用可以部署其中任何一个。部署用的是「配置」里当前保存的 values。"
-    : "没有读到这个 chart 的版本列表（集群不在线，或者仓库需要的凭证还没在「凭证与 Secrets」里加），直接填要部署的版本号。";
+  if (loaded.length > 0) {
+    return "从 chart 仓库读到的版本，这个应用可以部署其中任何一个。部署用的是「配置」里当前保存的 values。";
+  }
+  return (
+    <>
+      没有读到版本列表，可以直接填写版本号。私有仓库的凭证由命名空间归属账号在{" "}
+      <Link className="text-foreground underline" href="/secrets">
+        仓库凭证
+      </Link>{" "}
+      中维护。
+    </>
+  );
 }
 
 function VersionRow({

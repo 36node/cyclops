@@ -414,10 +414,7 @@ export function ServicesPanel({ app, deployed, onLogs }: ServicesPanelProps) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const workloads = app.live?.workloads ?? [];
-  const first = workloads[0];
-  const [open, setOpen] = useState<Record<string, boolean>>(
-    first ? { [keyOf(first)]: true } : {}
-  );
+  const [open, setOpen] = useState<Record<string, boolean>>({});
   const [scaling, setScaling] = useState<Workload | null>(null);
   const [describing, setDescribing] = useState<string | null>(null);
   const ref: TargetRef = {
