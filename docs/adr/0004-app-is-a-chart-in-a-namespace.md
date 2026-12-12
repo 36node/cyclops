@@ -24,6 +24,8 @@ ADR-0002 的应用要在自己的仓库里写 `.cyclops/`，用 CLI 发布版本
    - 资源不能写别的命名空间；
    - 资源名都以 release 名开头。
 
+   后续调整见[资源命名规格](../specs/202612-01-optional-release-prefix/spec.md)。
+
    第三条让「这个应用的 Pod」可以只靠名字前缀认出来，监控和告警按 `cluster + namespace + Pod 名前缀` 过滤，不需要 chart 配合打标签。
 7. **命名空间由 agent 建**，并打上 `cyclops.36node.com/managed=true`；不再用 `helm --create-namespace`。受保护的命名空间仍然拒绝。
 8. **Secrets 沿用 ADR-0003 第 4 条的机制**：值在浏览器里用集群公钥加密，只存在集群里的 Secret `<release>-cyclops-secrets`，部署时把这个名字填进 values 的 `cyclops.secretName`。

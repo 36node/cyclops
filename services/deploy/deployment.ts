@@ -299,7 +299,7 @@ async function prepareDeployTarget(
   if ((await db.app.count({ where: { key: appId } })) > 0) {
     // 界面上创建的应用（ADR-0004）：agent 部署前检查 chart，namespace 由 agent 建
     deployTarget.appId = appId;
-    deployTarget.policy = { namespacedOnly: true, namePrefix: true };
+    deployTarget.policy = { namespacedOnly: true, namePrefix: false };
     await syncNamespaceRegistry(environment.id, deployTarget.namespace);
   }
   assertAgentHandlesSecrets(environment, deployTarget);

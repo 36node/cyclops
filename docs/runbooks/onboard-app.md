@@ -39,6 +39,8 @@ jobs:
 - chart、版本和合并后的 values 都和在跑的一样时不部署，`status` 输出 `unchanged`。
 - `action: delete` 卸载并删除应用（PR 预览用完清理）。
 
+资源名称由 chart 决定。接管独立命名空间中的应用时可以沿用现有资源名称。部署仍然只允许目标命名空间内的资源，并检查现有 Helm release 的管理归属。
+
 输出：`status`（`succeeded`、`failed`、`timeout`、`pending`、`unchanged`、`saved`、`blocked`、`deleted`、`not-found`）、`deployment-id`、`version`（版本号 `rN`）、`app-url`、`namespace-deleted`（兼容字段，始终为 false）。
 
 ### PR 预览：固定命名空间，每个 PR 一个应用
@@ -76,7 +78,7 @@ jobs:
             ingress.host=my-app-pr-${{ github.event.pull_request.number }}.example.com
 ```
 
-- chart 的资源名必须以 release 名开头，避免不同 PR 的服务和卷冲突。
+- PR 共用命名空间时，chart 资源名应带上 release 前缀，避免不同 PR 的服务和卷冲突。
 - agent 离线或清理失败时保留应用记录，修复后重跑删除。删除不可恢复，不能靠重新打开 PR 恢复数据。
 - 旧 `delete-namespace` 输入仍接受但忽略。迁移步骤见[升级指引](./deploy-simplification.md)。
 

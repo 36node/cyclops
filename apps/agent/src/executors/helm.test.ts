@@ -72,12 +72,29 @@ describe("checkRendered", () => {
   it("关掉前缀检查时只查资源范围", () => {
     expect(
       checkRendered(
-        [{ kind: "Deployment", metadata: { name: "web" } }],
+        [
+          { kind: "Deployment", metadata: { name: "web" } },
+          { kind: "StatefulSet", metadata: { name: "worker" } },
+        ],
+        target,
+        { namespacedOnly: true, namePrefix: false },
+        new Set([...kinds, "StatefulSet"])
+      )
+    ).toEqual([]);
+    expect(
+      checkRendered(
+        [
+          { kind: "ClusterRole", metadata: { name: "admin" } },
+          {
+            kind: "Deployment",
+            metadata: { name: "web", namespace: "another-app" },
+          },
+        ],
         target,
         { namespacedOnly: true, namePrefix: false },
         kinds
       )
-    ).toEqual([]);
+    ).toHaveLength(2);
   });
 });
 
