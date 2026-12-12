@@ -1,5 +1,7 @@
 # ADR-0006：CI 用个人令牌按名称创建、更新应用
 
+> 代码库绑定已取消。部署权限以[令牌和命名空间规格](../specs/202612-02-token-namespace-deploy/spec.md)为准。
+
 - 状态：已采纳（2026-12-07）
 - 部分取代：[ADR-0004](./0004-app-is-a-chart-in-a-namespace.md) 第 1 条（应用只在界面上创建）和第 2 条（名称可以重名、release 名带 id 后缀）
 - 实施计划：[CI 部署界面上的应用](../plans/2026-12-07-ci-deploy-ui-apps.md)

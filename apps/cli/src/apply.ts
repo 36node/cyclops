@@ -151,8 +151,8 @@ type Flags = ReturnType<typeof parseFlags>;
 function parseFlags(argv: string[]) {
   const { values: flags } = parseArgs({ args: argv, options: OPTIONS });
   const repository = flags.repository || process.env.GITHUB_REPOSITORY;
-  if (!(flags.cluster && flags.name && repository)) {
-    throw new Error("apply 需要 --cluster、--name、--repository");
+  if (!(flags.cluster && flags.name)) {
+    throw new Error("apply 需要 --cluster、--name");
   }
   if (!["deploy", "create-only", "delete"].includes(flags.action)) {
     throw new Error(

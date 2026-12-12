@@ -48,10 +48,11 @@ export CYCLOPS_URL=https://cyclops.example.com
 export CYCLOPS_TOKEN=<个人令牌>
 
 cyclops apply --cluster k8s-stage --namespace my-ns --name my-app \
-  --repository my-org/my-app \
   --chart oci://registry.example.com/my-project/my-chart --chart-version 1.4.0 \
   --values-file deploy/values.yaml --set image.tag=1.4.0
 ```
+
+可以用 `--repository <owner/name>` 记录部署来源。部署权限取决于个人令牌的范围与账号对目标命名空间的权限。
 
 Secret 的定位方式和 `apply` 一样。值不写在参数里：在终端里运行会提示输入（不回显），脚本里用管道传。
 

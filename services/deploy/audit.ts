@@ -17,7 +17,6 @@ export type AuditResource =
   | "registry-credential"
   | "app"
   | "app-values"
-  | "app-repository"
   | "user-token";
 
 const OPERATIONS = {

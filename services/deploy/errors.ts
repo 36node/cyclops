@@ -228,16 +228,6 @@ export class UserTokenInvalidError extends Error {
   }
 }
 
-/** CI 按名称部署时，同名的应用绑定的是别的代码库（或者还没绑定）：拦下，等用户在界面上处理 */
-export class AppRepositoryMismatchError extends Error {
-  readonly code = "APP_REPOSITORY_MISMATCH";
-
-  constructor(message = "这个应用不属于发起部署的代码库") {
-    super(message);
-    this.name = "AppRepositoryMismatchError";
-  }
-}
-
 export class AgentCredentialInvalidError extends Error {
   readonly code = "AGENT_CREDENTIAL_INVALID";
 

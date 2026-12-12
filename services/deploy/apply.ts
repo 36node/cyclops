@@ -1,17 +1,10 @@
 import { nameSchema } from "@repo/agent-protocol";
-import {
-  type App,
-  DeploymentAction,
-  DeploymentStatus,
-  db,
-  type Prisma,
-} from "@repo/db";
+import { type App, DeploymentAction, DeploymentStatus, db } from "@repo/db";
 import z from "zod";
 
 import {
   assertNameAvailable,
   assertNoPendingDeployment,
-  type BlockedDeploy,
   CHART_VERSION_PATTERN,
   type DeploySource,
   dispatchRevision,
@@ -29,7 +22,6 @@ import { getEnvironmentOrThrow } from "./environment";
 import {
   AppInvalidError,
   AppNotFoundError,
-  AppRepositoryMismatchError,
   NamespaceForbiddenError,
 } from "./errors";
 import {
@@ -64,7 +56,10 @@ const locatorSchema = z.object({
   /** 不填是令牌主人的个人命名空间 */
   namespace: nameSchema.optional(),
   name: appName,
-  repository: z.string().regex(REPOSITORY_PATTERN, "代码库要写成 owner/name"),
+  repository: z
+    .string()
+    .regex(REPOSITORY_PATTERN, "代码库要写成 owner/name")
+    .optional(),
 });
 
 const sourceSchema = z.object({
@@ -168,7 +163,7 @@ async function locate(
   );
   await db.userToken.update({
     where: { id: actor.tokenId },
-    data: { lastUsedFrom: input.repository },
+    data: { lastUsedFrom: input.repository ?? null },
   });
   return { environmentId: input.cluster, namespace, registered, prefix };
 }
@@ -178,33 +173,6 @@ const findByName = (where: {
   namespace: string;
   name: string;
 }) => db.app.findFirst({ where });
-
-/** 代码库不一致：记下来、提醒，拒绝这次部署 */
-async function block(
-  app: App,
-  actor: TokenActor,
-  repository: string,
-  source: z.infer<typeof sourceSchema> | undefined
-): Promise<never> {
-  const blocked: BlockedDeploy = {
-    repository,
-    sha: source?.sha ?? null,
-    ref: source?.ref ?? null,
-    runUrl: source?.runUrl ?? null,
-    operator: tokenOperator(actor),
-    at: new Date().toISOString(),
-  };
-  await db.app.update({
-    where: { id: app.id },
-    data: { blockedDeploy: blocked as Prisma.InputJsonValue },
-  });
-  const where = `${app.namespace}/${app.name}`;
-  throw new AppRepositoryMismatchError(
-    app.repository
-      ? `${where} 绑定的代码库是 ${app.repository}，这次来自 ${repository}，已拦下。到 cyclops 的应用页选择「允许这个代码库部署」，或者换一个名称`
-      : `${where} 是在界面上创建的，还没有绑定代码库，已拦下。到 cyclops 的应用页选择「允许 ${repository} 部署」`
-  );
-}
 
 function appInfo(app: App): ApplyResult["app"] {
   return {
@@ -219,7 +187,7 @@ function appInfo(app: App): ApplyResult["app"] {
 const isDuplicate = (error: unknown) =>
   (error as { code?: string } | null)?.code === "P2002";
 
-async function createFromCi(
+async function createFromApply(
   actor: TokenActor,
   input: z.infer<typeof applySchema>,
   where: { environmentId: string; namespace: string; name: string },
@@ -261,7 +229,6 @@ async function createFromCi(
       valuesUpdatedBy: operator,
       valuesUpdatedAt: new Date(),
       createdBy: operator,
-      repository: input.repository,
       ciValues: input.values ?? null,
       ciChartRef: input.chartRef,
     },
@@ -369,7 +336,7 @@ type Located = {
   createdChanges: ValuesChange[];
 };
 
-/** 按名称找到应用，不存在就创建；代码库对不上就拦下 */
+/** 按名称找到应用，不存在就创建。 */
 async function findOrCreate(
   actor: TokenActor,
   input: z.infer<typeof applySchema>,
@@ -378,22 +345,21 @@ async function findOrCreate(
 ): Promise<Located> {
   const existing = await findByName(where);
   if (existing) {
-    if (existing.repository !== input.repository) {
-      await block(existing, actor, input.repository, input.source);
-    }
     return { app: existing, created: false, createdChanges: [] };
   }
   try {
-    const { app, changes } = await createFromCi(actor, input, where, located);
+    const { app, changes } = await createFromApply(
+      actor,
+      input,
+      where,
+      located
+    );
     return { app, created: true, createdChanges: changes };
   } catch (error) {
     // 同名的并发创建：后到的按「已存在」处理
     const raced = isDuplicate(error) ? await findByName(where) : null;
     if (!raced) {
       throw error;
-    }
-    if (raced.repository !== input.repository) {
-      await block(raced, actor, input.repository, input.source);
     }
     return { app: raced, created: false, createdChanges: [] };
   }
@@ -455,11 +421,11 @@ export async function applyApp(
     chartRef: plan.chartRef,
   };
   const source: DeploySource = {
-    repository: input.repository,
     ...input.source,
+    ...(input.repository && { repository: input.repository }),
   };
   const release = await writeRevision(candidate, chartVersion, {
-    source,
+    ...(Object.values(source).some(Boolean) && { source }),
     changes: plan.changes,
   });
   const deployment = await dispatchRevision(candidate, release, operator);
@@ -485,9 +451,6 @@ export async function removeApp(
       deploymentId: null,
       namespace: null,
     };
-  }
-  if (app.repository !== input.repository) {
-    await block(app, actor, input.repository, undefined);
   }
   if (input.pollOnly && !app.deletionFinishedAt) {
     if (app.deletionError) {

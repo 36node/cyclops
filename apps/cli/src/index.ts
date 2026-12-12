@@ -17,7 +17,7 @@ import {
 import { secret } from "./secret";
 import { type Deployment, describeSnapshot, waitForDeployment } from "./wait";
 
-const USAGE = `cyclops：把应用仓库的 .cyclops/ 发布到 cyclops 并部署
+const USAGE = `cyclops：管理应用部署、应用 Secrets 和集群
 
   cyclops release --version <v> [--dir .] [--set key=value ...]
                   [--alias <新 profile>=<已有 profile> ...]
@@ -44,7 +44,7 @@ const USAGE = `cyclops：把应用仓库的 .cyclops/ 发布到 cyclops 并部�
       .cyclops/ 发布的应用（应用 token）：--app <应用 id> --cluster <集群 id> --profile <profile>
 
   cyclops apply --cluster <集群 id> [--namespace <命名空间>] --name <名称>
-                --repository <owner/name> [--chart oci://…] [--chart-version <v>]
+                [--repository <owner/name>] [--chart oci://…] [--chart-version <v>]
                 [--values-file <路径>] [--set key=value ...]
                 [--action deploy|create-only|delete] [--delete-namespace]
                 [--no-wait] [--no-wait-for-idle]
@@ -52,7 +52,7 @@ const USAGE = `cyclops：把应用仓库的 .cyclops/ 发布到 cyclops 并部�
                 [--result-file <路径>]
       用个人令牌按「集群 + 命名空间 + 名称」创建或更新应用并部署，不存在就创建。
       values 文件每次都传，和界面上的修改按键合并；--set 每次都覆盖（镜像 tag）。
-      名称已经被别的代码库占用时会被拦下，到 cyclops 的应用页处理。
+      --repository 可选，仅记录部署来源；权限取决于个人令牌和命名空间。
       --action delete：卸载并清理应用的数据卷和 Secret，成功后删除记录（不可恢复）
       --delete-namespace：已废弃，保留兼容但忽略，命名空间不会删除
 
