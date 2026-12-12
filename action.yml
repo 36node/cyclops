@@ -95,7 +95,7 @@ outputs:
     description: '实际部署的版本：旧用法是 .cyclops/ 的版本号，填 name 时是 r1、r2 这样的部署编号'
     value: ${{ steps.run.outputs.version }}
   status:
-    description: 'succeeded、failed、timeout、pending（没有等待）、not-deployed（旧用法没有可卸载的）；填 name 时还有 unchanged（没有变化，没部署）、saved（create-only）、blocked（名称被别的代码库占用，被拦下）、deleted、not-found'
+    description: 'succeeded、failed、timeout、pending（没有等待）、not-deployed（旧用法没有可卸载的）；填 name 时还有 unchanged（没有变化，没部署）、saved（create-only）、blocked（旧版控制端的代码库绑定拦截）、deleted、not-found'
     value: ${{ steps.run.outputs.status }}
   app-url:
     description: '填 name 时：应用在 cyclops 里的页面'

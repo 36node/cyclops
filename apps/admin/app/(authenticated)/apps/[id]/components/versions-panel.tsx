@@ -166,7 +166,11 @@ function SourceLink({
 }: {
   source: NonNullable<AppOperation["source"]>;
 }) {
-  const label = `${source.repository}${source.sha ? `@${source.sha.slice(0, SHORT_SHA)}` : ""}`;
+  const sha = source.sha?.slice(0, SHORT_SHA);
+  const label =
+    [source.repository, sha].filter(Boolean).join("@") ||
+    source.ref ||
+    "部署来源";
   return (
     <div className="mt-0.5 break-all font-mono text-muted-foreground text-xs">
       {source.runUrl ? (

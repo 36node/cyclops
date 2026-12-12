@@ -34,14 +34,14 @@ jobs:
 
 - `@v0` 跟着 cyclops 的最新发布走；要固定版本就写完整 tag（如 `@v0.3.0`）。action 默认从 npm 装最新的 CLI，控制端版本落后时用 `cli-version` 指定和控制端一致的版本。
 - 应用按「集群 + 命名空间 + 名称」找：没有就创建（helm release 名 = 名称），有就更新。名称在命名空间里唯一。
-- 应用绑定第一次创建它的代码库。同名应用属于别的代码库（或者是界面上建的）时，这一步失败、应用页上出现提示，在那里选「允许这个代码库部署」后重跑。
+- 部署权限取决于个人令牌和目标命名空间的权限。本地可以执行 `cyclops apply`，`--repository` 可选，只记作部署来源。
 - `values-file` 每次都传。cyclops 以上一次传的为基准按键合并：仓库里改了的键覆盖界面，没改的键保留界面上的修改。`set` 每次覆盖。
 - chart、版本和合并后的 values 都和在跑的一样时不部署，`status` 输出 `unchanged`。
 - `action: delete` 卸载并删除应用（PR 预览用完清理）。
 
 资源名称由 chart 决定。接管独立命名空间中的应用时可以沿用现有资源名称。部署仍然只允许目标命名空间内的资源，并检查现有 Helm release 的管理归属。
 
-输出：`status`（`succeeded`、`failed`、`timeout`、`pending`、`unchanged`、`saved`、`blocked`、`deleted`、`not-found`）、`deployment-id`、`version`（版本号 `rN`）、`app-url`、`namespace-deleted`（兼容字段，始终为 false）。
+输出：`status`（`succeeded`、`failed`、`timeout`、`pending`、`unchanged`、`saved`、`deleted`、`not-found`）、`deployment-id`、`version`（版本号 `rN`）、`app-url`、`namespace-deleted`（兼容字段，始终为 false）。
 
 ### PR 预览：固定命名空间，每个 PR 一个应用
 

@@ -131,22 +131,21 @@ values 的优先级：界面上的变量覆盖 > profile > 基础 values。只�
 
 监控：`services/cyclops/app` 按 `cluster`、`namespace` 和 Pod 名前缀 `<release>-` 查容器指标（CPU、内存、容器启动时间的变化次数、网络）和告警实例。数据来自目标集群的 Alloy，经 agent 和网关写进控制端的 Prometheus，见[观测数据](./observability.md)。
 
-### CI 按名称创建和部署
+### CLI 和 CI 按名称部署
 
 决策见 [ADR-0006](../../adr/0006-ci-applies-apps-by-name.md)。代码在 `services/deploy/apply.ts`（接口逻辑）、`values-merge.ts`（三方合并）、`user-token.ts`（个人令牌），路由是 admin 的 `api/deploy/apps/apply`。
 
 ```text
-CI（cyclops apply）──个人令牌──▶ POST /api/deploy/apps/apply
+CLI 或 CI（cyclops apply）──个人令牌──▶ POST /api/deploy/apps/apply
   令牌范围 ∩ 账号的命名空间 ──▶ 按「集群 + 命名空间 + 名称」找 App
-    没有：创建（release = 名称，记下代码库）
-    代码库不符：写 App.blockedDeploy，返回 409 APP_REPOSITORY_MISMATCH
+    没有：创建（release = 名称）
     有：mergeCiValues(当前 values, App.ciValues, 这次的 values, set)
   和最近一次成功的部署相同 ──▶ unchanged
   否则 ──▶ 写 Release rN（带 source、changes）──▶ createDeployment
   写回 App.values / ciValues / ciChartRef（按 valuesUpdatedAt 比较后写，冲突就重新合并）
 ```
 
-- `App` 上新增的字段：`repository`（绑定的代码库）、`ciValues`（上一次 CI 传来的 values 原文，合并的基准）、`ciChartRef`、`blockedDeploy`（被拦下的那次部署，界面提示用）。`(environmentId, namespace, name)` 唯一。
-- `UserToken`：只存 sha256，带账号、命名空间范围、过期时间、最近使用时间和代码库。
+- `App.ciValues` 和 `App.ciChartRef` 保存上一次提交的配置，作为合并基准。`(environmentId, namespace, name)` 唯一。来源信息单独保存在部署记录中。
+- `UserToken`：只存 sha256，带账号、命名空间范围、过期时间、最近使用时间和可选的来源代码库。
 - 版本号 `rN` 用「插入 + 唯一约束冲突重试」分配；写版本前先确认没有进行中的部署，下发失败时删掉刚写的版本。
 - 应用的内部标识 `app-xxxxxx` 不能再经 `POST /releases`、`POST /deployments` 操作（应用令牌和全局 token 都不行），只能走界面和 apply。

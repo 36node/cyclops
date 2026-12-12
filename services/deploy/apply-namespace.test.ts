@@ -8,6 +8,9 @@ const mocks = vi.hoisted(() => {
     app: null as Record<string, unknown> | null,
     status: "uninstalled",
     cleanup: vi.fn(),
+    namespaceAccess: vi.fn(),
+    dispatchRevision: vi.fn(),
+    writeRevision: vi.fn(),
     others: 0,
     features: ["namespace-patterns"],
     db: {
@@ -15,7 +18,9 @@ const mocks = vi.hoisted(() => {
         findFirst: vi.fn(),
         count: vi.fn(),
         create: vi.fn(),
+        updateMany: vi.fn(),
       },
+      deployment: { findFirst: vi.fn() },
       userToken: { update: vi.fn() },
     },
     removeDerivedNamespace: vi.fn(() => {
@@ -45,13 +50,13 @@ vi.mock("./app", () => ({
   MAX_NAME_LENGTH: 53,
   assertNameAvailable: vi.fn(),
   assertNoPendingDeployment: vi.fn(),
-  dispatchRevision: vi.fn(),
+  dispatchRevision: mocks.dispatchRevision,
   newAppId: () => "app_new001",
   appKey: (id: string) => id.replace("_", "-"),
   purgeApp: mocks.purgeApp,
   summarize: () => Promise.resolve([{ status: mocks.status }]),
   writeDraftRelease: vi.fn(),
-  writeRevision: vi.fn(),
+  writeRevision: mocks.writeRevision,
 }));
 vi.mock("./app-cleanup", () => ({ startAppCleanup: mocks.cleanup }));
 vi.mock("./audit", () => ({ audit: vi.fn() }));
@@ -73,12 +78,13 @@ vi.mock("./environment", async () => {
 vi.mock("./namespace", () => ({
   assertNamespaceAccess: vi.fn(),
   personalNamespace: (username: string) => `u-${username}`,
-  resolveDeployNamespace: () => Promise.resolve(mocks.located),
+  resolveDeployNamespace: mocks.namespaceAccess,
   registerNamespace: mocks.registerNamespace,
   removeDerivedNamespace: mocks.removeDerivedNamespace,
 }));
 
 const { applyApp, removeApp } = await import("./apply");
+const { NamespaceForbiddenError } = await import("./errors");
 
 const actor = {
   viewer: { username: "ci", isAdmin: false },
@@ -90,7 +96,6 @@ const locator = {
   cluster: "k8s",
   namespace: "my-app-pr-22",
   name: "my-app",
-  repository: "acme/my-app",
 };
 const existing = {
   id: "app_abc123",
@@ -98,7 +103,11 @@ const existing = {
   name: "my-app",
   environmentId: "k8s",
   namespace: "my-app-pr-22",
-  repository: "acme/my-app",
+  repository: "acme/previously-bound",
+  release: "my-app",
+  chartRef: "oci://registry.example.com/chart",
+  values: "",
+  ciValues: null,
 };
 
 beforeEach(() => {
@@ -110,8 +119,66 @@ beforeEach(() => {
   mocks.features = ["namespace-patterns"];
   mocks.db.app.findFirst.mockImplementation(() => Promise.resolve(mocks.app));
   mocks.app = existing;
+  mocks.namespaceAccess.mockImplementation(() =>
+    Promise.resolve(mocks.located)
+  );
+  mocks.db.app.updateMany.mockResolvedValue({ count: 1 });
+  mocks.db.deployment.findFirst.mockResolvedValue(null);
+  mocks.writeRevision.mockResolvedValue({ version: "r1" });
+  mocks.dispatchRevision.mockResolvedValue({ id: "dep-1" });
   mocks.db.app.count.mockImplementation(() => Promise.resolve(mocks.others));
   mocks.others = 0;
+});
+
+describe("按令牌和命名空间部署", () => {
+  it("本地部署不用仓库名，保留既有应用和 Helm release", async () => {
+    expect(
+      await applyApp(actor, { ...locator, chartVersion: "1.0.0" })
+    ).toMatchObject({
+      status: "deployed",
+      created: false,
+      app: { id: existing.id },
+    });
+    expect(mocks.writeRevision).toHaveBeenCalledWith(existing, "1.0.0", {
+      changes: [],
+    });
+    expect(mocks.db.userToken.update).toHaveBeenCalledWith({
+      where: { id: actor.tokenId },
+      data: { lastUsedFrom: null },
+    });
+  });
+
+  it("仓库不同仍可部署，并记录这次调用的来源", async () => {
+    await applyApp(actor, {
+      ...locator,
+      chartVersion: "1.0.0",
+      repository: "acme/another-repo",
+      source: { sha: "123abc" },
+    });
+    expect(mocks.writeRevision).toHaveBeenCalledWith(existing, "1.0.0", {
+      source: { repository: "acme/another-repo", sha: "123abc" },
+      changes: [],
+    });
+  });
+
+  it("拒绝部署和删除到令牌范围外的命名空间", async () => {
+    const outside = { ...locator, namespace: "other" };
+    await expect(applyApp(actor, outside)).rejects.toThrow(
+      NamespaceForbiddenError
+    );
+    await expect(removeApp(actor, outside)).rejects.toThrow(
+      NamespaceForbiddenError
+    );
+    expect(mocks.db.app.findFirst).not.toHaveBeenCalled();
+  });
+
+  it("拒绝部署到账号无权访问的命名空间", async () => {
+    mocks.namespaceAccess.mockRejectedValueOnce(new NamespaceForbiddenError());
+    await expect(applyApp(actor, locator)).rejects.toThrow(
+      NamespaceForbiddenError
+    );
+    expect(mocks.dispatchRevision).not.toHaveBeenCalled();
+  });
 });
 
 describe("CI 删除应用", () => {

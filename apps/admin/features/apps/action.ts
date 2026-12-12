@@ -10,7 +10,6 @@ import {
   listAppLogPods,
 } from "@repo/services/cyclops";
 import {
-  allowAppRepository,
   createApp,
   createNamespace,
   createNamespacePattern,
@@ -18,7 +17,6 @@ import {
   deleteNamespace,
   deleteNamespacePattern,
   deployApp,
-  dismissBlockedDeploy,
   enableNamespaceRegistry,
   ensureDeployListener,
   getApp,
@@ -29,7 +27,6 @@ import {
   setNamespaceAccount,
   setPatternAccount,
   transferNamespaceOwner,
-  unbindAppRepository,
   uninstallApp,
   updateAppChart,
   updateAppValues,
@@ -308,24 +305,6 @@ export const deleteNamespaceAction = createAction(
     revalidatePath(`/clusters/${input.environmentId}`);
   }
 );
-
-/** 被拦下的部署：允许那个代码库部署这个应用 */
-export const allowAppRepositoryAction = createAction(async (id: string) => {
-  await allowAppRepository(await requireViewer(), id);
-  refresh(id);
-});
-
-/** 被拦下的部署：不改绑定，只清掉提醒 */
-export const dismissBlockedDeployAction = createAction(async (id: string) => {
-  await dismissBlockedDeploy(await requireViewer(), id);
-  refresh(id);
-});
-
-/** 解除代码库绑定 */
-export const unbindAppRepositoryAction = createAction(async (id: string) => {
-  await unbindAppRepository(await requireViewer(), id);
-  refresh(id);
-});
 
 export const transferNamespaceOwnerAction = createAction(
   async (input: { environmentId: string; name: string; owner: string }) => {

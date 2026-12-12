@@ -15,7 +15,7 @@ import {
   DeploymentStatus,
   DeployType,
   db,
-  Prisma,
+  type Prisma,
   type Release,
 } from "@repo/db";
 import { parse as parseYaml } from "yaml";
@@ -111,9 +111,9 @@ export type AppOperation = {
   finishedAt: string | null;
 };
 
-/** CI 报来的来源，只作附注（cyclops 不校验） */
+/** 部署调用方提供的可选来源，仅用于审计。 */
 export type DeploySource = {
-  repository: string;
+  repository?: string;
   sha?: string;
   ref?: string;
   runUrl?: string;
@@ -140,22 +140,8 @@ export type AppSummary = {
   live: Snapshot | null;
   liveAt: string | null;
   lastOperation: AppOperation | null;
-  /** 绑定的代码库；界面上建的为空 */
-  repository: string | null;
-  /** 最近一次因为代码库不一致被拦下的部署 */
-  blocked: BlockedDeploy | null;
   createdBy: string | null;
   createdAt: string;
-};
-
-/** 被拦下的部署：来源、时间、发起的令牌 */
-export type BlockedDeploy = {
-  repository: string;
-  sha: string | null;
-  ref: string | null;
-  runUrl: string | null;
-  operator: string;
-  at: string;
 };
 
 export type AppDetail = AppSummary & {
@@ -296,8 +282,6 @@ export async function summarize(apps: App[]): Promise<AppSummary[]> {
       live,
       liveAt: target?.liveAt ?? null,
       lastOperation: last ? toOperation(last) : null,
-      repository: app.repository,
-      blocked: (app.blockedDeploy as BlockedDeploy | null) ?? null,
       createdBy: app.createdBy,
       deletionError: app.deletionError,
       deleting: Boolean(app.deletionStartedAt),
@@ -891,60 +875,4 @@ export async function getChartDefaults(
     { timeoutMs: CHART_VALUES_TIMEOUT_MS }
   );
   return result.output ?? "";
-}
-
-/** 被拦下的部署：允许那个代码库部署这个应用（改绑），之后原来的代码库会被拦下 */
-export async function allowAppRepository(
-  viewer: Viewer,
-  id: string
-): Promise<void> {
-  const app = await loadApp(viewer, id);
-  await assertAppNotDeleting(app.key);
-  const blocked = app.blockedDeploy as BlockedDeploy | null;
-  if (!blocked) {
-    throw new AppInvalidError("没有被拦下的部署");
-  }
-  await db.app.update({
-    where: { id: app.id },
-    data: {
-      repository: blocked.repository,
-      // 换了代码库，上一次 CI 的 values 不能再当合并的基准
-      ciValues: null,
-      ciChartRef: null,
-      blockedDeploy: Prisma.DbNull,
-    },
-  });
-  await audit(
-    "app-repository",
-    `${app.id}:${blocked.repository}`,
-    "update",
-    viewer.username
-  );
-}
-
-/** 忽略被拦下的部署：不改绑定，只清掉提醒 */
-export async function dismissBlockedDeploy(
-  viewer: Viewer,
-  id: string
-): Promise<void> {
-  const app = await loadApp(viewer, id);
-  await assertAppNotDeleting(app.key);
-  await db.app.update({
-    where: { id: app.id },
-    data: { blockedDeploy: Prisma.DbNull },
-  });
-}
-
-/** 解除代码库绑定：之后任何代码库的 CI 都会被拦下，直到有人在界面上允许 */
-export async function unbindAppRepository(
-  viewer: Viewer,
-  id: string
-): Promise<void> {
-  const app = await loadApp(viewer, id);
-  await assertAppNotDeleting(app.key);
-  await db.app.update({
-    where: { id: app.id },
-    data: { repository: null, ciValues: null, ciChartRef: null },
-  });
-  await audit("app-repository", app.id, "delete", viewer.username);
 }

@@ -125,8 +125,7 @@ export function AppsTable({ apps, clusters }: AppsTableProps) {
         matchesView(app, view, latest) &&
         (keyword === "" ||
           app.name.includes(keyword) ||
-          app.id.includes(keyword) ||
-          (app.repository ?? "").toLowerCase().includes(keyword))
+          app.id.includes(keyword))
     );
   }, [apps, query, cluster, view, latest]);
 
@@ -223,16 +222,6 @@ function AppRow({ app, upgrade }: { app: AppSummary; upgrade: string | null }) {
         <Link className="font-semibold" href={href}>
           {app.name}
         </Link>
-        {app.repository && (
-          <div className="mt-0.5 font-mono text-muted-foreground text-xs">
-            {app.repository}
-          </div>
-        )}
-        {app.blocked && (
-          <div className="mt-1">
-            <Tag tone="warn">有部署被拦下</Tag>
-          </div>
-        )}
       </TableCell>
       <TableCell className={TD}>
         <Tag tone={status.tone}>{appStatusLabel(app)}</Tag>

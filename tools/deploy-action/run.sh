@@ -88,9 +88,8 @@ if [ -n "${INPUT_NAME:-}" ]; then
   esac
 
   apply_args=(apply --cluster "$INPUT_CLUSTER" --name "$INPUT_NAME"
-    --repository "${GITHUB_REPOSITORY:-}" --action "$ACTION"
-    --result-file "$RESULT_FILE")
-  [ -n "${GITHUB_REPOSITORY:-}" ] || fail "缺少 GITHUB_REPOSITORY（只能在 GitHub Actions 里用）"
+    --action "$ACTION" --result-file "$RESULT_FILE")
+  [ -z "${GITHUB_REPOSITORY:-}" ] || apply_args+=(--repository "$GITHUB_REPOSITORY")
   [ -z "${INPUT_NAMESPACE:-}" ] || apply_args+=(--namespace "$INPUT_NAMESPACE")
   [ -z "${INPUT_CHART:-}" ] || apply_args+=(--chart "$INPUT_CHART")
   [ -z "${INPUT_CHART_VERSION:-}" ] || apply_args+=(--chart-version "$INPUT_CHART_VERSION")
@@ -107,7 +106,7 @@ if [ -n "${INPUT_NAME:-}" ]; then
   fi
   [ -z "${GITHUB_SHA:-}" ] || apply_args+=(--source-sha "$GITHUB_SHA")
   [ -z "${GITHUB_REF:-}" ] || apply_args+=(--source-ref "$GITHUB_REF")
-  if [ -n "${GITHUB_RUN_ID:-}" ]; then
+  if [ -n "${GITHUB_RUN_ID:-}" ] && [ -n "${GITHUB_REPOSITORY:-}" ]; then
     apply_args+=(--source-run-url "${GITHUB_SERVER_URL:-https://github.com}/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID")
   fi
 

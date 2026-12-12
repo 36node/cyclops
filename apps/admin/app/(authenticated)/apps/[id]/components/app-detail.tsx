@@ -37,7 +37,6 @@ import {
 } from "@/features/apps";
 import { deployAppAction, rollbackAppAction } from "@/features/apps/action";
 import { AlertsPanel } from "./alerts-panel";
-import { BlockedBanner } from "./blocked-banner";
 import { ConfigPanel } from "./config-panel";
 import {
   DeployConfirmDialog,
@@ -264,12 +263,6 @@ function Heading({ app }: { app: AppDetail }) {
       </div>
       <div className="mt-1.5 break-all text-[13px] text-muted-foreground">
         <span className="font-mono">{app.chartRef}</span>
-        {app.repository && (
-          <>
-            {" "}
-            · 由 <span className="font-mono">{app.repository}</span> 的 CI 部署
-          </>
-        )}
       </div>
       {app.statusNote && (
         <div className="mt-2 text-destructive text-sm">{app.statusNote}</div>
@@ -363,8 +356,6 @@ export function AppDetailView({ app, operations, target }: AppDetailViewProps) {
           versionsHref={`${pathname}?tab=versions`}
         />
       </div>
-
-      <BlockedBanner app={app} />
 
       <div className="mt-5 grid grid-cols-[repeat(auto-fit,minmax(200px,1fr))] gap-3">
         <SummaryCard label="当前版本" {...summarizeVersion(app, versions)} />
