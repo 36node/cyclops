@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.10.0](https://github.com/36node/cyclops/compare/v0.9.0...v0.10.0) (2026-12-12)
+
+
+### Features
+
+* **deploy:** authorize app deploys by token and namespace ([1aa73d3](https://github.com/36node/cyclops/commit/1aa73d3c986f14ffa0821967238d29892705c174))
+
 ## [0.9.0](https://github.com/36node/cyclops/compare/v0.8.0...v0.9.0) (2026-12-12)
 
 
