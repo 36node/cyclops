@@ -91,7 +91,7 @@ just services-up    # 本地依赖，见上面第 2 步
 just dev-web        # 用本地 agent 链路的配置启动 cyclops（这个 worktree 的端口）
 just e2e 1          # 登记本地集群并安装 agent
 just e2e 2          # 用样例应用验收发布、部署、变量、日志、服务操作
-just e2e 3          # 用根目录的 .cyclops/ 把 cyclops 自己部署成 UAT
+just e2e 3          # 按名称把 cyclops 自己部署到本地集群
 just e2e 4          # 安全验收：凭证、ACL、应用 token
 just e2e 6          # GitHub Action（根目录 action.yml）的脚本，用本地构建的 CLI
  # 旧阶段 7 模式验收已退役；新行为见 docs/runbooks/deploy-simplification.md

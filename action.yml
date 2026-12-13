@@ -1,18 +1,17 @@
 name: 'Cyclops Deploy'
-description: '让 cyclops 部署应用：按目标声明（填 target）或按名称（填 name）创建或更新应用并部署，或者发布 .cyclops/ 并部署（填 app、profile）。内部调用 cyclops CLI（npm 包 @36node/cyclops-cli）。'
+description: '用 Cyclops 按目标声明或应用名称部署 Helm chart。'
 
 # 用法见 docs/runbooks/onboard-app.md。
 # - 填 target：从 .cyclops/<target>/ 读取目标和 Helm values，用个人令牌部署。
 # - 填 name：显式传入目标和 Helm values，用个人令牌部署。
-# - 填 app + profile（旧）：把仓库的 .cyclops/ 发布成一个版本并部署。
-# runner 上没有 Node 22 或更新的版本时会装上 Node 24；旧用法要发布 helm chart 时，没有 helm 也会装上。
+# runner 上没有 Node 22 或更新的版本时会装上 Node 24。
 
 inputs:
   url:
     description: 'cyclops 的地址，如 https://cyclops.example.com'
     required: true
   token:
-    description: '填 target 或 name 时是个人令牌（cyclops「访问令牌」页签发）；填 app 时是应用的部署 token'
+    description: 'Cyclops 的个人令牌，在「访问令牌」页签发'
     required: true
   target:
     description: '读取 .cyclops/<target>/env.yaml 与 values.yaml，例如 prod。与显式目标参数互斥'
@@ -38,47 +37,14 @@ inputs:
   wait-for-idle:
     description: '这个应用有部署还没结束时，先等它结束再部署（最多 10 分钟）。false 时直接失败'
     default: 'true'
-  app:
-    description: '旧用法：应用 id（.cyclops/cyclops.yaml 里的 id）'
-    default: ''
-  profile:
-    description: '旧用法：profile 名（.cyclops/envs/<profile>.yaml，或由 alias 生成的名字）'
-    default: ''
   action:
-    description: '填 name 时：deploy、create-only（只创建不部署）或 delete（卸载并删除）。旧用法：deploy 或 uninstall'
+    description: 'deploy、create-only（只创建不部署）或 delete（卸载并删除）'
     default: 'deploy'
-  delete-namespace:
-    description: '已废弃，保留兼容但忽略；action: delete 清理应用及其数据卷，保留命名空间'
-    default: 'false'
-  version:
-    description: '版本号。deploy 时：publish 为 true 则先把 .cyclops/ 发布成这个版本；不填则部署最新版本。'
-    default: ''
-  publish:
-    description: '部署前是否先发布版本（需要 version）。部署一个已经发布过的版本时设为 false。'
-    default: 'true'
-  alias:
-    description: '把 profile 做成这个已有 profile 的副本（如 preview），用于每个 PR / 分支一个独立实例。只在发布版本时生效。'
-    default: ''
   set:
-    description: '每行一个 key=value（如 image.tag=abc123）。填 name 时写进应用的 values、每次都覆盖；旧用法是发布版本时覆盖基础 values'
-    default: ''
-  dir:
-    description: '.cyclops/ 所在的目录，相对仓库根目录'
-    default: '.'
-  registry:
-    description: '推送 chart 的 OCI registry（如 harbor.example.com/project）。发布版本时需要。'
-    default: ''
-  registry-username:
-    description: 'registry 账号（填了会先 helm registry login）'
-    default: ''
-  registry-password:
-    description: 'registry 密码'
+    description: '每行一个 key=value（如 image.tag=abc123）。每次覆盖应用的相应 values'
     default: ''
   wait:
     description: '是否等待部署结果。false 时下发后立即返回，status 输出为 pending。'
-    default: 'true'
-  if-deployed:
-    description: 'uninstall 时：这个 profile 从没部署过不算失败（status 输出为 not-deployed）'
     default: 'true'
   cli-version:
     description: 'cyclops CLI（npm 包 @36node/cyclops-cli）的版本，应当和 cyclops 控制端一致。默认最新版本'
@@ -86,26 +52,20 @@ inputs:
   cli-path:
     description: '改用本地构建的 CLI：dist/index.js 的路径，相对仓库根目录。给 cyclops 仓库自己的 CI 和本地验收用'
     default: ''
-  plain-http:
-    description: 'registry 是明文 HTTP（仅本地验证用）'
-    default: 'false'
 
 outputs:
   deployment-id:
     description: '部署记录的 id（没有部署时为空）'
     value: ${{ steps.run.outputs.deployment-id }}
   version:
-    description: '实际部署的版本：旧用法是 .cyclops/ 的版本号，按名称部署时是 r1、r2 这样的部署编号'
+    description: '部署编号，例如 r1、r2'
     value: ${{ steps.run.outputs.version }}
   status:
-    description: 'succeeded、failed、timeout、pending（没有等待）、not-deployed（旧用法没有可卸载的）；填 target 或 name 时还有 unchanged（没有变化，没部署）、saved（create-only）、blocked（旧版控制端的代码库绑定拦截）、deleted、not-found'
+    description: 'succeeded、failed、timeout、pending、unchanged、saved、deleted、not-found'
     value: ${{ steps.run.outputs.status }}
   app-url:
     description: '按名称部署时：应用在 cyclops 里的页面'
     value: ${{ steps.run.outputs.app-url }}
-  namespace-deleted:
-    description: '兼容旧输出；命名空间不会删除（false）'
-    value: ${{ steps.run.outputs.namespace-deleted }}
 
 runs:
   using: 'composite'
@@ -116,18 +76,12 @@ runs:
       run: |
         major="$(node -p 'process.versions.node.split(".")[0]' 2>/dev/null || echo 0)"
         echo "node=$([ "$major" -ge 22 ] && echo ok || echo missing)" >> "$GITHUB_OUTPUT"
-        echo "helm=$(command -v helm >/dev/null && echo ok || echo missing)" >> "$GITHUB_OUTPUT"
 
     - name: Set up Node
       if: steps.tools.outputs.node != 'ok'
       uses: actions/setup-node@v4
       with:
         node-version: 24
-
-    # 只有旧用法发布版本时要用 helm 打包 chart
-    - name: Set up Helm
-      if: steps.tools.outputs.helm != 'ok' && inputs.target == '' && inputs.name == '' && inputs.action == 'deploy' && inputs.publish == 'true' && inputs.version != ''
-      uses: azure/setup-helm@v4
 
     - name: Run cyclops
       id: run
@@ -136,9 +90,6 @@ runs:
       env:
         CYCLOPS_URL: ${{ inputs.url }}
         CYCLOPS_TOKEN: ${{ inputs.token }}
-        CYCLOPS_REGISTRY: ${{ inputs.registry }}
-        CYCLOPS_REGISTRY_USERNAME: ${{ inputs.registry-username }}
-        CYCLOPS_REGISTRY_PASSWORD: ${{ inputs.registry-password }}
         INPUT_TARGET: ${{ inputs.target }}
         INPUT_NAME: ${{ inputs.name }}
         INPUT_NAMESPACE: ${{ inputs.namespace }}
@@ -146,19 +97,10 @@ runs:
         INPUT_CHART_VERSION: ${{ inputs.chart-version }}
         INPUT_VALUES_FILE: ${{ inputs.values-file }}
         INPUT_WAIT_FOR_IDLE: ${{ inputs.wait-for-idle }}
-        INPUT_APP: ${{ inputs.app }}
         INPUT_CLUSTER: ${{ inputs.cluster }}
-        INPUT_PROFILE: ${{ inputs.profile }}
         INPUT_ACTION: ${{ inputs.action }}
-        INPUT_DELETE_NAMESPACE: ${{ inputs.delete-namespace }}
-        INPUT_VERSION: ${{ inputs.version }}
-        INPUT_PUBLISH: ${{ inputs.publish }}
-        INPUT_ALIAS: ${{ inputs.alias }}
         INPUT_SET: ${{ inputs.set }}
-        INPUT_DIR: ${{ inputs.dir }}
         INPUT_WAIT: ${{ inputs.wait }}
-        INPUT_IF_DEPLOYED: ${{ inputs.if-deployed }}
         INPUT_CLI_VERSION: ${{ inputs.cli-version }}
         INPUT_CLI_PATH: ${{ inputs.cli-path }}
-        INPUT_PLAIN_HTTP: ${{ inputs.plain-http }}
       run: bash "$GITHUB_ACTION_PATH/tools/deploy-action/run.sh"

@@ -1,6 +1,6 @@
 # Cyclops UAT
 
-UAT 是 cyclops 自己的一个部署目标：由另一个 Cyclops 控制端（`CYCLOPS_BASE_URL`）通过目标集群里的 agent 部署，走「应用管理」的 `apply` 流程。
+UAT 是 cyclops 自己的一个部署目标：由另一个 Cyclops 控制端（`CYCLOPS_BASE_URL`）通过目标集群里的 agent 部署，走「应用管理」的按名称部署流程。
 
 | 对象 | 说明 |
 | --- | --- |
@@ -16,7 +16,7 @@ UAT 使用自带的 Postgres、Redis、EMQX。
 
 ## 日常部署
 
-main 的 CI 把 chart 推到 Harbor，再用个人令牌调用 `apply` 更新 `cyclops-uat/cyclops-uat`。chart 和三个镜像用同一个构建版本号 `x.y.z-sha-<提交短 SHA>`（见 [CI](./ci.md)），镜像 tag 跟着 chart 版本走，不单独传；所以在控制端回滚 chart 版本时镜像一起回滚。基础配置在 [values.yaml](../../infra/uat/values.yaml)。不是发布 `.cyclops/` 版本（旧记录不会出现在默认应用列表）。
+main 的 CI 把 chart 推到 Harbor，再用个人令牌通过 `deploy --name` 更新 `cyclops-uat/cyclops-uat`。chart 和三个镜像用同一个构建版本号 `x.y.z-sha-<提交短 SHA>`（见 [CI](./ci.md)），镜像 tag 跟着 chart 版本走，不单独传；所以在控制端回滚 chart 版本时镜像一起回滚。基础配置在 [values.yaml](../../infra/uat/values.yaml)。
 
 GitHub 配置：
 

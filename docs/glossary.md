@@ -12,7 +12,7 @@
 | 管理集群 | cyclops 监控页面查询的那个 Prometheus 所在的集群。它的指标没有 `cluster` 标签，由 `CYCLOPS_LOCAL_CLUSTER_ID` 指明是哪个集群 | [监控页面按集群查询](./architecture/monitoring/multi-cluster.md) |
 | agent | 跑在集群里的常驻进程，通过 MQTT 接收 cyclops 的指令并执行，主动上报状态 | `apps/agent/`；[runbook](./runbooks/agent.md) |
 | 版本（Release） | 应用 `.cyclops/` 的一次发布，内容不可变 | `services/deploy/release.ts` |
-| profile | `.cyclops/envs/<profile>.yaml`，一套配置覆盖（如 `uat`、`prod`）。和集群是两个概念：同一集群可以部署多个 profile | 同上 |
+| profile | 旧部署记录中的配置标识。新 Action 使用 `.cyclops/<target>/` 声明集群、命名空间和应用名 | 同上 |
 | 目标（target） | 集群里的一个部署实例：release + namespace。一个目标只属于一个应用 | `services/deploy/deployment.ts` |
 | 部署（Deployment） | 一次部署或卸载：应用 × 版本 × 集群 × profile | 同上 |
 | 变量覆盖 | 在界面上修改 `cyclops.yaml` 里标了 `overridable` 的变量，存在「应用 × 集群 × profile」上，下次部署生效 | `services/deploy/variables.ts` |

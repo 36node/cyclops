@@ -9,14 +9,11 @@ import { type ApiConfig, api } from "./api";
  * Secret。值在本机用目标集群的公钥加密，cyclops 只转发密文（ADR-0003）。
  * 值只从标准输入或终端的隐藏输入读：放在参数里会留在 shell 历史和进程列表里。
  *
- * 两种定位方式：
- * - 个人令牌：`--cluster [--namespace] --app <名称>`，和 `cyclops apply` 一致
- * - 应用 token（.cyclops/ 发布的应用）：`--app <id> --cluster --profile`
+ * 用个人令牌按集群、命名空间和应用名定位。
  */
 
-type Entry = { name: string; set: boolean | null; declared?: boolean };
+type Entry = { name: string; set: boolean | null };
 
-/** 两种定位方式的接口返回都整理成这个样子 */
 type View = {
   cluster: string;
   online: boolean;
@@ -26,28 +23,17 @@ type View = {
   entries: Entry[];
 };
 
-/** 一种定位方式：接口地址、请求里的定位字段、怎么把返回整理成 View */
+const SECRET_API = "/api/deploy/secrets";
+
 type Scope = {
-  path: string;
   locator: Record<string, string>;
   label: string;
-  toView: (secrets: never) => View;
-};
-
-type TargetSecrets = {
-  environmentId: string;
-  online: boolean;
-  publicKey: string | null;
-  publicKeyFingerprint: string | null;
-  target: { release: string; namespace: string };
-  entries: { name: string; declared: boolean; set: boolean | null }[];
 };
 
 type Flags = {
   app?: string;
   cluster?: string;
   namespace?: string;
-  profile?: string;
 };
 
 export function resolveScope(flags: Flags): Scope {
@@ -58,45 +44,14 @@ export function resolveScope(flags: Flags): Scope {
     throw new Error("secret 需要 --app；共享 Secrets 已取消");
   }
   const cluster = flags.cluster;
-  if (flags.profile) {
-    if (!flags.app) {
-      throw new Error("带 --profile 时需要 --app（应用 id）");
-    }
-    if (flags.namespace) {
-      throw new Error(
-        "--profile 和 --namespace 不能一起用：.cyclops/ 发布的应用用 --app <id> --profile，其他用 --namespace --app <名称>"
-      );
-    }
-    const appId = flags.app;
-    return {
-      path: "/api/deploy/targets/secrets",
-      locator: { appId, environmentId: cluster, profile: flags.profile },
-      label: `${appId}（集群 ${cluster}，profile ${flags.profile}）`,
-      toView: (secrets: TargetSecrets) => ({
-        cluster: secrets.environmentId,
-        online: secrets.online,
-        publicKey: secrets.publicKey,
-        publicKeyFingerprint: secrets.publicKeyFingerprint,
-        seal: {
-          envId: cluster,
-          appId,
-          namespace: secrets.target.namespace,
-          release: secrets.target.release,
-        },
-        entries: secrets.entries,
-      }),
-    };
-  }
   const where = `${cluster}/${flags.namespace ?? "个人命名空间"}`;
   return {
-    path: "/api/deploy/secrets",
     locator: {
       cluster,
       ...(flags.namespace && { namespace: flags.namespace }),
-      ...(flags.app && { app: flags.app }),
+      app: flags.app,
     },
     label: `应用 ${flags.app}（${where}）`,
-    toView: (secrets: View) => secrets,
   };
 }
 
@@ -109,9 +64,7 @@ function describe(set: boolean | null): string {
 
 function print(view: View) {
   for (const entry of view.entries) {
-    console.log(
-      `${entry.name}\t${describe(entry.set)}${entry.declared === false ? "\t（最新版本没有声明）" : ""}`
-    );
+    console.log(`${entry.name}\t${describe(entry.set)}`);
   }
 }
 
@@ -121,15 +74,15 @@ async function request(
   method: "GET" | "PUT" | "DELETE",
   body?: Record<string, unknown>
 ): Promise<View> {
-  const { secrets } = await api<{ secrets: never }>(
+  const { secrets } = await api<{ secrets: View }>(
     config,
     method,
     method === "GET"
-      ? `${scope.path}?${new URLSearchParams(scope.locator).toString()}`
-      : scope.path,
+      ? `${SECRET_API}?${new URLSearchParams(scope.locator).toString()}`
+      : SECRET_API,
     method === "GET" ? undefined : { ...scope.locator, ...body }
   );
-  return scope.toView(secrets);
+  return secrets;
 }
 
 const ENTER = new Set(["\r", "\n", "\u0004"]);
@@ -237,9 +190,6 @@ export async function secret(config: ApiConfig, argv: string[]) {
       app: { type: "string" },
       cluster: { type: "string" },
       namespace: { type: "string" },
-      profile: { type: "string" },
-      // 变量名的旧写法，现在直接写在子命令后面
-      name: { type: "string", multiple: true, default: [] },
       all: { type: "boolean", default: false },
     },
   });
@@ -247,7 +197,7 @@ export async function secret(config: ApiConfig, argv: string[]) {
     throw new Error("secret 的子命令是 list、set、delete");
   }
   const scope = resolveScope(flags);
-  const names = [...positionals, ...flags.name];
+  const names = positionals;
   if (sub === "list") {
     print(await request(config, scope, "GET"));
   } else if (sub === "set") {
