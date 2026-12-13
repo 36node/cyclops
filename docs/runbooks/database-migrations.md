@@ -17,7 +17,7 @@ web:
 
 `migrate-deploy` 使用 `db-migrate` initContainer；`db-push` 使用 `db-push` initContainer 和原 `schema-push.mjs`，不强制接受数据丢失。非法 mode 会使 Helm 渲染失败。切换模式不会自动建立或修正迁移历史；使用 db-push 后改回 migrate-deploy，必须核对实际 schema 与历史一致，不能盲目 resolve。
 
-UAT 和生产用 migrate-deploy；PR 预览（`.cyclops/envs/preview.yaml`）用 db-push：PR 里的 schema 还在改，预览库不需要迁移历史。
+UAT 和生产用 migrate-deploy；PR 预览（`.cyclops/pr/values.yaml`）用 db-push：PR 里的 schema 还在改，预览库不需要迁移历史。
 
 ## 空库
 
