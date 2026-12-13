@@ -1,0 +1,6 @@
+fullnameOverride: sample-app-uat
+replicas: 2
+image:
+  repository: nginx
+  tag: alpine
+message: hello from sample-app (uat)

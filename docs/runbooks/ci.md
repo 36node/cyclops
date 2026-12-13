@@ -55,7 +55,7 @@
 ┌─────────────────────────────────────────────────────────────┐
 │  deploy job                                                 │
 │  ┌─────────────────────────────────────────────────────────┐│
-│  │ action.yml（根目录）：发布 .cyclops/ → 部署 → 等结果    ││
+│  │ 发布 Helm chart → action.yml 按名称部署 → 等结果    ││
 │  │ 未设置 CYCLOPS_DEPLOY_ENV 时跳过                        ││
 │  │ PR → pr-<number> / main → uat / 其他 → <branch-name>    ││
 │  └─────────────────────────────────────────────────────────┘│
@@ -107,11 +107,11 @@
 
 1. **解析部署名**：PR → `pr-<number>`，main → `uat`，其他分支 → 分支名（转成小写字母、数字和 `-`）。
 2. **检查是否部署**：UAT 要求 `CYCLOPS_DEPLOY_UAT=true` 且设置 `CYCLOPS_UAT_CLUSTER`；PR 预览要求设置 `CYCLOPS_DEPLOY_ENV`，两者独立。
-3. **发布并部署**：UAT 把 `infra/helm/cyclops` 打包成这次的构建版本（version 和 appVersion 都是它）推到 Harbor，用 `infra/uat/values.yaml` 调用 `apply`，更新控制端应用列表中的 `cyclops-uat/cyclops-uat`。PR 把 `.cyclops/` 发布成同一个构建版本，release 和 namespace 都是 `cyclops-pr-<number>`。两条路都不单独传镜像 tag：chart 的镜像默认 tag 是 appVersion，所以换 chart 版本（包括在控制端回滚）镜像跟着换。CLI 用这次的代码现场构建，通过 action 的 `cli-path` 调用。
+3. **发布并部署**：CI 把同一个 `infra/helm/cyclops` chart 按构建版本推到 Harbor，镜像 tag 跟随 chart 的 appVersion。UAT 通过 `infra/uat/values.yaml` 更新 `cyclops-uat/cyclops-uat`。PR 在 runner 的 checkout 中把集群和 PR 编号填入 `.cyclops/pr/env.yaml`，Action 读取 `target: pr`，部署到 `cyclops-pr-<number>` 中的同名 release。部署使用当前提交构建的 CLI。
 
-共同配置为 `CYCLOPS_BASE_URL` 和 Harbor 账号。UAT 使用限定命名空间的个人令牌 `CYCLOPS_UAT_TOKEN`；PR 使用应用令牌 `CYCLOPS_DEPLOY_TOKEN`。UAT 集群、agent、示例和回退流程见 [UAT 手册](./uat.md)。
+两条链路共用 `CYCLOPS_BASE_URL` 和 Harbor。UAT 使用个人令牌 `CYCLOPS_UAT_TOKEN`，PR 使用有预览命名空间权限的个人令牌 `CYCLOPS_DEPLOY_TOKEN`。启用预览前，在控制端为目标集群配置 Harbor 拉取权限。见 [UAT 手册](./uat.md)和 [控制端手册](./control-plane.md)。
 
-PR 关闭时，`pr-clean.yml` 用同一个 action 卸载 `pr-<number>`（从没部署过不算失败）。它同样先用检出的代码构建 CLI，再经 `cli-path` 调用。
+PR 关闭时，`pr-clean.yml` 用同一份目标声明执行 `action: delete`，清理应用及其资源，保留命名空间。应用不存在时返回 `not-found`。
 
 action 的脚本（`tools/deploy-action/run.sh`）在本机用 `just e2e 6` 验收。
 
@@ -295,7 +295,7 @@ runner（Actions Runner Controller）和缓存服务由维护团队的基础设�
 | `DOCKERHUB_TOKEN` | Docker Hub access token（Read & Write） |
 | `CYCLOPS_BASE_URL` | 负责 PR / UAT 部署的 Cyclops 控制端地址 |
 | `CYCLOPS_UAT_TOKEN` | 部署 UAT 用的个人令牌，要能用 `<UAT 集群>/cyclops-uat`（管理员的令牌能用全部命名空间） |
-| `CYCLOPS_DEPLOY_TOKEN` | PR 预览的应用 `cyclops` 的部署 token，签发时勾选目标集群（见[控制端手册](./control-plane.md)第 3 节） |
+| `CYCLOPS_DEPLOY_TOKEN` | PR 预览的个人令牌，需能部署到目标集群的 PR 命名空间（见[控制端手册](./control-plane.md)第 3 节） |
 | `FEISHU_APP_ID` | 飞书应用 App ID |
 | `FEISHU_APP_SECRET` | 飞书应用 App Secret |
 | `FEISHU_CHAT_ID` | 飞书群聊 ID |

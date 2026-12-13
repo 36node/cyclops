@@ -1,5 +1,6 @@
 import { spawnSync } from "node:child_process";
 import {
+  copyFileSync,
   mkdirSync,
   mkdtempSync,
   rmSync,
@@ -14,6 +15,12 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 const reader = fileURLToPath(
   new URL("../../../tools/deploy-action/read-target.mjs", import.meta.url)
+);
+const previewTool = fileURLToPath(
+  new URL("../../../tools/ci/prepare-preview-target.mjs", import.meta.url)
+);
+const previewDeclaration = fileURLToPath(
+  new URL("../../../.cyclops/pr/", import.meta.url)
 );
 const cliPackage = fileURLToPath(new URL("../", import.meta.url));
 const env = "cluster: k8s-prod\nnamespace: my-app\nname: my-app\n";
@@ -67,5 +74,57 @@ describe("Action 的目标声明", () => {
 
     expect(readTarget("../prod").status).toBe(1);
     expect(readTarget().status).toBe(1);
+  });
+  it("用同一个声明生成 PR 部署与清理的目标", () => {
+    const preview = join(workspace, ".cyclops", "pr");
+    mkdirSync(preview);
+    copyFileSync(
+      join(previewDeclaration, "values.yaml"),
+      join(preview, "values.yaml")
+    );
+
+    for (const operation of ["deploy", "delete"]) {
+      copyFileSync(
+        join(previewDeclaration, "env.yaml"),
+        join(preview, "env.yaml")
+      );
+      const prep = spawnSync(
+        process.execPath,
+        [previewTool, "k8s-stage", "pr-123"],
+        {
+          cwd: workspace,
+          encoding: "utf8",
+        }
+      );
+      expect(prep.status, operation).toBe(0);
+      const result = readTarget("pr");
+      expect(result.status).toBe(0);
+      expect(JSON.parse(result.stdout)).toEqual({
+        cluster: "k8s-stage",
+        namespace: "cyclops-pr-123",
+        name: "cyclops-pr-123",
+        valuesFile: join(".cyclops", "pr", "values.yaml"),
+      });
+    }
+  });
+
+  it("拒绝不合法的 PR 编号和集群 ID", () => {
+    for (const [cluster, preview] of [
+      ["k8s-stage", "pr-0"],
+      ["k8s-stage", "uat"],
+      ["k8s-stage", "pr-1\n"],
+      ["k8s-stage\nname: other", "pr-1"],
+    ]) {
+      const prep = spawnSync(
+        process.execPath,
+        [previewTool, cluster, preview],
+        {
+          cwd: workspace,
+          encoding: "utf8",
+        }
+      );
+      expect(prep.status).toBe(1);
+      expect(prep.stderr).toContain("Expected a Cyclops cluster ID");
+    }
   });
 });

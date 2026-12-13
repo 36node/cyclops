@@ -1,0 +1,11 @@
+web:
+  authMode: local
+  replicas: 1
+  image:
+    repository: harbor.36node.com/cyclops/admin
+  migration:
+    mode: db-push
+postgres:
+  storage: 1Gi
+ingress:
+  enabled: true

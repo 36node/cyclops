@@ -331,7 +331,7 @@ jobs:
 
           echo "deploy_name=$DEPLOY_NAME" >> $GITHUB_OUTPUT
 
-      # UAT 用 apply 更新控制端「应用管理」里的 cyclops-uat；PR 仍走 .cyclops/。
+      # UAT 和 PR 都按名称部署；PR 从 .cyclops/pr/ 读取声明。
       # 两条链路分别配置集群，启用 UAT 不会同时启用 PR 预览。
       - name: Check deploy target
         id: deploy-gate
@@ -371,15 +371,15 @@ jobs:
           pnpm install --frozen-lockfile --filter @36node/cyclops-cli...
           pnpm --filter @36node/cyclops-cli build
 
-      - name: Set up Helm for UAT
-        if: ${{ steps.deploy-gate.outputs.enabled == 'true' && steps.deploy-name.outputs.deploy_name == 'uat' }}
+      - name: Set up Helm
+        if: ${{ steps.deploy-gate.outputs.enabled == 'true' }}
         uses: azure/setup-helm@v4
         with:
           version: v3.17.3
 
       # chart 的版本和 appVersion 都是这次的构建版本号，镜像默认 tag 就跟着它（不再单独传 image.tag）
-      - name: Publish UAT chart
-        if: ${{ steps.deploy-gate.outputs.enabled == 'true' && steps.deploy-name.outputs.deploy_name == 'uat' }}
+      - name: Publish deploy chart
+        if: ${{ steps.deploy-gate.outputs.enabled == 'true' }}
         env:
           VERSION: ${{ needs.docker.outputs.version }}
           HARBOR_USERNAME: ${{ secrets.HARBOR_USERNAME }}
@@ -387,9 +387,9 @@ jobs:
         run: |
           set -euo pipefail
           printf '%s' "$HARBOR_PASSWORD" | helm registry login "$HARBOR_DOMAIN" --username "$HARBOR_USERNAME" --password-stdin
-          mkdir -p "$RUNNER_TEMP/uat-chart"
-          helm package infra/helm/cyclops --version "$VERSION" --app-version "$VERSION" -d "$RUNNER_TEMP/uat-chart"
-          helm push "$RUNNER_TEMP/uat-chart/cyclops-chart-$VERSION.tgz" "oci://$HARBOR_DOMAIN/$HARBOR_PROJECT/charts"
+          mkdir -p "$RUNNER_TEMP/deploy-chart"
+          helm package infra/helm/cyclops --version "$VERSION" --app-version "$VERSION" -d "$RUNNER_TEMP/deploy-chart"
+          helm push "$RUNNER_TEMP/deploy-chart/cyclops-chart-$VERSION.tgz" "oci://$HARBOR_DOMAIN/$HARBOR_PROJECT/charts"
 
       - name: Deploy UAT
         id: deploy-uat
@@ -406,25 +406,24 @@ jobs:
           values-file: infra/uat/values.yaml
           cli-path: apps/cli/dist/index.js
 
+      - name: Prepare PR deployment declaration
+        if: ${{ steps.deploy-gate.outputs.enabled == 'true' && github.event_name == 'pull_request' }}
+        env:
+          PREVIEW_CLUSTER: ${{ vars.CYCLOPS_DEPLOY_ENV }}
+          PREVIEW_NAME: ${{ steps.deploy-name.outputs.deploy_name }}
+        run: node tools/ci/prepare-preview-target.mjs "$PREVIEW_CLUSTER" "$PREVIEW_NAME"
+
       - name: Deploy preview
         id: deploy
-        if: ${{ steps.deploy-gate.outputs.enabled == 'true' && steps.deploy-name.outputs.deploy_name != 'uat' }}
+        if: ${{ steps.deploy-gate.outputs.enabled == 'true' && github.event_name == 'pull_request' }}
         uses: ./
         with:
           url: ${{ env.CYCLOPS_BASE_URL }}
           token: ${{ secrets.CYCLOPS_DEPLOY_TOKEN }}
-          app: cyclops
-          cluster: ${{ vars.CYCLOPS_DEPLOY_ENV }}
-          profile: ${{ steps.deploy-name.outputs.deploy_name }}
-          alias: preview
-          # CLI 发布时把这个版本号同时用作 chart 的 appVersion，镜像默认 tag 跟着它
-          version: ${{ needs.docker.outputs.version }}
-          set: |
-            ingress.enabled=true
-            ingress.webHost=cyclops-${{ steps.deploy-name.outputs.deploy_name }}.36node.com
-          registry: ${{ env.HARBOR_DOMAIN }}/${{ env.HARBOR_PROJECT }}
-          registry-username: ${{ secrets.HARBOR_USERNAME }}
-          registry-password: ${{ secrets.HARBOR_PASSWORD }}
+          target: pr
+          chart: oci://${{ env.HARBOR_DOMAIN }}/${{ env.HARBOR_PROJECT }}/charts/cyclops-chart
+          chart-version: ${{ needs.docker.outputs.version }}
+          set: ingress.webHost=cyclops-${{ steps.deploy-name.outputs.deploy_name }}.36node.com
           cli-path: apps/cli/dist/index.js
 
       - name: Build deploy URLs

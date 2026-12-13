@@ -1,16 +1,17 @@
 # sample-app
 
-用 `.cyclops/` 声明部署的样例应用（helm），对应 [ADR-0002](../../docs/adr/0002-declarative-deploy-with-agents.md)。`tools/e2e/2-deploy.sh` 用它验收部署链路。
+`.cyclops/uat/` 演示 [按目标声明部署](../../docs/runbooks/onboard-app.md)。先把 `chart/` 打包并发布到自己的 OCI 仓库，再由 GitHub Action 选择 `target: uat` 和 chart 版本。将 `env.yaml` 的 `cluster` 改成实际的 Cyclops 集群 ID，部署令牌要有目标命名空间权限。
 
 ```text
-.cyclops/
-  cyclops.yaml     type、id、chart 目录、受管服务、可覆盖变量
-  values.yaml      基础 values
-  envs/uat.yaml    profile uat 的覆盖（release / namespace 默认 sample-app-uat）
-chart/             应用自己的 helm chart
+.cyclops/uat/
+  env.yaml         集群、命名空间、应用名
+  values.yaml      Helm values
+chart/             应用的 Helm chart
 ```
 
-## Secret
+同目录中的 `cyclops.yaml`、基础 `values.yaml` 和 `envs/uat.yaml` 仍供兼容性 E2E 使用。
+
+## 兼容性 E2E 的 Secret
 
 `cyclops.yaml` 的 `secrets` 里只写变量名。值在 cyclops 的应用详情页「Secret」里按集群录入（或 `cyclops secret set`），在录入的地方用目标集群的公钥加密，只保存在目标集群的 K8s Secret `<release>-cyclops-secrets` 里。部署时缺少任何一个都会被拒绝。
 

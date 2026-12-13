@@ -48,16 +48,16 @@ kubectl -n cyclops get secret cyclops-secrets -o jsonpath='{.data.CI_RUNNER_API_
 
 ## 3. 接入集群和 CI
 
-Cyclops 自己的 UAT 已改用个人令牌和 `apply`，配置见 [UAT 手册](./uat.md)。下面的应用令牌配置用于 `.cyclops/` 链路和 PR 预览。
+Cyclops 自己的 UAT 配置见 [UAT 手册](./uat.md)。PR 预览用个人令牌和 `.cyclops/pr/` 声明部署。
 
 1. 按 [agent 手册](./agent.md) 登记集群、在目标集群装 agent，`mqtt.url` 填 `wss://cyclops-mqtt.example.com/mqtt`。集群在「集群监控」里显示在线才算接通。
-2. 进任意一个集群的「接入」页，在「应用 token」里给应用 `cyclops` 签发 token，勾选它可以部署到的集群（至少一个；以后要部署到新的集群就重新签发）。
+2. CI 可以复用已有的 Cyclops 个人令牌，该令牌须有对应预览命名空间的部署权限。在控制端确认目标集群有拉取 Harbor chart 和镜像所需的仓库凭证。
 3. 在 GitHub 仓库里设置：
 
    | 名称 | 类型 | 值 |
    | --- | --- | --- |
    | `CYCLOPS_BASE_URL` | secret | `https://cyclops.example.com` |
-   | `CYCLOPS_DEPLOY_TOKEN` | secret | 第 2 步的应用 token |
+   | `CYCLOPS_DEPLOY_TOKEN` | secret | 第 2 步的个人令牌 |
    | `CYCLOPS_DEPLOY_ENV` | variable | 第 1 步登记的集群 id。设置后 PR 预览开始走新链路 |
    | `CYCLOPS_DEPLOY_UAT` | variable | `true`。只在按迁移计划完成 UAT 切换之后设置 |
 

@@ -18,27 +18,29 @@ jobs:
       - name: Checkout (for local actions)
         uses: actions/checkout@v7
 
-      # 用这次检出的代码构建 CLI（发布到 npm 之前也能用）
-      - name: Build CLI
+      - name: Set up Node
         if: ${{ vars.CYCLOPS_DEPLOY_ENV != '' }}
-        run: |
-          pnpm install --frozen-lockfile --filter @36node/cyclops-cli...
-          pnpm --filter @36node/cyclops-cli build
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
 
-      # 卸载这个 PR 的预览实例（cyclops-pr-<编号>）。这个 PR 从没部署过时不算失败。
-      # 仓库变量 CYCLOPS_DEPLOY_ENV 未设置时跳过。
+      - name: Prepare PR deployment declaration
+        if: ${{ vars.CYCLOPS_DEPLOY_ENV != '' }}
+        env:
+          PREVIEW_CLUSTER: ${{ vars.CYCLOPS_DEPLOY_ENV }}
+        run: node tools/ci/prepare-preview-target.mjs "$PREVIEW_CLUSTER" "$DEPLOY"
+
+      # 从未部署过的 PR 返回 not-found。命名空间保留。
       - name: Clean PR deployments
         id: clean
         if: ${{ vars.CYCLOPS_DEPLOY_ENV != '' }}
         uses: ./
         with:
-          action: uninstall
+          action: delete
           url: ${{ env.CYCLOPS_BASE_URL }}
           token: ${{ secrets.CYCLOPS_DEPLOY_TOKEN }}
-          app: cyclops
-          cluster: ${{ vars.CYCLOPS_DEPLOY_ENV }}
-          profile: ${{ env.DEPLOY }}
-          cli-path: apps/cli/dist/index.js
+          target: pr
+          cli-version: 0.11.0
 
       # 清理失败也要通知
       - name: Get Feishu message ID from PR comments
@@ -49,10 +51,10 @@ jobs:
           pattern: '<!-- feishu_message_id: ([\w-]+) -->'
 
       - name: Notify Feishu thread
-        if: ${{ !cancelled() && steps.pr-comments.outputs.found == 'true' }}
+        if: ${{ !cancelled() && vars.CYCLOPS_DEPLOY_ENV != '' && steps.pr-comments.outputs.found == 'true' }}
         uses: ./.github/actions/feishu-reply
         with:
           app_id: ${{ secrets.FEISHU_APP_ID }}
           app_secret: ${{ secrets.FEISHU_APP_SECRET }}
           message_id: ${{ steps.pr-comments.outputs.value }}
-          content: ${{ steps.clean.outcome != 'failure' && '🗑️ PR 已关闭，部署环境已清理' || '❌ 部署环境清理失败' }}
+          content: ${{ steps.clean.outcome == 'success' && '🗑️ PR 已关闭，部署环境已清理' || '❌ 部署环境清理失败' }}
