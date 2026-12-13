@@ -34,9 +34,9 @@ CLI 的版本应当和 cyclops 控制端一致：比控制端旧的 CLI 可能�
 ## 命令
 
 ```text
-cyclops apply    按「集群 + 命名空间 + 名称」创建或更新应用并部署（推荐）
+cyclops deploy --name  按「集群 + 命名空间 + 名称」创建或更新应用并部署（兼容别名 apply）
 cyclops release  读取 .cyclops/，打包推送 chart 并登记版本（旧做法）
-cyclops deploy   把已登记的版本部署到集群，默认等待结果（旧做法）
+cyclops deploy --app   把已登记的版本部署到集群，默认等待结果（旧做法）
 cyclops secret   list / set / delete 应用的 Secret（必须指定 --app）；值在本机用目标集群的公钥加密
 cyclops clusters 列出集群和 agent 在线状态
 ```
@@ -47,10 +47,12 @@ cyclops clusters 列出集群和 agent 在线状态
 export CYCLOPS_URL=https://cyclops.example.com
 export CYCLOPS_TOKEN=<个人令牌>
 
-cyclops apply --cluster k8s-stage --namespace my-ns --name my-app \
+cyclops deploy --cluster k8s-stage --namespace my-ns --name my-app \
   --chart oci://registry.example.com/my-project/my-chart --chart-version 1.4.0 \
   --values-file deploy/values.yaml --set image.tag=1.4.0
 ```
+
+CLI 按名称部署时使用显式参数。GitHub Action 的 `target` 输入可读取 `.cyclops/<target>/env.yaml` 和 `values.yaml`。
 
 可以用 `--repository <owner/name>` 记录部署来源。部署权限取决于个人令牌的范围与账号对目标命名空间的权限。
 

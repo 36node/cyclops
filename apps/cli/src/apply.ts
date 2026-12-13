@@ -7,7 +7,7 @@ import { type ApiConfig, ApiError, api } from "./api";
 import { describeSnapshot, waitForDeployment } from "./wait";
 
 /**
- * cyclops apply：用个人令牌按「集群 + 命名空间 + 名称」创建或更新应用并部署
+ * cyclops deploy --name（兼容入口 apply）：用个人令牌按「集群 + 命名空间 + 名称」创建或更新应用并部署
  * （docs/plans/2026-12-07-ci-deploy-ui-apps.md）。
  */
 
@@ -152,7 +152,7 @@ function parseFlags(argv: string[]) {
   const { values: flags } = parseArgs({ args: argv, options: OPTIONS });
   const repository = flags.repository || process.env.GITHUB_REPOSITORY;
   if (!(flags.cluster && flags.name)) {
-    throw new Error("apply 需要 --cluster、--name");
+    throw new Error("按名称部署需要 --cluster、--name");
   }
   if (!["deploy", "create-only", "delete"].includes(flags.action)) {
     throw new Error(
