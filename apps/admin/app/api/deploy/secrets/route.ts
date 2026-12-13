@@ -16,7 +16,6 @@ export const runtime = "nodejs";
 /**
  * 用个人令牌管理 Secret（`cyclops secret`），按「集群 + 命名空间 + 名称」定位，和 /api/deploy/apps/apply 一致。
  * 带 app 是应用的 Secret，不带是命名空间的共享 Secrets。定位字段和权限由 services 校验。
- * 应用 token（.cyclops/ 发布的应用）用 /api/deploy/targets/secrets。
  */
 
 const locatorSchema = z.object({
