@@ -32,4 +32,4 @@ printf '%s\n' "$block" >>"$tmp"
 cat "$tmp" >"$ENV_FILE"
 rm -f "$tmp"
 
-echo "[worktree] ${CYCLOPS_WT_NAME:-主目录}：库 $CYCLOPS_WT_DB_NAME，端口 $CYCLOPS_WT_PORT，topic 前缀 $CYCLOPS_WT_TOPIC_ROOT，agent namespace $CYCLOPS_WT_AGENT_NAMESPACE，集群 $CYCLOPS_WT_ENV_ID"
+echo "[worktree] ${CYCLOPS_WT_NAME:-主目录}：库 ${CYCLOPS_WT_DB_NAME}，端口 ${CYCLOPS_WT_PORT}，topic 前缀 ${CYCLOPS_WT_TOPIC_ROOT}，agent namespace ${CYCLOPS_WT_AGENT_NAMESPACE}，集群 $CYCLOPS_WT_ENV_ID"

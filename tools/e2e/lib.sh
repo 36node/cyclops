@@ -171,3 +171,29 @@ install_agents() {
   k -n "$AGENT_NS" rollout status deploy/cyclops-agent --timeout=120s >/dev/null
   info "ok: agent 已安装"
 }
+
+# Named deploy endpoints take a short-lived personal token from this local worktree database.
+local_token() {
+  pnpm --dir "$ROOT_DIR/services" -s exec tsx "$E2E_DIR/personal-token.ts" "$@"
+}
+
+issue_personal_token() {
+  local issued
+  case "$CYCLOPS_URL" in
+    http://localhost:*|http://127.0.0.1:*) ;;
+    *) fail "只能为本地 Cyclops 启用 E2E 个人令牌" ;;
+  esac
+  issued="$(local_token issue "$@")"
+  IFS=$'\t' read -r E2E_TOKEN_ID E2E_PERSONAL_TOKEN <<<"$issued"
+  [ -n "$E2E_TOKEN_ID" ] && [ -n "$E2E_PERSONAL_TOKEN" ] || fail "签发本地个人令牌失败"
+}
+revoke_personal_token() {
+  [ -z "${E2E_TOKEN_ID:-}" ] || local_token revoke "$E2E_TOKEN_ID"
+}
+named_cyclops() { CYCLOPS_TOKEN="$E2E_PERSONAL_TOKEN" cyclops "$@"; }
+
+publish_chart() {
+  local directory="$1" version="$2" artifact="$3"
+  helm package "$directory" --version "$version" --app-version "$version" -d "$artifact" >/dev/null
+  helm push "$artifact/"*-"$version.tgz" "oci://$CYCLOPS_REGISTRY/charts" --plain-http >/dev/null 2>&1
+}
