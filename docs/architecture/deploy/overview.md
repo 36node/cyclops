@@ -90,10 +90,10 @@ GitHub Action 用 `target` 读取这两个文件。应用仓库的构建流程�
 - **token**：有效期 25 小时。agent 用登记集群时拿到的凭证（`cya_`）在 `/api/agent/mqtt-token` 换，地址按约定从 broker 地址推出（`wss://<域名>/mqtt` → `https://<域名>/api/agent/mqtt-token`）；剩 1 小时时换新的，再正常断开重连。token 过期时 broker 断开连接。
 - **集群**：先在 cyclops 登记拿到凭证，agent 才能换到 token；凭证可重新签发、吊销。吊销后立刻换不到新 token，cyclops 也立刻停止下发指令、丢弃这个集群的上报；已经发出的 token 最晚 25 小时后到期断开。
 - **过渡期**：EMQX 的认证链里 JWT 之后还有 HTTP 回调（`/api/mqtt/auth`、`/api/mqtt/acl`，带 `GATEWAY_AUTH_TOKEN`），给还没升级、直接拿 `cya_` 凭证当密码的 agent 用。所有 agent 都升级后去掉。
-- **部署 API**：个人令牌（`cyp_`，[ADR-0006](../../adr/0006-ci-applies-apps-by-name.md)）按命名空间权限部署、管理 Secret 和查询部署状态。目标工作负载日志接口仍接受全局 token（`CI_RUNNER_API_TOKEN`）以及有权访问该应用和集群的旧应用 token。
+- **部署 API**：个人令牌（`cyp_`，[ADR-0006](../../adr/0006-ci-applies-apps-by-name.md)）按命名空间权限部署、管理 Secret 和查询部署状态。目标工作负载日志接口使用全局令牌（`CI_RUNNER_API_TOKEN`）。后台日志按登录会话授权。
 - **目标归属**：一个集群里的一个目标只能属于一个应用，profile 里指定别的应用的 release / namespace 会被拒绝。看别的应用在这个目标上最近一次有结果的操作：部署（含进行中、超时）算占用，卸载了不算；只有失败的部署时，agent 还上报着这个目标（失败的安装留下了 release）才算占用，否则一次失败的尝试不会永远占着这个位置。
 - **agent**：不能部署到系统 namespace 和它自己所在的 namespace。同名的 helm release 已经存在、但不是 cyclops 部署的（没有管理标签），部署和卸载都拒绝，不接管别的工具装的东西。一个集群里可以装多个 agent（各在自己的 namespace）：每个 agent 部署的 release 带 `cyclops.36node.com/agent=<agent 所在 namespace>`，只发现、只操作自己的。
-- **边界**：应用 token 限制的是它能动 cyclops 里的哪些记录。chart 的内容不受限，而 helm agent 是 `cluster-admin`，所以能发布应用的人事实上能在那个集群里做任何事；需要更强的隔离时要收紧 agent 的 RBAC。
+- **边界**：部署 API 按令牌限制可操作的 Cyclops 记录。chart 的内容不受限，而 helm agent 是 `cluster-admin`，所以能发布应用的人事实上能在那个集群里做任何事；需要更强的隔离时要收紧 agent 的 RBAC。
 
 ## 失败处理
 
@@ -146,4 +146,4 @@ CLI 或 CI（cyclops deploy --name）──个人令牌──▶ POST /api/deplo
 - `App.ciValues` 和 `App.ciChartRef` 保存上一次提交的配置，作为合并基准。`(environmentId, namespace, name)` 唯一。来源信息单独保存在部署记录中。
 - `UserToken`：只存 sha256，带账号、命名空间范围、过期时间、最近使用时间和可选的来源代码库。
 - 版本号 `rN` 用「插入 + 唯一约束冲突重试」分配；写版本前先确认没有进行中的部署，下发失败时删掉刚写的版本。
-- 应用的内部标识 `app-xxxxxx` 不能再经 `POST /releases`、`POST /deployments` 操作（应用令牌和全局 token 都不行），只能走界面和 apply。
+- 应用通过后台或 `/api/deploy/apps/apply` 部署。

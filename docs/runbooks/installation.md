@@ -149,7 +149,7 @@ GET <PROMETHEUS_ENDPOINT>/api/v1/rules
 | `MQTT_JWT_SECRET` | Secret | 签 MQTT JWT 的密钥，web 和 EMQX 共用。填了 `emqx.jwtSecret` 就用它，否则首次安装随机生成、之后沿用。 |
 | `GATEWAY_AUTH_TOKEN` | Secret | 网关回调 web 校验 agent 凭证时带的 token，至少 20 位；过渡期 EMQX 的 HTTP 回调也用它。升级时沿用旧的 `MQTT_AUTH_HOOK_TOKEN` 的值。 |
 | `MQTT_PASSWORD` | Secret | 弃用，过渡期保留：EMQX 的 HTTP 回调校验控制端旧版本的服务账号。 |
-| `CI_RUNNER_API_TOKEN` | Secret | 部署 API 的全局 token，至少 20 位，能操作所有应用。用来登记集群、签发应用 token，不要放进 CI。 |
+| `CI_RUNNER_API_TOKEN` | Secret | 部署 API 的全局令牌，至少 20 位，用于集群接入和运维查询。CI 使用个人令牌。 |
 | `CYCLOPS_AUTH_MODE` | chart | `web.authMode`：`local` 或 `stargate`，chart 默认 `local`。 |
 | `LOCAL_USERNAME` | chart | `web.localUsername`，默认 `admin`。 |
 | `LOCAL_PASSWORD` | Secret | 本地模式的管理员密码。 |
@@ -203,7 +203,7 @@ curl -fsS https://<界面域名>/health
 
 - 能用管理员账号登录。
 - 「集群监控」：登记过的集群显示在线；管理集群的概览、节点有数据。
-- 集群详情的「接入」页：agent 在线，能签发应用 token。
+- 集群详情的「接入」页：agent 在线，能管理 agent 凭证。
 - 「应用管理」：应用发布并部署后出现在列表里，能看到实例状态和日志。
 - 「凭证与 Secrets」：能给一个 namespace 录入 Secret。
 

@@ -6,7 +6,6 @@ import {
   AgentTimeoutError,
   AppInvalidError,
   AppNotFoundError,
-  AppTokenInvalidError,
   BrokerUnavailableError,
   DeployForbiddenError,
   DeploymentInProgressError,
@@ -36,7 +35,6 @@ type CodedError = Error & { code: string };
 
 const STATUS_BY_ERROR: [new () => CodedError, number][] = [
   [ReleaseInvalidError, 400],
-  [AppTokenInvalidError, 400],
   [SecretInvalidError, 400],
   [EnvironmentTypeMismatchError, 400],
   [ProfileNotFoundError, 400],
@@ -86,23 +84,11 @@ function unauthorized(): Response {
   );
 }
 
-/** 给审计用的操作人标识 */
-export function scopeOperator(scope: DeployScope): string {
-  if (scope.kind === "app") {
-    return `token:${scope.appId}`;
-  }
-  if (scope.kind === "user") {
-    return `${scope.actor.viewer.username}（${scope.actor.tokenName}）`;
-  }
-  return "api";
-}
-
 function forbidden(): Response {
   return NextResponse.json(
     {
       code: "DEPLOY_FORBIDDEN",
-      error:
-        "个人令牌不能调这个接口：它只能按「集群 + 命名空间 + 名称」部署应用（cyclops apply）和管理 Secret（cyclops secret，不带 --profile）",
+      error: "这个接口需要全局令牌",
     },
     { status: 403 }
   );
@@ -110,13 +96,13 @@ function forbidden(): Response {
 
 /**
  * 部署 API（给 CLI / CI 用）的公共包装：解析 token 的权限范围、确保 agent 监听已启动、
- * 把业务错误转成 HTTP 状态码。handler 里用 assertScope 检查应用 token 能不能做这件事。
+ * 把业务错误转成 HTTP 状态码。
  */
 export async function deployApi(
   request: Request,
   handler: (scope: DeployScope) => Promise<unknown>,
   successStatus = 200,
-  /** 个人令牌能不能调这个接口。默认不能：旧接口是给 .cyclops/ 和全局 token 用的 */
+  /** 默认只允许全局令牌；个人令牌由启用它的接口做额外权限校验 */
   options: { allowUserToken?: boolean } = {}
 ): Promise<Response> {
   const token =

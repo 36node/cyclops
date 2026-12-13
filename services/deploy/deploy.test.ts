@@ -1,13 +1,9 @@
 import { DeployType, type Release } from "@repo/db";
 import { describe, expect, it } from "vitest";
 
-import { assertScope, checkMqttAcl, type DeployScope } from "./access";
+import { checkMqttAcl, resolveDeployScope } from "./access";
 import { buildDeployTarget } from "./deployment";
-import {
-  DeployForbiddenError,
-  ProfileNotFoundError,
-  ReleaseInvalidError,
-} from "./errors";
+import { ProfileNotFoundError, ReleaseInvalidError } from "./errors";
 import { applicableOverrides, setValuePath } from "./variables";
 
 function release(overrides: Partial<Release> = {}): Release {
@@ -188,44 +184,19 @@ describe("checkMqttAcl", () => {
   });
 });
 
-describe("assertScope", () => {
-  it("lets the admin scope do anything", () => {
-    expect(() => assertScope({ kind: "admin" })).not.toThrow();
-    expect(() => assertScope({ kind: "admin" }, "any-app")).not.toThrow();
+describe("resolveDeployScope", () => {
+  it("recognizes the configured global token", async () => {
+    const globalToken = "test-global-token";
+    await expect(resolveDeployScope(globalToken, globalToken)).resolves.toEqual(
+      {
+        kind: "admin",
+      }
+    );
   });
 
-  it("limits an app token to its own app", () => {
-    const scope: DeployScope = {
-      kind: "app",
-      appId: "sample-app",
-      clusters: ["uat"],
-    };
-    expect(() => assertScope(scope, "sample-app")).not.toThrow();
-    expect(() => assertScope(scope, "other-app")).toThrow(DeployForbiddenError);
-    // 不带 appId 的操作（登记集群、签发 token）只有 admin 能做
-    expect(() => assertScope(scope)).toThrow(DeployForbiddenError);
-  });
-
-  it("limits an app token to the clusters it was issued for", () => {
-    const scope: DeployScope = {
-      kind: "app",
-      appId: "sample-app",
-      clusters: ["uat"],
-    };
-    expect(() => assertScope(scope, "sample-app", "uat")).not.toThrow();
-    expect(() => assertScope(scope, "sample-app", "prod")).toThrow(
-      DeployForbiddenError
-    );
-    // 发布版本不针对集群
-    expect(() => assertScope(scope, "sample-app")).not.toThrow();
-    // ADR-0003 之前签发的 token 没有集群列表，哪个集群都不能部署
-    const legacy: DeployScope = {
-      kind: "app",
-      appId: "sample-app",
-      clusters: [],
-    };
-    expect(() => assertScope(legacy, "sample-app", "uat")).toThrow(
-      DeployForbiddenError
-    );
+  it("rejects the retired application token format", async () => {
+    await expect(
+      resolveDeployScope("cyt_sample-app_test-fixture", "test-global-token")
+    ).resolves.toBeNull();
   });
 });
