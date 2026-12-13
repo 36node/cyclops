@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.11.0](https://github.com/36node/cyclops/compare/v0.10.0...v0.11.0) (2026-12-13)
+
+
+### Features
+
+* **action:** deploy declared Cyclops targets ([c4e089a](https://github.com/36node/cyclops/commit/c4e089a9eda9ee9bd7d86fda6e1a6f4826543317))
+
 ## [0.10.0](https://github.com/36node/cyclops/compare/v0.9.0...v0.10.0) (2026-12-12)
 
 
