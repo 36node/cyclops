@@ -167,7 +167,7 @@ curl -s http://localhost:3000/health
 启动后：
 
 - 界面：`http://<本机>:3000`，账号 `admin`，密码是 `.env` 里的 `LOCAL_PASSWORD`。
-- 全局 API token（登记集群、签发应用 token 用）是 `.env` 里的 `CI_RUNNER_API_TOKEN`。
+- 全局 API token（登记集群、管理 agent 凭证用）是 `.env` 里的 `CI_RUNNER_API_TOKEN`。
 
 ## 配置
 

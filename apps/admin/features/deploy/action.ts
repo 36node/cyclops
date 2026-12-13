@@ -10,11 +10,9 @@ import {
   ensureDeployListener,
   getDeployment,
   getTargetSecrets,
-  issueAppToken,
   type LogsInput,
   listSecretClusters,
   readLogs,
-  revokeAppToken,
   revokeEnvironment,
   rotateEnvironmentCredential,
   runServiceAction,
@@ -53,7 +51,7 @@ export const getDeploymentAction = createAction(async (id: string) => {
   return await getDeployment(id);
 });
 
-/** 集群凭证和应用 token：只有管理员能管 */
+/** 集群凭证：只有管理员能管 */
 async function requireAdminOperator(): Promise<string> {
   await requireAdmin();
   return await requireOperator();
@@ -144,7 +142,7 @@ export const deleteTargetSecretsAction = createAction(
   }
 );
 
-// ─── 接入管理：集群凭证、应用 token ────────────────────────────────────────
+// ─── 接入管理：集群凭证 ────────────────────────────────────────
 
 export const createEnvironmentAction = createAction(
   async (input: { id: string }) => {
@@ -167,22 +165,5 @@ export const rotateEnvironmentAction = createAction(async (id: string) => {
 
 export const revokeEnvironmentAction = createAction(async (id: string) => {
   await revokeEnvironment(id, await requireAdminOperator());
-  revalidatePath("/deploy/environments");
-});
-
-export const issueAppTokenAction = createAction(
-  async (input: { appId: string; clusters: string[] }) => {
-    const token = await issueAppToken(
-      input.appId,
-      input.clusters,
-      await requireAdminOperator()
-    );
-    revalidatePath("/deploy/environments");
-    return token;
-  }
-);
-
-export const revokeAppTokenAction = createAction(async (appId: string) => {
-  await revokeAppToken(appId, await requireAdminOperator());
   revalidatePath("/deploy/environments");
 });

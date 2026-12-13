@@ -1,7 +1,6 @@
 "use client";
 
 import type {
-  AppTokenSummary,
   EnvironmentSummary,
   IssuedCredential,
 } from "@repo/services/deploy";
@@ -31,18 +30,15 @@ import { useState, useTransition } from "react";
 
 import {
   createEnvironmentAction,
-  issueAppTokenAction,
-  revokeAppTokenAction,
   revokeEnvironmentAction,
   rotateEnvironmentAction,
 } from "@/features/deploy/action";
 
-/** 只显示一次的密钥：凭证或 token，附带怎么用 */
+/** 只显示一次的密钥：附带安装说明的 agent 凭证 */
 type Secret = { title: string; value: string; hint: string };
 
 type AccessPanelProps = {
   environments: EnvironmentSummary[];
-  appTokens: AppTokenSummary[];
 };
 
 function formatTime(value: string | null) {
@@ -69,15 +65,12 @@ function statusBadge(environment: EnvironmentSummary) {
   );
 }
 
-export function AccessPanel({ environments, appTokens }: AccessPanelProps) {
+export function AccessPanel({ environments }: AccessPanelProps) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [secret, setSecret] = useState<Secret | null>(null);
   const [creating, setCreating] = useState(false);
   const [envId, setEnvId] = useState("");
-  const [appId, setAppId] = useState("");
-  const [tokenClusters, setTokenClusters] = useState<string[]>([]);
-  const usable = environments.filter((environment) => !environment.revoked);
 
   /** 执行一个 action，失败时提示；成功后刷新列表 */
   const run = <T,>(
@@ -168,115 +161,6 @@ export function AccessPanel({ environments, appTokens }: AccessPanelProps) {
                       run(
                         () => revokeEnvironmentAction(environment.id),
                         () => toast.success(`已吊销 ${environment.id}`)
-                      )
-                    }
-                    size="sm"
-                    variant="outline"
-                  >
-                    吊销
-                  </Button>
-                </TableCell>
-              </TableRow>
-            ))}
-          </TableBody>
-        </Table>
-      </section>
-
-      <section>
-        <h2 className="mb-1 font-medium">应用 token</h2>
-        <p className="mb-3 text-muted-foreground text-sm">
-          给应用仓库的 CI 用：只能发布这一个应用，并且只能部署到下面勾选的集群。
-        </p>
-        <fieldset className="mb-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
-          <legend className="sr-only">允许部署到的集群</legend>
-          <span className="text-muted-foreground">允许部署到</span>
-          {usable.length === 0 && (
-            <span className="text-muted-foreground">（先登记集群）</span>
-          )}
-          {usable.map((environment) => (
-            <label className="flex items-center gap-1.5" key={environment.id}>
-              <input
-                checked={tokenClusters.includes(environment.id)}
-                onChange={(event) =>
-                  setTokenClusters((current) =>
-                    event.target.checked
-                      ? [...current, environment.id]
-                      : current.filter((id) => id !== environment.id)
-                  )
-                }
-                type="checkbox"
-              />
-              {environment.id}
-            </label>
-          ))}
-        </fieldset>
-        <div className="mb-3 flex max-w-md items-center gap-2">
-          <Input
-            aria-label="应用 id"
-            onChange={(event) => setAppId(event.target.value)}
-            placeholder="应用 id（.cyclops/cyclops.yaml 里的 id）"
-            value={appId}
-          />
-          <Button
-            disabled={pending || !appId || tokenClusters.length === 0}
-            onClick={() =>
-              run(
-                () => issueAppTokenAction({ appId, clusters: tokenClusters }),
-                (token) => {
-                  setSecret({
-                    title: `应用 ${appId} 的部署 token`,
-                    value: token,
-                    hint: "在应用仓库的 CI 里设置 CYCLOPS_TOKEN 为这个值。重新签发后旧 token 失效。",
-                  });
-                  setAppId("");
-                  setTokenClusters([]);
-                }
-              )
-            }
-            size="sm"
-          >
-            签发
-          </Button>
-        </div>
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead>应用</TableHead>
-              <TableHead>允许部署到</TableHead>
-              <TableHead>签发人</TableHead>
-              <TableHead>签发时间</TableHead>
-              <TableHead className="text-right">操作</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {appTokens.length === 0 && (
-              <TableRow>
-                <TableCell className="text-muted-foreground" colSpan={5}>
-                  还没有签发过应用 token。
-                </TableCell>
-              </TableRow>
-            )}
-            {appTokens.map((token) => (
-              <TableRow key={token.appId}>
-                <TableCell className="font-medium">{token.appId}</TableCell>
-                <TableCell>
-                  {token.clusters.length > 0 ? (
-                    token.clusters.join("、")
-                  ) : (
-                    <span className="text-destructive">
-                      没有指定集群，不能部署，需要重新签发
-                    </span>
-                  )}
-                </TableCell>
-                <TableCell>{token.createdBy ?? "—"}</TableCell>
-                <TableCell>{formatTime(token.createdAt)}</TableCell>
-                <TableCell className="text-right">
-                  <Button
-                    disabled={pending}
-                    onClick={() =>
-                      run(
-                        () => revokeAppTokenAction(token.appId),
-                        () => toast.success(`已吊销 ${token.appId} 的 token`)
                       )
                     }
                     size="sm"

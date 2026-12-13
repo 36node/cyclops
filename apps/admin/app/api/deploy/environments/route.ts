@@ -1,12 +1,8 @@
 import { nameSchema } from "@repo/services/deploy";
 import z from "zod";
 
-import {
-  assertScope,
-  createEnvironment,
-  listEnvironments,
-} from "@/features/deploy";
-import { deployApi, readJsonBody, scopeOperator } from "@/lib/deploy-api";
+import { createEnvironment, listEnvironments } from "@/features/deploy";
+import { deployApi, readJsonBody } from "@/lib/deploy-api";
 import { parseOrThrow } from "@/lib/deploy-target-ref";
 
 export const runtime = "nodejs";
@@ -28,15 +24,12 @@ export function GET(request: Request) {
 export function POST(request: Request) {
   return deployApi(
     request,
-    async (scope) => {
-      assertScope(scope);
-      return {
-        credential: await createEnvironment(
-          parseOrThrow(createSchema, await readJsonBody(request)),
-          scopeOperator(scope)
-        ),
-      };
-    },
+    async () => ({
+      credential: await createEnvironment(
+        parseOrThrow(createSchema, await readJsonBody(request)),
+        "api"
+      ),
+    }),
     201
   );
 }

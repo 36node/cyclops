@@ -1,7 +1,6 @@
 import type { MonitoringCluster } from "@repo/services/cyclops";
 import {
   type EnvironmentSummary,
-  listAppTokens,
   listClusterApps,
   listClusterNamespaces,
   listEnvironments,
@@ -48,7 +47,6 @@ type TabContentProps = {
   tab: ClusterTab;
   viewer: Viewer;
   environment: EnvironmentSummary;
-  environments: EnvironmentSummary[];
   scope: MonitoringCluster;
   gateway: boolean;
   status: string | string[] | undefined;
@@ -59,7 +57,6 @@ async function TabContent({
   tab,
   viewer,
   environment,
-  environments,
   scope,
   gateway,
   status,
@@ -82,17 +79,7 @@ async function TabContent({
         />
       );
     case "access":
-      return (
-        <AccessTab
-          appTokens={(await listAppTokens()).filter((token) =>
-            token.clusters.includes(id)
-          )}
-          clusterIds={environments
-            .filter((item) => !item.revoked)
-            .map((item) => item.id)}
-          environment={environment}
-        />
-      );
+      return <AccessTab environment={environment} />;
     default:
       return (
         <OverviewTab
@@ -140,7 +127,6 @@ export default async function ClusterPage({ params, searchParams }: PageProps) {
       <div className="mt-[18px]">
         <TabContent
           environment={environment}
-          environments={environments}
           gateway={gateway}
           scope={scope}
           status={query?.status}

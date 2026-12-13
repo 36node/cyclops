@@ -4,7 +4,6 @@ export type AuditResource =
   | "environment"
   | "environment-credential"
   | "environment-key"
-  | "app-token"
   | "deployment"
   | "deployment-service"
   | "deployment-variables"

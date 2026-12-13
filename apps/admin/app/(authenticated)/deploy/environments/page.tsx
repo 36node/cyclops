@@ -1,4 +1,4 @@
-import { listAppTokens, listEnvironments } from "@repo/services/deploy";
+import { listEnvironments } from "@repo/services/deploy";
 
 import { AutoRefresh } from "@/components/auto-refresh";
 import { PageHeader } from "@/components/page-header";
@@ -14,10 +14,7 @@ export const dynamic = "force-dynamic";
 export default async function EnvironmentsPage() {
   // layout 和 page 并行渲染：只在 layout 里拦，page 查到的数据仍会进响应
   await requireAdminPage();
-  const [environments, appTokens] = await Promise.all([
-    listEnvironments(),
-    listAppTokens(),
-  ]);
+  const environments = await listEnvironments();
 
   return (
     <>
@@ -26,7 +23,7 @@ export default async function EnvironmentsPage() {
         subTitle="每个集群一个 agent、一份凭证；agent 只能收发自己集群的指令"
         title="集群与接入"
       />
-      <AccessPanel appTokens={appTokens} environments={environments} />
+      <AccessPanel environments={environments} />
     </>
   );
 }

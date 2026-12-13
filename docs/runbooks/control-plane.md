@@ -44,7 +44,7 @@ kubectl -n cyclops get secret cyclops-secrets -o jsonpath='{.data.LOCAL_PASSWORD
 kubectl -n cyclops get secret cyclops-secrets -o jsonpath='{.data.CI_RUNNER_API_TOKEN}' | base64 -d
 ```
 
-前一个是管理员（用户名 `admin`）的登录密码，后一个是部署 API 的全局 token（登记集群、签发应用 token 用，不要放进 CI）。
+前一个是管理员（用户名 `admin`）的登录密码，后一个是部署 API 的全局 token（登记集群、管理 agent 凭证用，CI 使用个人令牌）。
 
 ## 3. 接入集群和 CI
 
