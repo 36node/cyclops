@@ -19,6 +19,7 @@
 - 数据库迁移与 baseline：[runbooks/database-migrations.md](./runbooks/database-migrations.md)
 - 安装和管理 agent：[runbooks/agent.md](./runbooks/agent.md)
 - 给应用接入 cyclops（`.cyclops/`、Secret、GitHub Action）：[runbooks/onboard-app.md](./runbooks/onboard-app.md)
+- 生产部署声明迁移与旧格式清理：[迁移与收尾清单](./plans/2026-12-13-deploy-target-migration-cleanup.md)
 - CI 流程与镜像构建：[runbooks/ci.md](./runbooks/ci.md)
 - 统一版本决策：[ADR-0009](./adr/0009-unified-release-version.md)
 - 发版（release-please）：[runbooks/release.md](./runbooks/release.md)

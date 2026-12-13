@@ -8,7 +8,7 @@ fail() {
   exit 1
 }
 
-for name in CYCLOPS_URL CYCLOPS_TOKEN INPUT_CLUSTER; do
+for name in CYCLOPS_URL CYCLOPS_TOKEN; do
   [ -n "${!name:-}" ] || fail "缺少输入 ${name#INPUT_}"
 done
 
@@ -74,6 +74,25 @@ write_outputs() {
   fi
 }
 
+# target 由 action 解析，共用下面按名称部署的参数和输出。
+NAMED_COMMAND=apply
+if [ -n "${INPUT_TARGET:-}" ]; then
+  [ -z "${INPUT_CLUSTER:-}${INPUT_NAMESPACE:-}${INPUT_NAME:-}${INPUT_VALUES_FILE:-}${INPUT_APP:-}${INPUT_PROFILE:-}${INPUT_ALIAS:-}" ] ||
+    fail "target 不能和 cluster、namespace、name、values-file、app、profile 或 alias 同时使用"
+  [ "$DIR" = "." ] || fail "target 从仓库根目录读取 .cyclops/，不能同时指定 dir"
+
+  npm install --prefix "$TEMP_DIR/parser" --no-audit --no-fund --ignore-scripts --loglevel=error yaml@2.9.0 zod@4.3.6 >/dev/null ||
+    fail "安装部署声明解析依赖失败"
+  TARGET_JSON="$(node "$(dirname "${BASH_SOURCE[0]}")/read-target.mjs" "$WORKSPACE" "$INPUT_TARGET" "$TEMP_DIR/parser")"
+  INPUT_CLUSTER="$(jq -r '.cluster' <<<"$TARGET_JSON")"
+  INPUT_NAMESPACE="$(jq -r '.namespace' <<<"$TARGET_JSON")"
+  INPUT_NAME="$(jq -r '.name' <<<"$TARGET_JSON")"
+  INPUT_VALUES_FILE="$(jq -r '.valuesFile' <<<"$TARGET_JSON")"
+  NAMED_COMMAND=deploy
+fi
+
+[ -n "${INPUT_CLUSTER:-}" ] || fail "缺少输入 CLUSTER"
+
 # ─── 按名称创建或更新应用并部署（个人令牌） ───────────────────────────────
 if [ -n "${INPUT_NAME:-}" ]; then
   [ -z "${INPUT_APP:-}${INPUT_PROFILE:-}${INPUT_ALIAS:-}" ] ||
@@ -87,7 +106,7 @@ if [ -n "${INPUT_NAME:-}" ]; then
     *) fail "填了 name 时 action 只能是 deploy、create-only 或 delete，收到 $ACTION" ;;
   esac
 
-  apply_args=(apply --cluster "$INPUT_CLUSTER" --name "$INPUT_NAME"
+  apply_args=("$NAMED_COMMAND" --cluster "$INPUT_CLUSTER" --name "$INPUT_NAME"
     --action "$ACTION" --result-file "$RESULT_FILE")
   [ -z "${GITHUB_REPOSITORY:-}" ] || apply_args+=(--repository "$GITHUB_REPOSITORY")
   [ -z "${INPUT_NAMESPACE:-}" ] || apply_args+=(--namespace "$INPUT_NAMESPACE")

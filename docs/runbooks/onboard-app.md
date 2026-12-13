@@ -1,6 +1,6 @@
 # 给应用接入 cyclops
 
-推荐的做法是第 0 节：应用仓库的 CI 用个人令牌按名称创建、更新应用并部署，不需要 `.cyclops/`（[ADR-0006](../adr/0006-ci-applies-apps-by-name.md)）。第 1–5 节是旧的 `.cyclops/` 做法，只维护不扩展。
+推荐的做法是第 0 节：应用仓库的 CI 用个人令牌按名称创建、更新应用并部署。Action 可以读取目标目录，也支持显式参数（[ADR-0006](../adr/0006-ci-applies-apps-by-name.md)）。第 1–5 节是旧的 `.cyclops/` 做法，只维护不扩展。
 
 ## 0. 用个人令牌按名称部署（推荐）
 
@@ -32,9 +32,30 @@ jobs:
             image.tag=${{ needs.build.outputs.image-tag }}
 ```
 
+生产 workflow 用 `workflow_dispatch` 手动选择已发布的 chart 版本。把目标写入 `.cyclops/prod/env.yaml`，把普通 Helm values 写入同目录的 `values.yaml`。
+
+```yaml
+cluster: k8s-prod
+namespace: my-team-prod
+name: my-app
+```
+
+部署步骤传 `target: prod`，Action 会解析目录并调用 CLI。
+
+```yaml
+- uses: 36node/cyclops@v0
+  with:
+    url: ${{ secrets.CYCLOPS_URL }}
+    token: ${{ secrets.CYCLOPS_TOKEN }}
+    target: prod
+    chart-version: ${{ inputs.version }}
+```
+
+已登记的应用可以沿用 chart 地址。第一次创建时额外传 `chart`。本地 CLI 使用 `deploy --name` 并显式传 `--cluster`、`--namespace`、`--chart-version` 和 `--values-file`。
+
 - `@v0` 跟着 cyclops 的最新发布走；要固定版本就写完整 tag（如 `@v0.3.0`）。action 默认从 npm 装最新的 CLI，控制端版本落后时用 `cli-version` 指定和控制端一致的版本。
 - 应用按「集群 + 命名空间 + 名称」找：没有就创建（helm release 名 = 名称），有就更新。名称在命名空间里唯一。
-- 部署权限取决于个人令牌和目标命名空间的权限。本地可以执行 `cyclops apply`，`--repository` 可选，只记作部署来源。
+- 部署权限取决于个人令牌和目标命名空间的权限。本地可以执行 `cyclops deploy --name …`（也可用 `apply`），`--repository` 可选，只记作部署来源。
 - `values-file` 每次都传。cyclops 以上一次传的为基准按键合并：仓库里改了的键覆盖界面，没改的键保留界面上的修改。`set` 每次覆盖。
 - chart、版本和合并后的 values 都和在跑的一样时不部署，`status` 输出 `unchanged`。
 - `action: delete` 卸载并删除应用（PR 预览用完清理）。
