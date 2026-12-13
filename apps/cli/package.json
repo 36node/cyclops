@@ -1,7 +1,7 @@
 {
   "name": "@36node/cyclops-cli",
   "version": "0.11.0",
-  "description": "cyclops 命令行：把应用发布到 cyclops 并部署到各个集群",
+  "description": "Cyclops 命令行：将 OCI Helm chart 部署到目标集群",
   "license": "MIT",
   "repository": {
     "type": "git",

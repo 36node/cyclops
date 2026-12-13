@@ -105,7 +105,7 @@ start_services() {
   wait_for_postgres
   ensure_database
 
-  print_info "本地依赖已就绪（${CYCLOPS_WT_NAME:-主目录}：库 $CYCLOPS_WT_DB_NAME，Web 端口 $CYCLOPS_WT_PORT）"
+  print_info "本地依赖已就绪（${CYCLOPS_WT_NAME:-主目录}：库 ${CYCLOPS_WT_DB_NAME}，Web 端口 ${CYCLOPS_WT_PORT}）"
 }
 
 stop_services() {

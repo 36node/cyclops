@@ -19,19 +19,20 @@
 
 - Cyclops Action 和 CLI 已发布为 [v0.11.0](https://github.com/36node/cyclops/releases/tag/v0.11.0)。生产声明和手动 workflow 分别合并到 [Mekong #179](https://github.com/36node-mekong/mekong-next/pull/179) 和 [友缘 #231](https://github.com/36node-mekong/youyuan-next/pull/231)。
 - 崇明和 Mekong PR 声明见 [Mekong #180](https://github.com/36node-mekong/mekong-next/pull/180)。[崇明首次部署](https://github.com/36node-mekong/mekong-next/actions/runs/49060320556)成功，Mekong PR 开关仍关闭，启动前需创建 PR 命名空间并准备 `shared-secrets` 和数据初始化凭据。
-- 友缘 UAT、PR 已迁移到各自命名空间。见 [友缘 #232](https://github.com/36node-mekong/youyuan-next/pull/232)、[UAT 部署](https://github.com/36node-mekong/youyuan-next/actions/runs/49058987240)和 [PR 清理](https://github.com/36node-mekong/youyuan-next/actions/runs/49058987284)。旧 UAT 应用留作回退，待业务验收后清理。
+- 友缘 UAT、PR 已迁移到各自命名空间。见 [友缘 #232](https://github.com/36node-mekong/youyuan-next/pull/232)、[UAT 部署](https://github.com/36node-mekong/youyuan-next/actions/runs/49058987240)和 [PR 清理](https://github.com/36node-mekong/youyuan-next/actions/runs/49058987284)。
 - 数据库对外通道仍由 Cluster 管理。[Cluster #197](https://github.com/36node/cluster/pull/197) 记录了应用切换时保留的资源和前后复测步骤。
 
 ## 2. 收尾清理
 
 两套生产已通过新 workflow 部署。移除兼容入口前，完成剩余内部调用方和历史功能的核对。
 
-- [ ] 盘点旧格式和旧命令的调用方，至少检查 Cyclops 自己的 PR 预览与关闭清理、应用仓库的 CI、示例和 E2E 脚本。结合控制端的部署记录核对近期实际调用，把每项标为已迁移或可移除。
-  - Cyclops 自己的 PR 预览和关闭清理仍传 `app/profile`，位于 `.github/workflows/ci.yml` 和 `.github/workflows/pr-clean.yml`。
-  - `apps/sample-app*`、`tools/e2e/` 和接入手册仍包含旧格式，需要迁移后再删入口。
-- [ ] 迁移仍在使用的调用方，尤其要同时迁移 PR 的创建和关闭清理。处理旧链路创建且仍存活的预览 release，验证新链路能清理；已不需要的预览按现有运维流程清理。
-- [ ] 移除旧声明格式和相应的 Action 参数、解析及发布分支，检查 `cyclops.yaml`、`envs/<profile>.yaml`、`app/profile/publish/alias`。统一示例为 `.cyclops/<目标>/env.yaml` 与 `values.yaml`。
-- [ ] 移除仅服务旧格式的 CLI 分支及其 API 和应用令牌入口。逐项核对版本查询、历史记录、回滚和 Secret 管理的调用方后再删共用代码。等内部调用方改用 `deploy --name` 后，一并清理只为迁移保留的 `apply` CLI 别名。
+- [x] 核对 Cyclops、Mekong、友缘和 Cluster 主分支的 workflow 与脚本。Cyclops 和友缘的 stage 预览已验证，Mekong 的初始化与关闭清理已验证并开启常规预览。上线控制端近 72 小时没有旧格式的发布或部署记录，截至 2026-12-13 晚间（北京时间）。
+- [x] E2E 2、3、4、6 已按名称部署，通过本机 OrbStack 验证。示例改用 `.cyclops/<目标>/env.yaml` 与 `values.yaml`。
+- [x] 删除旧声明文件、Action 的旧参数以及 CLI 的 `release`、`deploy --app/--profile`、`apply` 和 Secret 的旧定位方式。
+- [ ] 评估旧服务端 API 和应用令牌的退役。保留现有部署记录与操作，核对版本查询、历史记录、回滚和 Secret 管理的调用方后再删除旧服务端入口。
+
+已验证的 stage 预览见 [Cyclops #67](https://github.com/36node/cyclops/pull/67)、[Mekong #181](https://github.com/36node-mekong/mekong-next/pull/181) 和 [友缘 #232](https://github.com/36node-mekong/youyuan-next/pull/232)。友缘旧 UAT 已在 Cyclops 清理，旧 CephFS PV 保留，新 UAT 的外部只读通道已复测。
+
 - [ ] 更新文档、帮助和测试，复跑本地 CLI、CI 部署、PR 清理及命名空间权限验证。数据库旧字段与既有部署记录单独评估，确认读取和回滚路径后再决定数据迁移。
 - [ ] 在本文补上迁移和清理 PR、验收记录及任何剩余项，完成后移入 `plans/archive/`。
 

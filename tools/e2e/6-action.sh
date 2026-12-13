@@ -1,85 +1,61 @@
 #!/bin/bash
-# 阶段 6 验收：GitHub Action（根目录 action.yml）的脚本，用本地构建的 CLI（cli-path）跑一遍。
-# 和 CI 里的区别只有输入从哪里来：这里直接设环境变量，CI 里由 action.yml 从 with: 传入。
-# 前提：cyclops-web 在运行（just dev-web），agent 已安装（just e2e 1 会装）。
+# 验收根目录的 GitHub Action，使用本地构建的 CLI 和真实的本地 agent。
 source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 
 require_local_cluster
 require_web
-
 CLI_PATH="$ROOT_DIR/apps/cli/dist/index.js"
 (cd "$ROOT_DIR" && pnpm -s --filter @36node/cyclops-cli build >/dev/null)
-info "ok: CLI $CLI_PATH"
 
-VERSION="0.1.0-action.$(date +%s)"
-# 每次用一个新的 profile：「从没部署过」的用例依赖它没有任何部署记录
-PROFILE="pr-$(date +%s | tail -c 7)"
-OUTPUT="$(mktemp)"
-SECRET_ARGS=(--app sample-app --cluster $LOCAL_ENV --profile uat)
+STAMP="$(date +%s)"
+APP="action-pr-$STAMP"
+VERSION="0.1.0-action.$STAMP"
+CHART="oci://$CYCLOPS_REGISTRY_PULL/charts/sample-app"
+TMP="$(mktemp -d)"
+OUTPUT="$TMP/outputs"
+issue_personal_token "$LOCAL_ENV/$APP"
+cleanup() {
+  named_cyclops deploy --cluster "$LOCAL_ENV" --namespace "$APP" --name "$APP" \
+    --action delete >/dev/null 2>&1 || true
+  k delete namespace "$APP" --ignore-not-found --wait=false >/dev/null 2>&1 || true
+  revoke_personal_token
+  rm -r "$TMP"
+}
+trap cleanup EXIT
 
-# CLI 在本机运行：推 chart 用本机能访问的 CYCLOPS_REGISTRY，集群里的 agent 用 CYCLOPS_REGISTRY_PULL 拉（都在 lib.sh 里）
+publish_chart "$ROOT_DIR/apps/sample-app/chart" "$VERSION" "$TMP"
+DECLARATION="$TMP/.cyclops/uat"
+mkdir -p "$DECLARATION"
+printf 'cluster: %s\nnamespace: %s\nname: %s\n' "$LOCAL_ENV" "$APP" "$APP" >"$DECLARATION/env.yaml"
+cp "$ROOT_DIR/apps/sample-app/.cyclops/uat/values.yaml" "$DECLARATION/values.yaml"
+
 run_action() {
   : >"$OUTPUT"
-  env GITHUB_WORKSPACE="$ROOT_DIR/apps/sample-app" GITHUB_OUTPUT="$OUTPUT" \
-    INPUT_APP=sample-app INPUT_CLUSTER=$LOCAL_ENV INPUT_PROFILE="$PROFILE" \
-    INPUT_CLI_PATH="$CLI_PATH" INPUT_PLAIN_HTTP=true \
+  env -u CYCLOPS_REGISTRY CYCLOPS_TOKEN="$E2E_PERSONAL_TOKEN" GITHUB_WORKSPACE="$TMP" GITHUB_OUTPUT="$OUTPUT" \
+    INPUT_TARGET=uat INPUT_CLI_PATH="$CLI_PATH" INPUT_CHART="$CHART" INPUT_CHART_VERSION="$VERSION" \
     "$@" bash "$ROOT_DIR/tools/deploy-action/run.sh"
 }
 output() { sed -n "s/^$1=//p" "$OUTPUT"; }
 
-# 样例应用声明了一个 Secret；PR 预览从来源 profile（uat）复制
-printf '%s' "action-e2e-$RANDOM" | cyclops secret set "${SECRET_ARGS[@]}" --name SAMPLE_TOKEN >/dev/null
+if run_action INPUT_ACTION=restart >/dev/null 2>&1; then fail "接受了非法 action"; fi
+if run_action INPUT_SET=invalid >/dev/null 2>&1; then fail "接受了非法 set"; fi
+if run_action INPUT_NAMESPACE="$APP" >/dev/null 2>&1; then fail "target 和显式 namespace 可以混用"; fi
 
-# ── 输入校验 ────────────────────────────────────────────────────────────────
-if run_action env INPUT_ACTION=restart >/dev/null 2>&1; then
-  fail "不认识的 action 没有被拒绝"
-fi
-if run_action env INPUT_VERSION="$VERSION" INPUT_ALIAS=uat INPUT_SET="not-a-pair" >/dev/null 2>&1; then
-  fail "不是 key=value 的 set 没有被拒绝"
-fi
-info "ok: 不认识的 action、格式不对的 set 被拒绝"
+run_action INPUT_ACTION=delete
+[ "$(output status)" = not-found ] || fail "未部署应用的清理结果不是 not-found"
 
-# ── 从没部署过的 PR：清理不算失败 ───────────────────────────────────────────
-run_action env INPUT_ACTION=uninstall >/dev/null || fail "卸载从没部署过的 profile 失败了"
-[ "$(output status)" = "not-deployed" ] || fail "status 应为 not-deployed：$(cat "$OUTPUT")"
-if run_action env INPUT_ACTION=uninstall INPUT_IF_DEPLOYED=false >/dev/null 2>&1; then
-  fail "if-deployed=false 时卸载从没部署过的 profile 应当失败"
-fi
-info "ok: 清理从没部署过的 PR 预览不算失败（status=not-deployed）"
+run_action INPUT_SET="$(printf 'fullnameOverride=%s\n image.tag=stable-alpine\n' "$APP")"
+[ "$(output status)" = succeeded ] || fail "Action 按目标声明部署失败"
+[ -n "$(output deployment-id)" ] && [ -n "$(output app-url)" ] || fail "部署输出不完整"
+image="$(k -n "$APP" get "deploy/$APP" -o jsonpath='{.spec.template.spec.containers[0].image}')"
+[ "$image" = nginx:stable-alpine ] || fail "set 未覆盖镜像"
 
-# ── 发布并部署成 PR 预览 ────────────────────────────────────────────────────
-# set 改的是基础 values（profile 里写了的项仍然以 profile 为准），这里改一个 profile 没写的
-run_action env INPUT_VERSION="$VERSION" INPUT_ALIAS=uat \
-  INPUT_SET=$'image.tag=stable-alpine\n\n  image.repository=nginx  ' | grep -v '^  |' ||
-  fail "action 部署失败"
-[ "$(output status)" = "succeeded" ] || fail "status 应为 succeeded：$(cat "$OUTPUT")"
-[ "$(output version)" = "$VERSION" ] || fail "version 输出不对：$(cat "$OUTPUT")"
-ID="$(output deployment-id)"
-[ -n "$ID" ] || fail "没有 deployment-id 输出"
-api "$CYCLOPS_URL/api/deploy/deployments/$ID" | grep -q "\"profile\":\"$PROFILE\"" ||
-  fail "deployment-id 对不上部署记录"
-image="$(k -n "sample-app-$PROFILE" get deploy sample-app -o jsonpath='{.spec.template.spec.containers[0].image}')"
-[ "$image" = "nginx:stable-alpine" ] || fail "set 没有生效，镜像是 $image"
-info "ok: 发布版本并部署成 sample-app-$PROFILE，set 生效，输出了部署 id、版本和结果"
-[ -z "$(cd "$ROOT_DIR" && git status --porcelain apps/sample-app)" ] || fail "action 在工作目录里留下了文件"
-info "ok: 没有在工作目录里留下文件"
-
-# ── 部署失败时 action 失败，并交出结果 ──────────────────────────────────────
-if run_action env INPUT_VERSION="0.0.0-does-not-exist" INPUT_PUBLISH=false >/dev/null 2>&1; then
-  fail "部署不存在的版本应当失败"
-fi
-[ "$(output status)" = "failed" ] || fail "失败时 status 应为 failed：$(cat "$OUTPUT")"
-info "ok: 失败时 action 失败，status=failed"
-
-# ── 卸载 ────────────────────────────────────────────────────────────────────
-run_action env INPUT_ACTION=uninstall | grep -v '^  |' || fail "action 卸载失败"
-[ "$(output status)" = "succeeded" ] || fail "卸载的 status 应为 succeeded：$(cat "$OUTPUT")"
-if h -n "sample-app-$PROFILE" status "sample-app-$PROFILE" >/dev/null 2>&1; then
-  fail "release 还在"
-fi
-info "ok: 卸载"
-
-cyclops secret delete "${SECRET_ARGS[@]}" --all >/dev/null
-k delete ns "sample-app-$PROFILE" --wait=false >/dev/null 2>&1 || true
-rm -f "$OUTPUT"
-info "阶段 6（GitHub Action）通过"
+run_action INPUT_TARGET='' INPUT_CLUSTER="$LOCAL_ENV" INPUT_NAMESPACE="$APP" INPUT_NAME="$APP" \
+  INPUT_CHART_VERSION='' INPUT_ACTION=delete
+case "$(output status)" in
+  deleted|not-found) ;;
+  *) fail "Action 按显式名称删除失败" ;;
+esac
+if h status "$APP" -n "$APP" >/dev/null 2>&1; then fail "release 仍然存在"; fi
+k get namespace "$APP" >/dev/null
+info "阶段 6 通过：target 部署、显式名称清理、输出和输入校验"

@@ -7,7 +7,7 @@ import { type ApiConfig, ApiError, api } from "./api";
 import { describeSnapshot, waitForDeployment } from "./wait";
 
 /**
- * cyclops deploy --name（兼容入口 apply）：用个人令牌按「集群 + 命名空间 + 名称」创建或更新应用并部署
+ * cyclops deploy --name：用个人令牌按「集群 + 命名空间 + 名称」创建或更新应用并部署
  * （docs/plans/2026-12-07-ci-deploy-ui-apps.md）。
  */
 
@@ -38,8 +38,6 @@ type ApplyResponse = {
 type RemoveResponse = {
   status: "uninstalling" | "deleted" | "not-found";
   deploymentId: string | null;
-  /** 带了 deleteNamespace 时：deleted 已删；kept 不是派生的命名空间或者里面还有别的应用 */
-  namespace?: "deleted" | "kept" | null;
 };
 
 /** 写给 CI 的结果 */
@@ -51,7 +49,6 @@ type ApplyResult = {
     | "pending"
     | "unchanged"
     | "saved"
-    | "blocked"
     | "deleted"
     | "not-found";
   id: string | null;
@@ -59,8 +56,6 @@ type ApplyResult = {
   chartVersion: string | null;
   appUrl: string | null;
   error: string | null;
-  /** --delete-namespace 时命名空间的结果 */
-  namespace: "deleted" | "kept" | null;
 };
 
 /** 结果已经写进结果文件的失败 */
@@ -124,7 +119,6 @@ const EMPTY: ApplyResult = {
   chartVersion: null,
   appUrl: null,
   error: null,
-  namespace: null,
 };
 
 const OPTIONS = {
@@ -137,7 +131,6 @@ const OPTIONS = {
   "values-file": { type: "string" },
   set: { type: "string", multiple: true, default: [] },
   action: { type: "string", default: "deploy" },
-  "delete-namespace": { type: "boolean", default: false },
   "no-wait": { type: "boolean", default: false },
   "no-wait-for-idle": { type: "boolean", default: false },
   "source-sha": { type: "string" },
@@ -159,9 +152,6 @@ function parseFlags(argv: string[]) {
       `--action 只能是 deploy、create-only、delete，收到 ${flags.action}`
     );
   }
-  if (flags["delete-namespace"] && flags.action !== "delete") {
-    console.warn("delete-namespace 已废弃，将忽略；命名空间保留");
-  }
   return {
     ...flags,
     cluster: flags.cluster,
@@ -170,7 +160,7 @@ function parseFlags(argv: string[]) {
   };
 }
 
-/** 一次 apply 共用的东西 */
+/** 这次部署或删除的参数和依赖 */
 type Context = {
   config: ApiConfig;
   flags: Flags;
@@ -180,7 +170,7 @@ type Context = {
   writeResult: (result: ApplyResult) => void;
 };
 
-export async function apply(config: ApiConfig, argv: string[]) {
+export async function deploy(config: ApiConfig, argv: string[]) {
   const flags = parseFlags(argv);
   const ctx: Context = {
     config,
@@ -201,11 +191,9 @@ export async function apply(config: ApiConfig, argv: string[]) {
   };
 
   try {
-    await (flags.action === "delete" ? remove(ctx) : deploy(ctx));
+    await (flags.action === "delete" ? remove(ctx) : deployChart(ctx));
   } catch (error) {
-    if (error instanceof ApiError && error.code === "APP_REPOSITORY_MISMATCH") {
-      ctx.writeResult({ ...EMPTY, status: "blocked", error: error.message });
-    } else if (!(error instanceof DeployFailed)) {
+    if (!(error instanceof DeployFailed)) {
       ctx.writeResult({
         ...EMPTY,
         error: error instanceof Error ? error.message : String(error),
@@ -234,7 +222,7 @@ function requestBody(ctx: Context) {
   };
 }
 
-async function deploy(ctx: Context) {
+async function deployChart(ctx: Context) {
   const { config } = ctx;
   const body = requestBody(ctx);
   const response = await withIdleRetry(ctx.waitForIdle, () =>
@@ -288,9 +276,6 @@ async function deploy(ctx: Context) {
 
 async function remove(ctx: Context) {
   const { config, locator, where } = ctx;
-  if (ctx.flags["delete-namespace"]) {
-    console.warn("delete-namespace 已废弃，将忽略；命名空间保留");
-  }
   const call = (pollOnly = false) =>
     withIdleRetry(ctx.waitForIdle, () =>
       api<RemoveResponse>(config, "DELETE", "/api/deploy/apps/apply", {
@@ -308,12 +293,11 @@ async function remove(ctx: Context) {
     await new Promise((resolve) => setTimeout(resolve, 2000));
     response = await call(true);
   }
-  const namespace: null = null;
   if (response.status === "not-found") {
     console.log(`${where} 不存在，不需要删除`);
-    ctx.writeResult({ ...EMPTY, status: "not-found", namespace });
+    ctx.writeResult({ ...EMPTY, status: "not-found" });
     return;
   }
   console.log(`已删除 ${where}`);
-  ctx.writeResult({ ...EMPTY, status: "deleted", namespace });
+  ctx.writeResult({ ...EMPTY, status: "deleted" });
 }

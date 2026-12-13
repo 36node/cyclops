@@ -9,19 +9,8 @@
 chart/             应用的 Helm chart
 ```
 
-同目录中的 `cyclops.yaml`、基础 `values.yaml` 和 `envs/uat.yaml` 仍供兼容性 E2E 使用。
+## 应用 Secret
 
-## 兼容性 E2E 的 Secret
+第一次用 `action: create-only` 保存应用，再用 `cyclops secret set SAMPLE_TOKEN --cluster local-k8s --namespace sample-app-uat --app sample-app-uat` 录入测试值。应用通过 agent 注入的 `cyclops.secretName` 读取应用 Secret。部署时 agent 会在 Pod 模板注入 `cyclops.secretChecksum`，部署新的 Secret 内容时会触发滚动更新。
 
-`cyclops.yaml` 的 `secrets` 里只写变量名。值在 cyclops 的应用详情页「Secret」里按集群录入（或 `cyclops secret set`），在录入的地方用目标集群的公钥加密，只保存在目标集群的 K8s Secret `<release>-cyclops-secrets` 里。部署时缺少任何一个都会被拒绝。
-
-部署时 cyclops 往 values 里注入两个值，chart 里这样用（见 `chart/templates/app.yaml`）：
-
-```yaml
-# Pod 模板的 annotation：Secret 的内容变了才会变，用来在只改了 Secret 时触发重启
-cyclops.36node.com/secret-checksum: {{ (.Values.cyclops).secretChecksum | quote }}
-# 容器：把 Secret 里的变量都作为环境变量
-envFrom:
-  - secretRef:
-      name: {{ (.Values.cyclops).secretName }}
-```
+样例验收见本仓库的 `just e2e 2` 和 `just e2e 6`。

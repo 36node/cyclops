@@ -1,5 +1,5 @@
 #!/bin/bash
-# 阶段 3 验收：用 cyclops 部署 cyclops 自己的 UAT（仓库根目录的 .cyclops/）。
+# 阶段 3 验收：用 cyclops 部署 cyclops 自己的 UAT（按应用名称部署）。
 # 前提：cyclops-web 在运行（just dev-web），helm agent 在线（just e2e 1 会装）。
 # SKIP_BUILD=1 跳过镜像构建（镜像已存在时）。
 # UAT 实例不自带 postgres / redis / emqx，接本机共用的那一套（和 cyclops-web 用的同一套），
@@ -8,7 +8,7 @@ source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 
 require_local_cluster
 require_web
-cyclops envs | grep -q "^$LOCAL_ENV.*online" || fail "集群 $LOCAL_ENV 不在线"
+cyclops clusters | grep -q "^$LOCAL_ENV.*online" || fail "集群 $LOCAL_ENV 不在线"
 
 TAG="uat-local"
 VERSION="0.1.0-uat.$(date +%s)"
@@ -26,45 +26,45 @@ if [ "${SKIP_BUILD:-}" != "1" ]; then
   info "ok: 镜像 cyclops/admin:$TAG"
 fi
 
-remove_uat() {
-  if k get ns cyclops-uat >/dev/null 2>&1; then
-    h uninstall cyclops -n cyclops-uat >/dev/null 2>&1 || true
-    h uninstall cyclops-uat -n cyclops-uat >/dev/null 2>&1 || true
-    k delete ns cyclops-uat --wait=true >/dev/null
-  fi
-  psql_local postgres -qc "drop database if exists \"$UAT_DB\" with (force)" >/dev/null
-}
+APP="self-e2e-$(date +%s)"
+APP_ARGS=(--cluster "$LOCAL_ENV" --namespace "$APP" --name "$APP")
+CHART="oci://$CYCLOPS_REGISTRY_PULL/charts/cyclops-chart"
+TMP="$(mktemp -d)"
+issue_personal_token
 cleanup() {
+  rm -r "$TMP"
   if [ "${E2E_KEEP:-}" = "1" ]; then
-    info "E2E_KEEP=1：cyclops-uat 和库 $UAT_DB 留着"
-    info "访问：kubectl --context $KUBE_CONTEXT -n cyclops-uat port-forward svc/cyclops-uat-web 3900:3000"
-    return
+    info "E2E_KEEP=1：$APP 和库 $UAT_DB 留着"
+    info "访问：kubectl --context $KUBE_CONTEXT -n $APP port-forward svc/$APP-web 3900:3000"
+  else
+    named_cyclops deploy "${APP_ARGS[@]}" --action delete >/dev/null 2>&1 || true
+    k delete namespace "$APP" --ignore-not-found --wait=false >/dev/null
+    psql_local postgres -qc "drop database if exists \"$UAT_DB\" with (force)" >/dev/null
   fi
-  remove_uat
-  info "已卸载 cyclops-uat，删掉库 $UAT_DB"
+  revoke_personal_token
 }
-
-# 清掉上次留下的实例（包括阶段 0 手工装的），保证这次是经 cyclops 部署出来的
-remove_uat
 trap cleanup EXIT
 psql_local postgres -qc "create database \"$UAT_DB\"" >/dev/null
+publish_chart "$ROOT_DIR/infra/helm/cyclops" "$VERSION" "$TMP"
 
 # 填了 externalUrl，chart 就不再部署自带的实例。地址从集群里访问宿主机；JWT 密钥要和本机 EMQX 配置的一致
-cyclops release --dir "$ROOT_DIR" --version "$VERSION" \
-  --registry "$CYCLOPS_REGISTRY" --pull-registry "$CYCLOPS_REGISTRY_PULL" --plain-http \
-  --set web.image.repository=cyclops/admin --set web.image.tag="$TAG" \
-  --set postgres.externalUrl="postgresql://postgres:123456@host.docker.internal:5432/$UAT_DB?schema=public" \
-  --set redis.externalUrl="redis://host.docker.internal:6379" \
-  --set emqx.externalUrl="$AGENT_MQTT_URL" \
-  --set emqx.jwtSecret="$MQTT_JWT_SECRET" --set emqx.topicRoot="$UAT_ROOT"
-cyclops deploy --app cyclops --cluster $LOCAL_ENV --profile uat --version "$VERSION"
+deploy_self() {
+  named_cyclops deploy "${APP_ARGS[@]}" --chart "$CHART" --chart-version "$VERSION" \
+    --set web.image.repository=cyclops/admin --set web.image.tag="$TAG" \
+    --set web.image.pullPolicy=Never \
+    --set postgres.externalUrl="postgresql://postgres:123456@host.docker.internal:5432/$UAT_DB?schema=public" \
+    --set redis.externalUrl="redis://host.docker.internal:6379" \
+    --set emqx.externalUrl="$AGENT_MQTT_URL" \
+    --set emqx.jwtSecret="$MQTT_JWT_SECRET" --set emqx.topicRoot="$UAT_ROOT" >/dev/null
+}
+deploy_self
 
 wait_for "cyclops-uat 的 web 就绪" 300 \
-  k -n cyclops-uat wait --for=condition=Available deploy/cyclops-uat-web --timeout=1s
-k -n cyclops-uat get deploy,statefulset -o name | grep -qE 'postgres|redis|emqx' &&
+  k -n "$APP" wait --for=condition=Available "deploy/$APP-web" --timeout=1s
+k -n "$APP" get deploy,statefulset -o name | grep -qE 'postgres|redis|emqx' &&
   fail "cyclops-uat 自己起了 postgres / redis / emqx，应该接共用的"
 
-health="$(k -n cyclops-uat exec deploy/cyclops-uat-web -c web -- node -e \
+health="$(k -n "$APP" exec "deploy/$APP-web" -c web -- node -e \
   "fetch('http://127.0.0.1:3000/health').then(async r=>{console.log(r.status, await r.text())})")"
 echo "$health" | grep -q '^200 ' || fail "/health 不是 200: $health"
 info "ok: cyclops-uat /health → $health（库 $UAT_DB）"
@@ -81,10 +81,9 @@ uat_web_connected() {
 wait_for "cyclops-uat 的 web 连上本机 EMQX 并完成 4 个订阅（topic 前缀 $UAT_ROOT）" 120 uat_web_connected
 
 # 卸载再部署：库里已有 schema 和数据，同步 schema 和启动都要照常通过
-# 旧参数名 --env 仍然可用
-cyclops deploy --app cyclops --env $LOCAL_ENV --profile uat --uninstall >/dev/null
-cyclops deploy --app cyclops --cluster $LOCAL_ENV --profile uat --version "$VERSION" >/dev/null
+named_cyclops deploy "${APP_ARGS[@]}" --action delete >/dev/null
+deploy_self
 wait_for "卸载后重新部署，web 再次就绪" 300 \
-  k -n cyclops-uat wait --for=condition=Available deploy/cyclops-uat-web --timeout=1s
+  k -n "$APP" wait --for=condition=Available "deploy/$APP-web" --timeout=1s
 
-info "阶段 3 通过：cyclops 已由 cyclops 部署到 $LOCAL_ENV 的 cyclops-uat"
+info "阶段 3 通过：cyclops 已由 cyclops 部署到 $LOCAL_ENV 的 $APP"
