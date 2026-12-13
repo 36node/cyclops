@@ -51,7 +51,7 @@ kubectl -n cyclops get secret cyclops-secrets -o jsonpath='{.data.CI_RUNNER_API_
 Cyclops 自己的 UAT 配置见 [UAT 手册](./uat.md)。PR 预览用个人令牌和 `.cyclops/pr/` 声明部署。
 
 1. 按 [agent 手册](./agent.md) 登记集群、在目标集群装 agent，`mqtt.url` 填 `wss://cyclops-mqtt.example.com/mqtt`。集群在「集群监控」里显示在线才算接通。
-2. 为 CI 签发有对应预览命名空间部署权限的个人令牌，并在控制端配置目标集群拉取 Harbor 私有 chart 和镜像所需的仓库凭证。
+2. CI 可以复用已有的 Cyclops 个人令牌，该令牌须有对应预览命名空间的部署权限。在控制端确认目标集群有拉取 Harbor chart 和镜像所需的仓库凭证。
 3. 在 GitHub 仓库里设置：
 
    | 名称 | 类型 | 值 |
