@@ -29,7 +29,8 @@
 - [x] 核对 Cyclops、Mekong、友缘和 Cluster 主分支的 workflow 与脚本。Cyclops 和友缘的 stage 预览已验证，Mekong 的初始化与关闭清理已验证并开启常规预览。上线控制端近 72 小时没有旧格式的发布或部署记录，截至 2026-12-13 晚间（北京时间）。
 - [x] E2E 2、3、4、6 已按名称部署，通过本机 OrbStack 验证。示例改用 `.cyclops/<目标>/env.yaml` 与 `values.yaml`。
 - [x] 删除旧声明文件、Action 的旧参数以及 CLI 的 `release`、`deploy --app/--profile`、`apply` 和 Secret 的旧定位方式。
-- [ ] 评估旧服务端 API 和应用令牌的退役。保留现有部署记录与操作，核对版本查询、历史记录、回滚和 Secret 管理的调用方后再删除旧服务端入口。
+- [x] 删除没有已知调用方的旧 HTTP 入口，包括版本、部署列表与提交、目标列表与操作、变量、Secret 和应用令牌签发与吊销。保留部署状态和日志查询、后台操作及历史记录。
+- [ ] 单独评估旧应用令牌的退役。目标日志查询仍接受应用令牌，后台也仍可管理这些令牌。
 
 已验证的 stage 预览见 [Cyclops #67](https://github.com/36node/cyclops/pull/67)、[Mekong #181](https://github.com/36node-mekong/mekong-next/pull/181) 和 [友缘 #232](https://github.com/36node-mekong/youyuan-next/pull/232)。友缘旧 UAT 已在 Cyclops 清理，旧 CephFS PV 保留，新 UAT 的外部只读通道已复测。
 
