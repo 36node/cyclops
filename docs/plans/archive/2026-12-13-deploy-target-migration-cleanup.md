@@ -38,10 +38,12 @@
   - 浏览器验证两处后台接入页，旧应用令牌入口已移除，agent 凭证入口及旧应用历史入口仍可访问。
   - 部署状态和执行日志能用授权个人令牌或全局令牌查询。全局令牌能查工作负载日志，个人令牌访问该接口返回 403，旧应用令牌格式访问保留的两个查询接口均返回 401。
 
-## 4. 剩余事项
+## 4. 数据库清理验收
 
-- [x] 核对旧结构的读写路径并编写 SQL migration。仅删除空的 `AppToken` 表、旧仓库绑定字段和旧命名空间分类。已在隔离数据库验证存量令牌会阻止迁移，以及历史发布、部署、日志和审计数据保持原样。见[迁移说明](../runbooks/database-migrations.md#退役旧部署结构)。
-- [ ] 在 stage 验证数据库迁移，再安排后续上线。旧版控制端依赖的列需要在维护窗口内退役。
-- [ ] 归档本清单。
+- [x] 核对旧结构的读写路径并编写 SQL migration。仅删除空的 `AppToken` 表、旧仓库绑定字段和旧命名空间分类。已在隔离数据库验证存量令牌会阻止迁移。见[迁移说明](../../runbooks/database-migrations.md#退役旧部署结构)。
+- [x] Stage 备份在隔离数据库中完成恢复和升级演练。对比确认历史发布、部署、执行日志、审计、应用现用字段和命名空间权限保持原样。
+- [x] 2026-12-14 在 stage 停掉旧 web 实例并备份，部署 `0.11.0-sha-c9eb54b`（Helm revision 29）。数据库迁移成功，库中其他已执行的迁移保留。历史记录指纹一致，部署状态、执行日志、应用列表和命名空间页面复测通过。见 [Cyclops #73](https://github.com/36node/cyclops/pull/73) 和[构建 CI](https://github.com/36node/cyclops/actions/runs/49266480193)。
 
-历史设计见 [仓库声明部署](../adr/0002-declarative-deploy-with-agents.md) 和 [按名称部署](../adr/0006-ci-applies-apps-by-name.md)。
+Stage 验收完成后归档。正式发版和生产数据库迁移另行安排，生产历史记录继续保留。
+
+历史设计见 [仓库声明部署](../../adr/0002-declarative-deploy-with-agents.md) 和 [按名称部署](../../adr/0006-ci-applies-apps-by-name.md)。

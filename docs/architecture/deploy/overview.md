@@ -2,7 +2,7 @@
 
 应用仓库发布 OCI Helm chart，通过 GitHub Action 或 CLI 按集群、命名空间和应用名部署。Cyclops 通过 MQTT 下发指令，由目标集群的 agent 执行 `helm upgrade --install`。决策和取舍见 [ADR-0002](../../adr/0002-declarative-deploy-with-agents.md) 和 [ADR-0003](../../adr/0003-k8s-only-action-trigger-secrets.md)（只支持 K8s 集群和 helm），安装 agent 见 [runbook](../../runbooks/agent.md)。
 
-应用也可以直接在界面上创建，见 [ADR-0004](../../adr/0004-app-is-a-chart-in-a-namespace.md)。旧格式的后台操作与历史记录仍可用。部署状态和执行日志通过 `GET /api/deploy/deployments/[id]` 查询，目标工作负载的日志通过 `GET /api/deploy/targets/logs` 查询。迁移与退役进度见[收尾清单](../../plans/2026-12-13-deploy-target-migration-cleanup.md)。
+应用也可以直接在界面上创建，见 [ADR-0004](../../adr/0004-app-is-a-chart-in-a-namespace.md)。旧格式的后台操作与历史记录仍可用。部署状态和执行日志通过 `GET /api/deploy/deployments/[id]` 查询，目标工作负载的日志通过 `GET /api/deploy/targets/logs` 查询。迁移与退役记录见[收尾清单](../../plans/archive/2026-12-13-deploy-target-migration-cleanup.md)。
 
 ## 组成
 
