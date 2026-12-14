@@ -67,6 +67,12 @@ just check
 
 `migrate deploy` 不自动检查 drift，也不会像 db push 那样要求确认破坏性 SQL。因此必须审查 SQL、备份、验证恢复和保留数据；不要用 reset/force/accept-data-loss 修复生产升级失败。
 
+## 退役旧部署结构
+
+`retire_legacy_deploy_schema` 删除空的 `AppToken` 表、旧仓库绑定字段 `App.repository` 和 `App.blocked_deploy`，以及废弃的 `ClusterNamespace.kind` 和 `NamespaceKind`。发布、部署、日志和审计表保留。版本记录中的部署来源以及历史 Compose 数据也保留。
+
+在目标库执行之前，确认旧应用令牌已吊销并完成备份。SQL 会在发现存量应用令牌时中止整个事务。旧版 Prisma Client 仍可能在查询应用或命名空间时选择已删除的列。安排维护窗口，在执行迁移前停止仍使用旧 schema 的服务，迁移后启动使用新 schema 的版本。需要恢复旧镜像时，先恢复兼容的数据库结构。
+
 ## 失败与回滚
 
 查看 `kubectl --context <context> -n <namespace> logs <pod> -c db-migrate`，保留失败记录后检查 migration 状态。先判断事务是否回滚、是否发生部分应用，修正或补全 SQL；只有确认实际状态后才使用 `migrate resolve --rolled-back/--applied`。不得为了启动应用而盲目标记完成。

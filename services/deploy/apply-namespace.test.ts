@@ -103,7 +103,6 @@ const existing = {
   name: "my-app",
   environmentId: "k8s",
   namespace: "my-app-pr-22",
-  repository: "acme/previously-bound",
   release: "my-app",
   chartRef: "oci://registry.example.com/chart",
   values: "",
@@ -148,7 +147,7 @@ describe("按令牌和命名空间部署", () => {
     });
   });
 
-  it("仓库不同仍可部署，并记录这次调用的来源", async () => {
+  it("部署时把代码库记录为本次调用的来源", async () => {
     await applyApp(actor, {
       ...locator,
       chartVersion: "1.0.0",
