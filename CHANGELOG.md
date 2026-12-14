@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.12.0](https://github.com/36node/cyclops/compare/v0.11.0...v0.12.0) (2026-12-14)
+
+
+### Code Refactoring
+
+* **db:** retire legacy deployment schema ([#73](https://github.com/36node/cyclops/issues/73)) ([6f27d9d](https://github.com/36node/cyclops/commit/6f27d9d35aee057cd68764c23147825d6bae2f4c))
+* retire legacy deploy Action and CLI commands ([#68](https://github.com/36node/cyclops/issues/68)) ([065abd9](https://github.com/36node/cyclops/commit/065abd9cfc1b12647665492b6ffc898f1b3834ff))
+* retire legacy deployment app tokens ([#70](https://github.com/36node/cyclops/issues/70)) ([32959cf](https://github.com/36node/cyclops/commit/32959cf7445c4c630d892bf22d65ef8ce81096bc))
+* retire unused legacy deploy HTTP routes ([#69](https://github.com/36node/cyclops/issues/69)) ([a48df3b](https://github.com/36node/cyclops/commit/a48df3b21eebba7581f1a02db913df452551bfd5))
+
 ## [0.11.0](https://github.com/36node/cyclops/compare/v0.10.0...v0.11.0) (2026-12-13)
 
 
