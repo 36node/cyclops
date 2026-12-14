@@ -166,15 +166,6 @@ model TargetSecret {
   @@id([appId, environmentId, profile, name])
 }
 
-/// 应用的部署 API token：只能发布这一个应用，并把它部署到 clusters 里列出的集群（给应用仓库的 CI 用）
-model AppToken {
-  appId     String   @id @map("app_id")
-  tokenHash String   @map("token_hash") /// sha256；明文只在签发时显示一次
-  clusters  String[] @default([]) /// 允许部署到的集群 id。空表示哪个集群都不能部署（ADR-0003 之前签发的 token）
-  createdBy String?  @map("created_by")
-  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
-}
-
 // ============================================
 // 应用 = 命名空间里的一个 chart（ADR-0004）
 // ============================================
@@ -196,14 +187,10 @@ model App {
   createdBy     String?  @map("created_by")
   createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz
   updatedAt     DateTime @updatedAt @map("updated_at") @db.Timestamptz
-  /// 绑定的代码库（owner/name）。CI 按名称部署时，只有这个代码库能部署它；界面上建的为空
-  repository    String?
   /// 上一次 CI 传来的 values 原文：和这次传来的比，只把仓库里变了的键合进 values
   ciValues      String?  @map("ci_values")
   /// 上一次 CI 传来的 chart 地址，同样用来判断仓库里是不是改了
   ciChartRef    String?  @map("ci_chart_ref")
-  /// 最近一次因为代码库不一致被拦下的部署：{ repository, sha, ref, runUrl, operator, at }，处理后清空
-  blockedDeploy Json?    @map("blocked_deploy")
   deletionRequestId String? @map("deletion_request_id")
   deletionStartedAt DateTime? @map("deletion_started_at") @db.Timestamptz
   deletionError String? @map("deletion_error")
@@ -230,12 +217,6 @@ model UserToken {
   @@index([username])
 }
 
-/// 已废弃：命名空间不再分个人和共享（ADR-0013）。kind 列先改成可空、代码不再读写，下个版本连同这个枚举一起删
-enum NamespaceKind {
-  PERSONAL @map("personal")
-  SHARED   @map("shared")
-}
-
 /// 集群里由 cyclops 管理的命名空间，隔离和权限的单位：accounts 里的账号能看到并操作其中全部应用，管理员能用全部
 model ClusterNamespace {
   owner String?
@@ -245,8 +226,6 @@ model ClusterNamespace {
   registryError String? @map("registry_error")
   environmentId String         @map("environment_id")
   name          String
-  /// 已废弃，不再读写（见 NamespaceKind）
-  kind          NamespaceKind?
   accounts      String[]       @default([]) /// 账号的 username
   /// 从哪个模式派生（模式的前缀，不含 *）。派生的命名空间能不能用看模式的 accounts
   pattern       String?
