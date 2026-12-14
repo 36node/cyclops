@@ -1,6 +1,6 @@
 # 生产部署声明迁移与收尾清单
 
-部署声明和 CI 已迁移。2026-12-13 已按浦东、友缘的顺序完成生产切换，旧 Action、CLI 和服务端兼容入口的清理已合并到 Cyclops `main`。当前正式版本仍为 `v0.11.0`，清理改动尚未发版。
+部署声明和 CI 已迁移。2026-12-13 已按浦东、友缘的顺序完成生产切换。2026-12-14 已发布包含旧入口和旧表清理的 Cyclops `v0.12.0`，生产控制端及其数据库已完成升级。
 
 ## 1. 迁移生产部署声明
 
@@ -44,6 +44,16 @@
 - [x] Stage 备份在隔离数据库中完成恢复和升级演练。对比确认历史发布、部署、执行日志、审计、应用现用字段和命名空间权限保持原样。
 - [x] 2026-12-14 在 stage 停掉旧 web 实例并备份，部署 `0.11.0-sha-c9eb54b`（Helm revision 29）。数据库迁移成功，库中其他已执行的迁移保留。历史记录指纹一致，部署状态、执行日志、应用列表和命名空间页面复测通过。见 [Cyclops #73](https://github.com/36node/cyclops/pull/73) 和[构建 CI](https://github.com/36node/cyclops/actions/runs/49266480193)。
 
-Stage 验收完成后归档。正式发版和生产数据库迁移另行安排，生产历史记录继续保留。
+## 5. 发版和生产迁移
+
+- [x] 2026-12-14 发布 [Cyclops v0.12.0](https://github.com/36node/cyclops/releases/tag/v0.12.0)。已从 Docker Hub 拉取并渲染正式 Chart，确认 admin、agent、gateway 三个镜像的版本。npm CLI 已从公开 registry 安装并运行 `cyclops --help`，`latest` 已更新。GitHub Action 的 `v0.12.0` 和 `v0` 均指向发布提交。见[发版 PR #74](https://github.com/36node/cyclops/pull/74)和[发布工作流](https://github.com/36node/cyclops/actions/runs/49289603062)。
+- [x] 在隔离数据库恢复生产备份并演练升级。停旧 web 实例后留存最终备份，校验通过。生产控制端从 `0.10.0` 升级到 `0.12.0`（Helm revision 21 → 22），`20261214040541_retire_legacy_deploy_schema` 执行成功。从停止旧控制端到健康检查恢复共 70 秒。
+- [x] 核对生产迁移前后的数据。发布、部署、执行日志和审计记录的指纹一致，应用现用字段和命名空间权限保持原样。历史部署状态和日志查询通过，`k8s-prod` 和 `k8s-stage` agent 均在线。控制端切换当时没有触发浦东或友缘部署。
+- [x] 复核切换后的浦东手动生产部署。北京时间 2026-12-14 21:20，现有 `v0.11.0` Action 和 CLI 通过升级后的控制端将浦东部署到 chart `4.0.3`（Helm revision 13），执行成功。见[浦东生产部署](https://github.com/36node-mekong/mekong-next/actions/runs/49295743813)。
+
+## 6. 后续观察
+
+- [ ] 在友缘下次正常的手动生产部署时，核对部署结果和日志。控制端升级后尚无友缘生产部署记录，无需为验收单独触发。
+- 浦东和友缘生产 workflow 当前均固定使用 `v0.11.0` Action 和 CLI，按目标部署路径仍可用。更新固定版本可跟随各应用日常维护，生产继续手动触发。
 
 历史设计见 [仓库声明部署](../../adr/0002-declarative-deploy-with-agents.md) 和 [按名称部署](../../adr/0006-ci-applies-apps-by-name.md)。
