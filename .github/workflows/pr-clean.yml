@@ -1,60 +1,57 @@
-name: Clean PR deployments
+name: Stage joint acceptance
 
 on:
   pull_request:
-    types: [closed]
+    types: [opened, reopened, synchronize, closed]
+    branches: ['codex/stage-acceptance-1214-789123-base']
 
-env:
-  DEPLOY: pr-${{ github.event.pull_request.number }}
-  CYCLOPS_BASE_URL: ${{ secrets.CYCLOPS_BASE_URL }}
+permissions:
+  contents: read
+
+concurrency:
+  group: stage-joint-acceptance-${{ github.event.pull_request.number }}
+  cancel-in-progress: false
 
 jobs:
-  clean:
-    if: github.actor != 'dependabot[bot]'
+  acceptance:
     runs-on: arc-runners-36node
-    timeout-minutes: 30
-
+    timeout-minutes: 20
     steps:
-      - name: Checkout (for local actions)
-        uses: actions/checkout@v7
-
-      - name: Set up Node
-        if: ${{ vars.CYCLOPS_DEPLOY_ENV != '' }}
-        uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+        with:
+          ref: db22406144b76e3900b11c67808bbe6c99517bf5
+          persist-credentials: false
+      - uses: actions/setup-node@v4
         with:
           node-version: 24
-
-      - name: Prepare PR deployment declaration
-        if: ${{ vars.CYCLOPS_DEPLOY_ENV != '' }}
-        env:
-          PREVIEW_CLUSTER: ${{ vars.CYCLOPS_DEPLOY_ENV }}
-        run: node tools/ci/prepare-preview-target.mjs "$PREVIEW_CLUSTER" "$DEPLOY"
-
-      # 从未部署过的 PR 返回 not-found。命名空间保留。
-      - name: Clean PR deployments
-        id: clean
-        if: ${{ vars.CYCLOPS_DEPLOY_ENV != '' }}
+      - uses: pnpm/action-setup@v4
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @36node/cyclops-cli build
+      - name: Prepare target scoped to UAT
+        run: |
+          mkdir -p .cyclops/joint
+          cat > .cyclops/joint/env.yaml <<'TARGET'
+          cluster: k8s-stage
+          namespace: uat-joint-pr-1214-789123
+          name: joint-preview
+          TARGET
+          cp infra/uat/samples/web.json .cyclops/joint/values.yaml
+      - name: Deploy preview
+        if: github.event.action != 'closed'
         uses: ./
         with:
+          url: https://cyclops-uat.36node.com
+          token: ${{ secrets.CYCLOPS_JOINT_1214_789123 }}
+          target: joint
+          chart: oci://harbor.36node.com/cyclops/charts/sample-app
+          chart-version: 0.1.0-uat.20261208.1
+          cli-path: apps/cli/dist/index.js
+      - name: Clean closed PR preview
+        if: github.event.action == 'closed'
+        uses: ./
+        with:
+          url: https://cyclops-uat.36node.com
+          token: ${{ secrets.CYCLOPS_JOINT_1214_789123 }}
+          target: joint
           action: delete
-          url: ${{ env.CYCLOPS_BASE_URL }}
-          token: ${{ secrets.CYCLOPS_DEPLOY_TOKEN }}
-          target: pr
-          cli-version: 0.11.0
-
-      # 清理失败也要通知
-      - name: Get Feishu message ID from PR comments
-        id: pr-comments
-        if: ${{ !cancelled() }}
-        uses: ./.github/actions/pr-comment-data
-        with:
-          pattern: '<!-- feishu_message_id: ([\w-]+) -->'
-
-      - name: Notify Feishu thread
-        if: ${{ !cancelled() && vars.CYCLOPS_DEPLOY_ENV != '' && steps.pr-comments.outputs.found == 'true' }}
-        uses: ./.github/actions/feishu-reply
-        with:
-          app_id: ${{ secrets.FEISHU_APP_ID }}
-          app_secret: ${{ secrets.FEISHU_APP_SECRET }}
-          message_id: ${{ steps.pr-comments.outputs.value }}
-          content: ${{ steps.clean.outcome == 'success' && '🗑️ PR 已关闭，部署环境已清理' || '❌ 部署环境清理失败' }}
+          cli-path: apps/cli/dist/index.js
