@@ -4,7 +4,7 @@
 
 ## 用个人令牌按名称部署
 
-1. 在 cyclops 的「访问令牌」页签发令牌，勾上 CI 要部署的命名空间（不是你自己的 `u-<账号>` 的，要先请管理员建好并把你加进去）。令牌只显示一次，存进应用仓库的 secret（如 `CYCLOPS_TOKEN`）。
+1. 点击 Cyclops 侧栏左下角的账户头像，选择「访问令牌」。签发时勾上 CI 要部署的命名空间（使用个人 `u-<账号>` 以外的命名空间时，先请管理员建好并把你加进去）。令牌只显示一次，存进应用仓库的 secret（如 `CYCLOPS_TOKEN`）。
 2. CI 自己构建镜像、把 chart 推到 OCI 仓库（cyclops 只记地址和版本）。chart 版本可以是按输入算的指纹（最长 128 个字符）。
 3. 第一次：用 `action: create-only` 跑一次，只创建应用、不部署。然后录入 Secrets，再正常部署。在 cyclops 的应用页录，或者用同一个令牌在命令行录：`cyclops secret set DATABASE_URL --cluster k8s-uat --namespace my-team-uat --app my-app`（在终端里会提示输入值，不回显；脚本里用管道传）。`--app` 必填，共享 Secrets 已取消。
 4. 每次 CI：

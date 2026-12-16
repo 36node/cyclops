@@ -4,12 +4,7 @@ import {
   listEnvironments,
   type Viewer,
 } from "@repo/services/deploy";
-import {
-  KeyRoundIcon,
-  LayoutGridIcon,
-  ServerIcon,
-  TicketIcon,
-} from "lucide-react";
+import { KeyRoundIcon, LayoutGridIcon, ServerIcon } from "lucide-react";
 
 import type { RouteItem } from "@/types/route";
 
@@ -66,8 +61,7 @@ export async function getRoutes(viewer: Viewer): Promise<RouteItem[]> {
         note: app.environmentId.replace(CLUSTER_PREFIX, ""),
       })),
     },
-    { title: "仓库凭证", icon: <KeyRoundIcon />, href: "/secrets" },
-    { title: "访问令牌", icon: <TicketIcon />, href: "/tokens" }
+    { title: "仓库凭证", icon: <KeyRoundIcon />, href: "/secrets" }
   );
   return routes;
 }
