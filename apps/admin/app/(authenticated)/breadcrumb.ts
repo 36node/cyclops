@@ -37,14 +37,13 @@ export function findBreadcrumb(
   }
 
   for (const route of routes) {
-    for (const child of route.children ?? []) {
-      if (matchesRoute(pathname, child)) {
-        return {
-          parent: route.title,
-          parentHref: route.href,
-          current: child.title,
-        };
-      }
+    const child = route.children?.find((item) => matchesRoute(pathname, item));
+    if (child) {
+      return {
+        parent: route.title,
+        parentHref: route.href === "/clusters" ? undefined : route.href,
+        current: child.title,
+      };
     }
 
     if (matchesRoute(pathname, route)) {

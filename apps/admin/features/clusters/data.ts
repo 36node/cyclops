@@ -1,9 +1,4 @@
-import {
-  type ClusterScope,
-  getStorageCapacitySummary,
-  listNodes,
-  type Node,
-} from "@repo/services/cyclops";
+import type { Node } from "@repo/services/cyclops";
 
 export type DiskTotals = { usedBytes: number; capacityBytes: number };
 
@@ -16,27 +11,6 @@ export function sumNodeDisks(nodes: Node[]): DiskTotals {
     }),
     { usedBytes: 0, capacityBytes: 0 }
   );
-}
-
-/**
- * 总览卡片上的「存储」：管理集群有存储集群（Ceph）时用它的容量，
- * 其它集群只有各节点磁盘的数据，用节点磁盘的合计。查不出来时返回 null。
- */
-export async function getClusterStorage(
-  cluster: ClusterScope
-): Promise<DiskTotals | null> {
-  try {
-    if (cluster.local) {
-      const ceph = await getStorageCapacitySummary();
-      if (ceph.capacityBytes > 0) {
-        return { usedBytes: ceph.usedBytes, capacityBytes: ceph.capacityBytes };
-      }
-    }
-    const disks = sumNodeDisks(await listNodes(cluster));
-    return disks.capacityBytes > 0 ? disks : null;
-  } catch {
-    return null;
-  }
 }
 
 /** allSettled 的一项：成功取值，失败取默认值 */

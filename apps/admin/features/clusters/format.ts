@@ -86,14 +86,3 @@ export function bytesAmount(used: number, capacity: number): string | null {
   const [scale, unit] = capacity >= TIB ? [TIB, "TiB"] : [GIB, "GiB"];
   return `${trim(used / scale)} / ${trim(capacity / scale)} ${unit}`;
 }
-
-/** 用量后面带上百分比：「44.2 / 96 核（46%）」 */
-export function withPercent(
-  amount: string | null,
-  percent: number | null
-): string {
-  if (amount === null || percent === null) {
-    return NO_DATA;
-  }
-  return `${amount}（${percent}%）`;
-}

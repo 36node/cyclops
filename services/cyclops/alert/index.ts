@@ -9,4 +9,5 @@ export type {
 } from "@repo/prometheus";
 export { listAlertRules, listAlerts } from "@repo/prometheus";
 
+export * from "./cluster-health";
 export * from "./instances";

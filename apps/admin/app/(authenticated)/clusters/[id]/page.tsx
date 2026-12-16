@@ -1,4 +1,7 @@
-import type { MonitoringCluster } from "@repo/services/cyclops";
+import {
+  type MonitoringCluster,
+  monitoringCluster,
+} from "@repo/services/cyclops";
 import {
   type EnvironmentSummary,
   listClusterApps,
@@ -102,9 +105,7 @@ export default async function ClusterPage({ params, searchParams }: PageProps) {
   }
   const view = await loadMonitoringView(id);
   const scope: MonitoringCluster =
-    view.mode === "cluster"
-      ? view.cluster
-      : { id, local: false, online: environment.online };
+    view.mode === "cluster" ? view.cluster : monitoringCluster(environment);
   // 和监控页面的判断一致：选中了一个不是管理集群的集群，才是经网关上报的
   const gateway = view.mode === "cluster" && !view.cluster.local;
   const tab = parseTab(query?.tab);
@@ -114,9 +115,10 @@ export default async function ClusterPage({ params, searchParams }: PageProps) {
       <AutoRefresh intervalMs={15_000} />
       <div className="flex flex-wrap items-center gap-2.5">
         <h1 className={`font-mono ${PAGE_TITLE}`}>{id}</h1>
-        <Tag tone={environment.online ? "ok" : "bad"}>
+        <Tag tone={environment.online ? "ok" : "neutral"}>
           {environment.online ? "agent 在线" : "agent 离线"}
         </Tag>
+        {environment.revoked && <Tag>凭证已吊销</Tag>}
       </div>
       <p className="mt-1.5 text-[13px] text-muted-foreground">
         {CLUSTER_KIND[environment.type]} · agent{" "}

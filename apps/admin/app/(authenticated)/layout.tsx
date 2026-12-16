@@ -10,6 +10,7 @@ import { Header } from "@/components/header";
 import { ResizableSidebarProvider } from "@/components/resizable-sidebar";
 import { AppSidebar } from "@/components/sidebar";
 import { env } from "@/env";
+import { ClusterCredentialProvider } from "@/features/clusters";
 import { loadViewer } from "@/lib/viewer";
 import { loadSession } from "@/stargate";
 import { getRoutes } from "./routes";
@@ -46,7 +47,7 @@ const AppLayout = async ({ children, detail }: AppLayoutProperties) => {
       ? []
       : monitoringView.clusters.map(({ id, online }) => ({ id, online }));
 
-  return (
+  const content = (
     <ResizableSidebarProvider>
       <Suspense>
         <AppSidebar isAdmin={viewer.isAdmin} routes={routes} user={user} />
@@ -68,6 +69,11 @@ const AppLayout = async ({ children, detail }: AppLayoutProperties) => {
         </div>
       </SidebarInset>
     </ResizableSidebarProvider>
+  );
+  return viewer.isAdmin ? (
+    <ClusterCredentialProvider>{content}</ClusterCredentialProvider>
+  ) : (
+    content
   );
 };
 

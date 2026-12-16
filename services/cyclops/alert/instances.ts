@@ -62,13 +62,18 @@ function labelsId(labels: Labels): string {
  * cluster 不传时列出全部集群的，传了只列这个集群的。
  */
 export async function listAlertInstances(
-  cluster?: ClusterScope
+  cluster?: ClusterScope,
+  signal?: AbortSignal
 ): Promise<AlertInstance[]> {
   const labelsById = new Map<string, Labels>();
-  const alerts = await listAlertsWhere((labels) => {
-    labelsById.set(labelsId(labels), labels);
-    return true;
-  }, cluster);
+  const alerts = await listAlertsWhere(
+    (labels) => {
+      labelsById.set(labelsId(labels), labels);
+      return true;
+    },
+    cluster,
+    signal
+  );
   return alerts.map((alert) => {
     const labels = labelsById.get(alert.id) ?? {};
     return {

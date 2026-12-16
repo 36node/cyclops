@@ -5,12 +5,29 @@ import { getClusterMemorySummary } from "./glance/cluster-memory";
 import { getContainerSummary } from "./glance/container-summary";
 import { getNodeSummary } from "./glance/node-summary";
 import { listNodeMetrics } from "./node";
-import { getClusterOverview, resolveMonitoringView } from "./scope";
+import {
+  getClusterOverview,
+  monitoringCluster,
+  resolveMonitoringView,
+} from "./scope";
 
 const registered = [
   { id: "k8s-mgmt", online: true },
   { id: "k8s-prod", online: false },
 ];
+
+describe("monitoringCluster", () => {
+  it("includes unlabelled alerts even if only the management cluster is registered", () => {
+    expect(monitoringCluster(registered[0], "k8s-mgmt")).toEqual({
+      ...registered[0],
+      local: true,
+    });
+    expect(monitoringCluster(registered[1], "k8s-mgmt")).toEqual({
+      ...registered[1],
+      local: false,
+    });
+  });
+});
 
 describe("resolveMonitoringView", () => {
   it("keeps queries unscoped when no management cluster id is configured", () => {

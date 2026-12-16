@@ -23,7 +23,8 @@ function buildPrometheusUrl(
 
 export async function promFetch<T>(
   pathname: string,
-  params?: Record<string, string>
+  params?: Record<string, string>,
+  signal?: AbortSignal
 ): Promise<T> {
   const controller = new AbortController();
   const timeout = setTimeout(
@@ -34,7 +35,9 @@ export async function promFetch<T>(
   try {
     const response = await fetch(buildPrometheusUrl(pathname, params), {
       cache: "no-store",
-      signal: controller.signal,
+      signal: signal
+        ? AbortSignal.any([signal, controller.signal])
+        : controller.signal,
     });
 
     if (!response.ok) {
