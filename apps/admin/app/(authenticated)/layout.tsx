@@ -49,9 +49,8 @@ const AppLayout = async ({ children, detail }: AppLayoutProperties) => {
 
   const content = (
     <ResizableSidebarProvider>
-      <Suspense>
-        <AppSidebar isAdmin={viewer.isAdmin} routes={routes} user={user} />
-      </Suspense>
+      {/* 侧栏和 Provider 一起水合，避免手机上先切到抽屉模式再接管桌面 HTML。 */}
+      <AppSidebar isAdmin={viewer.isAdmin} routes={routes} user={user} />
       <SidebarInset className="h-svh min-w-0 overflow-hidden">
         <Suspense>
           <Header
