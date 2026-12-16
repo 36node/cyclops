@@ -92,6 +92,7 @@ export type Alert = {
   statusLabel: string;
   content?: string;
   occurredAt: string | null;
+  severity?: string;
   /** 告警说的是谁：Pod 名，没有就是工作负载名；告警不带这些标签时没有 */
   object?: string;
 };

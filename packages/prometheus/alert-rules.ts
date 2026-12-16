@@ -113,9 +113,13 @@ function sortRuleOrAlert(
   return left.name.localeCompare(right.name);
 }
 
-async function fetchRules(): Promise<PrometheusRuleGroup[]> {
+async function fetchRules(
+  signal?: AbortSignal
+): Promise<PrometheusRuleGroup[]> {
   const response = await promFetch<PrometheusRulesResponse>(
-    PROMETHEUS_RULES_PATH
+    PROMETHEUS_RULES_PATH,
+    undefined,
+    signal
   );
 
   if (response.status !== "success") {
@@ -150,7 +154,7 @@ function labelsToId(labels: Record<string, string> | undefined): string {
   return createHash("md5").update(str).digest("hex");
 }
 
-function toAlert(alert: PrometheusAlert): Alert {
+function toAlert(alert: PrometheusAlert, ruleSeverity?: string): Alert {
   const { status, statusLabel } = toStatus(alert.state);
 
   return {
@@ -159,6 +163,7 @@ function toAlert(alert: PrometheusAlert): Alert {
     status,
     statusLabel,
     content: alert.annotations?.description,
+    severity: alert.labels?.severity ?? ruleSeverity,
     occurredAt: alert.activeAt ?? null,
     object:
       alert.labels?.pod ??
@@ -190,7 +195,9 @@ export async function listAlerts(
   const alerts = rules.reduce<Alert[]>((acc, rule) => {
     if (rule.alerts) {
       acc.push(
-        ...rule.alerts.filter((alert) => inCluster(alert, cluster)).map(toAlert)
+        ...rule.alerts
+          .filter((alert) => inCluster(alert, cluster))
+          .map((alert) => toAlert(alert, rule.labels?.severity))
       );
     }
     return acc;
@@ -202,16 +209,21 @@ export async function listAlerts(
 /** 按标签筛选正在触发或等待中的告警实例（跨全部规则） */
 export async function listAlertsWhere(
   match: (labels: Record<string, string>) => boolean,
-  cluster?: ClusterScope
+  cluster?: ClusterScope,
+  signal?: AbortSignal
 ): Promise<Alert[]> {
-  const data = await fetchRules();
+  const data = await fetchRules(signal);
   return data
     .flatMap((group) => group.rules ?? [])
     .filter(
       (rule) => rule.type === "alerting" && rule.labels?.severity !== "none"
     )
-    .flatMap((rule) => rule.alerts ?? [])
-    .filter((alert) => inCluster(alert, cluster) && match(alert.labels ?? {}))
-    .map(toAlert)
+    .flatMap((rule) =>
+      (rule.alerts ?? [])
+        .filter(
+          (alert) => inCluster(alert, cluster) && match(alert.labels ?? {})
+        )
+        .map((alert) => toAlert(alert, rule.labels?.severity))
+    )
     .sort(sortRuleOrAlert);
 }

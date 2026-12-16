@@ -7,9 +7,11 @@ import {
   promQueryRange,
 } from "@repo/prometheus";
 
+import { alertWorkload } from "../alert";
 import { type AppMonitoringTarget, assertTarget } from "./target";
 
 export * from "./logs";
+export * from "./sidebar";
 export { AppMonitoringError, type AppMonitoringTarget } from "./target";
 
 /**
@@ -138,15 +140,10 @@ export function listAppAlerts(target: AppMonitoringTarget): Promise<Alert[]> {
   selector(target);
   const prefix = `${target.release}-`;
   return listAlertsWhere((labels) => {
-    if (labels.namespace !== target.namespace) {
+    if (labels.namespace !== target.namespace || labels.severity === "none") {
       return false;
     }
-    const pod = labels.pod;
-    const workload =
-      labels.deployment ?? labels.statefulset ?? labels.job_name ?? "";
-    if (pod) {
-      return pod.startsWith(prefix);
-    }
-    return workload ? workload.startsWith(prefix) : false;
+    const workload = alertWorkload(labels);
+    return workload === target.release || !!workload?.startsWith(prefix);
   }, scopeOf(target.clusterId));
 }

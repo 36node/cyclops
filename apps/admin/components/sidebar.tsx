@@ -27,12 +27,39 @@ import { SidebarLogo } from "./sidebar-logo";
 
 const STATUS_DOT = {
   ok: "bg-green-600",
+  warn: "bg-yellow-500",
   bad: "bg-red-600",
   off: "bg-muted-foreground/40",
 } as const;
 
 /** 一级菜单：34px 高，选不选中都是 500 */
 const TOP_ITEM = "h-[34px] font-medium";
+
+/** 展开时标题只负责分组，折叠时点图标展开，方便访问子项和加号。 */
+function GroupLabel({ item }: { item: RouteItem }) {
+  const { isMobile, setOpen, state } = useSidebar();
+  if (!isMobile && state === "collapsed") {
+    return (
+      <SidebarMenuButton
+        aria-label={`展开${item.title}`}
+        className={TOP_ITEM}
+        onClick={() => setOpen(true)}
+        tooltip={item.title}
+        type="button"
+      >
+        {item.icon}
+      </SidebarMenuButton>
+    );
+  }
+  return (
+    <SidebarMenuButton asChild className={cn(TOP_ITEM, "pointer-events-none")}>
+      <div>
+        {item.icon}
+        <span>{item.title}</span>
+      </div>
+    </SidebarMenuButton>
+  );
+}
 
 function StatusDot({
   item,
@@ -81,7 +108,7 @@ function SidebarMenuContent({ items }: { items: RouteItem[] }) {
   return (
     <SidebarMenu className="gap-0.5">
       {items.map((item, index) => {
-        // 自己能点、下面还列着子项的菜单（集群监控、应用管理）：子项一直展开
+        // 集群监控、应用管理的子项一直展开
         if (item.children && item.href) {
           // 在这个菜单下、但不是哪个子项的页面（如 /apps/new）也算在父项上
           const exact =
@@ -93,21 +120,25 @@ function SidebarMenuContent({ items }: { items: RouteItem[] }) {
               className={index > 0 ? "mt-2.5" : undefined}
               key={item.title}
             >
-              <SidebarMenuButton
-                asChild
-                className={TOP_ITEM}
-                isActive={exact}
-                tooltip={item.title}
-              >
-                <Link
-                  href={item.sidebarHref ?? item.href}
-                  onNavigate={closeMobile}
-                  prefetch={false}
+              {item.nonInteractive ? (
+                <GroupLabel item={item} />
+              ) : (
+                <SidebarMenuButton
+                  asChild
+                  className={TOP_ITEM}
+                  isActive={exact}
+                  tooltip={item.title}
                 >
-                  {item.icon}
-                  <span>{item.title}</span>
-                </Link>
-              </SidebarMenuButton>
+                  <Link
+                    href={item.href}
+                    onNavigate={closeMobile}
+                    prefetch={false}
+                  >
+                    {item.icon}
+                    <span>{item.title}</span>
+                  </Link>
+                </SidebarMenuButton>
+              )}
               {item.action}
               {item.children.length > 0 && (
                 <SidebarMenuSub className="mr-0 gap-0.5 py-0 pr-0">
@@ -124,16 +155,19 @@ function SidebarMenuContent({ items }: { items: RouteItem[] }) {
                           prefetch={false}
                           title={subItem.title}
                         >
-                          {/* 应用：状态点在名字前；集群：没有小字，状态点在最右 */}
-                          {subItem.note && <StatusDot item={subItem} />}
                           <span className="truncate">{subItem.title}</span>
-                          {subItem.note ? (
-                            <span className="ml-auto shrink-0 rounded bg-[#ededed] px-1.5 font-mono font-normal text-[11px] text-neutral-600 leading-[18px] dark:bg-neutral-800 dark:text-neutral-300">
+                          {subItem.note && (
+                            <span
+                              className="ml-auto max-w-[45%] shrink-0 truncate rounded bg-[#ededed] px-1.5 font-mono font-normal text-[11px] text-neutral-600 leading-[18px] dark:bg-neutral-800 dark:text-neutral-300"
+                              title={subItem.note}
+                            >
                               {subItem.note}
                             </span>
-                          ) : (
-                            <StatusDot className="ml-auto" item={subItem} />
                           )}
+                          <StatusDot
+                            className={subItem.note ? undefined : "ml-auto"}
+                            item={subItem}
+                          />
                         </Link>
                       </SidebarMenuSubButton>
                     </SidebarMenuSubItem>
