@@ -5,6 +5,7 @@ import {
   assertTargetAccess,
   createDeployment,
   createEnvironment,
+  deleteEnvironment,
   deleteTargetSecrets,
   describeInstance,
   ensureDeployListener,
@@ -22,6 +23,7 @@ import {
   type TargetRef,
 } from "@repo/services/deploy";
 import { revalidatePath } from "next/cache";
+import { RedirectType, redirect } from "next/navigation";
 
 import { createAction } from "@/lib/action";
 import { requireAdmin, requireViewer } from "@/lib/viewer";
@@ -167,3 +169,12 @@ export const revokeEnvironmentAction = createAction(async (id: string) => {
   await revokeEnvironment(id, await requireAdminOperator());
   revalidatePath("/deploy/environments");
 });
+
+export const deleteEnvironmentAction = createAction(
+  async (input: { id: string; confirmation: string }) => {
+    await deleteEnvironment(await requireAdmin(), input);
+    revalidatePath("/clusters");
+    revalidatePath("/deploy/environments");
+    redirect("/clusters", RedirectType.replace);
+  }
+);

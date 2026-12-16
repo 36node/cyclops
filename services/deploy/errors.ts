@@ -7,6 +7,24 @@ export class EnvironmentNotFoundError extends Error {
   }
 }
 
+export class EnvironmentDeleteBlockedError extends Error {
+  readonly code = "ENVIRONMENT_DELETE_BLOCKED";
+
+  constructor(message: string) {
+    super(message);
+    this.name = "EnvironmentDeleteBlockedError";
+  }
+}
+
+export class EnvironmentDeleteConfirmationError extends Error {
+  readonly code = "ENVIRONMENT_DELETE_CONFIRMATION";
+
+  constructor() {
+    super("请输入完整的集群 ID 确认删除");
+    this.name = "EnvironmentDeleteConfirmationError";
+  }
+}
+
 export class EnvironmentOfflineError extends Error {
   readonly code = "ENVIRONMENT_OFFLINE";
 

@@ -89,6 +89,7 @@ GitHub Action 用 `target` 读取这两个文件。应用仓库的构建流程�
 - **broker**：用 cyclops 签的 JWT 认证（HS256，密钥 `MQTT_JWT_SECRET` 由 cyclops 和 EMQX 共用），按 token 里的 `acl` 授权，不回调 cyclops（[ADR-0008](../../adr/0008-mqtt-jwt-and-topic-root.md)）。agent 的用户名是 `agent:<envId>`，token 只允许订阅自己的 `cmd`、发布自己集群的上报；cyclops 给自己签的 token 收发这个前缀下的所有 topic。`acl` 最后一条都是拒绝全部，没列出的 topic（包括别的前缀）一律拒绝。
 - **token**：有效期 25 小时。agent 用登记集群时拿到的凭证（`cya_`）在 `/api/agent/mqtt-token` 换，地址按约定从 broker 地址推出（`wss://<域名>/mqtt` → `https://<域名>/api/agent/mqtt-token`）；剩 1 小时时换新的，再正常断开重连。token 过期时 broker 断开连接。
 - **集群**：先在 cyclops 登记拿到凭证，agent 才能换到 token；凭证可重新签发、吊销。吊销后立刻换不到新 token，cyclops 也立刻停止下发指令、丢弃这个集群的上报；已经发出的 token 最晚 25 小时后到期断开。
+- **删除集群**：管理员在「接入」页[删除空集群的登记](../../specs/202612-03-cluster-access/spec.md)。服务端加行锁复查依赖，外键阻止并发写入孤立记录，删除和审计在同一事务提交。已签发的 MQTT JWT、保留消息和个人令牌范围绑定集群 ID，登记时按删除审计拒绝复用这个 ID。
 - **过渡期**：EMQX 的认证链里 JWT 之后还有 HTTP 回调（`/api/mqtt/auth`、`/api/mqtt/acl`，带 `GATEWAY_AUTH_TOKEN`），给还没升级、直接拿 `cya_` 凭证当密码的 agent 用。所有 agent 都升级后去掉。
 - **部署 API**：个人令牌（`cyp_`，[ADR-0006](../../adr/0006-ci-applies-apps-by-name.md)）按命名空间权限部署、管理 Secret 和查询部署状态。目标工作负载日志接口使用全局令牌（`CI_RUNNER_API_TOKEN`）。后台日志按登录会话授权。
 - **目标归属**：一个集群里的一个目标只能属于一个应用，profile 里指定别的应用的 release / namespace 会被拒绝。看别的应用在这个目标上最近一次有结果的操作：部署（含进行中、超时）算占用，卸载了不算；只有失败的部署时，agent 还上报着这个目标（失败的安装留下了 release）才算占用，否则一次失败的尝试不会永远占着这个位置。

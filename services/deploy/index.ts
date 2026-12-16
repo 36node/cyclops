@@ -68,6 +68,10 @@ export {
   listDeploymentTargets,
 } from "./deployment";
 export { listEnvironments } from "./environment";
+export {
+  deleteEnvironment,
+  getEnvironmentDeletionBlocker,
+} from "./environment-delete";
 export * from "./errors";
 export { getImageTagRefCounts } from "./image-refs";
 export { ensureDeployListener } from "./listener";

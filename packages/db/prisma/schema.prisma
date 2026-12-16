@@ -61,6 +61,13 @@ model Environment {
   createdAt    DateTime          @default(now()) @map("created_at") @db.Timestamptz
   updatedAt    DateTime          @updatedAt @map("updated_at") @db.Timestamptz
   deployments  Deployment[]
+  apps               App[]
+  namespaces         ClusterNamespace[]
+  targetStates       TargetState[]
+  targetConfigs      TargetConfig[]
+  targetSecrets      TargetSecret[]
+  namespacePatterns  NamespacePattern[]
+  namespaceSecrets   NamespaceSecret[]
 }
 
 /// 应用的一个版本：由应用仓库的 .cyclops/ 发布而来，内容不可变
@@ -133,6 +140,7 @@ model DeploymentLog {
 /// agent 主动上报的目标状态（工作负载快照），每个「集群 × 目标」一行，界面直接读这里
 model TargetState {
   environmentId String   @map("environment_id")
+  environment   Environment @relation(fields: [environmentId], references: [id])
   key           String /// 目标标识，如 helm.<namespace>.<release>
   target        Json
   snapshot      Json
@@ -145,6 +153,7 @@ model TargetState {
 model TargetConfig {
   appId         String   @map("app_id")
   environmentId String   @map("environment_id")
+  environment   Environment @relation(fields: [environmentId], references: [id])
   profile       String
   overrides     Json /// { <变量名>: 值 }，变量名必须是 cyclops.yaml 里标了 overridable 的
   updatedBy     String?  @map("updated_by")
@@ -158,6 +167,7 @@ model TargetConfig {
 model TargetSecret {
   appId         String   @map("app_id")
   environmentId String   @map("environment_id")
+  environment   Environment @relation(fields: [environmentId], references: [id])
   profile       String
   name          String
   updatedBy     String?  @map("updated_by")
@@ -178,6 +188,7 @@ model App {
   key           String   @unique /// 内部标识 app-<同样 6 位>：Release.appId、Deployment.appId、集群里 Secret 的标签都用它（这些地方不允许下划线）
   name          String /// 用户填的名称，可以重名
   environmentId String   @map("environment_id")
+  environment   Environment @relation(fields: [environmentId], references: [id])
   namespace     String
   release       String /// helm release 名：<name>-<id 后 6 位>
   chartRef      String   @map("chart_ref") /// oci:// 地址
@@ -225,6 +236,7 @@ model ClusterNamespace {
   registrySyncedVersion Int @default(-1) @map("registry_synced_version")
   registryError String? @map("registry_error")
   environmentId String         @map("environment_id")
+  environment   Environment @relation(fields: [environmentId], references: [id])
   name          String
   accounts      String[]       @default([]) /// 账号的 username
   /// 从哪个模式派生（模式的前缀，不含 *）。派生的命名空间能不能用看模式的 accounts
@@ -241,6 +253,7 @@ model ClusterNamespace {
 /// 和仓库凭证是模板，NamespaceSecret.namespace 写「前缀*」
 model NamespacePattern {
   environmentId String   @map("environment_id")
+  environment   Environment @relation(fields: [environmentId], references: [id])
   prefix        String /// 以 - 结尾，不含 *
   accounts      String[] @default([])
   createdBy     String?  @map("created_by")
@@ -252,6 +265,7 @@ model NamespacePattern {
 /// 挂在「集群 × 命名空间」上的仓库凭证和共享 Secret 的登记：只有名称、修改人和时间，值只在集群里
 model NamespaceSecret {
   environmentId String   @map("environment_id")
+  environment   Environment @relation(fields: [environmentId], references: [id])
   namespace     String
   kind          String /// registry（name 是仓库地址）或 shared（name 是变量名）
   name          String
