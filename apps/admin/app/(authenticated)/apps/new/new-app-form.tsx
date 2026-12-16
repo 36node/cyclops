@@ -464,7 +464,7 @@ async function createApp(input: CreateInput): Promise<CreateOutcome> {
     return {
       ok: false,
       message: `应用已创建，但 Secret 没有保存：${secretProblem}`,
-      href: `/apps/${id}?tab=config`,
+      href: `/apps/${id}?tab=secrets`,
     };
   }
   const href = `/apps/${id}`;
