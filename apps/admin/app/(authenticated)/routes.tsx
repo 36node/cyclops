@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 
 import type { RouteItem } from "@/types/route";
+import { NewAppShortcut } from "./apps/components/new-app-shortcut";
 
 export { findBreadcrumb } from "./breadcrumb";
 
@@ -58,6 +59,8 @@ export async function getRoutes(viewer: Viewer): Promise<RouteItem[]> {
       title: "应用管理",
       icon: <LayoutGridIcon />,
       href: "/apps",
+      sidebarHref: apps.length === 1 ? `/apps/${apps[0].id}` : undefined,
+      action: <NewAppShortcut />,
       children: apps.map((app) => ({
         title: app.name,
         href: `/apps/${app.id}`,

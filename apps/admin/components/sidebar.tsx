@@ -15,6 +15,7 @@ import {
   SidebarMenuSub,
   SidebarMenuSubButton,
   SidebarMenuSubItem,
+  useSidebar,
 } from "@repo/ui";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
@@ -62,6 +63,8 @@ const CLUSTER_AWARE_PREFIXES = ["/monitoring", "/deploy/apps"];
 
 function SidebarMenuContent({ items }: { items: RouteItem[] }) {
   const pathname = usePathname();
+  const { setOpenMobile } = useSidebar();
+  const closeMobile = () => setOpenMobile(false);
   const cluster = useSearchParams().get("env");
   const withCluster = (href: string) =>
     cluster && CLUSTER_AWARE_PREFIXES.some((prefix) => href.startsWith(prefix))
@@ -96,11 +99,16 @@ function SidebarMenuContent({ items }: { items: RouteItem[] }) {
                 isActive={exact}
                 tooltip={item.title}
               >
-                <Link href={item.href} prefetch={false}>
+                <Link
+                  href={item.sidebarHref ?? item.href}
+                  onNavigate={closeMobile}
+                  prefetch={false}
+                >
                   {item.icon}
                   <span>{item.title}</span>
                 </Link>
               </SidebarMenuButton>
+              {item.action}
               {item.children.length > 0 && (
                 <SidebarMenuSub className="mr-0 gap-0.5 py-0 pr-0">
                   {item.children.map((subItem) => (
@@ -112,6 +120,7 @@ function SidebarMenuContent({ items }: { items: RouteItem[] }) {
                       >
                         <Link
                           href={subItem.href ?? "#"}
+                          onNavigate={closeMobile}
                           prefetch={false}
                           title={subItem.title}
                         >
@@ -149,7 +158,11 @@ function SidebarMenuContent({ items }: { items: RouteItem[] }) {
               isActive={!!isActive}
               tooltip={item.title}
             >
-              <Link href={withCluster(item.href || "#")} prefetch={false}>
+              <Link
+                href={withCluster(item.href || "#")}
+                onNavigate={closeMobile}
+                prefetch={false}
+              >
                 {item.icon}
                 <span>{item.title}</span>
               </Link>

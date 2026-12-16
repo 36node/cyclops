@@ -3,6 +3,10 @@
  * 对应设计稿（Cyclops 管理后台改版设计稿）里的 .th / .td / 下划线标签页 / 页面标题。
  */
 
+/** 侧栏分组右侧的快捷操作，居中对齐 34px 高的标题。 */
+export const SIDEBAR_ACTION =
+  "size-6 cursor-pointer hover:bg-sidebar-border peer-data-[size=default]/menu-button:top-[5px]";
+
 /** 页面标题：22px / 30px，600 */
 export const PAGE_TITLE = "font-semibold text-[22px] leading-[30px]";
 
