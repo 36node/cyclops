@@ -5,6 +5,10 @@ export type RouteItem = {
   icon?: ReactNode;
   href?: string;
   children?: RouteItem[];
+  /** 侧栏可直达唯一子项，面包屑仍然用 href 回到总览。 */
+  sidebarHref?: string;
+  /** 分组标题右侧的独立操作。 */
+  action?: ReactNode;
   /**
    * 详情页 URL 前缀列表，用于面包屑匹配
    * 如 ["/applications/"] 匹配 "/applications/example" 等详情页路径

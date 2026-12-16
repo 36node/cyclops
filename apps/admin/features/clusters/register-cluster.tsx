@@ -8,19 +8,27 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
+  DialogTrigger,
   Input,
   Label,
+  SidebarMenuAction,
 } from "@repo/ui";
-import { useState } from "react";
+import { PlusIcon } from "lucide-react";
+import { useId, useState } from "react";
 
-import { FIELD } from "@/components/design/styles";
+import { FIELD, SIDEBAR_ACTION } from "@/components/design/styles";
 import { createEnvironmentAction } from "@/features/deploy/action";
 import { credentialSecret, type Secret, SecretDialog } from "./secret-dialog";
 import { BTN } from "./styles";
 import { useRun } from "./use-run";
 
 /** 「登记集群」按钮：填集群 id，登记后把 agent 凭证显示一次 */
-export function RegisterClusterButton() {
+export function RegisterClusterButton({
+  sidebar = false,
+}: {
+  sidebar?: boolean;
+}) {
+  const fieldId = useId();
   const { pending, run } = useRun();
   const [open, setOpen] = useState(false);
   const [envId, setEnvId] = useState("");
@@ -38,10 +46,20 @@ export function RegisterClusterButton() {
 
   return (
     <>
-      <Button className={BTN} onClick={() => setOpen(true)}>
-        登记集群
-      </Button>
       <Dialog onOpenChange={setOpen} open={open}>
+        <DialogTrigger asChild>
+          {sidebar ? (
+            <SidebarMenuAction
+              aria-label="登记集群"
+              className={SIDEBAR_ACTION}
+              title="登记集群"
+            >
+              <PlusIcon aria-hidden="true" />
+            </SidebarMenuAction>
+          ) : (
+            <Button className={BTN}>登记集群</Button>
+          )}
+        </DialogTrigger>
         <DialogContent>
           <DialogHeader>
             <DialogTitle>登记集群</DialogTitle>
@@ -50,10 +68,10 @@ export function RegisterClusterButton() {
             </DialogDescription>
           </DialogHeader>
           <div className="grid gap-2">
-            <Label htmlFor="register-cluster-id">集群 id</Label>
+            <Label htmlFor={fieldId}>集群 id</Label>
             <Input
               className={FIELD}
-              id="register-cluster-id"
+              id={fieldId}
               onChange={(event) => setEnvId(event.target.value.trim())}
               placeholder="如 k8s-prod、dengbao-01"
               value={envId}

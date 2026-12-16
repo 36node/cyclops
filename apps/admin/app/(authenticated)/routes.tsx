@@ -11,6 +11,7 @@ import {
   TicketIcon,
 } from "lucide-react";
 
+import { RegisterClusterButton } from "@/features/clusters";
 import type { RouteItem } from "@/types/route";
 
 export { findBreadcrumb } from "./breadcrumb";
@@ -39,18 +40,20 @@ export async function getRoutes(viewer: Viewer): Promise<RouteItem[]> {
 
   const routes: RouteItem[] = [];
   if (viewer.isAdmin) {
+    const active = environments.filter((environment) => !environment.revoked);
     routes.push({
       title: "集群监控",
       icon: <ServerIcon />,
       href: "/clusters",
-      children: environments
-        .filter((environment) => !environment.revoked)
-        .map((environment) => ({
-          title: environment.id,
-          href: `/clusters/${environment.id}`,
-          status: environment.online ? ("ok" as const) : ("bad" as const),
-          statusText: environment.online ? "agent 在线" : "agent 离线",
-        })),
+      sidebarHref:
+        active.length === 1 ? `/clusters/${active[0].id}` : undefined,
+      action: <RegisterClusterButton sidebar />,
+      children: active.map((environment) => ({
+        title: environment.id,
+        href: `/clusters/${environment.id}`,
+        status: environment.online ? ("ok" as const) : ("bad" as const),
+        statusText: environment.online ? "agent 在线" : "agent 离线",
+      })),
     });
   }
   routes.push(
