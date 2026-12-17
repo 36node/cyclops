@@ -211,29 +211,16 @@ function DeleteCluster({
                 agent 或删除 Kubernetes 资源。
               </DialogDescription>
             </DialogHeader>
-            <div
-              className="flex flex-wrap items-center gap-2 rounded-md bg-muted px-3 py-2 text-sm"
-              id="cluster-delete-target"
-            >
-              <span className="text-muted-foreground">当前集群 ID</span>
-              <code className="select-all break-all font-mono font-semibold">
-                {id}
-              </code>
-            </div>
             <div className="grid gap-2">
-              <Label htmlFor="cluster-delete-id">
-                输入上方集群 ID 确认删除
+              <Label className="block break-all" htmlFor="cluster-delete-id">
+                输入集群 ID <span className="font-mono">{id}</span> 确认删除
               </Label>
               <Input
-                aria-describedby="cluster-delete-target"
-                autoCapitalize="none"
                 autoComplete="off"
                 className="font-mono"
                 disabled={disabled}
                 id="cluster-delete-id"
                 onChange={(event) => setConfirmation(event.target.value)}
-                placeholder={`请输入 ${id}`}
-                spellCheck={false}
                 value={confirmation}
               />
               {blocker && (
