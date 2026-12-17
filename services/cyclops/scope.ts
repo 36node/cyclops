@@ -17,6 +17,14 @@ export type { ClusterScope } from "@repo/prometheus";
  */
 export type MonitoringCluster = ClusterScope & { online: boolean | null };
 
+/** 详情页即使只登记了一个管理集群，也要包含它没有 cluster 标签的数据。 */
+export function monitoringCluster(
+  { id, online }: { id: string; online: boolean },
+  localId: string | undefined = env.CYCLOPS_LOCAL_CLUSTER_ID
+): MonitoringCluster {
+  return { id, online, local: id === localId };
+}
+
 /**
  * 监控页面该怎么查：
  * - single：没有配置 CYCLOPS_LOCAL_CLUSTER_ID，或者登记的只有 Prometheus 所在的这一个集群
@@ -51,11 +59,7 @@ export function resolveMonitoringView(
   // 只有登记过的集群才出现在界面里。Prometheus 所在的集群没有登记时不列出来，
   // 它的数据也不算到别的集群头上
   const clusters: MonitoringCluster[] = registered
-    .map((item) => ({
-      id: item.id,
-      local: item.id === localId,
-      online: item.online,
-    }))
+    .map((item) => monitoringCluster(item, localId))
     .sort((left, right) => Number(right.local) - Number(left.local));
   const [only] = clusters;
   if (!only || (clusters.length === 1 && only.local)) {

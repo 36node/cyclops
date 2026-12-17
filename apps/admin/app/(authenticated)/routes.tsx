@@ -11,6 +11,8 @@ import {
   TicketIcon,
 } from "lucide-react";
 
+import { getClusterRoutes } from "@/app/(authenticated)/clusters/cluster-routes";
+import { RegisterClusterButton } from "@/features/clusters";
 import type { RouteItem } from "@/types/route";
 
 export { findBreadcrumb } from "./breadcrumb";
@@ -43,14 +45,9 @@ export async function getRoutes(viewer: Viewer): Promise<RouteItem[]> {
       title: "集群监控",
       icon: <ServerIcon />,
       href: "/clusters",
-      children: environments
-        .filter((environment) => !environment.revoked)
-        .map((environment) => ({
-          title: environment.id,
-          href: `/clusters/${environment.id}`,
-          status: environment.online ? ("ok" as const) : ("bad" as const),
-          statusText: environment.online ? "agent 在线" : "agent 离线",
-        })),
+      nonInteractive: true,
+      action: <RegisterClusterButton sidebar />,
+      children: await getClusterRoutes(environments),
     });
   }
   routes.push(

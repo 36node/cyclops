@@ -34,11 +34,7 @@ function AgentStatus({ environment }: { environment: EnvironmentSummary }) {
   if (environment.revoked) {
     return <Tag tone="bad">已吊销</Tag>;
   }
-  return environment.online ? (
-    <Tag tone="ok">在线</Tag>
-  ) : (
-    <Tag tone="bad">离线</Tag>
-  );
+  return environment.online ? <Tag tone="ok">在线</Tag> : <Tag>离线</Tag>;
 }
 
 function Fingerprint({ value }: { value: string | null }) {

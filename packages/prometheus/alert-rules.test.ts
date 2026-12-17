@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { listAlertRules, listAlerts } from "./alert-rules";
+import { listAlertRules, listAlerts, listAlertsWhere } from "./alert-rules";
 import { promFetch } from "./client";
 
 vi.mock("./client", () => ({ promFetch: vi.fn() }));
@@ -60,6 +60,51 @@ describe("alert rules by cluster", () => {
     expect((await listAlerts("node", "HighCpu", prod))[0]?.status).toBe(
       "PENDING"
     );
+  });
+
+  it("preserves instance severity, falling back to the rule without changing label matching", async () => {
+    const instance = alert("firing", "k8s-prod");
+    vi.mocked(promFetch).mockResolvedValue({
+      status: "success",
+      data: {
+        groups: [
+          {
+            name: "node",
+            rules: [
+              {
+                name: "HighCpu",
+                type: "alerting",
+                labels: { severity: "warning" },
+                alerts: [
+                  alert("firing"),
+                  {
+                    ...instance,
+                    labels: { ...instance.labels, severity: "critical" },
+                  },
+                ],
+              },
+            ],
+          },
+        ],
+      },
+    });
+    const signal = AbortSignal.timeout(1500);
+    const result = await listAlertsWhere(() => true, undefined, signal);
+    expect(promFetch).toHaveBeenLastCalledWith(
+      "/api/v1/rules",
+      undefined,
+      signal
+    );
+    expect(result.map((item) => item.severity).sort()).toEqual([
+      "critical",
+      "warning",
+    ]);
+    expect(await listAlertsWhere((labels) => !labels.severity)).toMatchObject([
+      { severity: "warning" },
+    ]);
+    expect(await listAlerts("node", "HighCpu", prod)).toMatchObject([
+      { severity: "critical" },
+    ]);
   });
 
   it("names the pod or workload an alert is about", async () => {
