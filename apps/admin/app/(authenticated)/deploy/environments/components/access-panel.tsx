@@ -196,6 +196,7 @@ export function AccessPanel({ environments }: AccessPanelProps) {
           </div>
           <DialogFooter>
             <Button
+              data-dialog-primary=""
               disabled={pending || !envId}
               onClick={() =>
                 run(
@@ -215,7 +216,7 @@ export function AccessPanel({ environments }: AccessPanelProps) {
       </Dialog>
 
       <Dialog onOpenChange={(open) => !open && setSecret(null)} open={!!secret}>
-        <DialogContent className="sm:max-w-2xl">
+        <DialogContent className="sm:max-w-2xl" data-dialog-info="">
           <DialogHeader>
             <DialogTitle>{secret?.title}</DialogTitle>
             <DialogDescription>

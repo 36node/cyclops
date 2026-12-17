@@ -1,6 +1,13 @@
 "use client";
 
-import { Button, Input } from "@repo/ui";
+import {
+  Button,
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogTitle,
+  Input,
+} from "@repo/ui";
 import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { parse } from "yaml";
 
@@ -111,6 +118,7 @@ function DefaultsPane({ defaults }: { defaults: ChartDefaults }) {
             className="h-7 w-40 rounded-lg bg-background px-2.5 text-[13px] shadow-none md:text-[13px]"
             onChange={(event) => setSearch(event.target.value)}
             placeholder="搜索"
+            type="search"
             value={search}
           />
         </span>
@@ -153,6 +161,7 @@ export function ValuesEditor({
   actions,
 }: ValuesEditorProps) {
   const [text, setText] = useState(initial);
+  const editor = useRef<HTMLTextAreaElement>(null);
   useEffect(() => {
     if (open) {
       setText(initial);
@@ -165,39 +174,46 @@ export function ValuesEditor({
   const problem = checkValuesYaml(text);
 
   return (
-    <div
-      aria-label="编辑 Helm values"
-      aria-modal="true"
-      className="fixed inset-0 z-50 flex flex-col bg-background"
-      role="dialog"
-    >
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b px-6 py-3.5">
-        <div className="min-w-0">
-          <div className="font-semibold text-base">Helm values</div>
-          <div className="mt-0.5 text-[13px] text-muted-foreground">
-            {subtitle} · 左边只写要覆盖的项，右边是 chart 的默认值，可以对照着抄
+    <Dialog onOpenChange={(next) => !next && onCancel()} open={open}>
+      <DialogContent
+        className="flex h-dvh w-screen max-w-none flex-col gap-0 rounded-none border-0 p-0 sm:max-w-none"
+        onOpenAutoFocus={(event) => {
+          event.preventDefault();
+          editor.current?.focus();
+        }}
+        showCloseButton={false}
+      >
+        <DialogTitle className="sr-only">编辑 Helm values</DialogTitle>
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b px-6 py-3.5">
+          <div className="min-w-0">
+            <div className="font-semibold text-base">Helm values</div>
+            <DialogDescription className="mt-0.5 text-[13px]">
+              {subtitle} · 左边只写要覆盖的项，右边是 chart
+              的默认值，可以对照着抄
+            </DialogDescription>
+          </div>
+          <div className="flex min-w-0 items-center gap-2">
+            <YamlStatus problem={problem} />
+            <Button onClick={onCancel} variant="outline">
+              取消
+            </Button>
+            {actions(text, problem === null)}
           </div>
         </div>
-        <div className="flex min-w-0 items-center gap-2">
-          <YamlStatus problem={problem} />
-          <Button onClick={onCancel} variant="outline">
-            取消
-          </Button>
-          {actions(text, problem === null)}
+        <div className="flex min-h-0 flex-1 flex-col md:flex-row">
+          <label className="flex min-h-0 min-w-0 flex-1 flex-col border-b md:border-r md:border-b-0">
+            <span className={PANE_HEAD}>你的覆盖值</span>
+            <textarea
+              className={`scrollbar-custom min-h-0 flex-1 resize-none bg-background outline-none ${PANE_BODY}`}
+              onChange={(event) => setText(event.target.value)}
+              ref={editor}
+              spellCheck={false}
+              value={text}
+            />
+          </label>
+          <DefaultsPane defaults={defaults} />
         </div>
-      </div>
-      <div className="flex min-h-0 flex-1 flex-col md:flex-row">
-        <label className="flex min-h-0 min-w-0 flex-1 flex-col border-b md:border-r md:border-b-0">
-          <span className={PANE_HEAD}>你的覆盖值</span>
-          <textarea
-            className={`scrollbar-custom min-h-0 flex-1 resize-none bg-background outline-none ${PANE_BODY}`}
-            onChange={(event) => setText(event.target.value)}
-            spellCheck={false}
-            value={text}
-          />
-        </label>
-        <DefaultsPane defaults={defaults} />
-      </div>
-    </div>
+      </DialogContent>
+    </Dialog>
   );
 }

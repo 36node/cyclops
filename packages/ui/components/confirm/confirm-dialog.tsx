@@ -12,6 +12,7 @@ import {
 } from "@repo/ui/components/shadcn/alert-dialog";
 import { useEffect, useState } from "react";
 
+import { dialogKeyboard } from "../dialog-keyboard";
 import type { ConfirmVariant } from "./type";
 
 type ConfirmDialogProps = {
@@ -59,16 +60,14 @@ export function ConfirmDialog({
 
   return (
     <AlertDialog onOpenChange={handleOpenChange} open={open}>
-      <AlertDialogContent>
+      <AlertDialogContent {...dialogKeyboard}>
         <AlertDialogHeader>
           <AlertDialogTitle>{title}</AlertDialogTitle>
           <AlertDialogDescription>{description}</AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
           {variant !== "force" && (
-            <AlertDialogCancel onClick={handleCancel}>
-              {cancelText}
-            </AlertDialogCancel>
+            <AlertDialogCancel>{cancelText}</AlertDialogCancel>
           )}
           <AlertDialogAction
             className={
@@ -76,7 +75,13 @@ export function ConfirmDialog({
                 ? "bg-destructive hover:bg-destructive/90"
                 : ""
             }
-            onClick={handleConfirm}
+            data-dialog-primary=""
+            disabled={!open}
+            onClick={(event) => {
+              // AlertDialogAction 默认还会发出一次关闭事件，避免确认后又执行取消。
+              event.preventDefault();
+              handleConfirm();
+            }}
           >
             {confirmText}
           </AlertDialogAction>

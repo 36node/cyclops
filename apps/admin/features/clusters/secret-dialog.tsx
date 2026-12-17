@@ -31,7 +31,7 @@ type SecretDialogProps = {
 export function SecretDialog({ secret, onClose }: SecretDialogProps) {
   return (
     <Dialog onOpenChange={(open) => !open && onClose()} open={secret !== null}>
-      <DialogContent className="sm:max-w-2xl">
+      <DialogContent className="sm:max-w-2xl" data-dialog-info="">
         <DialogHeader>
           <DialogTitle>{secret?.title}</DialogTitle>
           <DialogDescription>

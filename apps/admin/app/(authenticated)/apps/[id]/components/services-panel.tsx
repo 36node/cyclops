@@ -125,6 +125,7 @@ function ScaleDialog({
             取消
           </Button>
           <Button
+            data-dialog-primary=""
             disabled={busy || !valid}
             onClick={() => workload && onSubmit(workload, replicas)}
           >

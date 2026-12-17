@@ -107,6 +107,7 @@ export function DeployConfirmDialog({
           </Button>
           <Button
             className="rounded-lg"
+            data-dialog-primary=""
             disabled={busy || !request}
             onClick={() => request && onConfirm(request)}
           >

@@ -650,6 +650,7 @@ export function NewAppForm({ id: initialId, namespaces }: NewAppFormProps) {
       <ValuesEditor
         actions={(text, valid) => (
           <Button
+            data-dialog-primary=""
             disabled={!valid}
             onClick={() => {
               setValues(text);
