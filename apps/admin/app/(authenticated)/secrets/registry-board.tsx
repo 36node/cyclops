@@ -98,7 +98,7 @@ function CredentialDialog({ entry }: { entry?: Credential }) {
                 return;
               }
               setOpen(false);
-              toast.success("已保存，所属命名空间将同步更新");
+              toast.success("已保存仓库凭证");
               router.refresh();
             });
           }}
@@ -106,7 +106,7 @@ function CredentialDialog({ entry }: { entry?: Credential }) {
           <DialogHeader>
             <DialogTitle>{title}</DialogTitle>
             <DialogDescription>
-              凭证保存到当前账号，并同步到该账号名下的命名空间。
+              凭证保存在当前账号下，用于拉取私有镜像和 chart。
             </DialogDescription>
           </DialogHeader>
           <div className="grid gap-2">
@@ -168,7 +168,7 @@ export function RegistryBoard({
       !(await confirm({
         title: `删除 ${address} 的凭证？`,
         description:
-          "会从你名下的全部命名空间移除默认凭证，之后可能无法拉取私有镜像或 chart。",
+          "删除后，你名下的应用可能无法从这个仓库拉取私有镜像或 chart。",
         variant: "destructive",
       }))
     ) {
@@ -180,7 +180,7 @@ export function RegistryBoard({
         toast.error(result.error.message);
         return;
       }
-      toast.success("已删除，等待各命名空间同步");
+      toast.success("已删除仓库凭证");
       router.refresh();
     });
   };
@@ -190,8 +190,7 @@ export function RegistryBoard({
         <div>
           <h1 className={PAGE_TITLE}>仓库凭证</h1>
           <p className="mt-1 max-w-[640px] text-muted-foreground text-sm">
-            账号 {username}{" "}
-            的凭证会同步到其名下的命名空间。公开仓库无需添加凭证。
+            管理账号 {username} 的私有仓库凭证。公开仓库无需添加凭证。
           </p>
         </div>
         <CredentialDialog />

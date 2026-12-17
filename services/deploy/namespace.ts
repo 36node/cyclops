@@ -40,8 +40,6 @@ export type UsablePattern = {
 export type ClusterNamespaceSummary = {
   registryMigrationPending: boolean;
   owner: string | null;
-  registryError: string | null;
-  registryPending: boolean;
   name: string;
   /** 能用它的账号；派生的命名空间是模式的账号 */
   accounts: string[];
@@ -107,6 +105,7 @@ export async function listUsableNamespaces(
         accounts: { has: viewer.username },
       }),
     },
+    select: { environmentId: true, name: true },
     orderBy: [{ environmentId: "asc" }, { name: "asc" }],
   });
   const online = new Map(
@@ -266,6 +265,12 @@ export async function listClusterNamespaces(
   const [rows, counts] = await Promise.all([
     db.clusterNamespace.findMany({
       where: { environmentId },
+      select: {
+        name: true,
+        accounts: true,
+        owner: true,
+        registryMigrationPending: true,
+      },
       orderBy: { name: "asc" },
     }),
     db.app.groupBy({
@@ -282,8 +287,6 @@ export async function listClusterNamespaces(
     accounts: row.accounts,
     owner: row.owner,
     registryMigrationPending: row.registryMigrationPending,
-    registryError: row.registryError,
-    registryPending: row.registryVersion !== row.registrySyncedVersion,
     apps: appCount.get(row.name) ?? 0,
     pattern: null,
   }));

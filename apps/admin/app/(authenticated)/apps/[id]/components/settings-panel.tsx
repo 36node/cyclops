@@ -2,9 +2,8 @@
 
 import type { AppDetail } from "@repo/services/deploy";
 import { Button, cn, confirm, Input, toast } from "@repo/ui";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { type ReactNode, useEffect, useState, useTransition } from "react";
+import { type ReactNode, useState, useTransition } from "react";
 
 import { FIELD } from "@/components/design/styles";
 import { Tag } from "@/components/design/tag";
@@ -13,16 +12,8 @@ import {
   uninstallAppAction,
   updateAppChartAction,
 } from "@/features/apps/action";
-import { getNamespaceSecretsAction } from "@/features/secrets/action";
 
 type SettingsPanelProps = { app: AppDetail; busy: boolean };
-
-/** chart 所在仓库在这个命名空间里有没有凭证 */
-type RegistryState =
-  | { state: "loading" }
-  | { state: "error"; message: string }
-  | { state: "none"; online: boolean }
-  | { state: "found"; host: string; set: boolean | null };
 
 const CARD = "rounded-[10px] border p-4";
 const TITLE = "font-semibold text-[15px]";
@@ -54,116 +45,6 @@ function Row({
   );
 }
 
-const SECRETS_LINK = (
-  <Link className="text-foreground underline" href="/secrets">
-    仓库凭证
-  </Link>
-);
-
-function useRegistryState(app: AppDetail): RegistryState {
-  const [registry, setRegistry] = useState<RegistryState>({ state: "loading" });
-  const { id, environmentId, namespace, chartRef } = app;
-  // biome-ignore lint/correctness/useExhaustiveDependencies: chart 地址改了要重新查
-  useEffect(() => {
-    let stale = false;
-    setRegistry({ state: "loading" });
-    getNamespaceSecretsAction({ environmentId, namespace }).then((result) => {
-      if (stale) {
-        return;
-      }
-      if (!result.success) {
-        setRegistry({ state: "error", message: result.error.message });
-        return;
-      }
-      // 凭证按仓库地址登记，services 已经算好了每条凭证被哪些应用的 chart 用到
-      const entry = result.data.registry.find((item) =>
-        item.usedBy.some((user) => user.id === id)
-      );
-      setRegistry(
-        entry
-          ? { state: "found", host: entry.host, set: entry.set }
-          : { state: "none", online: result.data.online }
-      );
-    });
-    return () => {
-      stale = true;
-    };
-  }, [id, environmentId, namespace, chartRef]);
-  return registry;
-}
-
-function foundRegistryText(
-  host: string,
-  set: boolean | null
-): { value: string; note: ReactNode } {
-  if (set === null) {
-    return {
-      value: "状态未知",
-      note: (
-        <>
-          登记过 {host} 的凭证，但集群不在线，查不到它还在不在。在{" "}
-          {SECRETS_LINK} 里管理
-        </>
-      ),
-    };
-  }
-  if (set) {
-    return {
-      value: "已配置",
-      note: (
-        <>
-          这个命名空间已同步 {host} 的默认凭证，拉取 chart 时会用。由归属账号在{" "}
-          {SECRETS_LINK} 里管理
-        </>
-      ),
-    };
-  }
-  return {
-    value: "集群里没有",
-    note: (
-      <>
-        集群里没有 {host} 的默认凭证。请由命名空间归属账号在 {SECRETS_LINK}{" "}
-        里检查凭证和同步状态
-      </>
-    ),
-  };
-}
-
-function registryText(registry: RegistryState): {
-  value: string;
-  note: ReactNode;
-} {
-  switch (registry.state) {
-    case "loading":
-      return { value: "读取中…", note: null };
-    case "error":
-      return { value: "没查出来", note: registry.message };
-    case "found":
-      return foundRegistryText(registry.host, registry.set);
-    default:
-      if (!registry.online) {
-        return {
-          value: "状态未知",
-          note: (
-            <>
-              集群不在线，查不到这个命名空间里有没有这个仓库的凭证。凭证在{" "}
-              {SECRETS_LINK} 里管理
-            </>
-          ),
-        };
-      }
-      return {
-        value: "未配置",
-        note: (
-          <>
-            这个命名空间尚未同步此仓库的默认凭证，公开仓库无需配置。私有仓库凭证由命名空间归属账号在{" "}
-            {SECRETS_LINK} 里添加，再自动同步到其名下的命名空间
-          </>
-        ),
-      };
-  }
-}
-
 function ChartCard({
   app,
   disabled,
@@ -174,7 +55,6 @@ function ChartCard({
   onSave: (chartRef: string, after: () => void) => void;
 }) {
   const [chartRef, setChartRef] = useState<string | null>(null);
-  const registry = registryText(useRegistryState(app));
 
   return (
     <section className={CARD}>
@@ -201,9 +81,6 @@ function ChartCard({
             {app.chartRef}
           </Row>
           <Row label="当前版本">{app.chartVersion ?? "未部署"}</Row>
-          <Row label="仓库凭证" note={registry.note}>
-            {registry.value}
-          </Row>
         </dl>
       ) : (
         <div className="mt-3.5 flex flex-wrap gap-2">

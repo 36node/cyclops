@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const mocks = vi.hoisted(() => ({
   db: {
     environment: { findMany: vi.fn() },
+    app: { groupBy: vi.fn() },
     clusterNamespace: {
       findUnique: vi.fn(),
       findMany: vi.fn(),
@@ -21,9 +22,8 @@ vi.mock("./environment", () => ({
 vi.mock("./request", () => ({ requestAgent: vi.fn() }));
 vi.mock("./audit", () => ({ audit: vi.fn() }));
 
-const { assertNamespaceAccess, listUsableNamespaces } = await import(
-  "./namespace"
-);
+const { assertNamespaceAccess, listClusterNamespaces, listUsableNamespaces } =
+  await import("./namespace");
 const { NamespaceForbiddenError } = await import("./errors");
 
 const alice = { username: "alice", isAdmin: false };
@@ -42,6 +42,42 @@ beforeEach(() => {
   mocks.db.clusterNamespace.findMany.mockResolvedValue([]);
   mocks.db.clusterNamespace.createMany.mockResolvedValue({ count: 0 });
   mocks.db.namespacePattern.findMany.mockResolvedValue([]);
+});
+
+it("命名空间列表只取管理字段，不读取或返回后台同步状态", async () => {
+  mocks.db.clusterNamespace.findMany.mockResolvedValue([
+    {
+      ...row("team"),
+      owner: "alice",
+      registryMigrationPending: false,
+      registryVersion: 3,
+      registrySyncedVersion: 1,
+      registryError: "internal",
+    },
+  ]);
+  mocks.db.app.groupBy.mockResolvedValue([
+    { namespace: "team", _count: { _all: 1 } },
+  ]);
+  await expect(listClusterNamespaces(ops, "k8s")).resolves.toEqual([
+    {
+      name: "team",
+      owner: "alice",
+      accounts: [],
+      apps: 1,
+      pattern: null,
+      registryMigrationPending: false,
+    },
+  ]);
+  expect(mocks.db.clusterNamespace.findMany).toHaveBeenCalledWith(
+    expect.objectContaining({
+      select: {
+        name: true,
+        accounts: true,
+        owner: true,
+        registryMigrationPending: true,
+      },
+    })
+  );
 });
 
 describe("能用的命名空间", () => {

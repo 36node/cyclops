@@ -293,27 +293,6 @@ function ManageNamespace({ environmentId, item }: RowProps) {
   );
 }
 
-function RegistryStatus({ item }: { item: ClusterNamespaceSummary }) {
-  if (item.registryMigrationPending) {
-    return <Tag tone="warn">待确认迁移</Tag>;
-  }
-  if (item.registryError) {
-    return (
-      <div className="max-w-64 space-y-1 whitespace-normal">
-        <Tag tone="bad">同步失败</Tag>
-        <p className="break-all text-muted-foreground text-xs">
-          {item.registryError}
-        </p>
-      </div>
-    );
-  }
-  return item.registryPending ? (
-    <Tag tone="warn">待同步</Tag>
-  ) : (
-    <Tag tone="ok">已同步</Tag>
-  );
-}
-
 export function NamespacesPanel({
   environmentId,
   namespaces,
@@ -330,14 +309,13 @@ export function NamespacesPanel({
         <CreateNamespace environmentId={environmentId} />
       </div>
       <div className={TABLE_FRAME}>
-        <Table className="min-w-[760px]">
+        <Table className="min-w-[640px]">
           <TableHeader>
             <TableRow className="hover:bg-transparent">
               <TableHead className={cn(TH, TABLE_FIRST)}>命名空间</TableHead>
               <TableHead className={TH}>归属账号</TableHead>
               <TableHead className={TH}>可以使用的账号</TableHead>
               <TableHead className={TH}>应用</TableHead>
-              <TableHead className={TH}>默认凭证</TableHead>
               <TableHead className={cn(TH, TABLE_LAST)}>操作</TableHead>
             </TableRow>
           </TableHeader>
@@ -366,9 +344,6 @@ export function NamespacesPanel({
                   </div>
                 </TableCell>
                 <TableCell className={TD}>{item.apps} 个</TableCell>
-                <TableCell className={TD}>
-                  <RegistryStatus item={item} />
-                </TableCell>
                 <TableCell className={cn(TD, TABLE_LAST)}>
                   <ManageNamespace environmentId={environmentId} item={item} />
                 </TableCell>
@@ -378,7 +353,7 @@ export function NamespacesPanel({
               <TableRow>
                 <TableCell
                   className="py-8 text-center text-muted-foreground"
-                  colSpan={6}
+                  colSpan={5}
                 >
                   还没有命名空间
                 </TableCell>

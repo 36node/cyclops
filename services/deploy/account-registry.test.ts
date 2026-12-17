@@ -49,10 +49,12 @@ vi.mock("./request", () => ({ requestAgent: mocks.request }));
 vi.mock("./audit", () => ({ audit: vi.fn() }));
 
 import {
+  deleteAccountRegistry,
   enableNamespaceRegistry,
   listAccountRegistry,
   saveAccountRegistry,
   syncNamespaceRegistry,
+  syncPendingRegistry,
   transferNamespaceOwner,
 } from "./account-registry";
 
@@ -121,6 +123,57 @@ describe("account registry", () => {
       data: { registryVersion: { increment: 1 }, registryError: null },
     });
   });
+  it("保存和删除账号凭证都会自动同步归属的命名空间", async () => {
+    mocks.namespaces.findMany.mockResolvedValue([row]);
+    await saveAccountRegistry(viewer, {
+      host: "harbor.example.com",
+      username: "robot",
+      password: "fixture",
+    });
+    expect(mocks.namespaces.findMany).toHaveBeenCalledWith({
+      where: { owner: "alice" },
+    });
+    expect(mocks.request).toHaveBeenCalledTimes(1);
+    await deleteAccountRegistry(viewer, "harbor.example.com");
+    expect(mocks.request).toHaveBeenCalledTimes(2);
+    expect(mocks.request).toHaveBeenLastCalledWith(
+      "cluster",
+      expect.objectContaining({
+        action: "registry.sync",
+        owner: "alice",
+        target: expect.objectContaining({ namespace: "preview" }),
+      }),
+      expect.anything()
+    );
+  });
+
+  it("离线时允许保存，下一次心跳自动补齐，不重复发送已完成的版本", async () => {
+    mocks.environment.online = false;
+    mocks.namespaces.findMany.mockResolvedValue([row]);
+    await saveAccountRegistry(viewer, {
+      host: "harbor.example.com",
+      username: "robot",
+      password: "fixture",
+    });
+    expect(mocks.request).not.toHaveBeenCalled();
+    mocks.environment.online = true;
+    mocks.namespaces.findMany.mockResolvedValue([
+      { ...row, registrySyncedVersion: 2, registryError: "offline" },
+      { ...row, name: "done", registrySyncedVersion: 3, registryError: null },
+    ]);
+    await syncPendingRegistry("cluster");
+    expect(mocks.request).toHaveBeenCalledTimes(1);
+    expect(mocks.namespaces.updateMany).toHaveBeenLastCalledWith({
+      where: {
+        environmentId: "cluster",
+        name: "preview",
+        owner: "alice",
+        registryVersion: 3,
+      },
+      data: { registrySyncedVersion: 3, registryError: null },
+    });
+  });
+
   it("拒绝超过密文信封容量的账号快照，避免保存成功但永远无法同步", async () => {
     mocks.credentials.findMany.mockResolvedValue(
       Array.from({ length: 8 }, (_, i) => ({
