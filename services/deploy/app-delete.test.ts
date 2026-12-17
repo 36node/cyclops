@@ -15,7 +15,6 @@ const mocks = vi.hoisted(() => {
       },
       release: { deleteMany: deleteMany("release") },
       targetSecret: { deleteMany: deleteMany("targetSecret") },
-      targetConfig: { deleteMany: deleteMany("targetConfig") },
       targetState: { deleteMany: deleteMany("targetState") },
       $transaction: vi.fn(),
     },
@@ -79,7 +78,7 @@ describe("deleteApp", () => {
     mocks.cleanup.mockResolvedValue(true);
   });
 
-  it("已卸载的应用：版本、操作记录、Secret 登记、变量覆盖、上报状态和应用记录在一个事务里删", async () => {
+  it("已卸载的应用：版本、操作记录、Secret 登记、上报状态和应用记录在一个事务里删", async () => {
     mocks.db.deployment.findMany.mockResolvedValue([
       operation("UNINSTALL", "SUCCEEDED"),
     ]);
@@ -94,7 +93,6 @@ describe("deleteApp", () => {
       { table: "deployment", args: owned },
       { table: "release", args: owned },
       { table: "targetSecret", args: owned },
-      { table: "targetConfig", args: owned },
       {
         table: "targetState",
         args: {

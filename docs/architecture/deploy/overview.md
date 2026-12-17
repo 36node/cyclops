@@ -2,7 +2,7 @@
 
 应用仓库发布 OCI Helm chart，通过 GitHub Action 或 CLI 按集群、命名空间和应用名部署。Cyclops 通过 MQTT 下发指令，由目标集群的 agent 执行 `helm upgrade --install`。决策和取舍见 [ADR-0002](../../adr/0002-declarative-deploy-with-agents.md) 和 [ADR-0003](../../adr/0003-k8s-only-action-trigger-secrets.md)（只支持 K8s 集群和 helm），安装 agent 见 [runbook](../../runbooks/agent.md)。
 
-应用也可以直接在界面上创建，见 [ADR-0004](../../adr/0004-app-is-a-chart-in-a-namespace.md)。旧格式的后台操作与历史记录仍可用。部署状态和执行日志通过 `GET /api/deploy/deployments/[id]` 查询，目标工作负载的日志通过 `GET /api/deploy/targets/logs` 查询。迁移与退役记录见[收尾清单](../../plans/archive/2026-12-13-deploy-target-migration-cleanup.md)。
+应用也可以直接在界面上创建，见 [ADR-0004](../../adr/0004-app-is-a-chart-in-a-namespace.md)。部署状态和执行日志通过 `GET /api/deploy/deployments/[id]` 查询，目标工作负载的日志通过 `GET /api/deploy/targets/logs` 查询。迁移与退役记录见[收尾清单](../../plans/archive/2026-12-13-deploy-target-migration-cleanup.md)。
 
 ## 组成
 
@@ -17,12 +17,12 @@ Action / CLI ─────▶  /api/deploy/*  ──▶  Release / Deployment�
 
 | 单元 | 位置 | 职责 |
 | --- | --- | --- |
-| 协议 | `packages/agent-protocol` | MQTT topic、指令 / 结果 / 状态的 Zod schema、`.cyclops/` 清单的 schema |
+| 协议 | `packages/agent-protocol` | MQTT topic、指令 / 结果 / 状态的 Zod schema |
 | agent | `apps/agent` | 校验、去重、执行指令；发现自己管理的目标并主动上报状态 |
-| 业务层 | `services/deploy` | 集群与凭证、版本、部署、变量覆盖、即时请求（日志等）、MQTT 监听 |
+| 业务层 | `services/deploy` | 集群与凭证、版本、部署、即时请求（日志等）、MQTT 监听 |
 | CLI | `apps/cli`，发布成 npm 包 `@36node/cyclops-cli` | 用显式参数按名称创建、部署和清理应用，管理应用 Secret |
 | GitHub Action | 根目录 `action.yml`，脚本在 `tools/deploy-action/` | 解析 `.cyclops/<target>/`，或使用显式参数调用 CLI；用法见[给应用接入 cyclops](../../runbooks/onboard-app.md) |
-| 界面和 API | `apps/admin` 的 `/deploy/*`、`/api/deploy/*`、`/api/agent/*`、`/api/mqtt/*` | 页面、给 CI 的部署 API、agent 换 MQTT token 和网关校验凭证、过渡期 EMQX 的认证 / 授权回调 |
+| 界面和 API | `apps/admin` 的 `/apps`、`/clusters`、`/deploy/environments`、`/api/deploy/*`、`/api/agent/*`、`/api/mqtt/*` | 页面、给 CI 的部署 API、agent 换 MQTT token 和网关校验凭证、过渡期 EMQX 的认证 / 授权回调 |
 
 ## 概念
 
@@ -34,7 +34,7 @@ Action / CLI ─────▶  /api/deploy/*  ──▶  Release / Deployment�
 | 目标（target） | 集群里的一个 Helm release，由集群、命名空间和 release 名确定。一个目标只归一个应用 |
 | 部署（Deployment） | 一次部署或卸载：应用 × 版本 × 集群 × profile。它的 id 就是下发给 agent 的 requestId |
 
-界面上，「应用管理」列出各 namespace 里的应用和实例。旧的应用列表（`/deploy/apps`，从集群「接入」页的「用 .cyclops/ 发布的应用（旧）」进入）按顶栏选中的集群列出目标；选「全部集群」并且有不止一个集群时，先显示一张「应用 × 集群」的总表（每格是这个应用在这个集群里各 profile 的版本和状态），下面是每个目标的明细和操作。
+「应用管理」统一展示通过界面、CLI 和 GitHub Action 创建的应用和实例。后台操作只接受已登记的应用，旧列表和详情页已下线。历史发布、部署、日志和审计记录保留。
 
 ## `.cyclops/` 目录
 
@@ -89,9 +89,10 @@ GitHub Action 用 `target` 读取这两个文件。应用仓库的构建流程�
 - **broker**：用 cyclops 签的 JWT 认证（HS256，密钥 `MQTT_JWT_SECRET` 由 cyclops 和 EMQX 共用），按 token 里的 `acl` 授权，不回调 cyclops（[ADR-0008](../../adr/0008-mqtt-jwt-and-topic-root.md)）。agent 的用户名是 `agent:<envId>`，token 只允许订阅自己的 `cmd`、发布自己集群的上报；cyclops 给自己签的 token 收发这个前缀下的所有 topic。`acl` 最后一条都是拒绝全部，没列出的 topic（包括别的前缀）一律拒绝。
 - **token**：有效期 25 小时。agent 用登记集群时拿到的凭证（`cya_`）在 `/api/agent/mqtt-token` 换，地址按约定从 broker 地址推出（`wss://<域名>/mqtt` → `https://<域名>/api/agent/mqtt-token`）；剩 1 小时时换新的，再正常断开重连。token 过期时 broker 断开连接。
 - **集群**：先在 cyclops 登记拿到凭证，agent 才能换到 token；凭证可重新签发、吊销。吊销后立刻换不到新 token，cyclops 也立刻停止下发指令、丢弃这个集群的上报；已经发出的 token 最晚 25 小时后到期断开。
+- **删除集群**：管理员在「接入」页[删除空集群的登记](../../specs/202612-03-cluster-access/spec.md)。服务端加行锁复查依赖，外键阻止并发写入孤立记录，删除和审计在同一事务提交。已签发的 MQTT JWT、保留消息和个人令牌范围绑定集群 ID，登记时按删除审计拒绝复用这个 ID。
 - **过渡期**：EMQX 的认证链里 JWT 之后还有 HTTP 回调（`/api/mqtt/auth`、`/api/mqtt/acl`，带 `GATEWAY_AUTH_TOKEN`），给还没升级、直接拿 `cya_` 凭证当密码的 agent 用。所有 agent 都升级后去掉。
 - **部署 API**：个人令牌（`cyp_`，[ADR-0006](../../adr/0006-ci-applies-apps-by-name.md)）按命名空间权限部署、管理 Secret 和查询部署状态。目标工作负载日志接口使用全局令牌（`CI_RUNNER_API_TOKEN`）。后台日志按登录会话授权。
-- **目标归属**：一个集群里的一个目标只能属于一个应用，profile 里指定别的应用的 release / namespace 会被拒绝。看别的应用在这个目标上最近一次有结果的操作：部署（含进行中、超时）算占用，卸载了不算；只有失败的部署时，agent 还上报着这个目标（失败的安装留下了 release）才算占用，否则一次失败的尝试不会永远占着这个位置。
+- **目标归属**：一个集群里的一个目标只能属于一个应用，目标仍被其他应用占用时拒绝部署。看别的应用在这个目标上最近一次有结果的操作：部署（含进行中、超时）算占用，卸载了不算；只有失败的部署时，agent 还上报着这个目标（失败的安装留下了 release）才算占用，否则一次失败的尝试不会永远占着这个位置。
 - **agent**：不能部署到系统 namespace 和它自己所在的 namespace。同名的 helm release 已经存在、但不是 cyclops 部署的（没有管理标签），部署和卸载都拒绝，不接管别的工具装的东西。一个集群里可以装多个 agent（各在自己的 namespace）：每个 agent 部署的 release 带 `cyclops.36node.com/agent=<agent 所在 namespace>`，只发现、只操作自己的。
 - **边界**：部署 API 按令牌限制可操作的 Cyclops 记录。chart 的内容不受限，而 helm agent 是 `cluster-admin`，所以能发布应用的人事实上能在那个集群里做任何事；需要更强的隔离时要收紧 agent 的 RBAC。
 
@@ -119,11 +120,11 @@ GitHub Action 用 `target` 读取这两个文件。应用仓库的构建流程�
 | 命名空间 | `ClusterNamespace` 表 | 「集群 × 名称」，个人或共享，带能用它的账号 |
 | 一次部署 | `Release` + `Deployment` | 每次部署先写一条 `Release`：`appId` 是应用的内部标识 `app-xxxxxx`（协议里的名字不能有下划线），版本号 `r1`、`r2`……，profile 固定 `default`，带当时的 chart 版本和 values；再走上面的 `createDeployment` |
 
-和 `.cyclops/` 应用的差别只有三处：
+应用的部署、Secret 和回滚遵循以下规则。
 
-1. `createDeployment` 发现 `appId` 属于一个 `App` 时，在部署指令里带上 `policy`。agent 看到 `policy` 才会先建命名空间、渲染 chart 检查三条约束，并且不用 `--create-namespace`。
+1. `createDeployment` 使用应用登记的命名空间和 release，指令始终带上 `policy`。agent 先建命名空间、渲染 chart 检查约束。旧 profile 里的目标、变量覆盖和 Secret 来源不再参与部署。
 2. Secret 的目标直接取应用自己的 release 和命名空间，所以没部署过也能先录 Secret；部署时带上已经录过的变量名。
-3. 回滚不是找「上一个版本」，而是按用户选的一条成功的部署记录，用那条 `Release` 里的 chart 版本和 values 再部署一次，并把 `App.values` 改回去。
+3. 回滚使用所选成功部署记录的 chart 版本和 values 重新部署，并把 `App.values` 改回去。
 
 状态、日志、服务操作沿用同一套 `TargetRef`（`appId` = 内部标识，`profile` = `default`）。
 

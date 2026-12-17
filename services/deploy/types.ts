@@ -16,16 +16,6 @@ export type EnvironmentSummary = {
   publicKeyFingerprint: string | null;
 };
 
-export type ReleaseSummary = {
-  id: string;
-  appId: string;
-  name: string;
-  version: string;
-  type: DeployTypeValue;
-  profiles: string[];
-  createdAt: string;
-};
-
 export type DeploymentStatusValue =
   | "pending"
   | "succeeded"
@@ -58,32 +48,8 @@ export type DeploymentTarget = DeploymentSummary & {
 
 export type DeploymentDetail = DeploymentSummary & { logs: string[] };
 
-export type CreateDeploymentInput = {
-  appId: string;
-  /** 不填用最新版本 */
-  version?: string;
-  environmentId: string;
-  profile: string;
-  action?: "deploy" | "uninstall";
-  operator?: string;
-};
-
-export type VariableValue = string | number | boolean;
-
-export type TargetVariable = {
-  /** values 路径 */
-  name: string;
-  label: string;
-  default: VariableValue;
-  overridable: boolean;
-  /** 当前的覆盖值；没有覆盖时为 null */
-  value: VariableValue | null;
-};
-
 export type TargetSecretEntry = {
   name: string;
-  /** 最新版本的 cyclops.yaml 里声明了这个变量 */
-  declared: boolean;
   /** 集群里是否有值。集群离线、问不到时为 null */
   set: boolean | null;
   updatedAt: string | null;

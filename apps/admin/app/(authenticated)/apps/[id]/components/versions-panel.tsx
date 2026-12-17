@@ -23,7 +23,6 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, useTransition } from "react";
 
-import { OutputDialog } from "@/app/(authenticated)/deploy/apps/[appId]/[environmentId]/[profile]/components/output-dialog";
 import {
   FIELD,
   TABLE_FIRST,
@@ -37,6 +36,7 @@ import { formatTime, OPERATION_STATUS } from "@/features/apps";
 import { deployAppAction } from "@/features/apps/action";
 import { getDeploymentAction } from "@/features/deploy/action";
 import type { DeployRequest } from "./deploy-confirm-dialog";
+import { OutputDialog } from "./output-dialog";
 
 type VersionsPanelProps = {
   app: AppDetail;

@@ -2,10 +2,7 @@ import {
   type Command,
   FEATURE_APP_CLEANUP,
   type LogEvent,
-  type Manifest,
-  mergeValues,
   PROTOCOL_VERSION,
-  type Profile,
   type Result,
   type Snapshot,
   type StateEvent,
@@ -13,18 +10,19 @@ import {
   targetKey,
 } from "@repo/agent-protocol";
 import {
+  type App,
   type Deployment,
   DeploymentAction,
   DeploymentStatus,
   DeployType,
   db,
-  type Environment,
   type Prisma,
   type Release,
 } from "@repo/db";
 
 import { syncNamespaceRegistry } from "./account-registry";
 import { assertAppNotDeleting } from "./app-cleanup";
+import { APP_PROFILE, appTargetRef } from "./app-target";
 import { audit } from "./audit";
 import { assertBrokerConnected, publishCommand } from "./connection";
 import {
@@ -38,22 +36,17 @@ import {
   DeploymentNotFoundError,
   EnvironmentOfflineError,
   EnvironmentTypeMismatchError,
-  ProfileNotFoundError,
   ReleaseInvalidError,
   SecretInvalidError,
   TargetNotDeployedError,
   TargetOwnedError,
 } from "./errors";
-import { getReleaseOrThrow, releaseProfiles } from "./release";
 import type {
-  CreateDeploymentInput,
   DeploymentDetail,
   DeploymentStatusValue,
   DeploymentSummary,
   DeploymentTarget,
-  VariableValue,
 } from "./types";
-import { applicableOverrides, getOverrides, setValuePath } from "./variables";
 
 /** 指令的有效期：agent 在这之后收到就不再执行 */
 const COMMAND_TTL_MS = 5 * 60_000;
@@ -92,39 +85,6 @@ function toSummary(deployment: DeploymentWithRelease): DeploymentSummary {
   };
 }
 
-/**
- * 这次部署需要的 Secret：只有变量名。profile 是从别的 profile 复制出来的（PR 预览）时，
- * 带上来源目标，缺的变量由 agent 在集群内从来源的 Secret 复制。
- */
-function secretSpec(
-  release: Release,
-  profile: Profile,
-  target: Target
-): NonNullable<DeployTarget["secrets"]> | undefined {
-  const names = (release.manifest as Manifest).secrets ?? [];
-  if (names.length === 0) {
-    return;
-  }
-  const source = profile.aliasOf
-    ? releaseProfiles(release)[profile.aliasOf]
-    : undefined;
-  const sourceName = `${release.appId}-${profile.aliasOf}`;
-  const copyFrom = source && {
-    type: "helm" as const,
-    release: source.release ?? sourceName,
-    namespace: source.namespace ?? sourceName,
-  };
-  const copyable =
-    copyFrom &&
-    (copyFrom.release !== target.release ||
-      copyFrom.namespace !== target.namespace);
-  return {
-    appId: release.appId,
-    names,
-    ...(copyable && { copyFrom }),
-  };
-}
-
 type DeployTarget = Extract<Command, { action: "deploy" }>["target"];
 
 /**
@@ -142,56 +102,28 @@ function assertAgentHandlesSecrets(
   }
 }
 
-/** 版本 + profile → 下发给 agent 的目标。名字默认 <appId>-<profile>。 */
+/** 目标只能来自应用登记，版本只提供 chart、values 与 Secret 名称。 */
 export function buildDeployTarget(
-  release: Release,
-  profileName: string,
-  overrides: Record<string, VariableValue> = {}
-): Extract<Command, { action: "deploy" }>["target"] {
-  const profile = releaseProfiles(release)[profileName];
-  if (!profile) {
-    throw new ProfileNotFoundError(
-      `版本 ${release.version} 里没有 profile ${profileName}（.cyclops/envs/${profileName}.yaml）`
-    );
-  }
-  const defaultName = `${release.appId}-${profileName}`;
-
-  // 只支持 helm（ADR-0003）。库里可能还有以前的 compose 版本，不能再部署
+  app: Pick<App, "key" | "release" | "namespace">,
+  release: Release
+): DeployTarget {
   if (
+    release.appId !== app.key ||
     release.type !== DeployType.HELM ||
     !(release.chartRef && release.chartVersion)
   ) {
-    throw new ReleaseInvalidError("版本缺少 chart 引用，不能部署");
+    throw new ReleaseInvalidError("应用版本或 chart 引用不合法，不能部署");
   }
-  // 优先级：界面上的变量覆盖 > profile > 基础 values
-  const values = mergeValues(
-    (release.values ?? {}) as Record<string, unknown>,
-    profile.values ?? {}
-  );
-  for (const [path, value] of Object.entries(overrides)) {
-    setValuePath(values, path, value);
-  }
-  const target = {
-    type: "helm" as const,
-    release: profile.release ?? defaultName,
-    namespace: profile.namespace ?? defaultName,
-  };
-  const secrets = secretSpec(release, profile, target);
-  return {
-    ...target,
-    chart: { ref: release.chartRef, version: release.chartVersion },
-    values,
-    ...(secrets && { secrets }),
-  };
-}
-
-export function toTargetRef(
-  target: ReturnType<typeof buildDeployTarget>
-): Target {
+  const names = (release.manifest as { secrets?: string[] }).secrets ?? [];
   return {
     type: "helm",
-    release: target.release,
-    namespace: target.namespace,
+    appId: app.key,
+    release: app.release,
+    namespace: app.namespace,
+    chart: { ref: release.chartRef, version: release.chartVersion },
+    values: (release.values ?? {}) as Record<string, unknown>,
+    policy: { namespacedOnly: true, namePrefix: false },
+    ...(names.length > 0 && { secrets: { appId: app.key, names } }),
   };
 }
 
@@ -242,8 +174,7 @@ async function findLastDeploy(key: {
 
 /**
  * 一个集群里的一个目标（release + namespace）只能属于一个应用。
- * profile 里可以自己指定 release / namespace，没有这个检查的话，
- * 一个应用的 token 就能把别的应用的 release 覆盖掉。
+ * 也要检查历史部署，避免新登记的应用覆盖仍在运行的旧 release。
  *
  * 看别的应用在这个目标上最近一次有结果的操作（失败的不算）：是部署就算占用，卸载了就不算。
  * 之后（或者从来）只有失败的部署时，只在 agent 还上报着这个目标时算占用：失败的安装
@@ -290,55 +221,28 @@ export async function assertTargetNotOwnedByAnotherApp(
   }
 }
 
-/** 下发前对部署目标的检查和补充 */
-async function prepareDeployTarget(
-  appId: string,
-  environment: Environment,
-  deployTarget: DeployTarget
-): Promise<void> {
-  if ((await db.app.count({ where: { key: appId } })) > 0) {
-    // 界面上创建的应用（ADR-0004）：agent 部署前检查 chart，namespace 由 agent 建
-    deployTarget.appId = appId;
-    deployTarget.policy = { namespacedOnly: true, namePrefix: false };
-    await syncNamespaceRegistry(environment.id, deployTarget.namespace);
-  }
-  assertAgentHandlesSecrets(environment, deployTarget);
-  await assertTargetNotOwnedByAnotherApp(
-    appId,
-    environment.id,
-    toTargetRef(deployTarget)
-  );
-}
+type CreateDeploymentInput = { app: App; operator: string } & (
+  | { action: "deploy"; release: Release }
+  | { action: "uninstall" }
+);
 
-async function assertResourceTracking(appId: string, environment: Environment) {
-  const uiApp = await db.app.findUnique({ where: { key: appId } });
-  if (uiApp && !environment.agentFeatures.includes(FEATURE_APP_CLEANUP)) {
+/** 只接受应用管理生成的版本。卸载沿用该应用上次部署的目标和版本。 */
+export async function createDeployment(
+  input: CreateDeploymentInput
+): Promise<DeploymentSummary> {
+  const { action, app } = input;
+  await assertAppNotDeleting(app.key);
+  const environment = await getEnvironmentOrThrow(app.environmentId);
+  if (!environment.agentFeatures.includes(FEATURE_APP_CLEANUP)) {
     throw new AgentOutdatedError(
       "请升级 agent，以便部署和卸载时记录应用资源归属"
     );
   }
-}
 
-/** 发起一次部署或卸载：校验集群 → 记录 → 通过 MQTT 下发给集群的 agent。 */
-export async function createDeployment(
-  input: CreateDeploymentInput
-): Promise<DeploymentSummary> {
-  await assertAppNotDeleting(input.appId);
-  const action = input.action ?? "deploy";
-  const environment = await getEnvironmentOrThrow(input.environmentId);
-  await assertResourceTracking(input.appId, environment);
-  // 卸载针对的是「上一次部署出来的东西」：版本和目标都从那次部署记录里取。
-  // 不能用最新版本去算：最新版本可能已经没有这个 profile，或者 release / namespace 改了名。
-  const deployed =
-    action === "uninstall"
-      ? await findLastDeploy({
-          appId: input.appId,
-          environmentId: environment.id,
-          profile: input.profile,
-        })
-      : null;
-  const release =
-    deployed?.release ?? (await getReleaseOrThrow(input.appId, input.version));
+  const { release, target: previousTarget } =
+    input.action === "uninstall"
+      ? await findLastDeploy(appTargetRef(app))
+      : { release: input.release, target: null };
 
   if (environment.type !== release.type) {
     throw new EnvironmentTypeMismatchError(
@@ -349,22 +253,15 @@ export async function createDeployment(
     throw new EnvironmentOfflineError(`集群 ${environment.id} 的 agent 不在线`);
   }
 
-  const overrides = applicableOverrides(
-    release,
-    await getOverrides({
-      appId: release.appId,
-      environmentId: environment.id,
-      profile: input.profile,
-    })
-  );
-  const deployTarget = deployed
-    ? null
-    : buildDeployTarget(release, input.profile, overrides);
-  const targetRef = deployTarget
-    ? toTargetRef(deployTarget)
-    : (deployed?.target as Target);
+  const deployTarget =
+    action === "deploy" ? buildDeployTarget(app, release) : null;
+  const targetRef: Target = deployTarget
+    ? { type: "helm", release: app.release, namespace: app.namespace }
+    : (previousTarget as Target);
   if (deployTarget) {
-    await prepareDeployTarget(release.appId, environment, deployTarget);
+    await syncNamespaceRegistry(environment.id, app.namespace);
+    assertAgentHandlesSecrets(environment, deployTarget);
+    await assertTargetNotOwnedByAnotherApp(app.key, environment.id, targetRef);
   }
   // 先确认能下发，再建记录，避免留下一条发不出去的 pending
   assertBrokerConnected();
@@ -374,7 +271,7 @@ export async function createDeployment(
     where: {
       appId: release.appId,
       environmentId: environment.id,
-      profile: input.profile,
+      profile: APP_PROFILE,
       status: DeploymentStatus.PENDING,
     },
   });
@@ -385,14 +282,14 @@ export async function createDeployment(
   const now = Date.now();
   const expiresAt = new Date(now + COMMAND_TTL_MS);
   const deployment = await db.$transaction(async (tx) => {
-    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${input.appId}))`;
-    const app = await tx.app.findUnique({ where: { key: input.appId } });
-    if (app?.deletionStartedAt) {
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${app.key}))`;
+    const current = await tx.app.findUnique({ where: { key: app.key } });
+    if (!current || current.deletionStartedAt) {
       throw new DeploymentInProgressError();
     }
     if (
       await tx.deployment.count({
-        where: { appId: input.appId, status: DeploymentStatus.PENDING },
+        where: { appId: app.key, status: DeploymentStatus.PENDING },
       })
     ) {
       throw new DeploymentInProgressError();
@@ -402,7 +299,7 @@ export async function createDeployment(
         appId: release.appId,
         releaseId: release.id,
         environmentId: environment.id,
-        profile: input.profile,
+        profile: APP_PROFILE,
         action:
           action === "deploy"
             ? DeploymentAction.DEPLOY
@@ -421,13 +318,13 @@ export async function createDeployment(
     issuedAt: new Date(now).toISOString(),
     expiresAt: expiresAt.toISOString(),
     action,
-    appId: (await db.app.findUnique({ where: { key: input.appId } }))?.key,
+    appId: app.key,
     target: deployTarget ?? targetRef,
   };
 
   await audit(
     "deployment",
-    `${release.appId}/${environment.id}/${input.profile}`,
+    `${release.appId}/${environment.id}/${APP_PROFILE}`,
     action === "deploy" ? "update" : "delete",
     input.operator
   );
@@ -463,19 +360,6 @@ export async function getDeployment(id: string): Promise<DeploymentDetail> {
     ...toSummary(deployment),
     logs: deployment.logs.map((log) => log.line),
   };
-}
-
-export async function listDeployments(
-  filter: { appId?: string; environmentId?: string; profile?: string } = {}
-): Promise<DeploymentSummary[]> {
-  await expireStaleDeployments();
-  const deployments = await db.deployment.findMany({
-    where: filter,
-    include: { release: true },
-    orderBy: { createdAt: "desc" },
-    take: 100,
-  });
-  return deployments.map(toSummary);
 }
 
 /**
@@ -607,27 +491,4 @@ export async function recordDeploymentResult(result: Result): Promise<boolean> {
     },
   });
   return true;
-}
-
-/** 上一个成功部署过、且和当前不同的版本，用于回滚；没有时返回 null */
-export async function getRollbackVersion(key: {
-  appId: string;
-  environmentId: string;
-  profile: string;
-}): Promise<string | null> {
-  const succeeded = await db.deployment.findMany({
-    where: {
-      ...key,
-      action: DeploymentAction.DEPLOY,
-      status: DeploymentStatus.SUCCEEDED,
-    },
-    include: { release: true },
-    orderBy: { createdAt: "desc" },
-    take: 20,
-  });
-  const current = succeeded[0]?.release.version;
-  return (
-    succeeded.find((deployment) => deployment.release.version !== current)
-      ?.release.version ?? null
-  );
 }

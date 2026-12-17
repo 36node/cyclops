@@ -22,18 +22,12 @@ import {
 
 type HeaderProps = {
   routes: RouteItem[];
-  environments: EnvironmentOption[];
   isAdmin: boolean;
   /** 监控页面可选的集群；只有一个集群（不按集群查询）时为空 */
   monitoringClusters: EnvironmentOption[];
 };
 
-export function Header({
-  routes,
-  environments,
-  isAdmin,
-  monitoringClusters,
-}: HeaderProps) {
+export function Header({ routes, isAdmin, monitoringClusters }: HeaderProps) {
   const pathname = usePathname();
   const breadcrumb = findBreadcrumb(pathname, routes, isAdmin);
 
@@ -74,9 +68,6 @@ export function Header({
         </Breadcrumb>
       </div>
       <div className="flex items-center gap-2">
-        {pathname.startsWith("/deploy/apps") && (
-          <EnvironmentSwitcher environments={environments} />
-        )}
         {pathname.startsWith("/monitoring") && (
           <EnvironmentSwitcher environments={monitoringClusters} />
         )}

@@ -13,7 +13,6 @@ import {
   purgeApp,
   summarize,
   appKey as toAppKey,
-  writeDraftRelease,
   writeRevision,
 } from "./app";
 import { startAppCleanup } from "./app-cleanup";
@@ -233,7 +232,6 @@ async function createFromApply(
       ciChartRef: input.chartRef,
     },
   });
-  await writeDraftRelease(app);
   await audit("app", app.id, "create", operator);
   return { app, changes: merged.changes };
 }
@@ -484,9 +482,4 @@ export async function assertTokenCanSeeApp(
   } catch {
     throw new AppNotFoundError();
   }
-}
-
-/** 这个 key 是不是界面上（或 CI 按名称）创建的应用：旧的 .cyclops/ 接口不能碰它们 */
-export async function isUiAppKey(key: string): Promise<boolean> {
-  return (await db.app.count({ where: { key } })) > 0;
 }

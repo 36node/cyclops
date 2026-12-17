@@ -1,8 +1,20 @@
 "use client";
 
 import type { EnvironmentSummary } from "@repo/services/deploy";
-import { Button, cn, toast } from "@repo/ui";
-import Link from "next/link";
+import {
+  Button,
+  cn,
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+  Input,
+  Label,
+  toast,
+} from "@repo/ui";
 import { useState } from "react";
 
 import { Tag } from "@/components/design/tag";
@@ -18,6 +30,7 @@ import {
   useRun,
 } from "@/features/clusters";
 import {
+  deleteEnvironmentAction,
   revokeEnvironmentAction,
   rotateEnvironmentAction,
 } from "@/features/deploy/action";
@@ -127,11 +140,129 @@ function AgentCard({
   );
 }
 
-/** 「接入」tab 展示集群的 agent 凭证，并提供旧应用历史入口。 */
+function DeleteCluster({
+  id,
+  blocker,
+  pending,
+  run,
+}: {
+  id: string;
+  blocker: string | null;
+  pending: boolean;
+  run: Run;
+}) {
+  const [open, setOpen] = useState(false);
+  const [confirmation, setConfirmation] = useState("");
+  const disabled = pending || !!blocker;
+  return (
+    <section
+      className={cn(
+        CARD,
+        "flex flex-wrap items-center justify-between gap-3 border-red-200 p-4 dark:border-red-900"
+      )}
+    >
+      <div>
+        <h2 className={SECTION_TITLE}>删除集群</h2>
+        <p
+          className="mt-1 text-muted-foreground text-sm"
+          id="cluster-delete-hint"
+        >
+          {blocker ??
+            "移除 Cyclops 中的登记并停用凭证。Kubernetes 集群及其中的资源不受影响。"}
+        </p>
+      </div>
+      <Dialog
+        onOpenChange={(next) => {
+          if (!pending) {
+            setConfirmation("");
+            setOpen(next);
+          }
+        }}
+        open={open}
+      >
+        <DialogTrigger asChild>
+          <Button
+            aria-describedby="cluster-delete-hint"
+            className={cn(BTN_SM, !disabled && BTN_DANGER)}
+            disabled={disabled}
+            size="sm"
+            variant="outline"
+          >
+            删除集群
+          </Button>
+        </DialogTrigger>
+        <DialogContent>
+          <form
+            className="grid gap-4"
+            onSubmit={(event) => {
+              event.preventDefault();
+              if (!disabled && confirmation === id) {
+                run(
+                  () => deleteEnvironmentAction({ id, confirmation }),
+                  () => setOpen(false)
+                );
+              }
+            }}
+          >
+            <DialogHeader>
+              <DialogTitle>删除集群登记？</DialogTitle>
+              <DialogDescription>
+                删除后，agent 凭证失效，集群 ID 不能再次登记。此操作不会卸载
+                agent 或删除 Kubernetes 资源。
+              </DialogDescription>
+            </DialogHeader>
+            <div className="grid gap-2">
+              <Label className="block break-all" htmlFor="cluster-delete-id">
+                输入集群 ID <span className="font-mono">{id}</span> 确认删除
+              </Label>
+              <Input
+                autoComplete="off"
+                className="font-mono"
+                disabled={disabled}
+                id="cluster-delete-id"
+                onChange={(event) => setConfirmation(event.target.value)}
+                value={confirmation}
+              />
+              {blocker && (
+                <p className="text-destructive text-sm" role="alert">
+                  {blocker}
+                </p>
+              )}
+            </div>
+            <DialogFooter>
+              <Button
+                disabled={pending}
+                onClick={() => {
+                  setOpen(false);
+                  setConfirmation("");
+                }}
+                type="button"
+                variant="outline"
+              >
+                取消
+              </Button>
+              <Button
+                disabled={disabled || confirmation !== id}
+                type="submit"
+                variant="destructive"
+              >
+                {pending ? "删除中…" : "确认删除"}
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+    </section>
+  );
+}
+
+/** 「接入」页管理集群的 agent 凭证和删除登记。 */
 export function AccessTab({
   environment,
+  deletionBlocker,
 }: {
   environment: EnvironmentSummary;
+  deletionBlocker: string | null;
 }) {
   const { pending, run } = useRun();
   // 密钥只显示一次：页面刷新（router.refresh）时保留弹窗状态
@@ -153,12 +284,13 @@ export function AccessTab({
           agent 的配置。
         </p>
       </section>
-      <Link
-        className="self-start text-[13px] text-muted-foreground underline hover:text-foreground"
-        href={`/deploy/apps?env=${encodeURIComponent(environment.id)}`}
-      >
-        用 .cyclops/ 发布的应用（旧）
-      </Link>
+      <DeleteCluster
+        blocker={deletionBlocker}
+        id={environment.id}
+        key={environment.id}
+        pending={pending}
+        run={run}
+      />
       <SecretDialog onClose={() => setSecret(null)} secret={secret} />
     </div>
   );

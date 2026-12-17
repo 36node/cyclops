@@ -2,7 +2,7 @@ import { nameSchema, type SecretContext } from "@repo/agent-protocol";
 import { db } from "@repo/db";
 import z from "zod";
 
-import { APP_PROFILE } from "./app";
+import { appTargetRef } from "./app-target";
 import {
   AppNotFoundError,
   NamespaceForbiddenError,
@@ -89,11 +89,7 @@ async function locate(actor: TokenActor, input: unknown): Promise<Located> {
   }
   return {
     kind: "app",
-    ref: {
-      appId: app.key,
-      environmentId: app.environmentId,
-      profile: APP_PROFILE,
-    },
+    ref: appTargetRef(app),
     namespace,
     app: app.name,
   };

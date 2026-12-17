@@ -140,6 +140,22 @@ try {
     "Existing database: deploy baselines automatically and preserves fixture fields"
   );
 
+  const overrides = await database("overrides");
+  await overrides.client.query(baseline);
+  await overrides.client.query(
+    `INSERT INTO "TargetConfig" (app_id, environment_id, profile, overrides, updated_at)
+     VALUES ('legacy', 'old-cluster', 'prod', '{"replicas":2}', now())`
+  );
+  assert.match(
+    run(overrides, ["migrate-deploy.mjs"], 1),
+    /Cannot retire TargetConfig/
+  );
+  const retained = await overrides.client.query(
+    'SELECT overrides FROM "TargetConfig"'
+  );
+  assert.deepEqual(retained.rows, [{ overrides: { replicas: 2 } }]);
+  console.log("Legacy overrides: migration stops without losing data");
+
   const manual = await database("manual");
   await manual.client.query(baseline);
   run(manual, ["baseline.mjs"]);

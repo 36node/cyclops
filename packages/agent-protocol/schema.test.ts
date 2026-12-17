@@ -119,18 +119,6 @@ describe("isReady", () => {
   });
 });
 
-describe("mergeValues", () => {
-  it("merges objects deeply and replaces arrays", async () => {
-    const { mergeValues } = await import("./manifest");
-    expect(
-      mergeValues(
-        { web: { replicas: 1, image: { tag: "a" } }, list: [1, 2] },
-        { web: { image: { tag: "b" } }, list: [3] }
-      )
-    ).toEqual({ web: { replicas: 1, image: { tag: "b" } }, list: [3] });
-  });
-});
-
 describe("chartRegistryHost", () => {
   it("取出仓库地址，带端口，统一成小写", async () => {
     const { chartRegistryHost } = await import("./namespace");

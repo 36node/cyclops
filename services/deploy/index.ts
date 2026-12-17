@@ -1,8 +1,5 @@
 export type {
   Instance,
-  Manifest,
-  Profile,
-  ReleaseInput,
   Snapshot,
   Target,
   Workload,
@@ -46,7 +43,6 @@ export {
   listChartVersions,
   listClusterApps,
   newAppId,
-  resolveAppRef,
   rollbackApp,
   uninstallApp,
   updateAppChart,
@@ -56,18 +52,15 @@ export {
   type ApplyResult,
   applyApp,
   assertTokenCanSeeApp,
-  isUiAppKey,
   type RemoveResult,
   removeApp,
 } from "./apply";
-export {
-  createDeployment,
-  getDeployment,
-  getRollbackVersion,
-  listDeployments,
-  listDeploymentTargets,
-} from "./deployment";
+export { getDeployment, listDeploymentTargets } from "./deployment";
 export { listEnvironments } from "./environment";
+export {
+  deleteEnvironment,
+  getEnvironmentDeletionBlocker,
+} from "./environment-delete";
 export * from "./errors";
 export { getImageTagRefCounts } from "./image-refs";
 export { ensureDeployListener } from "./listener";
@@ -105,11 +98,10 @@ export {
   setRegistryCredential,
   setSharedSecrets,
 } from "./namespace-secret";
-export { createRelease, listReleases } from "./release";
 export {
   deleteTargetSecrets,
+  getTargetSecretContext,
   getTargetSecrets,
-  listSecretClusters,
   setTargetSecrets,
 } from "./secrets";
 export { describeInstance, readLogs, runServiceAction } from "./target";
@@ -128,4 +120,3 @@ export {
   type UserTokenSummary,
 } from "./user-token";
 export type { ValuesChange } from "./values-merge";
-export { listTargetVariables, setTargetVariables } from "./variables";

@@ -8,7 +8,7 @@ import {
   nameSchema,
 } from "@repo/agent-protocol";
 import { env } from "@repo/config";
-import { db } from "@repo/db";
+import { ConfigAuditOperation, db } from "@repo/db";
 import { matchTopicFilter } from "@repo/mqtt/connection";
 
 import { audit } from "./audit";
@@ -58,18 +58,36 @@ export async function createEnvironment(
   operator?: string
 ): Promise<IssuedCredential> {
   const id = nameSchema.parse(input.id);
-  if (await db.environment.findUnique({ where: { id } })) {
-    throw new EnvironmentExistsError(`集群 ${id} 已存在`);
-  }
   const password = newToken("cya");
-  await db.environment.create({
-    data: {
-      id,
-      name: input.name ?? id,
-      type: toDeployType(input.type),
-      credentialHash: hash(password),
-      credentialIssuedAt: new Date(),
-    },
+  await db.$transaction(async (tx) => {
+    // 先取得 ID 的唯一约束，再查删除记录，避免并发删除后同名集群趁空隙重新登记。
+    const { count } = await tx.environment.createMany({
+      data: [
+        {
+          id,
+          name: input.name ?? id,
+          type: toDeployType(input.type),
+          credentialHash: hash(password),
+          credentialIssuedAt: new Date(),
+        },
+      ],
+      skipDuplicates: true,
+    });
+    if (!count) {
+      throw new EnvironmentExistsError(`集群 ${id} 已存在`);
+    }
+    // MQTT topic、已发出的 JWT 和个人令牌范围均以集群 ID 区分，不能分配给另一个集群。
+    const removed = await tx.configAuditLog.findFirst({
+      where: {
+        resourceType: "environment",
+        resourceId: id,
+        operation: ConfigAuditOperation.DELETE,
+      },
+      select: { id: true },
+    });
+    if (removed) {
+      throw new EnvironmentExistsError(`集群 ${id} 已删除，请使用新的集群 ID`);
+    }
   });
   await audit("environment", id, "create", operator);
   return {

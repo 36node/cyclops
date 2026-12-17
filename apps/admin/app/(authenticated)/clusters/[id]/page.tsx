@@ -4,6 +4,7 @@ import {
 } from "@repo/services/cyclops";
 import {
   type EnvironmentSummary,
+  getEnvironmentDeletionBlocker,
   listClusterApps,
   listClusterNamespaces,
   listEnvironments,
@@ -82,7 +83,12 @@ async function TabContent({
         />
       );
     case "access":
-      return <AccessTab environment={environment} />;
+      return (
+        <AccessTab
+          deletionBlocker={await getEnvironmentDeletionBlocker(viewer, id)}
+          environment={environment}
+        />
+      );
     default:
       return (
         <OverviewTab

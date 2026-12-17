@@ -85,16 +85,13 @@ function StatusDot({
   );
 }
 
-/** 按集群显示的页面：在它们之间切换时保留当前选的集群（URL 的 env 参数） */
-const CLUSTER_AWARE_PREFIXES = ["/monitoring", "/deploy/apps"];
-
 function SidebarMenuContent({ items }: { items: RouteItem[] }) {
   const pathname = usePathname();
   const { setOpenMobile } = useSidebar();
   const closeMobile = () => setOpenMobile(false);
   const cluster = useSearchParams().get("env");
   const withCluster = (href: string) =>
-    cluster && CLUSTER_AWARE_PREFIXES.some((prefix) => href.startsWith(prefix))
+    cluster && href.startsWith("/monitoring")
       ? `${href}?env=${encodeURIComponent(cluster)}`
       : href;
 

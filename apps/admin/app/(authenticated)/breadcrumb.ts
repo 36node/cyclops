@@ -11,7 +11,6 @@ type BreadcrumbResult = {
 const adminDetailBreadcrumbs: [string, BreadcrumbResult][] = [
   ["/monitoring", { parent: "集群监控", current: "监控" }],
   ["/deploy/environments", { parent: "集群监控", current: "接入" }],
-  ["/deploy/apps", { parent: "集群监控", current: "用 .cyclops/ 发布的应用" }],
 ];
 
 function matchesRoute(pathname: string, route: RouteItem): boolean {

@@ -23,6 +23,7 @@ import z from "zod";
 
 import { syncNamespaceRegistry } from "./account-registry";
 import { assertAppNotDeleting, purgeApp, startAppCleanup } from "./app-cleanup";
+import { APP_PROFILE, appTargetRef, findTargetApp } from "./app-target";
 import { audit } from "./audit";
 import { createDeployment, listDeploymentTargets } from "./deployment";
 import { getEnvironmentOrThrow, isEnvironmentOnline } from "./environment";
@@ -50,9 +51,7 @@ import type { ValuesChange } from "./values-merge";
  * 这样下发、状态上报、日志、服务操作、Secret 都不用另写一套。
  */
 
-/** 应用只有一套配置，沿用旧模型时 profile 固定用这个名字 */
-export const APP_PROFILE = "default";
-/** 还没部署过时用来定位目标（录 Secret 要用）的占位版本 */
+/** 历史数据里的占位版本不计入部署编号。 */
 const DRAFT_VERSION = "draft";
 
 const ID_ALPHABET = "abcdefghijklmnopqrstuvwxyz0123456789";
@@ -76,15 +75,6 @@ export function newAppId(): string {
 
 /** 内部标识：协议和集群里的标签不允许下划线 */
 export const appKey = (id: string) => id.replace("_", "-");
-
-export const appTargetRef = (app: {
-  key: string;
-  environmentId: string;
-}): TargetRef => ({
-  appId: app.key,
-  environmentId: app.environmentId,
-  profile: APP_PROFILE,
-});
 
 export type AppStatus =
   | "not-deployed"
@@ -392,8 +382,6 @@ type ReleaseManifest = {
   type: "helm";
   id: string;
   name: string;
-  services: [];
-  variables: Record<string, never>;
   secrets: string[];
   /** 这次部署用的 values 原文，回滚时写回应用 */
   valuesYaml: string;
@@ -415,7 +403,7 @@ type AppForRelease = Pick<
 
 async function releaseFields(
   app: AppForRelease,
-  chartVersion: string | null,
+  chartVersion: string,
   extra: Pick<ReleaseManifest, "source" | "changes"> = {}
 ) {
   const secrets = await db.targetSecret.findMany({
@@ -427,8 +415,6 @@ async function releaseFields(
     type: "helm",
     id: app.key,
     name: app.name,
-    services: [],
-    variables: {},
     secrets: secrets.map((item) => item.name),
     valuesYaml: app.values,
     ...extra,
@@ -448,16 +434,6 @@ async function releaseFields(
       },
     } as Prisma.InputJsonValue,
   };
-}
-
-/** 占位版本：让 Secret 在第一次部署之前就能定位到目标 */
-export async function writeDraftRelease(app: AppForRelease): Promise<void> {
-  const fields = await releaseFields(app, null);
-  await db.release.upsert({
-    where: { appId_version: { appId: app.key, version: DRAFT_VERSION } },
-    create: { appId: app.key, version: DRAFT_VERSION, ...fields },
-    update: fields,
-  });
 }
 
 const REVISION_ATTEMPTS = 3;
@@ -514,8 +490,9 @@ export async function dispatchRevision(
 ): Promise<Deployment> {
   try {
     const deployment = await createDeployment({
-      ...appTargetRef(app),
-      version: release.version,
+      app,
+      action: "deploy",
+      release,
       operator,
     });
     return await db.deployment.findUniqueOrThrow({
@@ -579,7 +556,6 @@ export async function createApp(
       createdBy: viewer.username,
     },
   });
-  await writeDraftRelease(app);
   await audit("app", app.id, "create", viewer.username);
   return getApp(viewer, app.id);
 }
@@ -703,7 +679,7 @@ export async function uninstallApp(
   const app = await loadApp(viewer, id);
   await assertAppNotDeleting(app.key);
   const deployment = await createDeployment({
-    ...appTargetRef(app),
+    app,
     action: "uninstall",
     operator: viewer.username,
   });
@@ -724,7 +700,7 @@ export async function deleteApp(viewer: Viewer, id: string): Promise<boolean> {
 }
 
 /**
- * 删掉应用记录和挂在它下面的东西。版本、操作记录（连同日志）、Secret 登记、变量覆盖和上报的状态
+ * 删掉应用记录和挂在它下面的东西。版本、操作记录（连同日志）、Secret 登记和上报的状态
  * 都按应用的 key 挂着，和应用记录一起删，不然会留在库里再也没有入口能看到。集群里的东西这里不动。
  * 调用方负责先确认应用已经不在集群里。
  */
@@ -744,35 +720,17 @@ export async function listAppOperations(
   return deployments.map(toOperation);
 }
 
-/** 有权限时返回定位这个应用用的三个字段，给日志、服务操作、Secret 这些沿用旧接口的地方用 */
-export async function resolveAppRef(
-  viewer: Viewer,
-  id: string
-): Promise<TargetRef> {
-  return appTargetRef(await loadApp(viewer, id));
-}
-
-/**
- * 日志、服务操作、Secret 这些沿用旧接口的地方按 TargetRef 定位（appId 是应用的 key），
- * 应用管理页面和「用 .cyclops/ 发布的应用」页面共用。普通账号只能碰自己能用的命名空间里的应用；
- * 管理员什么都能碰，包括没有应用记录的 .cyclops/ 发布目标。
- * environmentId 不填（列出能放 Secret 的集群）时只看应用本身。
- */
+/** 所有后台操作都必须指向已登记的应用，管理员也不能操作旧部署目标。 */
 export async function assertTargetAccess(
   viewer: Viewer,
-  ref: Pick<TargetRef, "appId"> & Partial<Omit<TargetRef, "appId">>
+  ref: TargetRef
 ): Promise<void> {
+  const app = await findTargetApp(ref);
+  if (!app) {
+    throw new TargetForbiddenError();
+  }
   if (viewer.isAdmin) {
     return;
-  }
-  const app = await db.app.findUnique({ where: { key: ref.appId } });
-  const matches =
-    app &&
-    (ref.environmentId === undefined ||
-      ref.environmentId === app.environmentId) &&
-    (ref.profile === undefined || ref.profile === APP_PROFILE);
-  if (!matches) {
-    throw new TargetForbiddenError();
   }
   try {
     await assertNamespaceAccess(viewer, app.environmentId, app.namespace);
@@ -790,9 +748,6 @@ export async function assertDeploymentAccess(
   viewer: Viewer,
   deploymentId: string
 ): Promise<void> {
-  if (viewer.isAdmin) {
-    return;
-  }
   const deployment = await db.deployment.findUnique({
     where: { id: deploymentId },
     select: { appId: true, environmentId: true, profile: true },
