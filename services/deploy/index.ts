@@ -43,7 +43,6 @@ export {
   listChartVersions,
   listClusterApps,
   newAppId,
-  resolveAppRef,
   rollbackApp,
   uninstallApp,
   updateAppChart,
@@ -53,7 +52,6 @@ export {
   type ApplyResult,
   applyApp,
   assertTokenCanSeeApp,
-  isUiAppKey,
   type RemoveResult,
   removeApp,
 } from "./apply";

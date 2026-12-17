@@ -720,14 +720,6 @@ export async function listAppOperations(
   return deployments.map(toOperation);
 }
 
-/** 有权限时返回定位这个应用用的三个字段，给日志、服务操作、Secret 这些沿用旧接口的地方用 */
-export async function resolveAppRef(
-  viewer: Viewer,
-  id: string
-): Promise<TargetRef> {
-  return appTargetRef(await loadApp(viewer, id));
-}
-
 /** 所有后台操作都必须指向已登记的应用，管理员也不能操作旧部署目标。 */
 export async function assertTargetAccess(
   viewer: Viewer,
