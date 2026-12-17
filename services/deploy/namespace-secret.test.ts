@@ -6,7 +6,6 @@ const state = vi.hoisted(() => ({
   records: [] as {
     kind: string;
     name: string;
-    username?: string;
     updatedAt: Date;
     updatedBy: string;
   }[],
@@ -60,11 +59,7 @@ vi.mock("./request", () => ({
 }));
 
 import { NamespaceForbiddenError, SecretInvalidError } from "./errors";
-import {
-  getNamespaceSecrets,
-  setRegistryCredential,
-  setSharedSecrets,
-} from "./namespace-secret";
+import { getNamespaceSecrets, setSharedSecrets } from "./namespace-secret";
 
 const viewer = { username: "admin", isAdmin: false };
 const scope = { environmentId: "k8s-stage", namespace: "u-admin" };
@@ -82,7 +77,7 @@ beforeEach(() => {
   state.records = [];
   state.apps = [];
   state.requests = [];
-  state.reply = () => ({ shared: [], registry: [] });
+  state.reply = () => ({ shared: [] });
 });
 
 describe("命名空间级 Secret", () => {
@@ -94,44 +89,17 @@ describe("命名空间级 Secret", () => {
     await expect(
       setSharedSecrets(viewer, other, [{ name: "A", sealed }])
     ).rejects.toThrow(SecretInvalidError);
-    await expect(
-      setRegistryCredential(viewer, other, {
-        host: "ghcr.io",
-        username: "u",
-        sealed,
-      })
-    ).rejects.toThrow(SecretInvalidError);
     expect(state.requests).toEqual([]);
   });
 
-  it("仓库地址带协议或路径、用户名带冒号都不接受", async () => {
-    for (const input of [
-      { host: "https://ghcr.io", username: "u", sealed },
-      { host: "ghcr.io/org", username: "u", sealed },
-      { host: "ghcr.io", username: "u:p", sealed },
-    ]) {
-      await expect(setRegistryCredential(viewer, scope, input)).rejects.toThrow(
-        SecretInvalidError
-      );
-    }
-    expect(state.requests).toEqual([]);
-  });
-
-  it("旧共享和命名空间凭证写入拒绝，不发送 agent 指令", async () => {
+  it("旧共享 Secret 写入拒绝，不发送 agent 指令", async () => {
     await expect(
       setSharedSecrets(viewer, scope, [{ name: "A", sealed }])
     ).rejects.toThrow("已取消");
-    await expect(
-      setRegistryCredential(viewer, scope, {
-        host: "ghcr.io",
-        username: "robot",
-        sealed,
-      })
-    ).rejects.toThrow("已取消");
     expect(state.requests).toEqual([]);
   });
 
-  it("使用它的应用：仓库按 chart 地址里的仓库整串相等，共享 Secret 按 values 里出现完整的名字", async () => {
+  it("旧版 agent 返回的仓库信息不透传，共享 Secret 按 values 中的完整变量名匹配", async () => {
     state.apps = [
       {
         id: "app_aaaaaa",
@@ -151,7 +119,7 @@ describe("命名空间级 Secret", () => {
       registry: [{ host: "ghcr.io", username: "robot" }],
     });
     const view = await getNamespaceSecrets(viewer, scope);
-    expect(view.registry[0]?.usedBy.map((app) => app.name)).toEqual(["web"]);
+    expect(view).not.toHaveProperty("registry");
     expect(view.shared[0]?.usedBy.map((app) => app.name)).toEqual(["web"]);
   });
 
@@ -164,18 +132,8 @@ describe("命名空间级 Secret", () => {
         updatedAt: new Date(),
         updatedBy: "admin",
       },
-      {
-        kind: "registry",
-        name: "ghcr.io",
-        username: "robot",
-        updatedAt: new Date(),
-        updatedBy: "admin",
-      },
     ];
     const view = await getNamespaceSecrets(viewer, scope);
     expect(view.shared).toMatchObject([{ name: "SMTP_PASSWORD", set: null }]);
-    expect(view.registry).toMatchObject([
-      { host: "ghcr.io", username: "robot", set: null },
-    ]);
   });
 });

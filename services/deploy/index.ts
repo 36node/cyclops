@@ -19,7 +19,6 @@ export {
 } from "./access";
 export {
   deleteAccountRegistry,
-  enableNamespaceRegistry,
   listAccountRegistry,
   saveAccountRegistry,
   syncNamespaceRegistry,
@@ -88,14 +87,11 @@ export {
   type Viewer,
 } from "./namespace";
 export {
-  deleteRegistryCredential,
   deleteSharedSecret,
   getNamespaceSecrets,
   type NamespaceScope,
   type NamespaceSecretsView,
-  type RegistryCredentialEntry,
   type SharedSecretEntry,
-  setRegistryCredential,
   setSharedSecrets,
 } from "./namespace-secret";
 export {

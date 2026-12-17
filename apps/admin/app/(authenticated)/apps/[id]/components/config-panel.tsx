@@ -3,8 +3,9 @@
 import type { AppDetail } from "@repo/services/deploy";
 import { Button, toast } from "@repo/ui";
 import { Textarea } from "@repo/ui/components/shadcn/textarea";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useState, useTransition } from "react";
+import { useMemo, useState, useTransition } from "react";
 
 import {
   type ChartDefaults,
@@ -16,27 +17,23 @@ import {
   chartDefaultsAction,
   saveAppValuesAction,
 } from "@/features/apps/action";
-import { AppSecretsCard } from "./app-secrets-card";
 
 const SMALL = "h-[30px] rounded-lg px-2.5 text-[13px]";
+
+type ValuesDraft = { text: string; updatedAt: string | null };
 
 export function ConfigPanel({ app }: { app: AppDetail }) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
-  const [text, setText] = useState(app.values);
-  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState<ValuesDraft | null>(null);
+  const [editor, setEditor] = useState<ValuesDraft | null>(null);
   const [defaults, setDefaults] = useState<ChartDefaults>({ state: "loading" });
 
-  // 别人改了（或者回滚了）并且自己没有未保存的改动时，跟着更新
-  const [saved, setSaved] = useState(app.values);
-  useEffect(() => {
-    if (app.values !== saved) {
-      setSaved(app.values);
-      setText((current) => (current === saved ? app.values : current));
-    }
-  }, [app.values, saved]);
-
-  const problem = checkValuesYaml(text);
+  // 自动刷新和标签切换期间，未保存的草稿仍须按开始编辑时的版本校验。
+  const saved = { text: app.values, updatedAt: app.valuesUpdatedAt };
+  const current = editor ?? draft ?? saved;
+  const { text } = current;
+  const problem = useMemo(() => checkValuesYaml(text), [text]);
   const dirty = text !== app.values;
   const canDeploy = app.chartVersion !== null;
 
@@ -46,11 +43,11 @@ export function ConfigPanel({ app }: { app: AppDetail }) {
         id: app.id,
         values,
         deploy,
-        expectedUpdatedAt: app.valuesUpdatedAt,
+        expectedUpdatedAt: current.updatedAt,
       });
       if (result.success) {
-        setText(values);
-        setEditing(false);
+        setDraft(null);
+        setEditor(null);
         toast.success(deploy ? "已保存，已下发部署" : "已保存，下次部署生效");
         router.refresh();
       } else {
@@ -59,7 +56,7 @@ export function ConfigPanel({ app }: { app: AppDetail }) {
     });
 
   const openEditor = () => {
-    setEditing(true);
+    setEditor(current);
     setDefaults({ state: "loading" });
     startTransition(async () => {
       const result = await chartDefaultsAction({
@@ -77,7 +74,7 @@ export function ConfigPanel({ app }: { app: AppDetail }) {
   };
 
   return (
-    <div className="space-y-5">
+    <>
       <section className="rounded-[10px] border p-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
@@ -114,7 +111,11 @@ export function ConfigPanel({ app }: { app: AppDetail }) {
         <Textarea
           aria-label="Helm values"
           className="field-sizing-fixed mt-3.5 min-h-[304px] resize-y rounded-lg bg-neutral-50 px-3.5 py-3 font-mono text-[13px] leading-5 shadow-none md:text-[13px] dark:bg-neutral-900"
-          onChange={(event) => setText(event.target.value)}
+          onChange={(event) => {
+            const next = event.target.value;
+            setDraft(next === app.values ? null : { ...current, text: next });
+          }}
+          readOnly={pending}
           rows={14}
           spellCheck={false}
           value={text}
@@ -126,13 +127,26 @@ export function ConfigPanel({ app }: { app: AppDetail }) {
               : "mt-2 text-muted-foreground text-xs"
           }
         >
-          {problem
-            ? `YAML 有问题：${problem}`
-            : `最后修改：${app.valuesUpdatedBy ?? "—"}，${formatTime(app.valuesUpdatedAt)}。保存时会检查 YAML 格式；密码一类的值不要写在这里，放到下面的 Secrets。`}
+          {problem ? (
+            `YAML 有问题：${problem}`
+          ) : (
+            <>
+              最后修改：{app.valuesUpdatedBy ?? "—"}，
+              {formatTime(app.valuesUpdatedAt)}。保存时会检查 YAML
+              格式。密码等敏感信息请在{" "}
+              <Link
+                className="text-foreground underline"
+                href={`/apps/${app.id}?tab=secrets`}
+                replace
+                scroll={false}
+              >
+                Secrets
+              </Link>{" "}
+              中添加。
+            </>
+          )}
         </p>
       </section>
-
-      <AppSecretsCard app={app} />
 
       <ValuesEditor
         actions={(value, valid) => (
@@ -154,10 +168,10 @@ export function ConfigPanel({ app }: { app: AppDetail }) {
         )}
         defaults={defaults}
         initial={text}
-        onCancel={() => setEditing(false)}
-        open={editing}
+        onCancel={() => setEditor(null)}
+        open={editor !== null}
         subtitle={`${app.name} · ${app.chartName} ${app.chartVersion ?? "（未部署）"}`}
       />
-    </div>
+    </>
   );
 }

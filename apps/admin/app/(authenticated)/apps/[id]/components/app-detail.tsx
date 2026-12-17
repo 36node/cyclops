@@ -37,6 +37,7 @@ import {
 } from "@/features/apps";
 import { deployAppAction, rollbackAppAction } from "@/features/apps/action";
 import { AlertsPanel } from "./alerts-panel";
+import { AppSecretsCard } from "./app-secrets-card";
 import { ConfigPanel } from "./config-panel";
 import {
   DeployConfirmDialog,
@@ -66,6 +67,7 @@ const TABS = [
   ["logs", "日志"],
   ["alerts", "警报"],
   ["config", "配置"],
+  ["secrets", "Secrets"],
   ["versions", "版本"],
   ["settings", "设置"],
 ] as const;
@@ -388,8 +390,12 @@ export function AppDetailView({ app, operations, target }: AppDetailViewProps) {
         <TabsContent value="alerts">
           <AlertsPanel {...alerts} />
         </TabsContent>
-        <TabsContent value="config">
-          <ConfigPanel app={app} />
+        {/* 切换标签时保留同一应用的 YAML 草稿，Secrets 则只在打开时读取。 */}
+        <TabsContent forceMount hidden={tab !== "config"} value="config">
+          <ConfigPanel app={app} key={app.id} />
+        </TabsContent>
+        <TabsContent value="secrets">
+          <AppSecretsCard app={app} key={app.id} />
         </TabsContent>
         <TabsContent value="versions">
           <VersionsPanel

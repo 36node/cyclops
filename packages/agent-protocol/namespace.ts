@@ -131,10 +131,9 @@ export function chartRegistryHost(chartRef: string): string | null {
   return host && registryHostSchema.safeParse(host).success ? host : null;
 }
 
-/** 一个命名空间里现有的命名空间级 Secret（不含值），放在指令结果的 output 里 */
+/** 只列共享 Secret 的名称。旧 agent 返回的其他字段由 Zod 丢弃。 */
 export const namespaceSecretsSchema = z.object({
   shared: z.array(z.string()),
-  registry: z.array(z.object({ host: z.string(), username: z.string() })),
 });
 export type NamespaceSecrets = z.infer<typeof namespaceSecretsSchema>;
 

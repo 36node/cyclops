@@ -26,9 +26,7 @@ function setup() {
     deploy: vi.fn(() => Promise.resolve()),
     setSecrets: vi.fn(() => Promise.resolve()),
     deleteSecrets: vi.fn(() => Promise.resolve()),
-    namespaceSecrets: vi.fn(() =>
-      Promise.resolve({ shared: [], registry: [] })
-    ),
+    namespaceSecrets: vi.fn(() => Promise.resolve({ shared: [] })),
     setSharedSecrets: vi.fn(() => Promise.resolve()),
     deleteSharedSecrets: vi.fn(() => Promise.resolve()),
     setRegistryCredential: vi.fn(() => Promise.resolve()),

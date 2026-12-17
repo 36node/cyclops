@@ -120,6 +120,16 @@ try {
     'INSERT INTO "UserToken" (id, username, name, token_hash) VALUES ($1, $2, $3, $4)',
     ["migration-fixture", "admin", "保留数据", "fixture-hash"]
   );
+  await legacy.client.query(`
+    INSERT INTO "Environment" (id, name, type, updated_at) VALUES ('demo', 'demo', 'helm', now());
+    INSERT INTO "ClusterNamespace" (environment_id, name, kind, created_by, accounts)
+    VALUES ('demo', 'idle', 'personal', 'alice', '{alice}'),
+           ('demo', 'active', 'shared', 'alice', '{alice,bob}');
+    INSERT INTO "App" (id, key, name, environment_id, namespace, release, chart_ref, updated_at)
+    VALUES ('app_demo79', 'app-demo79', 'shop', 'demo', 'active', 'shop-demo79', 'oci://example.org/chart', now());
+    INSERT INTO "NamespaceSecret" (environment_id, namespace, kind, name, updated_at)
+    VALUES ('demo', 'active', 'shared', 'KEEP_ME', now());
+  `);
   const before = await legacy.client.query('SELECT * FROM "UserToken"');
   diff(legacy, "baseline/schema.prisma");
   // 官方 CLI 拒绝没有迁移历史的非空库；migrate-deploy.mjs 和 0_init 快照一致时自动 baseline
@@ -129,6 +139,32 @@ try {
   run(legacy, [prisma, "migrate", "deploy"]);
   const after = await legacy.client.query('SELECT * FROM "UserToken"');
   assert.deepEqual(after.rows, before.rows);
+  const namespaces = await legacy.client.query(`
+    SELECT name, owner, accounts, registry_version, registry_synced_version, registry_error
+    FROM "ClusterNamespace" ORDER BY name
+  `);
+  assert.deepEqual(namespaces.rows, [
+    {
+      name: "active",
+      owner: "alice",
+      accounts: ["alice", "bob"],
+      registry_version: 0,
+      registry_synced_version: -1,
+      registry_error: null,
+    },
+    {
+      name: "idle",
+      owner: "alice",
+      accounts: ["alice"],
+      registry_version: 0,
+      registry_synced_version: 0,
+      registry_error: null,
+    },
+  ]);
+  const shared = await legacy.client.query(
+    'SELECT kind, name FROM "NamespaceSecret"'
+  );
+  assert.deepEqual(shared.rows, [{ kind: "shared", name: "KEEP_ME" }]);
   const marked = await legacy.client.query(
     'SELECT checksum, applied_steps_count FROM "_prisma_migrations" WHERE migration_name = $1',
     ["0_init"]
@@ -162,6 +198,27 @@ try {
   deploy(manual);
   diff(manual);
   console.log("Existing database: explicit baseline tool still works");
+
+  const inventory = await database("registry_inventory");
+  await inventory.client.query(baseline);
+  await inventory.client.query(`
+    INSERT INTO "Environment" (id, name, type, updated_at) VALUES ('demo', 'demo', 'helm', now());
+    INSERT INTO "NamespaceSecret" (environment_id, namespace, kind, name, username, updated_at)
+    VALUES ('demo', 'active', 'registry', 'example.org', 'robot', now());
+  `);
+  assert.match(
+    run(inventory, ["migrate-deploy.mjs"], 1),
+    /Legacy namespace registry metadata/
+  );
+  const retainedRegistry = await inventory.client.query(
+    'SELECT name, username FROM "NamespaceSecret"'
+  );
+  assert.deepEqual(retainedRegistry.rows, [
+    { name: "example.org", username: "robot" },
+  ]);
+  console.log(
+    "Legacy registry inventory: upgrade stops before dropping metadata"
+  );
 
   const drift = await database("drift");
   await drift.client.query(baseline);

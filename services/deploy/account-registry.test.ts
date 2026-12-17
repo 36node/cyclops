@@ -10,7 +10,6 @@ const mocks = vi.hoisted(() => ({
   namespaces: {
     findMany: vi.fn(),
     findUnique: vi.fn(),
-    findUniqueOrThrow: vi.fn(),
     update: vi.fn(),
     updateMany: vi.fn(),
   },
@@ -49,9 +48,11 @@ vi.mock("./request", () => ({ requestAgent: mocks.request }));
 vi.mock("./audit", () => ({ audit: vi.fn() }));
 
 import {
-  enableNamespaceRegistry,
+  deleteAccountRegistry,
+  listAccountRegistry,
   saveAccountRegistry,
   syncNamespaceRegistry,
+  syncPendingRegistry,
   transferNamespaceOwner,
 } from "./account-registry";
 
@@ -61,7 +62,6 @@ const row = {
   name: "preview",
   owner: "alice",
   registryVersion: 3,
-  registryMigrationPending: false,
 };
 beforeEach(() => {
   vi.clearAllMocks();
@@ -83,6 +83,25 @@ beforeEach(() => {
   mocks.request.mockResolvedValue({ status: "succeeded" });
 });
 describe("account registry", () => {
+  it("列表只查询当前账号的公开凭证字段，不读取命名空间同步状态", async () => {
+    const entry = {
+      id: "cred-1",
+      host: "harbor.example.com",
+      username: "robot",
+      updatedAt: new Date("2026-12-17T01:00:00.000Z"),
+    };
+    mocks.credentials.findMany.mockResolvedValueOnce([entry]);
+    expect(await listAccountRegistry(viewer)).toEqual([
+      { ...entry, updatedAt: entry.updatedAt.toISOString() },
+    ]);
+    expect(mocks.credentials.findMany).toHaveBeenCalledWith({
+      where: { owner: viewer.username },
+      select: { id: true, host: true, username: true, updatedAt: true },
+      orderBy: { host: "asc" },
+    });
+    expect(mocks.namespaces.findMany).not.toHaveBeenCalled();
+  });
+
   it("只写当前账号的加密密码，并在同一事务增加所属命名空间版本", async () => {
     await saveAccountRegistry(viewer, {
       host: "harbor.example.com",
@@ -101,6 +120,57 @@ describe("account registry", () => {
       data: { registryVersion: { increment: 1 }, registryError: null },
     });
   });
+  it("保存和删除账号凭证都会自动同步归属的命名空间", async () => {
+    mocks.namespaces.findMany.mockResolvedValue([row]);
+    await saveAccountRegistry(viewer, {
+      host: "harbor.example.com",
+      username: "robot",
+      password: "fixture",
+    });
+    expect(mocks.namespaces.findMany).toHaveBeenCalledWith({
+      where: { owner: "alice" },
+    });
+    expect(mocks.request).toHaveBeenCalledTimes(1);
+    await deleteAccountRegistry(viewer, "harbor.example.com");
+    expect(mocks.request).toHaveBeenCalledTimes(2);
+    expect(mocks.request).toHaveBeenLastCalledWith(
+      "cluster",
+      expect.objectContaining({
+        action: "registry.sync",
+        owner: "alice",
+        target: expect.objectContaining({ namespace: "preview" }),
+      }),
+      expect.anything()
+    );
+  });
+
+  it("离线时允许保存，下一次心跳自动补齐，不重复发送已完成的版本", async () => {
+    mocks.environment.online = false;
+    mocks.namespaces.findMany.mockResolvedValue([row]);
+    await saveAccountRegistry(viewer, {
+      host: "harbor.example.com",
+      username: "robot",
+      password: "fixture",
+    });
+    expect(mocks.request).not.toHaveBeenCalled();
+    mocks.environment.online = true;
+    mocks.namespaces.findMany.mockResolvedValue([
+      { ...row, registrySyncedVersion: 2, registryError: "offline" },
+      { ...row, name: "done", registrySyncedVersion: 3, registryError: null },
+    ]);
+    await syncPendingRegistry("cluster");
+    expect(mocks.request).toHaveBeenCalledTimes(1);
+    expect(mocks.namespaces.updateMany).toHaveBeenLastCalledWith({
+      where: {
+        environmentId: "cluster",
+        name: "preview",
+        owner: "alice",
+        registryVersion: 3,
+      },
+      data: { registrySyncedVersion: 3, registryError: null },
+    });
+  });
+
   it("拒绝超过密文信封容量的账号快照，避免保存成功但永远无法同步", async () => {
     mocks.credentials.findMany.mockResolvedValue(
       Array.from({ length: 8 }, (_, i) => ({
@@ -159,29 +229,55 @@ describe("account registry", () => {
       data: { registrySyncedVersion: 3, registryError: null },
     });
   });
-  it("迁移待确认或离线时不覆盖集群凭证，保存待同步错误", async () => {
-    mocks.namespaces.findUnique.mockResolvedValue({
-      ...row,
-      registryMigrationPending: true,
-    });
+  it("未设置归属账号时不会下发凭证，设置归属后自动同步", async () => {
+    mocks.namespaces.findUnique.mockResolvedValueOnce({ ...row, owner: null });
     await expect(syncNamespaceRegistry("cluster", "preview")).rejects.toThrow(
-      "迁移"
+      "归属账号"
     );
-    mocks.namespaces.findUnique.mockResolvedValue(row);
+    expect(mocks.credentials.findMany).not.toHaveBeenCalled();
+    expect(mocks.request).not.toHaveBeenCalled();
+    await transferNamespaceOwner(
+      { username: "ops", isAdmin: true },
+      "cluster",
+      "preview",
+      row.owner
+    );
+    expect(mocks.namespaces.update).toHaveBeenCalledWith({
+      where: {
+        environmentId_name: { environmentId: "cluster", name: "preview" },
+      },
+      data: {
+        owner: row.owner,
+        registryVersion: { increment: 1 },
+        registryError: null,
+      },
+    });
+    expect(mocks.request).toHaveBeenCalledWith(
+      "cluster",
+      expect.objectContaining({ action: "registry.sync", owner: row.owner }),
+      expect.anything()
+    );
+  });
+  it("离线时记录同步错误，不下发凭证", async () => {
     mocks.environment.online = false;
     await expect(syncNamespaceRegistry("cluster", "preview")).rejects.toThrow(
       "离线"
     );
     expect(mocks.request).not.toHaveBeenCalled();
-    expect(mocks.namespaces.updateMany).toHaveBeenCalledTimes(2);
+    expect(mocks.namespaces.updateMany).toHaveBeenCalledWith({
+      where: {
+        environmentId: "cluster",
+        name: "preview",
+        registryVersion: row.registryVersion,
+      },
+      data: { registryError: expect.stringContaining("离线") },
+    });
   });
-  it("普通成员不能转让归属或确认旧凭证迁移", async () => {
+  it("普通成员不能转让归属", async () => {
     await expect(
       transferNamespaceOwner(viewer, "cluster", "preview", "bob")
     ).rejects.toThrow("管理员");
-    await expect(
-      enableNamespaceRegistry(viewer, "cluster", "preview")
-    ).rejects.toThrow("管理员");
     expect(mocks.namespaces.update).not.toHaveBeenCalled();
+    expect(mocks.request).not.toHaveBeenCalled();
   });
 });

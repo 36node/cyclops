@@ -67,6 +67,16 @@ just check
 
 `migrate deploy` 不自动检查 drift，也不会像 db push 那样要求确认破坏性 SQL。因此必须审查 SQL、备份、验证恢复和保留数据；不要用 reset/force/accept-data-loss 修复生产升级失败。
 
+## 退役旧仓库凭证字段
+
+`retire_legacy_registry_migration` 删除 `ClusterNamespace.registry_migration_pending` 和 `NamespaceSecret.username`。升级前备份数据库，停用仍查询旧列的控制端。先核对下列数量。存在旧登记时 SQL 会整体中止，保留原记录，需核对并归档后再升级。账号凭证 `RegistryCredential`、应用 Secret 和共享 Secret 登记保留。
+
+```sql
+SELECT count(*) FROM "NamespaceSecret" WHERE kind = 'registry' OR username IS NOT NULL;
+```
+
+只有过去被拦截的命名空间会清除相关错误。有应用的保留版本差异，让后台重试。没有应用的将重试进度对齐到当前版本，避免首次心跳创建命名空间或改写集群凭证。对这类空登记，版本相等仅表示没有待重试任务。之后修改账号凭证、变更归属或部署应用仍会自动同步。回退旧控制端前需要恢复兼容的数据库结构。
+
 ## 退役旧部署结构
 
 `retire_legacy_deploy_schema` 删除空的 `AppToken` 表、旧仓库绑定字段 `App.repository` 和 `App.blocked_deploy`，以及废弃的 `ClusterNamespace.kind` 和 `NamespaceKind`。发布、部署、日志和审计表保留。版本记录中的部署来源以及历史 Compose 数据也保留。

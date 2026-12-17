@@ -10,10 +10,10 @@ export const dynamic = "force-dynamic";
 
 export default async function SecretsPage() {
   const viewer = await requireViewer();
-  const data = await listAccountRegistry(viewer);
+  const credentials = await listAccountRegistry(viewer);
   return (
     <div className={PAGE_WIDE}>
-      <RegistryBoard data={data} username={viewer.username} />
+      <RegistryBoard credentials={credentials} username={viewer.username} />
     </div>
   );
 }

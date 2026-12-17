@@ -17,7 +17,6 @@ import {
   deleteNamespace,
   deleteNamespacePattern,
   deployApp,
-  enableNamespaceRegistry,
   ensureDeployListener,
   getApp,
   getChartDefaults,
@@ -318,14 +317,5 @@ export const transferNamespaceOwnerAction = createAction(
     );
     revalidatePath(`/clusters/${input.environmentId}`);
     revalidatePath("/secrets");
-  }
-);
-
-export const enableNamespaceRegistryAction = createAction(
-  async (input: { environmentId: string; name: string }) => {
-    const viewer = await requireViewer();
-    await ensureDeployListener();
-    await enableNamespaceRegistry(viewer, input.environmentId, input.name);
-    revalidatePath(`/clusters/${input.environmentId}`);
   }
 );

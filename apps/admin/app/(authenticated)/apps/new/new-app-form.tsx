@@ -2,10 +2,7 @@
 
 import { chooseChartVersion } from "@repo/agent-protocol/namespace";
 import { sealSecret } from "@repo/agent-protocol/secret";
-import type {
-  NamespaceSecretsView,
-  UsableNamespace,
-} from "@repo/services/deploy";
+import type { UsableNamespace } from "@repo/services/deploy";
 import {
   Button,
   Input,
@@ -54,7 +51,6 @@ import {
   getTargetSecretContextAction,
   setTargetSecretsAction,
 } from "@/features/deploy/action";
-import { getNamespaceSecretsAction } from "@/features/secrets/action";
 
 type NewAppFormProps = { id: string; namespaces: UsableNamespace[] };
 
@@ -251,7 +247,7 @@ function versionHint(listed: boolean, loading: boolean): string {
   if (loading) {
     return "正在经集群读取这个 chart 的版本列表…";
   }
-  return "没有读到版本列表时直接填版本号。私有仓库要先给这个命名空间添加仓库凭证。";
+  return "没有读到版本列表时直接填版本号。私有仓库请先由命名空间归属账号添加仓库凭证。";
 }
 
 function VersionField({
@@ -349,33 +345,6 @@ function useChartVersions(
   return { versions, version, setVersion, loading };
 }
 
-/** 读取应用 Secrets 加密所需的集群公钥 */
-function useNamespaceView(environmentId: string, namespace: string) {
-  const [view, setView] = useState<NamespaceSecretsView | null>(null);
-
-  useEffect(() => {
-    setView(null);
-    if (!(environmentId && namespace)) {
-      return;
-    }
-    let stale = false;
-    getNamespaceSecretsAction({ environmentId, namespace })
-      .then((result) => {
-        if (!stale && result.success) {
-          setView(result.data);
-        }
-      })
-      .catch(() => {
-        // 创建时再报告无法获取加密公钥的错误
-      });
-    return () => {
-      stale = true;
-    };
-  }, [environmentId, namespace]);
-
-  return view;
-}
-
 type ChartFieldProps = {
   chartRef: string;
   onChange: (value: string) => void;
@@ -466,7 +435,7 @@ async function createApp(input: CreateInput): Promise<CreateOutcome> {
     return {
       ok: false,
       message: `应用已创建，但 Secret 没有保存：${secretProblem}`,
-      href: `/apps/${id}?tab=config`,
+      href: `/apps/${id}?tab=secrets`,
     };
   }
   const href = `/apps/${id}`;
@@ -524,7 +493,6 @@ export function NewAppForm({ id: initialId, namespaces }: NewAppFormProps) {
     environmentId,
     namespace
   );
-  const _view = useNamespaceView(environmentId, namespace);
   const online =
     namespaces.find((item) => scopeValue(item) === scope)?.online ?? false;
   // 版本还没读回来、也没手填时，按钮不能悄悄变成只创建不部署；集群离线时读不到，不拦

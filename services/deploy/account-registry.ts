@@ -42,32 +42,15 @@ const publicFields = {
 } as const;
 
 export async function listAccountRegistry(viewer: Viewer) {
-  const [credentials, namespaces] = await Promise.all([
-    db.registryCredential.findMany({
-      where: { owner: viewer.username },
-      select: publicFields,
-      orderBy: { host: "asc" },
-    }),
-    db.clusterNamespace.findMany({
-      where: { owner: viewer.username },
-      select: {
-        environmentId: true,
-        name: true,
-        registryVersion: true,
-        registrySyncedVersion: true,
-        registryError: true,
-        registryMigrationPending: true,
-      },
-      orderBy: [{ environmentId: "asc" }, { name: "asc" }],
-    }),
-  ]);
-  return {
-    credentials: credentials.map((row) => ({
-      ...row,
-      updatedAt: row.updatedAt.toISOString(),
-    })),
-    namespaces,
-  };
+  const credentials = await db.registryCredential.findMany({
+    where: { owner: viewer.username },
+    select: publicFields,
+    orderBy: { host: "asc" },
+  });
+  return credentials.map((row) => ({
+    ...row,
+    updatedAt: row.updatedAt.toISOString(),
+  }));
 }
 
 export async function saveAccountRegistry(
@@ -197,14 +180,9 @@ export async function syncNamespaceRegistry(
     return; // Legacy .cyclops targets have no namespace registration.
   }
   try {
-    if (row.registryMigrationPending) {
-      throw new SecretInvalidError(
-        "旧命名空间凭证尚未迁移，请管理员确认后启用账号默认凭证"
-      );
-    }
     if (!row.owner) {
       throw new SecretInvalidError(
-        "命名空间尚未指定归属账号，请管理员先完成迁移"
+        "命名空间尚未指定归属账号，请联系管理员设置归属"
       );
     }
     const environment = await getEnvironmentOrThrow(environmentId);
@@ -293,36 +271,4 @@ export async function syncPendingRegistry(
       )
       .map((row) => syncNamespaceRegistry(environmentId, row.name))
   );
-}
-
-export async function enableNamespaceRegistry(
-  viewer: Viewer,
-  environmentId: string,
-  namespace: string
-): Promise<void> {
-  if (!viewer.isAdmin) {
-    throw new NamespaceForbiddenError("只有管理员能确认凭证迁移");
-  }
-  const where = { environmentId_name: { environmentId, name: namespace } };
-  const row = await db.clusterNamespace.findUniqueOrThrow({ where });
-  if (!row.owner) {
-    throw new SecretInvalidError("请先指定归属账号");
-  }
-  await db.clusterNamespace.update({
-    where,
-    data: {
-      registryMigrationPending: false,
-      registryVersion: { increment: 1 },
-      registryError: null,
-    },
-  });
-  await audit(
-    "namespace",
-    `${environmentId}/${namespace}:registry-migration`,
-    "update",
-    viewer.username
-  );
-  await syncNamespaceRegistry(environmentId, namespace).catch(() => {
-    /* 同步错误已持久化，心跳会重试。 */
-  });
 }

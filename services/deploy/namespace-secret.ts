@@ -1,5 +1,4 @@
 import {
-  chartRegistryHost,
   FEATURE_NAMESPACE_PATTERNS,
   type NamespaceSecrets,
   namespaceSecretsSchema,
@@ -19,17 +18,7 @@ import {
 } from "./namespace";
 import { requestAgent } from "./request";
 
-/**
- * 命名空间级的 Secret（ADR-0004）：仓库凭证和共享 Secrets，按「集群 × 命名空间」保存，
- * 这个命名空间里的应用都能用。和应用的 Secret 一样，cyclops 只做三件事：
- * 告诉录入方用哪把公钥加密、把密文原样转给那个集群的 agent、记下名字、修改人和时间。
- * 值和密文都不落库、不进日志、不进审计。仓库凭证的用户名不是秘密，会记下来。
- *
- * namespace 写成「前缀*」时是模式的模板（ADR-0011）：值存在 agent 自己的命名空间里，
- * 部署到派生的命名空间前由 agent 写进去。录入时的加密上下文就用「前缀*」，和具体命名空间的不通用。
- */
-
-const KIND_REGISTRY = "registry";
+/** 历史共享 Secret 仅供核对，登记表和 agent 都只提供名称等元数据。 */
 const KIND_SHARED = "shared";
 
 const LIST_TIMEOUT_MS = 8000;
@@ -67,17 +56,6 @@ async function resolveScope(
   return { prefix, command: { target: templateTarget(), template: prefix } };
 }
 
-export type RegistryCredentialEntry = {
-  host: string;
-  username: string;
-  /** 集群里是否真的有；问不到集群时是 null */
-  set: boolean | null;
-  /** 这个命名空间里 chart 在这个仓库的应用 */
-  usedBy: { id: string; name: string }[];
-  updatedAt: string | null;
-  updatedBy: string | null;
-};
-
 export type SharedSecretEntry = {
   name: string;
   set: boolean | null;
@@ -91,7 +69,6 @@ export type NamespaceSecretsView = NamespaceScope & {
   online: boolean;
   publicKey: string | null;
   publicKeyFingerprint: string | null;
-  registry: RegistryCredentialEntry[];
   shared: SharedSecretEntry[];
 };
 
@@ -130,7 +107,7 @@ async function buildView(
   const prefix = parsePattern(scope.namespace);
   const [environment, records, apps] = await Promise.all([
     getEnvironmentOrThrow(scope.environmentId),
-    db.namespaceSecret.findMany({ where: scope }),
+    db.namespaceSecret.findMany({ where: { ...scope, kind: KIND_SHARED } }),
     // 模板：用到它的是各个派生命名空间里的应用
     db.app.findMany({
       where: prefix
@@ -142,42 +119,16 @@ async function buildView(
       orderBy: { name: "asc" },
     }),
   ]);
-  const recordOf = (kind: string, name: string) =>
-    records.find((record) => record.kind === kind && record.name === name);
-  const meta = (kind: string, name: string) => {
-    const record = recordOf(kind, name);
-    return {
-      updatedAt: record?.updatedAt.toISOString() ?? null,
-      updatedBy: record?.updatedBy ?? null,
-    };
-  };
-  const namesOf = (kind: string) =>
-    records.filter((record) => record.kind === kind).map((r) => r.name);
-
-  // 问不到集群时列出登记过的（状态未知）；问得到时两边取并集，集群里被人直接改过也看得出来
-  const liveHosts = new Map(
-    (live?.registry ?? []).map((item) => [item.host, item.username])
-  );
-  const hosts = new Set([...namesOf(KIND_REGISTRY), ...liveHosts.keys()]);
-  const registry = [...hosts].sort().map((host) => ({
-    host,
-    username:
-      liveHosts.get(host) || recordOf(KIND_REGISTRY, host)?.username || "",
-    set: live ? liveHosts.has(host) : null,
-    usedBy: apps
-      .filter((app) => chartRegistryHost(app.chartRef) === host)
-      .map((app) => ({ id: app.id, name: app.name })),
-    ...meta(KIND_REGISTRY, host),
-  }));
-
-  const names = new Set([...namesOf(KIND_SHARED), ...(live?.shared ?? [])]);
+  const byName = new Map(records.map((record) => [record.name, record]));
+  const names = new Set([...byName.keys(), ...(live?.shared ?? [])]);
   const shared = [...names].sort().map((name) => ({
     name,
     set: live ? live.shared.includes(name) : null,
     usedBy: apps
       .filter((app) => mentions(app.values, name))
       .map((app) => ({ id: app.id, name: app.name })),
-    ...meta(KIND_SHARED, name),
+    updatedAt: byName.get(name)?.updatedAt.toISOString() ?? null,
+    updatedBy: byName.get(name)?.updatedBy ?? null,
   }));
 
   return {
@@ -185,12 +136,11 @@ async function buildView(
     online: isEnvironmentOnline(environment),
     publicKey: environment.publicKey,
     publicKeyFingerprint: environment.publicKeyFingerprint,
-    registry,
     shared,
   };
 }
 
-/** 一个命名空间的仓库凭证和共享 Secrets。「是否已设置」现问 agent，问不到就是未知 */
+/** 一个命名空间的历史共享 Secrets。「是否已设置」现问 agent，问不到就是未知 */
 export async function getNamespaceSecrets(
   viewer: Viewer,
   scope: NamespaceScope
@@ -218,31 +168,6 @@ export async function getNamespaceSecrets(
   return buildView(scope, live);
 }
 
-/** 设置一个仓库的凭证。sealed 是录入方用集群公钥加密的密码，这里解不开，也不保存 */
-export function setRegistryCredential(
-  _viewer: Viewer,
-  _scope: NamespaceScope,
-  _input: unknown
-): Promise<NamespaceSecretsView> {
-  return Promise.reject(
-    new SecretInvalidError(
-      "共享 Secrets 和命名空间凭证写入已取消，请在应用配置或账号仓库凭证中维护"
-    )
-  );
-}
-
-export function deleteRegistryCredential(
-  _viewer: Viewer,
-  _scope: NamespaceScope,
-  _input: unknown
-): Promise<NamespaceSecretsView> {
-  return Promise.reject(
-    new SecretInvalidError(
-      "共享 Secrets 和命名空间凭证写入已取消，请在应用配置或账号仓库凭证中维护"
-    )
-  );
-}
-
 /** 设置共享 Secrets。items 里的值已经由录入方用集群公钥加密 */
 export function setSharedSecrets(
   viewer: Viewer,
@@ -252,9 +177,7 @@ export function setSharedSecrets(
   _operator = viewer.username
 ): Promise<NamespaceSecretsView> {
   return Promise.reject(
-    new SecretInvalidError(
-      "共享 Secrets 和命名空间凭证写入已取消，请在应用配置或账号仓库凭证中维护"
-    )
+    new SecretInvalidError("共享 Secrets 写入已取消，请在应用的 Secrets 中维护")
   );
 }
 
@@ -266,8 +189,6 @@ export function deleteSharedSecret(
   _operator = viewer.username
 ): Promise<NamespaceSecretsView> {
   return Promise.reject(
-    new SecretInvalidError(
-      "共享 Secrets 和命名空间凭证写入已取消，请在应用配置或账号仓库凭证中维护"
-    )
+    new SecretInvalidError("共享 Secrets 写入已取消，请在应用的 Secrets 中维护")
   );
 }

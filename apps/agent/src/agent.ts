@@ -401,7 +401,7 @@ export function createCommandHandler(deps: CommandHandlerDeps) {
       ("namespaceTemplate" in command.target &&
         command.target.namespaceTemplate)
     ) {
-      return "命名空间模式、共享 Secrets 和命名空间凭证写入已取消，请升级控制端并完成迁移";
+      return "命名空间模式、共享 Secrets 和命名空间凭证写入已取消，请升级控制端";
     }
     if (now().getTime() > new Date(command.expiresAt).getTime()) {
       return "指令已过期，未执行";

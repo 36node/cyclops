@@ -9,28 +9,21 @@
  *   tsx scripts/e2e-admin.ts token <账号> <集群/命名空间或模式>
  *   tsx scripts/e2e-admin.ts shared-set <集群> <命名空间或模式> <账号> <变量名>   # 值从标准输入
  *   tsx scripts/e2e-admin.ts shared-delete <集群> <命名空间或模式> <账号> <变量名>
- *   tsx scripts/e2e-admin.ts registry-set <集群> <命名空间或模式> <账号> <仓库> <用户名>   # 密码从标准输入
- *   tsx scripts/e2e-admin.ts registry-delete <集群> <命名空间或模式> <账号> <仓库>
  *   tsx scripts/e2e-admin.ts namespaces <集群>   # 输出 JSON
  */
 
 import { resultSchema } from "@repo/agent-protocol";
-import {
-  registryCredentialContext,
-  sharedSecretContext,
-} from "@repo/agent-protocol/namespace";
+import { sharedSecretContext } from "@repo/agent-protocol/namespace";
 import { sealSecret } from "@repo/agent-protocol/secret";
 
 import {
   createNamespacePattern,
   deleteNamespacePattern,
-  deleteRegistryCredential,
   deleteSharedSecret,
   getNamespaceSecrets,
   issueUserToken,
   listClusterNamespaces,
   setPatternAccount,
-  setRegistryCredential,
   setSharedSecrets,
   type Viewer,
 } from "../deploy";
@@ -128,36 +121,6 @@ async function main(args: string[]): Promise<unknown> {
         as(account),
         { environmentId: env, namespace: ns },
         name
-      );
-      return "ok";
-    }
-    case "registry-set": {
-      const [env, ns, account, host, username] = rest as [
-        string,
-        string,
-        string,
-        string,
-        string,
-      ];
-      const viewer = as(account);
-      const sealed = await sealSecret(
-        await publicKeyOf(viewer, env, ns),
-        registryCredentialContext(env, ns, host),
-        await readStdin()
-      );
-      await setRegistryCredential(
-        viewer,
-        { environmentId: env, namespace: ns },
-        { host, username, sealed }
-      );
-      return "ok";
-    }
-    case "registry-delete": {
-      const [env, ns, account, host] = rest as [string, string, string, string];
-      await deleteRegistryCredential(
-        as(account),
-        { environmentId: env, namespace: ns },
-        host
       );
       return "ok";
     }

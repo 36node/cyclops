@@ -39,7 +39,6 @@ import {
   TD,
   TH,
 } from "@/components/design/styles";
-import { Tag } from "@/components/design/tag";
 import { formatTime } from "@/features/apps";
 import {
   deleteTargetSecretsAction,
@@ -53,20 +52,13 @@ const SMALL = "h-[30px] rounded-lg px-2.5 text-[13px]";
 
 type Editing = { name: string; isNew: boolean };
 
-function StatusTag({ set }: { set: boolean | null }) {
-  if (set === null) {
-    return <Tag>未知</Tag>;
-  }
-  return set ? <Tag tone="ok">已设置</Tag> : <Tag tone="bad">未设置</Tag>;
-}
-
 /** 为什么现在不能录入；能录入时返回 null */
 function blockedReason(secrets: TargetSecrets, secure: boolean): string | null {
   if (!secure) {
     return "当前页面不是 HTTPS，浏览器不提供加密接口，不能录入。";
   }
   if (!secrets.online) {
-    return "集群不在线：不知道哪些已经设置，也不能录入。";
+    return "集群不在线，仅显示登记过的名称，暂时无法修改。";
   }
   if (secrets.publicKey === null) {
     return "这个集群的 agent 还没有上报公钥（需要升级 agent），不能录入。";
@@ -163,11 +155,10 @@ function SecretsTable({
   onRemove: (name: string) => void;
 }) {
   return (
-    <Table className="min-w-[640px]">
+    <Table className="min-w-[540px]">
       <TableHeader>
         <TableRow className="hover:bg-transparent">
           <TableHead className={cn(TH, TABLE_FIRST)}>名称</TableHead>
-          <TableHead className={TH}>状态</TableHead>
           <TableHead className={TH}>最后修改</TableHead>
           <TableHead className={TH}>修改人</TableHead>
           <TableHead className={cn(TH, TABLE_LAST)}>操作</TableHead>
@@ -178,9 +169,11 @@ function SecretsTable({
           <TableRow className="hover:bg-transparent">
             <TableCell
               className={cn(TD, TABLE_FIRST, "text-muted-foreground")}
-              colSpan={5}
+              colSpan={4}
             >
-              还没有 Secret。点右上角的「添加」录入第一个。
+              {writable
+                ? "还没有 Secret。点右上角的「添加」录入第一个。"
+                : "暂无登记的 Secret。"}
             </TableCell>
           </TableRow>
         )}
@@ -188,9 +181,6 @@ function SecretsTable({
           <TableRow className={TABLE_ROW} key={entry.name}>
             <TableCell className={cn(TD, TABLE_FIRST, "font-mono text-[13px]")}>
               {entry.name}
-            </TableCell>
-            <TableCell className={TD}>
-              <StatusTag set={entry.set} />
             </TableCell>
             <TableCell className={TD}>{formatTime(entry.updatedAt)}</TableCell>
             <TableCell className={TD}>{entry.updatedBy ?? "—"}</TableCell>
@@ -225,14 +215,13 @@ function SecretsTable({
 function Intro({ release }: { release: string }) {
   return (
     <p className="mt-1.5 max-w-[820px] text-[13px] text-muted-foreground leading-5">
-      值用集群公钥加密后直接写进集群，这里不保存也看不到值。只给这个应用用，全部存在
-      Secret{" "}
-      <span className="font-mono text-foreground">
+      浏览器用集群公钥加密后，将值写入此应用的 Secret{" "}
+      <span className="break-all font-mono text-foreground">
         {release}-cyclops-secrets
-      </span>{" "}
-      里；部署时 cyclops 把这个名字填进 values 的{" "}
-      <span className="font-mono">cyclops.secretName</span>，chart
-      按它引用。改了以后要重新部署才生效。每个应用分别维护自己的 Secrets。
+      </span>
+      。保存后无法查看值。chart 通过{" "}
+      <span className="font-mono">cyclops.secretName</span>{" "}
+      引用，修改后需重新部署。
     </p>
   );
 }
@@ -355,6 +344,12 @@ export function AppSecretsCard({ app }: { app: AppDetail }) {
         {blocked && (
           <p className="mt-2 text-[13px] text-destructive">{blocked}</p>
         )}
+        {secrets?.online &&
+          secrets.entries.some((entry) => entry.set === null) && (
+            <p className="mt-2 text-[13px] text-muted-foreground">
+              暂时无法核实集群中的 Secret，仅显示登记过的名称，无法删除。
+            </p>
+          )}
         {error && (
           <div className="mt-3 flex items-center gap-3 text-sm">
             <span className="text-destructive">{error}</span>
