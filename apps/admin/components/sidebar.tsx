@@ -155,16 +155,19 @@ function SidebarMenuContent({ items }: { items: RouteItem[] }) {
                           prefetch={false}
                           title={subItem.title}
                         >
-                          {/* 应用：状态点在名字前；集群：没有小字，状态点在最右 */}
-                          {subItem.note && <StatusDot item={subItem} />}
                           <span className="truncate">{subItem.title}</span>
-                          {subItem.note ? (
-                            <span className="ml-auto shrink-0 rounded bg-[#ededed] px-1.5 font-mono font-normal text-[11px] text-neutral-600 leading-[18px] dark:bg-neutral-800 dark:text-neutral-300">
+                          {subItem.note && (
+                            <span
+                              className="ml-auto max-w-[45%] shrink-0 truncate rounded bg-[#ededed] px-1.5 font-mono font-normal text-[11px] text-neutral-600 leading-[18px] dark:bg-neutral-800 dark:text-neutral-300"
+                              title={subItem.note}
+                            >
                               {subItem.note}
                             </span>
-                          ) : (
-                            <StatusDot className="ml-auto" item={subItem} />
                           )}
+                          <StatusDot
+                            className={subItem.note ? undefined : "ml-auto"}
+                            item={subItem}
+                          />
                         </Link>
                       </SidebarMenuSubButton>
                     </SidebarMenuSubItem>

@@ -1,3 +1,4 @@
+import { getAppSidebarStatuses } from "@repo/services/cyclops";
 import {
   type AppSummary,
   listApps,
@@ -14,23 +15,19 @@ import {
 import { getClusterRoutes } from "@/app/(authenticated)/clusters/cluster-routes";
 import { RegisterClusterButton } from "@/features/clusters";
 import type { RouteItem } from "@/types/route";
+import { appRoute } from "./apps/app-route";
+import { NewAppShortcut } from "./apps/components/new-app-shortcut";
+import { loadSidebarAlerts } from "./sidebar-alerts";
 
 export { findBreadcrumb } from "./breadcrumb";
 
-const APP_STATUS: Record<
-  AppSummary["status"],
-  { status: NonNullable<RouteItem["status"]>; text: string }
-> = {
-  running: { status: "ok", text: "运行中" },
-  deploying: { status: "off", text: "部署中" },
-  "not-ready": { status: "bad", text: "未就绪" },
-  failed: { status: "bad", text: "部署失败" },
-  "not-deployed": { status: "off", text: "未部署" },
-  uninstalled: { status: "off", text: "已卸载" },
-  unknown: { status: "off", text: "状态未知" },
-};
-
-const CLUSTER_PREFIX = /^k8s-/;
+async function appRoutes(apps: AppSummary[]): Promise<RouteItem[]> {
+  if (apps.length === 0) {
+    return [];
+  }
+  const statuses = getAppSidebarStatuses(apps, await loadSidebarAlerts());
+  return apps.map((app) => appRoute(app, statuses.get(app.id)));
+}
 
 /** 菜单按角色给：管理员多一组「集群监控」（设计稿的两种菜单） */
 export async function getRoutes(viewer: Viewer): Promise<RouteItem[]> {
@@ -55,13 +52,9 @@ export async function getRoutes(viewer: Viewer): Promise<RouteItem[]> {
       title: "应用管理",
       icon: <LayoutGridIcon />,
       href: "/apps",
-      children: apps.map((app) => ({
-        title: app.name,
-        href: `/apps/${app.id}`,
-        status: APP_STATUS[app.status].status,
-        statusText: APP_STATUS[app.status].text,
-        note: app.environmentId.replace(CLUSTER_PREFIX, ""),
-      })),
+      nonInteractive: true,
+      action: <NewAppShortcut />,
+      children: await appRoutes(apps),
     },
     { title: "仓库凭证", icon: <KeyRoundIcon />, href: "/secrets" },
     { title: "访问令牌", icon: <TicketIcon />, href: "/tokens" }
