@@ -38,7 +38,6 @@ export type UsablePattern = {
 };
 
 export type ClusterNamespaceSummary = {
-  registryMigrationPending: boolean;
   owner: string | null;
   name: string;
   /** 能用它的账号；派生的命名空间是模式的账号 */
@@ -269,7 +268,6 @@ export async function listClusterNamespaces(
         name: true,
         accounts: true,
         owner: true,
-        registryMigrationPending: true,
       },
       orderBy: { name: "asc" },
     }),
@@ -286,7 +284,6 @@ export async function listClusterNamespaces(
     name: row.name,
     accounts: row.accounts,
     owner: row.owner,
-    registryMigrationPending: row.registryMigrationPending,
     apps: appCount.get(row.name) ?? 0,
     pattern: null,
   }));

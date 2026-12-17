@@ -571,24 +571,14 @@ export function createNamespaceSecretStore(options: {
       await linkImagePull(namespace, secret !== null, log);
     },
 
-    /** 这个命名空间现有的共享 Secret 名和仓库凭证（不含值）。不是 cyclops 建的同名 Secret 当作没有 */
+    /** 历史清单仅列共享 Secret 名，不读取仓库凭证。 */
     async list(scope: SecretScope): Promise<NamespaceSecrets> {
-      const [shared, registry] = await Promise.all([
-        read(scope, "shared"),
-        read(scope, "registry"),
-      ]);
-      const auths =
-        registry && isOwn(registry, scope, "registry")
-          ? parseDockerConfig(registry).auths
-          : {};
+      const shared = await read(scope, "shared");
       return {
         shared:
           shared && isOwn(shared, scope, "shared")
             ? Object.keys(shared.data ?? {}).sort()
             : [],
-        registry: Object.keys(auths)
-          .sort()
-          .map((host) => ({ host, username: auths[host]?.username ?? "" })),
       };
     },
 

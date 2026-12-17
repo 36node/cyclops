@@ -10,7 +10,6 @@ const mocks = vi.hoisted(() => ({
   namespaces: {
     findMany: vi.fn(),
     findUnique: vi.fn(),
-    findUniqueOrThrow: vi.fn(),
     update: vi.fn(),
     updateMany: vi.fn(),
   },
@@ -50,7 +49,6 @@ vi.mock("./audit", () => ({ audit: vi.fn() }));
 
 import {
   deleteAccountRegistry,
-  enableNamespaceRegistry,
   listAccountRegistry,
   saveAccountRegistry,
   syncNamespaceRegistry,
@@ -64,7 +62,6 @@ const row = {
   name: "preview",
   owner: "alice",
   registryVersion: 3,
-  registryMigrationPending: false,
 };
 beforeEach(() => {
   vi.clearAllMocks();
@@ -232,29 +229,55 @@ describe("account registry", () => {
       data: { registrySyncedVersion: 3, registryError: null },
     });
   });
-  it("迁移待确认或离线时不覆盖集群凭证，保存待同步错误", async () => {
-    mocks.namespaces.findUnique.mockResolvedValue({
-      ...row,
-      registryMigrationPending: true,
-    });
+  it("未设置归属账号时不会下发凭证，设置归属后自动同步", async () => {
+    mocks.namespaces.findUnique.mockResolvedValueOnce({ ...row, owner: null });
     await expect(syncNamespaceRegistry("cluster", "preview")).rejects.toThrow(
-      "迁移"
+      "归属账号"
     );
-    mocks.namespaces.findUnique.mockResolvedValue(row);
+    expect(mocks.credentials.findMany).not.toHaveBeenCalled();
+    expect(mocks.request).not.toHaveBeenCalled();
+    await transferNamespaceOwner(
+      { username: "ops", isAdmin: true },
+      "cluster",
+      "preview",
+      row.owner
+    );
+    expect(mocks.namespaces.update).toHaveBeenCalledWith({
+      where: {
+        environmentId_name: { environmentId: "cluster", name: "preview" },
+      },
+      data: {
+        owner: row.owner,
+        registryVersion: { increment: 1 },
+        registryError: null,
+      },
+    });
+    expect(mocks.request).toHaveBeenCalledWith(
+      "cluster",
+      expect.objectContaining({ action: "registry.sync", owner: row.owner }),
+      expect.anything()
+    );
+  });
+  it("离线时记录同步错误，不下发凭证", async () => {
     mocks.environment.online = false;
     await expect(syncNamespaceRegistry("cluster", "preview")).rejects.toThrow(
       "离线"
     );
     expect(mocks.request).not.toHaveBeenCalled();
-    expect(mocks.namespaces.updateMany).toHaveBeenCalledTimes(2);
+    expect(mocks.namespaces.updateMany).toHaveBeenCalledWith({
+      where: {
+        environmentId: "cluster",
+        name: "preview",
+        registryVersion: row.registryVersion,
+      },
+      data: { registryError: expect.stringContaining("离线") },
+    });
   });
-  it("普通成员不能转让归属或确认旧凭证迁移", async () => {
+  it("普通成员不能转让归属", async () => {
     await expect(
       transferNamespaceOwner(viewer, "cluster", "preview", "bob")
     ).rejects.toThrow("管理员");
-    await expect(
-      enableNamespaceRegistry(viewer, "cluster", "preview")
-    ).rejects.toThrow("管理员");
     expect(mocks.namespaces.update).not.toHaveBeenCalled();
+    expect(mocks.request).not.toHaveBeenCalled();
   });
 });

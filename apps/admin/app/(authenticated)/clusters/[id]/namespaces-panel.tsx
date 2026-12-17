@@ -37,7 +37,6 @@ import {
 import { Tag } from "@/components/design/tag";
 import {
   createNamespaceAction,
-  enableNamespaceRegistryAction,
   setNamespaceAccountAction,
   transferNamespaceOwnerAction,
 } from "@/features/apps/action";
@@ -110,7 +109,7 @@ function CreateNamespace({ environmentId }: { environmentId: string }) {
 }
 
 function ManageNamespace({ environmentId, item }: RowProps) {
-  const [panel, setPanel] = useState<"manage" | "migration" | null>(null);
+  const [open, setOpen] = useState(false);
   const [owner, setOwner] = useState("");
   const [account, setAccount] = useState("");
   const { pending, run } = useRun();
@@ -126,22 +125,19 @@ function ManageNamespace({ environmentId, item }: RowProps) {
         toast.success(allowed ? "已添加访问账号" : "已移除访问账号");
       }
     );
-  const migration = panel === "migration";
   return (
     <Dialog
-      onOpenChange={(open) => {
+      onOpenChange={(next) => {
         if (pending) {
           return;
         }
-        if (open) {
+        setOpen(next);
+        if (next) {
           setOwner(item.owner ?? "");
           setAccount("");
-          setPanel("manage");
-        } else {
-          setPanel(null);
         }
       }}
-      open={panel !== null}
+      open={open}
     >
       <DialogTrigger asChild>
         <Button
@@ -154,140 +150,92 @@ function ManageNamespace({ environmentId, item }: RowProps) {
       </DialogTrigger>
       <DialogContent className="max-h-[85dvh] overflow-y-auto">
         <DialogHeader>
-          <DialogTitle>
-            {migration ? "启用账号默认凭证" : "管理命名空间"}
-          </DialogTitle>
+          <DialogTitle>管理命名空间</DialogTitle>
           <DialogDescription className="break-all">
             {item.name}
           </DialogDescription>
         </DialogHeader>
-        {migration ? (
-          <>
-            <p className="text-sm">
-              请先录入归属账号的仓库凭证，并迁移特殊镜像凭证。启用后会整组替换此命名空间的旧默认凭证。
-            </p>
-            <DialogFooter>
-              <Button
-                disabled={pending}
-                onClick={() => setPanel("manage")}
-                variant="outline"
-              >
-                返回
-              </Button>
-              <Button
-                disabled={pending || !item.owner}
-                onClick={() =>
-                  run(
-                    () => enableNamespaceRegistryAction(target),
-                    () => {
-                      setPanel(null);
-                      toast.success("已启用账号默认凭证");
-                    }
-                  )
-                }
-              >
-                确认已迁移
-              </Button>
-            </DialogFooter>
-          </>
-        ) : (
-          <>
-            <form
-              className="grid gap-2"
-              onSubmit={(event) => {
-                event.preventDefault();
-                const nextOwner = owner.trim();
-                if (!pending && nextOwner && nextOwner !== item.owner) {
-                  run(
-                    () =>
-                      transferNamespaceOwnerAction({
-                        ...target,
-                        owner: nextOwner,
-                      }),
-                    () => toast.success("已保存归属")
-                  );
-                }
-              }}
+        <form
+          className="grid gap-2"
+          onSubmit={(event) => {
+            event.preventDefault();
+            const nextOwner = owner.trim();
+            if (!pending && nextOwner && nextOwner !== item.owner) {
+              run(
+                () =>
+                  transferNamespaceOwnerAction({
+                    ...target,
+                    owner: nextOwner,
+                  }),
+                () => toast.success("已保存归属")
+              );
+            }
+          }}
+        >
+          <Label htmlFor={`owner-${item.name}`}>归属账号</Label>
+          <div className="flex gap-2">
+            <Input
+              className={FIELD}
+              id={`owner-${item.name}`}
+              onChange={(event) => setOwner(event.target.value)}
+              value={owner}
+            />
+            <Button
+              disabled={pending || !owner.trim() || owner.trim() === item.owner}
+              type="submit"
+              variant="outline"
             >
-              <Label htmlFor={`owner-${item.name}`}>归属账号</Label>
-              <div className="flex gap-2">
-                <Input
-                  className={FIELD}
-                  id={`owner-${item.name}`}
-                  onChange={(event) => setOwner(event.target.value)}
-                  value={owner}
-                />
-                <Button
-                  disabled={
-                    pending || !owner.trim() || owner.trim() === item.owner
-                  }
-                  type="submit"
-                  variant="outline"
-                >
-                  保存归属
-                </Button>
-              </div>
-              <p className="text-muted-foreground text-xs">
-                变更归属会替换默认凭证，访问名单独立管理。
-              </p>
-            </form>
-            <form
-              className="grid gap-2 border-t pt-4"
-              onSubmit={(event) => {
-                event.preventDefault();
-                if (!pending && account.trim()) {
-                  setAccess(account.trim(), true);
-                }
-              }}
+              保存归属
+            </Button>
+          </div>
+          <p className="text-muted-foreground text-xs">
+            变更归属会替换默认凭证，访问名单独立管理。
+          </p>
+        </form>
+        <form
+          className="grid gap-2 border-t pt-4"
+          onSubmit={(event) => {
+            event.preventDefault();
+            if (!pending && account.trim()) {
+              setAccess(account.trim(), true);
+            }
+          }}
+        >
+          <Label htmlFor={`account-${item.name}`}>可以使用的账号</Label>
+          {item.accounts.length > 0 && (
+            <div className="flex flex-wrap gap-1.5">
+              {item.accounts.map((username) => (
+                <Tag className="gap-1" key={username}>
+                  {username}
+                  <button
+                    aria-label={`移除 ${username}`}
+                    disabled={pending}
+                    onClick={() => setAccess(username, false)}
+                    type="button"
+                  >
+                    ×
+                  </button>
+                </Tag>
+              ))}
+            </div>
+          )}
+          <div className="flex gap-2">
+            <Input
+              className={FIELD}
+              id={`account-${item.name}`}
+              onChange={(event) => setAccount(event.target.value)}
+              placeholder="账号"
+              value={account}
+            />
+            <Button
+              disabled={pending || !account.trim()}
+              type="submit"
+              variant="outline"
             >
-              <Label htmlFor={`account-${item.name}`}>可以使用的账号</Label>
-              {item.accounts.length > 0 && (
-                <div className="flex flex-wrap gap-1.5">
-                  {item.accounts.map((username) => (
-                    <Tag className="gap-1" key={username}>
-                      {username}
-                      <button
-                        aria-label={`移除 ${username}`}
-                        disabled={pending}
-                        onClick={() => setAccess(username, false)}
-                        type="button"
-                      >
-                        ×
-                      </button>
-                    </Tag>
-                  ))}
-                </div>
-              )}
-              <div className="flex gap-2">
-                <Input
-                  className={FIELD}
-                  id={`account-${item.name}`}
-                  onChange={(event) => setAccount(event.target.value)}
-                  placeholder="账号"
-                  value={account}
-                />
-                <Button
-                  disabled={pending || !account.trim()}
-                  type="submit"
-                  variant="outline"
-                >
-                  添加账号
-                </Button>
-              </div>
-            </form>
-            {item.registryMigrationPending && (
-              <DialogFooter>
-                <Button
-                  disabled={pending || !item.owner}
-                  onClick={() => setPanel("migration")}
-                  variant="outline"
-                >
-                  迁移默认凭证
-                </Button>
-              </DialogFooter>
-            )}
-          </>
-        )}
+              添加账号
+            </Button>
+          </div>
+        </form>
       </DialogContent>
     </Dialog>
   );

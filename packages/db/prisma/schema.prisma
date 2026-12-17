@@ -220,7 +220,6 @@ model UserToken {
 /// 集群里由 cyclops 管理的命名空间，隔离和权限的单位：accounts 里的账号能看到并操作其中全部应用，管理员能用全部
 model ClusterNamespace {
   owner String?
-  registryMigrationPending Boolean @default(false) @map("registry_migration_pending")
   registryVersion Int @default(0) @map("registry_version")
   registrySyncedVersion Int @default(-1) @map("registry_synced_version")
   registryError String? @map("registry_error")
@@ -236,9 +235,7 @@ model ClusterNamespace {
   @@index([environmentId, pattern])
 }
 
-/// 命名空间模式（ADR-0011）：「前缀*」，如 my-app-pr-*。accounts 里的账号第一次部署到
-/// 一个匹配的命名空间时自动登记（ClusterNamespace.pattern 记下前缀）。模式上录的共享 Secrets
-/// 和仓库凭证是模板，NamespaceSecret.namespace 写「前缀*」
+/// 历史命名空间模式（ADR-0011），保留共享 Secret 模板的归属信息。
 model NamespacePattern {
   environmentId String   @map("environment_id")
   prefix        String /// 以 - 结尾，不含 *
@@ -249,13 +246,12 @@ model NamespacePattern {
   @@id([environmentId, prefix])
 }
 
-/// 挂在「集群 × 命名空间」上的仓库凭证和共享 Secret 的登记：只有名称、修改人和时间，值只在集群里
+/// 历史共享 Secret 的登记。值只在集群里，模板使用「前缀*」作为 namespace。
 model NamespaceSecret {
   environmentId String   @map("environment_id")
   namespace     String
-  kind          String /// registry（name 是仓库地址）或 shared（name 是变量名）
+  kind          String /// shared（name 是变量名）
   name          String
-  username      String? /// 仓库凭证的用户名，不是秘密
   updatedBy     String?  @map("updated_by")
   updatedAt     DateTime @updatedAt @map("updated_at") @db.Timestamptz
 

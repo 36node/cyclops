@@ -7,11 +7,10 @@
 1. 升级 agent：presence 应包含 `app-cleanup`、`account-registry`。新 agent 拒绝旧共享、模板、命名空间删除和命名空间凭证写指令，因此升级期间暂停这些操作。
 2. 配置控制端凭证加密密钥，执行 SQL migrations，再启动新版控制端。使用 Helm 安装时自动生成并保留密钥；其他部署见下节。
 3. 在集群页核对每个命名空间的归属账号与访问账号。迁移保留原模式的访问账号；`created_by` 是普通账号时回填归属，含令牌说明的审计字符串留空，必须人工指定。转让归属不会改变访问名单。
-4. 每个账号在「仓库凭证」页重新录入自己的仓库凭证。旧凭证值不从集群导出到控制端。检查旧命名空间中存在的每个仓库地址：应归属账号默认的重新录入，应用专用的改由 chart 的 `imagePullSecrets` 或自建 ServiceAccount 管理。
+4. 每个账号在「仓库凭证」页维护自己的仓库凭证。后台在保存、删除、归属变更和部署时同步默认凭证，agent 离线或同步失败时随心跳重试。同步会替换该命名空间内 Cyclops 管理的整组默认凭证。应用专用的镜像凭证由 chart 的 `imagePullSecrets` 或自建 ServiceAccount 管理。
 5. 把原共享变量分别录入需要的应用 Secrets，修改 chart/values 引用应用的 `cyclops.secretName`，重新部署并验收。旧 `shared-secrets` 和模板 Secret 不会自动删除；核实没有引用后由管理员清理。
-6. 确认迁移完整后，在集群的「命名空间」页依次选择「管理」「迁移默认凭证」「确认已迁移」。这一步会用归属账号的完整快照替换默认凭证（包括删除旧地址）。后台自动执行并在 agent 心跳时重试。运维验收时在 `ClusterNamespace` 表核对 `registry_synced_version = registry_version` 且 `registry_error IS NULL`。迁移确认前禁止新部署和账号凭证同步，不影响现有 Pod 运行。
 
-数据库暂留 `NamespacePattern` 和 `NamespaceSecret` 作为迁移清单，旧共享/模板写入口已停用；后续确认迁移结束后才能删表。旧令牌前缀范围转换成迁移时已登记命名空间的精确列表；没有匹配项则变为拒绝所有的哨兵范围，绝不变成无限制令牌。
+`NamespacePattern` 和 `NamespaceSecret` 保留历史共享变量和模板的登记，旧写入口已停用。旧仓库凭证字段的升级步骤见[数据库迁移](./database-migrations.md#退役旧仓库凭证字段)。旧令牌前缀范围转换成迁移时已登记命名空间的精确列表。没有匹配项时，令牌范围拒绝所有请求。
 
 ## 加密密钥
 

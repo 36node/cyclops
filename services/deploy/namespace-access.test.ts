@@ -49,7 +49,6 @@ it("命名空间列表只取管理字段，不读取或返回后台同步状态"
     {
       ...row("team"),
       owner: "alice",
-      registryMigrationPending: false,
       registryVersion: 3,
       registrySyncedVersion: 1,
       registryError: "internal",
@@ -65,7 +64,6 @@ it("命名空间列表只取管理字段，不读取或返回后台同步状态"
       accounts: [],
       apps: 1,
       pattern: null,
-      registryMigrationPending: false,
     },
   ]);
   expect(mocks.db.clusterNamespace.findMany).toHaveBeenCalledWith(
@@ -74,7 +72,6 @@ it("命名空间列表只取管理字段，不读取或返回后台同步状态"
         name: true,
         accounts: true,
         owner: true,
-        registryMigrationPending: true,
       },
     })
   );

@@ -17,7 +17,7 @@
 - `just check`：格式、类型、依赖方向、文档链接及 379 项测试通过。
 - `helm lint infra/helm/cyclops` 和 Action shell 语法检查通过。
 - 独立 PostgreSQL：全部 migrations 从空库应用；另一个测试库回放旧模式/账号/令牌数据，验证权限、归属歧义处理、迁移门槛及精确范围转换。
-- 浏览器：账号凭证保存成功、密码输入清空、数据库无明文；应用名错误时删除禁用、匹配后启用；命名空间归属与访问名单、迁移确认入口正确显示。
+- 浏览器：账号凭证保存成功、密码输入清空、数据库无明文；应用名错误时删除禁用、匹配后启用；命名空间归属与访问名单正确显示，变更归属后自动同步凭证。
 - 实际 kubectl 对本地测试 API 验证 UID DeleteOptions 请求体，以及资源已消失时 `wait --for=delete` 成功。
 - [ ] 真实 Kubernetes 端到端验收：本机 OrbStack API `127.0.0.1:26443` 拒绝连接，未改动线上集群。发布前需验证真实 StatefulSet/PVC 生命周期、存储 finalizer 和默认 ServiceAccount 拉取。
 

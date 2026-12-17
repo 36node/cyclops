@@ -84,6 +84,14 @@ describe("namespace secret store", () => {
     sleep: () => Promise.resolve(),
   });
 
+  it("列出共享 Secret 时不读取或返回仓库凭证", async () => {
+    respond = notFound;
+    expect(await store.list({ namespace: "u-admin" })).toEqual({ shared: [] });
+    expect(
+      calls.some((call) => call.args.includes("cyclops-registry-credentials"))
+    ).toBe(false);
+  });
+
   it("同名但不是 cyclops 建的 shared-secrets：拒绝写，列出来也当作没有", async () => {
     respond = getSecret({
       metadata: { name: "shared-secrets" },

@@ -20,7 +20,6 @@ const NAMESPACE = "u-admin";
 const HOST = "registry.example.com:5000";
 const LISTING = {
   shared: ["SENTRY_DSN"],
-  registry: [{ host: HOST, username: "robot" }],
 };
 
 let publicKey: string;
