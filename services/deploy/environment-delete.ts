@@ -28,7 +28,6 @@ function isUnusedPersonalNamespace(row: ClusterNamespace): boolean {
     row.accounts.length === 1 &&
     row.accounts[0] === row.createdBy &&
     row.pattern === null &&
-    !row.registryMigrationPending &&
     row.registryError === null &&
     row.registryVersion === 0 &&
     row.registrySyncedVersion === -1 &&
