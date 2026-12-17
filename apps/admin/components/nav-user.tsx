@@ -17,6 +17,9 @@ import {
   SidebarMenuItem,
   useSidebar,
 } from "@repo/ui";
+import { LogOutIcon, MoreHorizontalIcon, TicketIcon } from "lucide-react";
+import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { useCallback, useEffect } from "react";
 
 import { logoutAction } from "@/app/action";
@@ -27,8 +30,10 @@ type NavUserProps = {
 };
 
 export function NavUser({ user, isAdmin }: NavUserProps) {
-  const { open } = useSidebar();
+  const { isMobile, open, setOpenMobile } = useSidebar();
+  const onTokensPage = usePathname() === "/tokens";
   const displayName = user.name || user.username;
+  const role = isAdmin ? "管理员" : "普通用户";
 
   const handleSignOut = useCallback(async () => {
     await logoutAction();
@@ -55,8 +60,11 @@ export function NavUser({ user, isAdmin }: NavUserProps) {
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <SidebarMenuButton
+              aria-label={`${displayName}，${role}，更多操作`}
               className="data-[state=open]:bg-sidebar-accent data-[state=open]:text-sidebar-accent-foreground"
+              isActive={onTokensPage}
               size="lg"
+              title="更多操作"
             >
               <Avatar className="size-8 rounded-lg">
                 <AvatarImage alt={user.username} src={user.avatar} />
@@ -64,29 +72,43 @@ export function NavUser({ user, isAdmin }: NavUserProps) {
                   {displayName.slice(0, 1).toUpperCase()}
                 </AvatarFallback>
               </Avatar>
-              {open && (
-                <div className="grid flex-1 text-left text-sm leading-tight">
-                  <span className="truncate font-medium">{displayName}</span>
-                  <span className="truncate text-muted-foreground text-xs">
-                    {isAdmin ? "管理员" : "普通用户"}
+              {(open || isMobile) && (
+                <>
+                  <span className="grid min-w-0 flex-1 text-left text-sm leading-tight">
+                    <span className="truncate font-medium">{displayName}</span>
+                    <span className="truncate text-muted-foreground text-xs">
+                      {role}
+                    </span>
                   </span>
-                </div>
+                  <MoreHorizontalIcon aria-hidden="true" />
+                </>
               )}
             </SidebarMenuButton>
           </DropdownMenuTrigger>
           <DropdownMenuContent
-            align="end"
-            alignOffset={-8}
+            align={isMobile ? "start" : "end"}
             className="min-w-56 rounded-lg"
-            side="right"
-            sideOffset={24}
+            side={isMobile ? "top" : "right"}
+            sideOffset={isMobile ? 4 : 24}
           >
             <DropdownMenuLabel className="font-semibold">
               我的账户
             </DropdownMenuLabel>
             <DropdownMenuSeparator />
-            {/* <DropdownMenuItem>修改密码</DropdownMenuItem> */}
+            <DropdownMenuItem asChild>
+              <Link
+                aria-current={onTokensPage ? "page" : undefined}
+                href="/tokens"
+                onNavigate={() => setOpenMobile(false)}
+                prefetch={false}
+              >
+                <TicketIcon aria-hidden="true" />
+                访问令牌
+              </Link>
+            </DropdownMenuItem>
+            <DropdownMenuSeparator />
             <DropdownMenuItem onClick={handleSignOut}>
+              <LogOutIcon aria-hidden="true" />
               登出
               <DropdownMenuShortcut>⌃⌘L</DropdownMenuShortcut>
             </DropdownMenuItem>

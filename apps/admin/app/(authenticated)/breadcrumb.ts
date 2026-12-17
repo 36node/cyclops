@@ -51,6 +51,10 @@ export function findBreadcrumb(
     }
   }
 
+  if (pathname === "/tokens") {
+    return { parent: "我的账户", current: "访问令牌" };
+  }
+
   // 普通账号打开这些地址看到的是 404，面包屑不能露出页面名
   const detail = isAdmin
     ? adminDetailBreadcrumbs.find(([prefix]) => pathname.startsWith(prefix))

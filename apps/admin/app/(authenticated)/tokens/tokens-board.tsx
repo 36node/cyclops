@@ -122,9 +122,9 @@ function IssueForm({
           />
         </div>
         <div className="flex flex-col gap-1.5">
-          <Label>有效期</Label>
+          <Label htmlFor="token-expiry">有效期</Label>
           <Select onValueChange={setExpires} value={expires}>
-            <SelectTrigger aria-label="有效期" className={FIELD}>
+            <SelectTrigger className={cn(FIELD, "w-full")} id="token-expiry">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -163,8 +163,7 @@ function IssueForm({
         </div>
         <p className={HINT}>
           都不勾选时，令牌能用你现在和以后有权限的全部命名空间。建议只勾 CI
-          要部署的那几个。你被移出某个命名空间后，令牌也就进不去了。以 *
-          结尾的是模式（如每个 PR 一个命名空间），勾上后匹配它的命名空间都能用。
+          要部署的那几个。你被移出某个命名空间后，令牌也就进不去了。
         </p>
       </div>
       <div className="mt-4">
