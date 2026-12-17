@@ -50,6 +50,7 @@ vi.mock("./audit", () => ({ audit: vi.fn() }));
 
 import {
   enableNamespaceRegistry,
+  listAccountRegistry,
   saveAccountRegistry,
   syncNamespaceRegistry,
   transferNamespaceOwner,
@@ -83,6 +84,25 @@ beforeEach(() => {
   mocks.request.mockResolvedValue({ status: "succeeded" });
 });
 describe("account registry", () => {
+  it("列表只查询当前账号的公开凭证字段，不读取命名空间同步状态", async () => {
+    const entry = {
+      id: "cred-1",
+      host: "harbor.example.com",
+      username: "robot",
+      updatedAt: new Date("2026-12-17T01:00:00.000Z"),
+    };
+    mocks.credentials.findMany.mockResolvedValueOnce([entry]);
+    expect(await listAccountRegistry(viewer)).toEqual([
+      { ...entry, updatedAt: entry.updatedAt.toISOString() },
+    ]);
+    expect(mocks.credentials.findMany).toHaveBeenCalledWith({
+      where: { owner: viewer.username },
+      select: { id: true, host: true, username: true, updatedAt: true },
+      orderBy: { host: "asc" },
+    });
+    expect(mocks.namespaces.findMany).not.toHaveBeenCalled();
+  });
+
   it("只写当前账号的加密密码，并在同一事务增加所属命名空间版本", async () => {
     await saveAccountRegistry(viewer, {
       host: "harbor.example.com",

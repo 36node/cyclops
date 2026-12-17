@@ -42,32 +42,15 @@ const publicFields = {
 } as const;
 
 export async function listAccountRegistry(viewer: Viewer) {
-  const [credentials, namespaces] = await Promise.all([
-    db.registryCredential.findMany({
-      where: { owner: viewer.username },
-      select: publicFields,
-      orderBy: { host: "asc" },
-    }),
-    db.clusterNamespace.findMany({
-      where: { owner: viewer.username },
-      select: {
-        environmentId: true,
-        name: true,
-        registryVersion: true,
-        registrySyncedVersion: true,
-        registryError: true,
-        registryMigrationPending: true,
-      },
-      orderBy: [{ environmentId: "asc" }, { name: "asc" }],
-    }),
-  ]);
-  return {
-    credentials: credentials.map((row) => ({
-      ...row,
-      updatedAt: row.updatedAt.toISOString(),
-    })),
-    namespaces,
-  };
+  const credentials = await db.registryCredential.findMany({
+    where: { owner: viewer.username },
+    select: publicFields,
+    orderBy: { host: "asc" },
+  });
+  return credentials.map((row) => ({
+    ...row,
+    updatedAt: row.updatedAt.toISOString(),
+  }));
 }
 
 export async function saveAccountRegistry(
