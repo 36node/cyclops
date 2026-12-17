@@ -3,146 +3,70 @@ import { describe, expect, it } from "vitest";
 
 import { checkMqttAcl, resolveDeployScope } from "./access";
 import { buildDeployTarget } from "./deployment";
-import { ProfileNotFoundError, ReleaseInvalidError } from "./errors";
-import { applicableOverrides, setValuePath } from "./variables";
+import { ReleaseInvalidError } from "./errors";
+
+const app = { key: "app-abc123", release: "web", namespace: "team" };
 
 function release(overrides: Partial<Release> = {}): Release {
   return {
     id: "rel_1",
-    appId: "sample-app",
-    version: "1.0.0",
+    appId: app.key,
+    version: "r1",
     type: DeployType.HELM,
-    name: "Sample App",
-    manifest: {
-      type: "helm",
-      id: "sample-app",
-      name: "Sample App",
-      variables: {
-        replicas: { default: 1, overridable: true },
-        "image.tag": { default: "alpine", overridable: false },
-      },
-    },
-    chartRef: "oci://harbor.example.com/charts/sample-app",
+    name: "web",
+    manifest: { secrets: [] },
+    chartRef: "oci://harbor.example.com/charts/web",
     chartVersion: "1.0.0",
-    values: { replicas: 1, image: { repository: "nginx", tag: "alpine" } },
+    values: { replicas: 1, image: { tag: "alpine" } },
     compose: null,
-    profiles: {
-      uat: { values: { replicas: 2 }, env: {} },
-      prod: {
-        release: "sample",
-        namespace: "production",
-        values: {},
-        env: {},
-      },
-    },
+    profiles: {},
     createdAt: new Date(),
     ...overrides,
-  } as Release;
+  };
 }
 
 describe("buildDeployTarget", () => {
-  it("names the target after app and profile and merges profile values", () => {
-    expect(buildDeployTarget(release(), "uat")).toEqual({
-      type: "helm",
-      release: "sample-app-uat",
-      namespace: "sample-app-uat",
-      chart: {
-        ref: "oci://harbor.example.com/charts/sample-app",
-        version: "1.0.0",
-      },
-      values: { replicas: 2, image: { repository: "nginx", tag: "alpine" } },
-    });
-  });
-
-  it("lets the profile name the release and namespace", () => {
-    expect(buildDeployTarget(release(), "prod")).toMatchObject({
-      release: "sample",
-      namespace: "production",
-    });
-  });
-
-  it("applies variable overrides on top of profile values", () => {
-    const target = buildDeployTarget(release(), "uat", { replicas: 5 });
-    expect(target).toMatchObject({ values: { replicas: 5 } });
-  });
-
-  it("refuses releases left over from the compose type", () => {
-    expect(() =>
-      buildDeployTarget(
-        release({
-          type: DeployType.COMPOSE,
-          chartRef: null,
-          chartVersion: null,
-        }),
-        "uat"
-      )
-    ).toThrow(ReleaseInvalidError);
-  });
-
-  it("leaves secrets out when the release declares none", () => {
-    expect(buildDeployTarget(release(), "uat")).not.toHaveProperty("secrets");
-  });
-
-  it("tells the agent which secrets the release needs", () => {
-    const base = release();
-    const declared = release({
-      manifest: { ...(base.manifest as object), secrets: ["TOKEN"] },
-    });
-    expect(buildDeployTarget(declared, "uat").secrets).toEqual({
-      appId: "sample-app",
-      names: ["TOKEN"],
-    });
-  });
-
-  it("points an aliased profile at the secrets of the profile it was copied from", () => {
-    const base = release();
-    const declared = release({
-      manifest: { ...(base.manifest as object), secrets: ["TOKEN"] },
+  it("用已登记的应用定位，忽略旧 profile 的目标、变量和 Secret 来源", () => {
+    const revision = release({
       profiles: {
-        ...(base.profiles as object),
-        "pr-1": { aliasOf: "prod", values: {}, env: {} },
-        same: {
+        default: {
+          namespace: "foreign",
+          release: "other",
+          values: { replicas: 5 },
           aliasOf: "prod",
-          release: "sample",
-          namespace: "production",
-          values: {},
-          env: {},
         },
+        prod: { namespace: "prod", release: "other" },
       },
+      manifest: { secrets: ["TOKEN"] },
     });
-    expect(buildDeployTarget(declared, "pr-1").secrets).toEqual({
-      appId: "sample-app",
-      names: ["TOKEN"],
-      copyFrom: { type: "helm", release: "sample", namespace: "production" },
+    expect(buildDeployTarget(app, revision)).toEqual({
+      type: "helm",
+      appId: app.key,
+      release: app.release,
+      namespace: app.namespace,
+      chart: {
+        ref: revision.chartRef,
+        version: revision.chartVersion,
+      },
+      values: revision.values,
+      policy: { namespacedOnly: true, namePrefix: false },
+      secrets: { appId: app.key, names: ["TOKEN"] },
     });
-    // 和来源是同一个目标时没有可复制的
-    expect(buildDeployTarget(declared, "same").secrets).not.toHaveProperty(
-      "copyFrom"
+  });
+
+  it("没有 Secret 时不要求 agent 提供公钥", () => {
+    expect(buildDeployTarget(app, release())).not.toHaveProperty("secrets");
+  });
+
+  it.each([
+    { appId: "legacy" },
+    { type: DeployType.COMPOSE },
+    { chartRef: null },
+    { chartVersion: null },
+  ])("拒绝其他应用或不完整的版本 %j", (fields) => {
+    expect(() => buildDeployTarget(app, release(fields))).toThrow(
+      ReleaseInvalidError
     );
-  });
-
-  it("rejects profiles the release does not have", () => {
-    expect(() => buildDeployTarget(release(), "nope")).toThrow(
-      ProfileNotFoundError
-    );
-  });
-});
-
-describe("variable overrides", () => {
-  it("only keeps overrides the current release still allows", () => {
-    expect(
-      applicableOverrides(release(), {
-        replicas: 3,
-        "image.tag": "evil",
-        removed: "x",
-      })
-    ).toEqual({ replicas: 3 });
-  });
-
-  it("writes nested value paths", () => {
-    const values: Record<string, unknown> = { web: { replicas: 1 } };
-    setValuePath(values, "web.image.tag", "v2");
-    expect(values).toEqual({ web: { replicas: 1, image: { tag: "v2" } } });
   });
 });
 

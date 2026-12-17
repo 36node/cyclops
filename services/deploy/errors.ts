@@ -43,30 +43,12 @@ export class EnvironmentTypeMismatchError extends Error {
   }
 }
 
-export class ReleaseNotFoundError extends Error {
-  readonly code = "RELEASE_NOT_FOUND";
-
-  constructor(message = "版本不存在") {
-    super(message);
-    this.name = "ReleaseNotFoundError";
-  }
-}
-
 export class ReleaseInvalidError extends Error {
   readonly code = "RELEASE_INVALID";
 
   constructor(message = "版本内容不合法") {
     super(message);
     this.name = "ReleaseInvalidError";
-  }
-}
-
-export class ProfileNotFoundError extends Error {
-  readonly code = "PROFILE_NOT_FOUND";
-
-  constructor(message = "版本里没有这个 profile") {
-    super(message);
-    this.name = "ProfileNotFoundError";
   }
 }
 
@@ -121,15 +103,6 @@ export class TargetNotDeployedError extends Error {
   constructor(message = "应用还没有部署到这个集群") {
     super(message);
     this.name = "TargetNotDeployedError";
-  }
-}
-
-export class VariableInvalidError extends Error {
-  readonly code = "VARIABLE_INVALID";
-
-  constructor(message = "变量不合法") {
-    super(message);
-    this.name = "VariableInvalidError";
   }
 }
 

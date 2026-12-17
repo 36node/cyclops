@@ -55,8 +55,8 @@ async function deletionBlocker(
   if (counts.deployments || counts.targetStates) {
     return "仍有部署记录或目标快照，不能删除集群。";
   }
-  if (counts.targetConfigs || counts.targetSecrets || counts.namespaceSecrets) {
-    return "仍有变量或 Secret 登记，不能删除集群。";
+  if (counts.targetSecrets || counts.namespaceSecrets) {
+    return "仍有 Secret 登记，不能删除集群。";
   }
   if (
     counts.namespacePatterns ||

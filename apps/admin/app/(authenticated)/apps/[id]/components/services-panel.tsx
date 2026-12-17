@@ -27,13 +27,13 @@ import { ChevronRightIcon, MoreHorizontalIcon } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, useTransition } from "react";
 
-import { OutputDialog } from "@/app/(authenticated)/deploy/apps/[appId]/[environmentId]/[profile]/components/output-dialog";
 import { Tag } from "@/components/design/tag";
 import { formatTime } from "@/features/apps";
 import {
   describeInstanceAction,
   serviceAction,
 } from "@/features/deploy/action";
+import { OutputDialog } from "./output-dialog";
 import {
   describeWorkload,
   instanceDotClass,

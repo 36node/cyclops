@@ -92,7 +92,7 @@ beforeEach(() => {
 });
 
 describe("assertTargetAccess", () => {
-  it("管理员什么都能碰，包括没有应用记录的 .cyclops/ 发布目标", async () => {
+  it("管理员能管理所有已登记的应用，不能再操作旧目标", async () => {
     await expect(
       assertTargetAccess(admin, ref(foreign))
     ).resolves.toBeUndefined();
@@ -100,9 +100,9 @@ describe("assertTargetAccess", () => {
       assertTargetAccess(admin, {
         appId: "sample-app",
         environmentId: "k8s-z",
-        profile: "prod",
+        profile: "default",
       })
-    ).resolves.toBeUndefined();
+    ).rejects.toBeInstanceOf(TargetForbiddenError);
   });
 
   it("普通账号能碰个人命名空间和分给它的共享命名空间里的应用", async () => {
@@ -112,12 +112,12 @@ describe("assertTargetAccess", () => {
     ).resolves.toBeUndefined();
   });
 
-  it("不带 environmentId（列出能放 Secret 的集群）时只看应用本身", async () => {
+  it("管理员也不能改用其他集群或旧 profile", async () => {
     await expect(
-      assertTargetAccess(alice, { appId: own.key, profile: "default" })
-    ).resolves.toBeUndefined();
+      assertTargetAccess(admin, { ...ref(own), environmentId: "k8s-b" })
+    ).rejects.toBeInstanceOf(TargetForbiddenError);
     await expect(
-      assertTargetAccess(alice, { appId: foreign.key, profile: "default" })
+      assertTargetAccess(admin, { ...ref(own), profile: "prod" })
     ).rejects.toBeInstanceOf(TargetForbiddenError);
   });
 
@@ -162,9 +162,13 @@ describe("assertDeploymentAccess", () => {
     ).rejects.toBeInstanceOf(TargetForbiddenError);
   });
 
-  it("管理员能看任何部署记录", async () => {
+  it("管理员能看其他账号的应用部署记录，不能用旧页面操作读取未登记目标", async () => {
     await expect(
       assertDeploymentAccess(admin, "d-bob")
     ).resolves.toBeUndefined();
+    state.deployments.push({ id: "old", ...ref(own), appId: "sample-app" });
+    await expect(assertDeploymentAccess(admin, "old")).rejects.toBeInstanceOf(
+      TargetForbiddenError
+    );
   });
 });

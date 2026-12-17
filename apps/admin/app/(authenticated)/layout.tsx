@@ -54,7 +54,6 @@ const AppLayout = async ({ children, detail }: AppLayoutProperties) => {
       <SidebarInset className="h-svh min-w-0 overflow-hidden">
         <Suspense>
           <Header
-            environments={environments}
             isAdmin={viewer.isAdmin}
             monitoringClusters={monitoringClusters}
             routes={routes}

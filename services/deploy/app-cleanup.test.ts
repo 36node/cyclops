@@ -30,7 +30,6 @@ const mocks = vi.hoisted(() => ({
     deployment: { deleteMany: vi.fn() },
     release: { deleteMany: vi.fn() },
     targetSecret: { deleteMany: vi.fn() },
-    targetConfig: { deleteMany: vi.fn() },
     targetState: { deleteMany: vi.fn() },
   },
   publish: vi.fn(),

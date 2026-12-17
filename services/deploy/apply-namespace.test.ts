@@ -55,7 +55,6 @@ vi.mock("./app", () => ({
   appKey: (id: string) => id.replace("_", "-"),
   purgeApp: mocks.purgeApp,
   summarize: () => Promise.resolve([{ status: mocks.status }]),
-  writeDraftRelease: vi.fn(),
   writeRevision: mocks.writeRevision,
 }));
 vi.mock("./app-cleanup", () => ({ startAppCleanup: mocks.cleanup }));

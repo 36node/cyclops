@@ -256,7 +256,7 @@ function DeleteCluster({
   );
 }
 
-/** 「接入」tab 展示集群的 agent 凭证，并提供旧应用历史入口。 */
+/** 「接入」页管理集群的 agent 凭证和删除登记。 */
 export function AccessTab({
   environment,
   deletionBlocker,

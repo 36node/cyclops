@@ -51,7 +51,7 @@ import {
 } from "@/features/apps/action";
 import { ScopePicker, scopeValue } from "@/features/common/scope-picker";
 import {
-  listSecretClustersAction,
+  getTargetSecretContextAction,
   setTargetSecretsAction,
 } from "@/features/deploy/action";
 import { getNamespaceSecretsAction } from "@/features/secrets/action";
@@ -173,26 +173,28 @@ async function saveSecrets(
   if (rows.length === 0) {
     return null;
   }
-  const clusters = await listSecretClustersAction({
+  const context = await getTargetSecretContextAction({
     appId: appKey,
+    environmentId,
     profile: APP_PROFILE,
   });
-  const cluster = clusters.success
-    ? clusters.data.find((item) => item.environmentId === environmentId)
-    : undefined;
-  if (!cluster?.publicKey) {
+  if (!context.success) {
+    return context.error.message;
+  }
+  const { publicKey, target } = context.data;
+  if (!publicKey) {
     return "集群的 agent 还没有上报公钥，Secret 没有保存";
   }
   const items = await Promise.all(
     rows.map(async (row) => ({
       name: row.name,
       sealed: await sealSecret(
-        cluster.publicKey as string,
+        publicKey,
         {
           envId: environmentId,
           appId: appKey,
-          namespace: cluster.target.namespace,
-          release: cluster.target.release,
+          namespace: target.namespace,
+          release: target.release,
           name: row.name,
         },
         row.value

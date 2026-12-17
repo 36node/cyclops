@@ -13,7 +13,6 @@ import {
   purgeApp,
   summarize,
   appKey as toAppKey,
-  writeDraftRelease,
   writeRevision,
 } from "./app";
 import { startAppCleanup } from "./app-cleanup";
@@ -233,7 +232,6 @@ async function createFromApply(
       ciChartRef: input.chartRef,
     },
   });
-  await writeDraftRelease(app);
   await audit("app", app.id, "create", operator);
   return { app, changes: merged.changes };
 }

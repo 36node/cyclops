@@ -91,7 +91,7 @@ const helmDeploySchema = helmTargetSchema.extend({
     .optional(),
   /**
    * 部署前检查（ADR-0004）。带上它时 agent 先用 helm template 渲染 chart，不满足就拒绝部署；
-   * 并且不让 helm 建 namespace：namespace 由 agent 自己先建好。不带时和以前一样（.cyclops/ 发布的应用）
+   * 并且不让 helm 建 namespace：namespace 由 agent 自己先建好。可选字段用于兼容旧控制端
    */
   /**
    * 命名空间从这个模式派生（ADR-0011，值是模式的前缀）：agent 在部署前把模式的模板写进命名空间——

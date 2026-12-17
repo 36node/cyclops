@@ -73,6 +73,10 @@ just check
 
 在目标库执行之前，确认旧应用令牌已吊销并完成备份。SQL 会在发现存量应用令牌时中止整个事务。旧版 Prisma Client 仍可能在查询应用或命名空间时选择已删除的列。安排维护窗口，在执行迁移前停止仍使用旧 schema 的服务，迁移后启动使用新 schema 的版本。需要恢复旧镜像时，先恢复兼容的数据库结构。
 
+`retire_legacy_target_config` 退役旧应用页专用的变量覆盖表 `TargetConfig`。新版应用的 Helm 配置保存在 `App.values` 和 `Release` 中。共享的部署、执行日志、目标状态、Secret 登记和审计数据保持原样。
+
+升级前先备份，停止仍读写旧表的控制端，再检查 `SELECT count(*) FROM "TargetConfig";`。若有记录，先核对每个目标，把仍需生效的配置迁入对应应用的 Helm values，归档并核实后再清理旧记录。迁移在同一个事务内锁表、检查并删除空表，发现记录便中止。旧版控制端仍会查询这张表，回退镜像前须恢复兼容结构。PR 预览使用 db-push，保留默认的数据丢失保护。
+
 ## 失败与回滚
 
 查看 `kubectl --context <context> -n <namespace> logs <pod> -c db-migrate`，保留失败记录后检查 migration 状态。先判断事务是否回滚、是否发生部分应用，修正或补全 SQL；只有确认实际状态后才使用 `migrate resolve --rolled-back/--applied`。不得为了启动应用而盲目标记完成。

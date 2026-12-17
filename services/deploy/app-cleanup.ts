@@ -157,7 +157,6 @@ export async function purgeApp(
     db.deployment.deleteMany({ where: owned }),
     db.release.deleteMany({ where: owned }),
     db.targetSecret.deleteMany({ where: owned }),
-    db.targetConfig.deleteMany({ where: owned }),
     db.targetState.deleteMany({
       where: {
         environmentId: app.environmentId,

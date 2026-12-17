@@ -28,7 +28,6 @@ vi.mock("@repo/db", () => ({
     },
   },
 }));
-vi.mock("./app", () => ({ APP_PROFILE: "default" }));
 vi.mock("./audit", () => ({ audit: vi.fn() }));
 vi.mock("./namespace", async () => {
   const errors = await import("./errors");
@@ -55,7 +54,6 @@ vi.mock("./secrets", () => {
     entries: [
       {
         name: "DB",
-        declared: false,
         set: true,
         updatedAt: null,
         updatedBy: null,

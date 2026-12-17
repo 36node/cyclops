@@ -91,7 +91,6 @@ describe("删除集群登记", () => {
     "apps",
     "deployments",
     "targetStates",
-    "targetConfigs",
     "targetSecrets",
     "namespaceSecrets",
     "namespacePatterns",
