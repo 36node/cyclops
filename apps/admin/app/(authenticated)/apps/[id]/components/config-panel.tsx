@@ -159,6 +159,7 @@ export function ConfigPanel({ app }: { app: AppDetail }) {
               保存
             </Button>
             <Button
+              data-dialog-primary=""
               disabled={pending || !valid || !canDeploy}
               onClick={() => save(value, true)}
             >

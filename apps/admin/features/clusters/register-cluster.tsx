@@ -103,6 +103,7 @@ export function RegisterClusterButton({
         <DialogFooter>
           <Button
             className={BTN}
+            data-dialog-primary=""
             disabled={pending || envId === ""}
             onClick={submit}
           >

@@ -6,6 +6,7 @@
     "storybook": "storybook dev -p 6006",
     "storybook:build": "storybook build",
     "clean": "git clean -xdf .cache .turbo dist node_modules",
+    "test": "vitest run",
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
   "dependencies": {
@@ -73,11 +74,13 @@
     "@types/node": "^24.10.1",
     "@types/react": "^19.2.9",
     "@types/react-dom": "19.2.3",
+    "jsdom": "27.2.0",
     "next": "16.2.3",
     "postcss": "^8.5.23",
     "react-dom": "19.2.3",
     "storybook": "^10.3.5",
     "tailwindcss": "^4.1.18",
-    "typescript": "^5"
+    "typescript": "^5",
+    "vitest": "4.1.8"
   }
 }

@@ -23,6 +23,7 @@ export { toast } from "sonner";
 // ============================================
 export * from "./components/confirm";
 export * from "./components/data-table";
+export * from "./components/dialog";
 export * from "./components/editable-badge";
 export * from "./components/input";
 export * from "./components/mode-toggle";
@@ -48,7 +49,6 @@ export * from "./components/shadcn/checkbox";
 export * from "./components/shadcn/collapsible";
 export * from "./components/shadcn/command";
 export * from "./components/shadcn/context-menu";
-export * from "./components/shadcn/dialog";
 export * from "./components/shadcn/drawer";
 export * from "./components/shadcn/dropdown-menu";
 export * from "./components/shadcn/empty";

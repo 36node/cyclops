@@ -128,6 +128,7 @@ function SecretDialog({
             取消
           </Button>
           <Button
+            data-dialog-primary=""
             disabled={busy || !NAME_PATTERN.test(name) || value === ""}
             onClick={() => onSave(name, value)}
           >
