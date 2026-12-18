@@ -1,5 +1,21 @@
 # Changelog
 
+## [0.13.0](https://github.com/36node/cyclops/compare/v0.12.0...v0.13.0) (2026-12-18)
+
+
+### Features
+
+* **admin:** 从侧栏新建应用并在右侧显示告警和 Pod 状态 ([#77](https://github.com/36node/cyclops/issues/77)) ([dae4bbb](https://github.com/36node/cyclops/commit/dae4bbb4ab4f6ec2f35e5961d511903c156a2030))
+* **admin:** 从侧栏直接登记集群并显示各集群的告警状态 ([#76](https://github.com/36node/cyclops/issues/76)) ([7bcf21a](https://github.com/36node/cyclops/commit/7bcf21a42f76b04249d4996c94747d864041f58a))
+* **admin:** 将应用 Secrets 拆为独立标签页并移除旧凭证迁移流程 ([#79](https://github.com/36node/cyclops/issues/79)) ([bd81c15](https://github.com/36node/cyclops/commit/bd81c1533ed178ca7e6e075bd4666145a8a2a6cb))
+* **admin:** 支持安全删除空集群并下线旧版应用管理 ([#78](https://github.com/36node/cyclops/issues/78)) ([e1e7208](https://github.com/36node/cyclops/commit/e1e720805c921e5ed2e91327bbb0762e9ee93b08))
+
+
+### Bug Fixes
+
+* **admin:** 将访问令牌移入账户菜单并对齐有效期选择框 ([#80](https://github.com/36node/cyclops/issues/80)) ([6c1c212](https://github.com/36node/cyclops/commit/6c1c212491835ee233532fb1bc0005814af7c9de))
+* **admin:** 统一弹窗回车确认和 Esc 取消行为 ([#82](https://github.com/36node/cyclops/issues/82)) ([6383284](https://github.com/36node/cyclops/commit/638328421554017ad9a87c26e2e6892daea1a577))
+
 ## [0.12.0](https://github.com/36node/cyclops/compare/v0.11.0...v0.12.0) (2026-12-14)
 
 
