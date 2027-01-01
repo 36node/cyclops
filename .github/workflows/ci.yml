@@ -68,7 +68,7 @@ jobs:
 
       # runner 镜像自带的 Node 版本不由本仓库决定，固定成和 mise.toml 一致的版本
       - name: Set up Node
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
           node-version: 24
 
@@ -228,7 +228,7 @@ jobs:
       # runner 镜像自带的 Node 版本不由本仓库决定，固定成和 mise.toml 一致的版本
       - name: Set up Node
         if: steps.image-plan.outputs.bake_targets != ''
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
           node-version: 24
 
@@ -360,7 +360,7 @@ jobs:
       # runner 镜像自带的 Node 版本不由本仓库决定，固定成和 mise.toml 一致的版本
       - name: Set up Node
         if: ${{ steps.deploy-gate.outputs.enabled == 'true' }}
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
           node-version: 24
 
