@@ -188,7 +188,7 @@ jobs:
           GATEWAY_TAGS: ${{ steps.image-plan.outputs.gateway_tags }}
 
       - name: Set up Helm
-        uses: azure/setup-helm@v4
+        uses: azure/setup-helm@v5
 
       # 两个 chart 与三个镜像和 CLI 使用同一个版本。
       - name: Publish helm charts
